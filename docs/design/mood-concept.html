@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Trip Puan Mood Concepts</title>
+<meta name="description" content="Exploratory mood and tone directions, low-fi wireframes and trade-offs for Trip Puan. Brainstorm, nothing decided.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Mitr:wght@500;600&family=Noto+Sans+Thai+Looped:wght@400;600&family=Prompt:wght@500;700;800&family=Sriracha&display=swap" rel="stylesheet">
+<style>
+/* ------------------------------------------------------------------
+   Theme: light-dark() resolves against color-scheme, so one token
+   line carries both modes. data-theme on <html> forces a mode.
+------------------------------------------------------------------- */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
+
+:root {
+  /* page chrome (neutral, so the three directions are judged on their own) */
+  --c-bg:     light-dark(#F7F6F3, #121214);
+  --c-surf:   light-dark(#FFFFFF, #1C1C20);
+  --c-ink:    light-dark(#1B1B1F, #EDEDF0);
+  --c-muted:  light-dark(#5E5E66, #A6A6AF);
+  --c-line:   light-dark(#E4E2DC, #2C2C33);
+  --c-wf:     light-dark(#E9E8E4, #2A2A30);
+  --c-wf2:    light-dark(#D6D4CE, #3A3A42);
+  --c-accent: light-dark(#9A5B00, #F2B14A);
+  --c-spec:   light-dark(#FFF1D6, #3A2E16);
+
+  --f-ui: "IBM Plex Sans Thai", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --wrap: 1160px;
+  --gut: clamp(16px, 4vw, 40px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font: 400 16px/1.65 var(--f-ui);
+  overflow-wrap: break-word;
+}
+img, svg { display: block; }
+h1, h2, h3, h4, p, ul, ol, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 3px; border-radius: 4px; }
+.num { font-variant-numeric: tabular-nums; }
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.skip { position: absolute; left: 16px; top: -60px; background: var(--c-ink); color: var(--c-bg); padding: 10px 16px; border-radius: 8px; z-index: 10; }
+.skip:focus { top: 12px; }
+
+.wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gut); }
+
+/* ---------- header ---------- */
+.top { border-bottom: 1px solid var(--c-line); }
+.top .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding-top: 14px; padding-bottom: 14px; }
+.brand { font-weight: 600; letter-spacing: .01em; }
+.brand small { color: var(--c-muted); font-weight: 400; margin-left: 6px; }
+.theme { display: inline-flex; border: 1px solid var(--c-line); border-radius: 999px; padding: 3px; background: var(--c-surf); }
+.theme button {
+  font: 500 14px/1 var(--f-ui); color: var(--c-muted); background: none; border: 0; border-radius: 999px;
+  min-height: 40px; min-width: 56px; padding: 0 14px; cursor: pointer;
+}
+.theme button[aria-pressed="true"] { background: var(--c-ink); color: var(--c-bg); }
+
+.hero { padding-top: clamp(40px, 8vw, 96px); padding-bottom: clamp(32px, 5vw, 56px); }
+.eyebrow { font: 500 13px/1.4 var(--f-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--c-accent); }
+.hero h1 { font: 700 clamp(34px, 6.4vw, 68px)/1.2 var(--f-ui); letter-spacing: -.01em; margin-top: 14px; max-width: 16ch; }
+.hero .lede { font-size: clamp(17px, 2vw, 20px); color: var(--c-muted); max-width: 60ch; margin-top: 18px; }
+.draft-note { display: inline-flex; gap: 10px; align-items: flex-start; margin-top: 24px; background: var(--c-spec); padding: 12px 16px; border-radius: 12px; font-size: 15px; max-width: 70ch; }
+.draft-note svg { flex: none; margin-top: 3px; }
+
+.toc { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 8px; }
+.toc a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--c-line);
+  border-radius: 999px; text-decoration: none; font-size: 15px; background: var(--c-surf);
+}
+.toc a:hover { border-color: var(--c-ink); }
+
+/* ---------- sections ---------- */
+.sec { padding: clamp(48px, 7vw, 88px) 0; border-top: 1px solid var(--c-line); }
+.sec-h { display: grid; gap: 10px; margin-bottom: clamp(24px, 4vw, 40px); }
+.sec-h .idx { font: 600 13px/1 var(--f-mono); color: var(--c-accent); letter-spacing: .08em; }
+.sec-h h2 { font: 700 clamp(26px, 3.6vw, 40px)/1.25 var(--f-ui); }
+.sec-h p { color: var(--c-muted); max-width: 66ch; }
+
+/* 1. feel */
+.feel { display: grid; gap: 24px; grid-template-columns: 1fr; }
+@media (min-width: 880px) { .feel { grid-template-columns: 1.15fr 1fr; align-items: start; } }
+.statement { font: 600 clamp(22px, 2.8vw, 30px)/1.5 var(--f-ui); }
+.statement em { font-style: normal; color: var(--c-accent); }
+.statement-en { color: var(--c-muted); margin-top: 14px; max-width: 58ch; }
+.principles { display: grid; gap: 12px; }
+.principles li { background: var(--c-surf); border: 1px solid var(--c-line); border-radius: 14px; padding: 16px 18px; }
+.principles b { display: block; font-weight: 600; }
+.principles span { color: var(--c-muted); font-size: 15px; }
+
+.phases { margin-top: 36px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.phase { position: relative; background: var(--c-surf); border: 1px solid var(--c-line); border-radius: 14px; padding: 14px 16px 16px; }
+.phase .k { font: 500 12px/1.3 var(--f-mono); color: var(--c-muted); letter-spacing: .04em; }
+.phase .t { font-weight: 600; font-size: 18px; margin-top: 4px; }
+.phase .d { color: var(--c-muted); font-size: 14px; line-height: 1.5; margin-top: 4px; }
+.phase .bar { height: 6px; border-radius: 3px; margin-top: 12px; background: var(--c-wf2); }
+.phase:nth-child(1) .bar { background: linear-gradient(90deg, #F2A516, #F2A51655); }
+.phase:nth-child(2) .bar { background: linear-gradient(90deg, #0B7277, #0B727755); }
+.phase:nth-child(3) .bar { background: linear-gradient(90deg, #1D4ED8, #1D4ED855); }
+
+/* ---------- direction shell (each direction re-skins via its own tokens) ---------- */
+.dir {
+  background: var(--bg); color: var(--ink); font-family: var(--fb);
+  border-radius: clamp(16px, 2.5vw, 28px); padding: clamp(20px, 4vw, 44px);
+  margin-top: 28px; border: 1px solid var(--line);
+}
+.dir + .dir { margin-top: 36px; }
+.dir-head { display: grid; gap: 12px; }
+.dir-tag { font: 600 13px/1 var(--f-mono); letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+.dir-head h3 { font-family: var(--fd); font-weight: var(--fd-w, 600); font-size: clamp(30px, 5vw, 52px); line-height: 1.25; }
+.dir-head h3 span { display: block; font-size: .42em; font-family: var(--f-ui); font-weight: 500; color: var(--muted); letter-spacing: .02em; margin-top: 2px; }
+.dir-line { font-size: clamp(17px, 2vw, 19px); max-width: 62ch; }
+.kw { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.kw li { border: 1.5px solid var(--ink); border-radius: 999px; padding: 4px 14px; font-size: 14px; font-weight: 600; }
+
+.dir-grid { display: grid; gap: 16px; margin-top: 20px; grid-template-columns: 1fr; }
+@media (min-width: 760px) { .dir-grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1060px) { .dir-grid.three { grid-template-columns: 1.1fr 1fr 1fr; } }
+.panel { background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; min-width: 0; }
+.panel h4 { font: 600 13px/1.2 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+
+/* palette */
+.sw { display: grid; gap: 8px; }
+.sw li { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center; }
+.chipc { height: 44px; border-radius: 10px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--line); }
+.chipc i { display: block; }
+.sw .nm { font-weight: 600; font-size: 15px; line-height: 1.35; }
+.sw .hx { font: 400 12.5px/1.4 var(--f-mono); color: var(--muted); }
+.sw-note { font-size: 13px; color: var(--muted); margin-top: 12px; line-height: 1.5; }
+
+/* type */
+.spec-d { font-family: var(--fd); font-weight: var(--fd-w, 600); font-size: 30px; line-height: 1.35; }
+.spec-b { font-size: 16px; line-height: 1.7; margin-top: 8px; }
+.spec-n { font-family: var(--fn); font-weight: 600; font-size: 34px; line-height: 1.2; margin-top: 12px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.spec-meta { font: 400 12.5px/1.5 var(--f-mono); color: var(--muted); margin-top: 14px; display: grid; gap: 2px; }
+
+/* motifs */
+.motifs li { padding: 10px 0; border-top: 1px dashed var(--line); font-size: 15px; line-height: 1.55; }
+.motifs li:first-child { border-top: 0; padding-top: 0; }
+.motifs b { font-weight: 600; }
+
+/* voice */
+.voice-list { display: grid; gap: 12px; }
+.voice-list li { border-radius: calc(var(--r) * .7); background: var(--surf2); padding: 14px 16px; }
+.voice-list .sit { font: 500 12px/1.3 var(--f-mono); letter-spacing: .05em; color: var(--muted); text-transform: uppercase; }
+.voice-list .th { font-size: 17px; line-height: 1.6; margin-top: 6px; font-weight: 500; }
+.voice-list .en { font-size: 14px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+.register { font-size: 14px; color: var(--muted); margin-top: 14px; line-height: 1.55; }
+
+.dir-grid2 { display: grid; gap: 16px; margin-top: 16px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .dir-grid2 { grid-template-columns: 1fr 340px; align-items: start; } }
+.preview { background: var(--surf2); border-radius: var(--r); padding: 18px; display: grid; justify-items: center; gap: 12px; border: 1px solid var(--line); }
+.preview figcaption { font: 500 12px/1.4 var(--f-mono); color: var(--muted); letter-spacing: .04em; text-align: center; }
+
+/* ---------- moodboards ---------- */
+.board {
+  display: grid; gap: 12px; margin-top: 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 132px;
+}
+@media (min-width: 760px) { .board { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 150px; } }
+.tile { border-radius: var(--r); overflow: hidden; position: relative; min-width: 0; }
+.board-a { grid-template-areas: "b b" "b b" "r s" "r k" "l l" "w w" "p p"; }
+.board-b { grid-template-areas: "b b" "b b" "s q" "f c" "g g" "r r"; }
+.board-c { grid-template-areas: "b b" "b b" "p p" "t s" "w c" "l l"; }
+@media (min-width: 760px) {
+  .board-a { grid-template-areas: "b b b r s k" "b b b r l l" "w w w p p p"; }
+  .board-b { grid-template-areas: "b b b s q f" "b b b g g f" "r r r r c c"; }
+  .board-c { grid-template-areas: "b b b p p p" "b b b t s c" "w w w l l l"; }
+}
+
+/* ============== DIRECTION A: Night Market ============== */
+.dA {
+  --bg:   light-dark(#FFF4E2, #1A1210);
+  --surf: light-dark(#FFFFFF, #2A1E19);
+  --surf2:light-dark(#FFE9C4, #3A2A22);
+  --ink:  light-dark(#2A1A12, #FFF1DD);
+  --muted:light-dark(#6B5446, #C9B29E);
+  --line: light-dark(#EBD3B0, #4A372D);
+  --pri:  light-dark(#F2A516, #FFB938);
+  --on-pri: #2A1A12;
+  --pos:  light-dark(#1F7A47, #6FD39A);
+  --neg:  light-dark(#B4232A, #FF8A7A);
+  --acc:  light-dark(#C2185B, #FF7EB0);
+  --fd: "Mitr", var(--f-ui); --fd-w: 600;
+  --fb: "Anuphan", var(--f-ui);
+  --fn: "Mitr", var(--f-ui);
+  --fh: "Sriracha", cursive;
+  --r: 18px;
+}
+.a-lights { background: #241712; color: #FFF4E2; padding: 22px; display: flex; flex-direction: column; justify-content: flex-end; }
+.a-lights::before, .a-lights::after {
+  content: ""; position: absolute; left: -10px; right: -10px; height: 44px;
+  background: radial-gradient(circle, #FFD27A 0 4px, #FFD27A55 5px 10px, transparent 11px) 0 0 / 44px 44px repeat-x;
+}
+.a-lights::before { top: 8px; }
+.a-lights::after { top: 46px; background-position: 22px 0; opacity: .7; filter: hue-rotate(-25deg); }
+.a-lights p { font: 600 clamp(26px, 3.4vw, 40px)/1.3 "Mitr", sans-serif; position: relative; }
+.a-lights small { display: block; font: 400 14px/1.5 "Anuphan", sans-serif; color: #F0D9B8; margin-top: 6px; }
+.a-awning { background: #FFF4E2; }
+.a-awning::before { content: ""; position: absolute; inset: 0 0 36% 0; background: repeating-linear-gradient(90deg, #F2A516 0 24px, #FFF4E2 24px 48px); }
+.a-awning::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 64%; height: 24px;
+  background:
+    radial-gradient(circle at 50% 0, #F2A516 0 12px, transparent 12.5px) 0 0 / 48px 24px repeat-x,
+    radial-gradient(circle at 50% 0, #FFE2A8 0 12px, transparent 12.5px) 24px 0 / 48px 24px repeat-x;
+}
+.a-sticker { background: #2E7D4F; display: grid; place-items: center; }
+.a-sticker span {
+  font: 400 26px/1.25 "Sriracha", cursive; color: #FFFFFF; background: #C2185B; border-radius: 50%;
+  width: 120px; height: 120px; display: grid; place-items: center; text-align: center; transform: rotate(-9deg);
+  box-shadow: 0 0 0 5px #FFFFFF, 4px 6px 0 5px #00000033;
+}
+.a-ticket { background: transparent; display: grid; place-items: center; }
+.a-ticket div {
+  width: 86%; height: 72%; background: #F2A516; color: #2A1A12; border-radius: 10px; display: grid; place-items: center; text-align: center;
+  -webkit-mask: radial-gradient(circle 12px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 12px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 12px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 12px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+.a-ticket b { font: 600 34px/1 "Mitr", sans-serif; display: block; }
+.a-ticket small { font: 600 13px/1.3 "Anuphan", sans-serif; }
+.a-receipt { background: transparent; padding: 0 10%; }
+.a-receipt div {
+  background: #FFFFFF; color: #2A1A12; height: 100%; padding: 14px 14px 22px; font: 400 13px/1.6 "Anuphan", sans-serif;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+          mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+  box-shadow: inset 0 0 0 1px #EBD3B0;
+}
+.a-receipt p { display: flex; justify-content: space-between; gap: 8px; }
+.a-receipt p:last-child { border-top: 1px dashed #B89A7A; margin-top: 4px; padding-top: 4px; font-weight: 600; }
+.a-blobs { background: #FFE9C4; }
+.a-blobs i { position: absolute; border-radius: 50%; width: 46%; aspect-ratio: 1; mix-blend-mode: multiply; }
+.a-blobs i:nth-child(1) { background: #F2A516; left: 8%; top: 12%; }
+.a-blobs i:nth-child(2) { background: #E0457B; left: 34%; top: 34%; }
+.a-blobs i:nth-child(3) { background: #2E7D4F; left: 50%; top: 4%; opacity: .9; }
+.a-pill { background: #241712; display: grid; place-items: center; gap: 10px; align-content: center; }
+.a-pill span { display: inline-flex; gap: 8px; align-items: center; font: 600 17px/1 "Mitr", sans-serif; padding: 10px 16px; border-radius: 999px; }
+.a-pill .pp { background: #DDF5E6; color: #14532D; }
+.a-pill .pn { background: #FFE1DC; color: #8B1A1F; }
+
+/* ============== DIRECTION B: Passbook ============== */
+.dB {
+  --bg:   light-dark(#F4F2EC, #0E1424);
+  --surf: light-dark(#FFFFFF, #172036);
+  --surf2:light-dark(#ECE8DD, #1E2942);
+  --ink:  light-dark(#14213D, #E8ECF5);
+  --muted:light-dark(#566074, #A3ADC2);
+  --line: light-dark(#D9D3C4, #2C3854);
+  --pri:  light-dark(#1D4ED8, #8AB4FF);
+  --on-pri: light-dark(#FFFFFF, #0E1424);
+  --pos:  light-dark(#1E7A4C, #5FD49A);
+  --neg:  light-dark(#B3261E, #FF8C80);
+  --acc:  light-dark(#8A5F12, #E2B65C);
+  --fd: "IBM Plex Sans Thai", var(--f-ui); --fd-w: 700;
+  --fb: "IBM Plex Sans Thai", var(--f-ui);
+  --fn: "IBM Plex Mono", var(--f-mono);
+  --r: 8px;
+}
+.b-book { background: #FBFAF6; color: #14213D; padding: 18px 18px 18px 40px; font: 400 13px/1 "IBM Plex Mono", monospace; }
+.b-book::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 22px; background: #14213D; box-shadow: 4px 0 0 #C9A24D; }
+.b-book table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.b-book th { font: 600 11px/1.2 "IBM Plex Sans Thai", sans-serif; color: #566074; text-align: left; padding: 0 4px 8px; border-bottom: 1.5px solid #14213D; }
+.b-book td { padding: 9px 4px; border-bottom: 1px solid #D9D3C4; white-space: nowrap; }
+.b-book td:first-child + td { white-space: normal; font-family: "IBM Plex Sans Thai", sans-serif; }
+.b-book .r { text-align: right; }
+.b-book .in { color: #1E7A4C; }
+.b-book .out { color: #B3261E; }
+.b-book h5 { font: 700 18px/1.3 "IBM Plex Sans Thai", sans-serif; margin: 0 0 12px; }
+.b-stamp { background: #F4F2EC; display: grid; place-items: center; }
+.b-stamp div {
+  width: 118px; height: 118px; border-radius: 50%; border: 3px solid #1E7A4C; color: #1E7A4C; display: grid; place-items: center; text-align: center;
+  transform: rotate(-14deg); box-shadow: inset 0 0 0 5px #F4F2EC, inset 0 0 0 7px #1E7A4C; opacity: .92;
+  font: 700 18px/1.2 "IBM Plex Sans Thai", sans-serif;
+}
+.b-stamp small { display: block; font: 600 10px/1.3 "IBM Plex Mono", monospace; letter-spacing: .08em; }
+.b-perf { background: #14213D; }
+.b-perf::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 14px; transform: translateX(-50%); background: radial-gradient(circle, #F4F2EC 0 5px, transparent 5.5px) 0 4px / 14px 18px repeat-y; }
+.b-grid { background-color: #FFFFFF; background-image: linear-gradient(#14213D14 1px, transparent 1px), linear-gradient(90deg, #14213D14 1px, transparent 1px); background-size: 16px 16px; display: grid; align-content: end; padding: 16px; color: #14213D; }
+.b-grid small { font: 600 11px/1.3 "IBM Plex Sans Thai", sans-serif; color: #566074; }
+.b-grid b { font: 600 clamp(22px, 2.6vw, 30px)/1.2 "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+.b-qr { background: #FFFFFF; display: grid; place-items: center; }
+.b-qr div {
+  width: 96px; height: 96px; position: relative;
+  background:
+    repeating-conic-gradient(#14213D 0 25%, transparent 0 50%) 0 0 / 12px 12px,
+    repeating-conic-gradient(#14213D 0 25%, transparent 0 50%) 3px 6px / 18px 30px;
+}
+.b-qr div::before, .b-qr div::after, .b-qr i {
+  content: ""; position: absolute; width: 30px; height: 30px; background: #FFFFFF; border: 5px solid #14213D; box-shadow: inset 0 0 0 4px #FFFFFF, inset 0 0 0 20px #14213D;
+}
+.b-qr div::before { left: 0; top: 0; }
+.b-qr div::after { right: 0; top: 0; }
+.b-qr i { left: 0; bottom: 0; }
+.b-chips { background: #14213D; display: grid; grid-template-columns: repeat(4, 1fr); }
+.b-chips i:nth-child(1) { background: #14213D; }
+.b-chips i:nth-child(2) { background: #1D4ED8; }
+.b-chips i:nth-child(3) { background: #C9A24D; }
+.b-chips i:nth-child(4) { background: #ECE8DD; }
+.b-row { background: #FFFFFF; color: #14213D; display: grid; align-content: center; padding: 0 18px; gap: 10px; font: 400 14px/1.4 "IBM Plex Sans Thai", sans-serif; }
+.b-row p { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 1px solid #D9D3C4; padding-bottom: 8px; }
+.b-row b { font: 600 17px/1 "IBM Plex Mono", monospace; }
+.b-row .rp b { color: #1E7A4C; } .b-row .rn b { color: #B3261E; }
+
+/* ============== DIRECTION C: Island Hop ============== */
+.dC {
+  --bg:   light-dark(#FFF8EF, #07222B);
+  --surf: light-dark(#FFFFFF, #0E3340);
+  --surf2:light-dark(#E3F5F4, #123F4D);
+  --ink:  light-dark(#0B2E3A, #EAF7F7);
+  --muted:light-dark(#4A646D, #9CC2C8);
+  --line: light-dark(#CFE6E4, #1D4E5C);
+  --pri:  light-dark(#0B7277, #4FD1C5);
+  --on-pri: light-dark(#FFFFFF, #07222B);
+  --pos:  light-dark(#0F7B53, #5EE0A8);
+  --neg:  light-dark(#B93A22, #FF9A80);
+  --acc:  light-dark(#C4442A, #FF8A6A);
+  --fd: "Prompt", var(--f-ui); --fd-w: 800;
+  --fb: "Noto Sans Thai Looped", var(--f-ui);
+  --fn: "Prompt", var(--f-ui);
+  --r: 22px;
+}
+.c-sky {
+  background:
+    radial-gradient(circle at 72% 58%, #FFF3C4 0 38px, #FFF3C455 39px 54px, transparent 55px),
+    linear-gradient(180deg, #FF7A59 0%, #FFB04A 38%, #FFD98A 62%, #FFE9B8 66%);
+  color: #0B2E3A; padding: 20px;
+}
+.c-sky::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: linear-gradient(#0B7277, #07454F); }
+.c-sky::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 34%; height: 14px; margin-bottom: -7px;
+  background: radial-gradient(circle at 50% 100%, #0B7277 0 9px, transparent 9.5px) 0 0 / 22px 14px repeat-x;
+}
+.c-sky i { position: absolute; left: 6%; bottom: 33%; width: 38%; height: 22%; background: #0B3A40; border-radius: 50% 50% 0 0 / 100% 100% 0 0; z-index: 1; }
+.c-sky p { position: relative; z-index: 2; font: 800 clamp(26px, 3.6vw, 42px)/1.25 "Prompt", sans-serif; max-width: 12ch; }
+.c-sky small { position: absolute; z-index: 2; left: 20px; bottom: 14px; font: 500 13px/1.4 "Prompt", sans-serif; color: #EAF7F7; letter-spacing: .04em; }
+.c-pass { background: transparent; display: grid; place-items: center; }
+.c-pass div {
+  width: 94%; height: 80%; background: #FFFFFF; color: #0B2E3A; border-radius: 14px; display: grid; grid-template-columns: 1fr 34%; overflow: hidden;
+  -webkit-mask: radial-gradient(circle 9px at 66% 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at 66% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+          mask: radial-gradient(circle 9px at 66% 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at 66% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+.c-pass section { padding: 12px 14px; display: grid; align-content: space-between; }
+.c-pass section + section { background: #0B7277; color: #FFFFFF; border-left: 2px dashed #FFFFFF; place-items: center; text-align: center; }
+.c-pass small { font: 500 11px/1.3 "Prompt", sans-serif; letter-spacing: .06em; opacity: .85; }
+.c-pass b { font: 800 22px/1.1 "Prompt", sans-serif; }
+.c-tag { background: #E3F5F4; display: grid; place-items: center; }
+.c-tag div {
+  width: 64%; height: 82%; background: #FF6B4A; color: #0B2E3A; border-radius: 14px 14px 18px 18px; position: relative; display: grid; align-content: end; padding: 12px; transform: rotate(6deg);
+  clip-path: polygon(22% 0, 78% 0, 100% 16%, 100% 100%, 0 100%, 0 16%);
+}
+.c-tag div::before { content: ""; position: absolute; top: 9%; left: 50%; width: 14px; height: 14px; transform: translateX(-50%); border-radius: 50%; background: #E3F5F4; }
+.c-tag small { font: 500 11px/1.3 "Prompt", sans-serif; }
+.c-tag b { font: 800 19px/1.15 "Prompt", sans-serif; }
+.c-stamp { background: #0B7277; display: grid; place-items: center; }
+.c-stamp div { width: 98px; height: 118px; padding: 7px; background: radial-gradient(circle, transparent 4px, #FFF8EF 4.5px) -6px -6px / 12px 12px; }
+.c-stamp div span { display: grid; height: 100%; place-items: end center; padding-bottom: 6px; font: 800 17px/1 "Prompt", sans-serif; color: #0B2E3A;
+  background: radial-gradient(circle at 50% 40%, #FFC845 0 18px, transparent 19px), linear-gradient(#FFB04A, #FFE9B8 70%); }
+.c-waves { background: #FFF8EF; }
+.c-waves::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 100%, transparent 10px, #7FD1E8 11px 15px, transparent 16px) 0 0 / 32px 22px; opacity: .9; }
+.c-chips { display: grid; grid-template-columns: repeat(4, 1fr); }
+.c-chips i:nth-child(1) { background: #0B7277; } .c-chips i:nth-child(2) { background: #7FD1E8; } .c-chips i:nth-child(3) { background: #FFC845; } .c-chips i:nth-child(4) { background: #FF6B4A; }
+.c-pill { background: #0B2E3A; display: grid; place-items: center; align-content: center; gap: 10px; }
+.c-pill span { display: inline-flex; gap: 8px; align-items: center; font: 700 16px/1 "Prompt", sans-serif; padding: 11px 18px; border-radius: 999px; background: #4FD1C5; color: #07222B; }
+.c-pill span + span { background: transparent; color: #EAF7F7; box-shadow: inset 0 0 0 2px #EAF7F7; }
+
+/* ---------- styled mini Trip home (shared markup, token-driven) ---------- */
+.mini {
+  width: min(300px, 100%); background: var(--bg); color: var(--ink); border-radius: 30px; overflow: hidden;
+  border: 8px solid light-dark(#1B1B1F, #000); box-shadow: 0 18px 40px -18px #00000066; font-family: var(--fb);
+}
+.mini-bar { height: 22px; display: flex; justify-content: center; align-items: center; background: inherit; }
+.mini-bar::before { content: ""; width: 70px; height: 6px; border-radius: 3px; background: light-dark(#1B1B1F22, #FFFFFF22); }
+.mini-head { padding: 12px 16px 16px; }
+.mini-phase { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--surf2); }
+.mini-trip { font-family: var(--fd); font-weight: var(--fd-w, 600); font-size: 23px; line-height: 1.3; margin-top: 8px; }
+.mini-dates { font-size: 13.5px; color: var(--muted); }
+.mini-body { padding: 0 12px 14px; display: grid; gap: 10px; }
+.mini-card { background: var(--surf); border-radius: calc(var(--r) * .8); padding: 14px; border: 1px solid var(--line); }
+.mini .lbl { font-size: 13px; color: var(--muted); font-weight: 600; }
+.mini .big { font-family: var(--fn); font-weight: 600; font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.mini .big small { display: block; font-size: 13.5px; line-height: 1.4; color: var(--muted); font-weight: 500; }
+.mini .meter { height: 10px; border-radius: 5px; background: var(--surf2); margin-top: 10px; overflow: hidden; }
+.mini .meter i { display: block; height: 100%; width: 75%; background: var(--pri); border-radius: inherit; }
+.mini .sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.mini .due { display: flex; align-items: center; gap: 6px; color: var(--neg); font-weight: 600; font-size: 17px; margin-top: 2px; }
+.mini .due b { font-family: var(--fn); font-variant-numeric: tabular-nums; }
+.mini .btn { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; margin-top: 12px; border-radius: calc(var(--r) * .7); background: var(--pri); color: var(--on-pri); font-weight: 600; font-size: 16px; font-family: var(--fd); }
+.mini-mem { display: grid; gap: 2px; }
+.mini-mem li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; padding: 6px 0; font-size: 14.5px; }
+.mini-mem li + li { border-top: 1px solid var(--line); }
+.av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--surf2); color: var(--ink); }
+.st { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
+.st.ok { color: var(--pos); } .st.wait { color: var(--neg); }
+
+/* per-direction motif touches on the mini screen */
+.dA .mini-head { background: repeating-linear-gradient(90deg, #F2A516 0 18px, #FFE2A8 18px 36px) top / 100% 10px no-repeat, var(--bg); padding-top: 20px; }
+.dA .mini-card { box-shadow: 3px 3px 0 var(--ink); border: 1.5px solid var(--ink); }
+.dA .mini .btn { box-shadow: 3px 3px 0 var(--ink); border: 1.5px solid #2A1A12; }
+.dA .sticker-sm { position: absolute; right: 10px; top: -10px; font: 400 14px/1 "Sriracha", cursive; background: #C2185B; color: #FFFFFF; padding: 7px 10px; border-radius: 999px; transform: rotate(8deg); }
+.dB .mini { border-radius: 26px; }
+.dB .mini-card { border-radius: 6px; box-shadow: none; }
+.dB .mini .big, .dB .mini .due b { font-family: "IBM Plex Mono", monospace; letter-spacing: -.02em; }
+.dB .mini .big { font-size: 26px; }
+.dB .mini .big small { letter-spacing: 0; font-family: var(--fb); }
+.dB .mini-head { border-bottom: 1.5px solid var(--ink); margin: 0 12px 12px; padding: 12px 4px 12px; }
+.dB .mini .btn { border-radius: 6px; }
+.dC .mini-head { background: linear-gradient(180deg, #FF7A59, #FFB04A 70%, #FFD98A); color: #0B2E3A; padding-bottom: 26px; }
+.dC .mini-head .mini-dates { color: #3D2A1E; }
+.dC .mini-head .mini-phase { background: #FFFFFFCC; color: #0B2E3A; }
+.dC .mini-body { margin-top: -14px; }
+.dC .mini .btn { border-radius: 999px; }
+.tear { display: none; }
+.dC .tear { display: block; border: 0; border-top: 2px dashed var(--line); margin: 14px -14px 0; }
+
+/* ---------- wireframes ---------- */
+.wf-row { display: grid; gap: 28px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.wf { display: grid; gap: 14px; align-content: start; min-width: 0; }
+@media (min-width: 980px) {
+  .wf-row { grid-template-columns: 1fr 1fr; gap: 48px 32px; }
+  .wf { grid-template-columns: 300px 1fr; gap: 14px 20px; }
+  .wf-h { grid-column: 1 / -1; }
+  .wf .phone { justify-self: start; }
+}
+.wf-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.wf-h h3 { font-size: 19px; font-weight: 600; line-height: 1.35; }
+.tag { font: 500 11.5px/1 var(--f-mono); letter-spacing: .04em; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--c-line); color: var(--c-muted); white-space: nowrap; }
+.tag.spec { background: var(--c-spec); border-color: transparent; color: var(--c-ink); }
+.phone {
+  width: min(300px, 100%); justify-self: center; background: var(--c-surf); border: 2px solid var(--c-ink); border-radius: 28px;
+  padding: 14px 12px 16px; display: grid; gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--c-muted);
+}
+.phone .notch { width: 64px; height: 5px; border-radius: 3px; background: var(--c-wf2); justify-self: center; margin-bottom: 4px; }
+.b { background: var(--c-wf); border-radius: 8px; padding: 8px 10px; position: relative; min-width: 0; }
+.b.line { background: transparent; border: 1.5px dashed var(--c-wf2); }
+.b.dark { background: var(--c-wf2); color: var(--c-ink); }
+.b.cta { background: var(--c-ink); color: var(--c-bg); text-align: center; font-weight: 600; border-radius: 10px; min-height: 44px; display: grid; place-items: center; font-size: 13.5px; }
+.b strong { color: var(--c-ink); font-weight: 600; }
+.b .lg { display: block; font: 600 22px/1.25 var(--f-mono); color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.md { display: block; font: 600 15px/1.35 var(--f-ui); color: var(--c-ink); }
+.row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.row > * { min-width: 0; }
+.grow { flex: 1; }
+.ph { height: 10px; border-radius: 5px; background: var(--c-wf2); }
+.dot { width: 26px; height: 26px; border-radius: 50%; background: var(--c-wf2); flex: none; }
+.qr { aspect-ratio: 1; width: 62%; justify-self: center; background: repeating-linear-gradient(45deg, var(--c-wf2) 0 6px, transparent 6px 12px); border: 2px solid var(--c-wf2); border-radius: 8px; display: grid; place-items: center; color: var(--c-ink); font-weight: 600; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--c-wf); padding: 4px; border-radius: 10px; }
+.seg span:not(.n) { text-align: center; padding: 8px 2px; border-radius: 7px; font-size: 11.5px; line-height: 1.3; min-height: 44px; display: grid; place-items: center; }
+.seg span.on:not(.n) { background: var(--c-surf); color: var(--c-ink); font-weight: 600; box-shadow: 0 1px 0 var(--c-wf2); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips span { border: 1.5px solid var(--c-wf2); border-radius: 999px; padding: 3px 9px; font-size: 11.5px; }
+.chips span.on { background: var(--c-wf2); color: var(--c-ink); border-color: var(--c-wf2); }
+.n {
+  position: absolute; top: -9px; right: -7px; width: 22px; height: 22px; border-radius: 50%; background: var(--c-accent); color: var(--c-bg);
+  font: 700 12px/22px var(--f-mono); text-align: center;
+}
+.tabbar { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border-top: 1.5px dashed var(--c-wf2); padding-top: 8px; margin-top: 2px; text-align: center; font-size: 11px; }
+.tabbar span:not(.n)::before { content: ""; display: block; width: 18px; height: 18px; border-radius: 5px; background: var(--c-wf2); margin: 0 auto 3px; }
+.notes { counter-reset: n; display: grid; gap: 8px; font-size: 14.5px; line-height: 1.55; }
+.notes li { counter-increment: n; display: grid; grid-template-columns: 26px 1fr; gap: 8px; }
+.notes li::before { content: counter(n); width: 22px; height: 22px; border-radius: 50%; background: var(--c-accent); color: var(--c-bg); font: 700 12px/22px var(--f-mono); text-align: center; margin-top: 2px; }
+.notes .q { color: var(--c-accent); font-weight: 600; }
+
+/* ---------- terms + compare tables ---------- */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--c-line); border-radius: 14px; background: var(--c-surf); }
+table.t { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 560px; }
+table.t th, table.t td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--c-line); vertical-align: top; line-height: 1.5; }
+table.t thead th { font: 600 12px/1.3 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--c-muted); background: var(--c-bg); }
+table.t tbody tr:last-child > * { border-bottom: 0; }
+table.t td.th-term { font-weight: 600; font-size: 16px; }
+.terms-h { margin-top: 48px; margin-bottom: 14px; font-size: 22px; font-weight: 600; }
+.terms-p { color: var(--c-muted); margin-bottom: 16px; max-width: 70ch; }
+
+.mixes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); margin-top: 28px; }
+.mix { background: var(--c-surf); border: 1px solid var(--c-line); border-radius: 16px; padding: 20px; }
+.mix h3 { font-size: 18px; font-weight: 600; line-height: 1.4; }
+.mix p { color: var(--c-muted); font-size: 15px; margin-top: 8px; }
+.mix .sw3 { display: flex; gap: 6px; margin-bottom: 12px; }
+.mix .sw3 i { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--c-line); }
+.decide { margin-top: 36px; background: var(--c-spec); border-radius: 16px; padding: clamp(18px, 3vw, 28px); }
+.decide h3 { font-size: 20px; font-weight: 600; }
+.decide ol { list-style: decimal; padding-left: 22px; margin-top: 12px; display: grid; gap: 8px; }
+.decide b { font-weight: 600; }
+
+footer { border-top: 1px solid var(--c-line); padding: 28px 0 48px; color: var(--c-muted); font-size: 14px; }
+footer p + p { margin-top: 8px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .toc a, .theme button { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.2 4.2L19 7"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m-6 6l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m6-6l-6 6-6-6"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h3v3m3.5 0v3.5H17" stroke-linecap="round"/></g></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></g></symbol>
+</svg>
+
+<a class="skip" href="#main">ข้ามไปเนื้อหา</a>
+
+<header class="top">
+  <div class="wrap">
+    <p class="brand">Trip Puan <small>mood &amp; tone · ฉบับร่าง</small></p>
+    <div class="theme" role="group" aria-label="โหมดสี / Colour mode">
+      <button type="button" data-set-theme="auto" aria-pressed="true">Auto</button>
+      <button type="button" data-set-theme="light" aria-pressed="false">Light</button>
+      <button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <p class="eyebrow">Exploration · 4 Dec 2026 · nothing decided</p>
+    <h1>ไปให้ครบ จ่ายให้จบ</h1>
+    <p class="lede">Three ways Trip Puan could look, sound and feel, plus low-fi wireframes of four key screens. It is a brainstorm to react to: pick one, mix them, or throw them out.</p>
+    <p class="draft-note"><svg width="18" height="18" aria-hidden="true"><use href="#i-info"/></svg><span>Built from <code>GLOSSARY.md</code> and the team's agent briefs. The Jira tickets (SUC-11, SUC-15, SUC-18 and others) could not be read in this session, so anything marked <b>speculative</b> is a guess to check against them.</span></p>
+    <nav class="toc" aria-label="ในหน้านี้">
+      <a href="#feel">1 · ความรู้สึก Feel</a>
+      <a href="#directions">2 · 3 ทิศทาง Directions</a>
+      <a href="#wireframes">3 · Wireframes</a>
+      <a href="#pick">4 · Pick or mix</a>
+    </nav>
+  </div>
+
+  <!-- ===================== 1. FEEL ===================== -->
+  <section class="sec" id="feel" aria-labelledby="feel-h">
+    <div class="wrap">
+      <div class="sec-h">
+        <p class="idx">01</p>
+        <h2 id="feel-h">What Trip Puan feels like</h2>
+      </div>
+      <div class="feel">
+        <div>
+          <p class="statement">เหมือนมี<em>เพื่อนคนที่ถือเงินเก่ง</em>อยู่ในกลุ่ม: อบอุ่นกับทุกคน แม่นยำทุกบาท และไม่เคยทำให้ใครอึดอัดเรื่องใครติดใคร</p>
+          <p class="statement-en">Like having the friend who is good at holding the money: warm with everyone, exact to the baht, and never awkward about who owes whom. It opens from a LINE chat, answers "where are we with money?" in one glance, and gets out of the way so the trip can be about the trip.</p>
+        </div>
+        <ul class="principles">
+          <li><b>ตัวเลขมาก่อน · Numbers first</b><span>Amounts in ฿, Balances and paid/unpaid state are the largest, clearest things on every screen.</span></li>
+          <li><b>ไม่มีใครโดนประจาน · Nobody gets called out</b><span>Reminders are friendly and private by default. Status is shown with words and icons, never colour alone.</span></li>
+          <li><b>เปิดจาก LINE เสร็จในไม่กี่วินาที · Seconds, from LINE</b><span>One main action per screen, thumb-reachable, readable in a small in-app browser.</span></li>
+          <li><b>ภาษาไทยก่อน · Thai first</b><span>Fonts chosen for Thai, line height around 1.6, and room for Thai copy that runs longer and taller than English.</span></li>
+        </ul>
+      </div>
+      <ol class="phases" aria-label="ช่วงของทริป">
+        <li class="phase"><p class="k">Pre-trip phase</p><p class="t">ก่อนเดินทาง</p><p class="d">Money is collected into the Pool wallet.</p><div class="bar"></div></li>
+        <li class="phase"><p class="k">Trip phase</p><p class="t">ระหว่างทริป</p><p class="d">Pool expenses, Advances and Side expenses are recorded.</p><div class="bar"></div></li>
+        <li class="phase"><p class="k">Settling phase</p><p class="t">ช่วงเคลียร์ยอด</p><p class="d">One Settlement brings every Balance to zero.</p><div class="bar"></div></li>
+        <li class="phase"><p class="k">Closed</p><p class="t">ปิดทริปแล้ว</p><p class="d">Records are final. A keepsake of the trip.</p><div class="bar"></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ===================== 2. DIRECTIONS ===================== -->
+  <section class="sec" id="directions" aria-labelledby="dir-h">
+    <div class="wrap">
+      <div class="sec-h">
+        <p class="idx">02</p>
+        <h2 id="dir-h">Three mood directions</h2>
+        <p>Each direction re-skins the same tokens (background, surface, ink, primary, owed, owing) and the same Trip home screen, so you can compare like for like. Swatches show light on the left half and dark on the right. All text pairs listed were checked at WCAG AA 4.5:1 or better.</p>
+      </div>
+
+      <!-- ============ A ============ -->
+      <article class="dir dA" id="dir-a" aria-labelledby="dir-a-h">
+        <div class="dir-head">
+          <p class="dir-tag">Direction A</p>
+          <h3 id="dir-a-h">ตลาดนัดกลางคืน<span>Night Market</span></h3>
+          <p class="dir-line">The trip is a party and the app is one of the friends. Warm mango and pandan, string lights, queue tickets and stickers. Money talk feels like splitting snacks at a night market: loud, kind, easy.</p>
+          <ul class="kw" aria-label="Keywords"><li>อบอุ่น warm</li><li>ขี้เล่น playful</li><li>เป็นกันเอง chatty</li><li>สติกเกอร์ sticker-y</li><li>สังสรรค์ sociable</li></ul>
+        </div>
+
+        <div class="board board-a" aria-hidden="true">
+          <div class="tile a-lights" style="grid-area:b"><p>ใครโอนแล้ว<br>ยกมือ!</p><small>Night-market lights over a tamarind sky</small></div>
+          <div class="tile a-awning" style="grid-area:w"></div>
+          <div class="tile a-sticker" style="grid-area:s"><span>จ่ายแล้ว<br>จ้า!</span></div>
+          <div class="tile a-ticket" style="grid-area:k"><div><span><small>คิวที่</small><b>08</b><small>ยอด ฿3,000</small></span></div></div>
+          <div class="tile a-receipt" style="grid-area:r"><div><p><span>ข้าวเหนียวมะม่วง</span><span>60</span></p><p><span>ชาไทย x3</span><span>105</span></p><p><span>หมูปิ้ง</span><span>50</span></p><p><span>ไก่ทอด</span><span>89</span></p><p><span>รวม</span><span>฿304</span></p></div></div>
+          <div class="tile a-blobs" style="grid-area:l"><i></i><i></i><i></i></div>
+          <div class="tile a-pill" style="grid-area:p"><span class="pp"><svg width="16" height="16"><use href="#i-up"/></svg>ได้คืน +฿420</span><span class="pn"><svg width="16" height="16"><use href="#i-down"/></svg>ต้องจ่าย −฿380</span></div>
+        </div>
+
+        <div class="dir-grid three">
+          <div class="panel">
+            <h4>Palette</h4>
+            <ul class="sw">
+              <li><span class="chipc"><i style="background:#FFF4E2"></i><i style="background:#1A1210"></i></span><span><span class="nm">กะทิ Coconut cream · background</span><br><span class="hx">#FFF4E2 / #1A1210</span></span></li>
+              <li><span class="chipc"><i style="background:#2A1A12"></i><i style="background:#FFF1DD"></i></span><span><span class="nm">มะขาม Tamarind · ink</span><br><span class="hx">#2A1A12 / #FFF1DD</span></span></li>
+              <li><span class="chipc"><i style="background:#F2A516"></i><i style="background:#FFB938"></i></span><span><span class="nm">มะม่วง Mango · primary</span><br><span class="hx">#F2A516 / #FFB938 · ink text on it</span></span></li>
+              <li><span class="chipc"><i style="background:#1F7A47"></i><i style="background:#6FD39A"></i></span><span><span class="nm">ใบเตย Pandan · owed (+)</span><br><span class="hx">#1F7A47 / #6FD39A</span></span></li>
+              <li><span class="chipc"><i style="background:#B4232A"></i><i style="background:#FF8A7A"></i></span><span><span class="nm">พริก Chili · owing (−)</span><br><span class="hx">#B4232A / #FF8A7A</span></span></li>
+              <li><span class="chipc"><i style="background:#C2185B"></i><i style="background:#FF7EB0"></i></span><span><span class="nm">แก้วมังกร Dragon fruit · sticker</span><br><span class="hx">#C2185B / #FF7EB0</span></span></li>
+            </ul>
+            <p class="sw-note">Mango is a fill only: mango as text on cream fails contrast (2.1:1), so it always carries tamarind ink on top (8.1:1).</p>
+          </div>
+          <div class="panel">
+            <h4>Type</h4>
+            <p class="spec-d">เกาะกูด 4 วัน 3 คืน</p>
+            <p class="spec-b">กองกลางเก็บได้แล้ว 6 จาก 8 คน เหลืออีกนิดเดียว</p>
+            <p class="spec-n">฿18,000</p>
+            <p class="spec-b" style="font-family:'Sriracha',cursive;font-size:20px;color:var(--acc)">ขอบคุณที่โอนไวนะ!</p>
+            <p class="spec-meta"><span>Display + numbers · Mitr 500/600 (rounded, friendly Thai)</span><span>Body · Anuphan 400/600 (loopless, modern)</span><span>Accent · Sriracha (handwritten, stickers only)</span></p>
+          </div>
+          <div class="panel">
+            <h4>Motifs &amp; textures</h4>
+            <ul class="motifs">
+              <li><b>Awning stripes</b> as the screen header, scalloped edge.</li>
+              <li><b>Hard offset shadows</b> (3px ink) on cards and buttons, like printed menu boards.</li>
+              <li><b>Stickers</b> for small wins: "จ่ายแล้วจ้า!", slapped on at a slight angle.</li>
+              <li><b>Queue tickets</b> with notched sides for Collections and Slips.</li>
+              <li><b>Torn receipt</b> zigzag edge for the Pool log.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="dir-grid2">
+          <div class="panel">
+            <h4>Tone of voice</h4>
+            <ul class="voice-list">
+              <li><p class="sit">Member hasn't paid a Collection</p><p class="th">อีกนิดเดียว! ยอดของนุ่น ฿3,000 ครบกำหนดศุกร์ 18 ธ.ค. สแกนจ่ายได้เลยจ้า</p><p class="en">Almost there! Nun's share is ฿3,000, due Friday 18 Dec. Scan and pay whenever.</p></li>
+              <li><p class="sit">Slip checked</p><p class="th">ได้รับแล้วจ้า! ฿3,000 เข้ากองกลางเรียบร้อย</p><p class="en">Got it! ฿3,000 is in the Pool wallet.</p></li>
+              <li><p class="sit">Empty Pool log</p><p class="th">กองกลางยังว่างอยู่เลย เริ่มเก็บเงินกันก่อนไหม?</p><p class="en">The Pool wallet's still empty. Start a Collection?</p></li>
+              <li><p class="sit">Trip settled</p><p class="th">เคลียร์ครบทุกคนแล้ว! ไม่มีใครติดใครแม้แต่บาทเดียว ทริปหน้าไปไหนดี?</p><p class="en">All square, nobody owes anyone a single baht. Where to next?</p></li>
+            </ul>
+            <p class="register">Register: casual Thai among friends, names instead of pronouns, soft particles (จ้า, นะ). Exclamation marks allowed, never at someone who is late.</p>
+          </div>
+          <figure class="preview">
+            <div class="mini" aria-label="Trip home, Direction A">
+              <div class="mini-bar"></div>
+              <div class="mini-head">
+                <span class="mini-phase">ก่อนเดินทาง · อีก 72 วัน</span>
+                <p class="mini-trip">เกาะกูด 4 วัน 3 คืน</p>
+                <p class="mini-dates">14–17 ก.พ. · สมาชิก 8 คน</p>
+              </div>
+              <div class="mini-body">
+                <div class="mini-card" style="position:relative">
+                  <span class="sticker-sm">ครบแล้ว 6 คน!</span>
+                  <p class="lbl">กองกลาง</p>
+                  <p class="big">฿18,000 <small>จากเป้า ฿24,000</small></p>
+                  <div class="meter"><i></i></div>
+                  <p class="sub">จ่ายแล้ว 6 จาก 8 คน</p>
+                </div>
+                <div class="mini-card">
+                  <p class="lbl">ยอดของคุณ</p>
+                  <p class="due"><svg width="16" height="16" aria-hidden="true"><use href="#i-clock"/></svg>ต้องโอน <b>฿3,000</b></p>
+                  <p class="sub">ภายใน ศ. 18 ธ.ค.</p>
+                  <span class="btn"><svg width="18" height="18" aria-hidden="true"><use href="#i-qr"/></svg>สแกนจ่ายเลย</span>
+                </div>
+                <div class="mini-card">
+                  <ul class="mini-mem">
+                    <li><span class="av">ฟ</span>ฟ้า<span class="st ok"><svg width="14" height="14" aria-hidden="true"><use href="#i-check"/></svg>จ่ายแล้ว</span></li>
+                    <li><span class="av">แพ</span>แพร<span class="st ok"><svg width="14" height="14" aria-hidden="true"><use href="#i-check"/></svg>จ่ายแล้ว</span></li>
+                    <li><span class="av">น</span>นุ่น<span class="st wait"><svg width="14" height="14" aria-hidden="true"><use href="#i-clock"/></svg>ยังไม่จ่าย</span></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <figcaption>Trip home · Direction A</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <!-- ============ B ============ -->
+      <article class="dir dB" id="dir-b" aria-labelledby="dir-b-h">
+        <div class="dir-head">
+          <p class="dir-tag">Direction B</p>
+          <h3 id="dir-b-h">สมุดบัญชี<span>Passbook</span></h3>
+          <p class="dir-line">Calm, exact and trustworthy, like a Thai bank passbook. Ink navy on paper, ruled lines, monospaced amounts and a rubber stamp when money is received. The app is the quiet, reliable one, so the group never has to argue about numbers.</p>
+          <ul class="kw" aria-label="Keywords"><li>สงบ calm</li><li>แม่นยำ exact</li><li>น่าเชื่อถือ trustworthy</li><li>เป็นระเบียบ tidy</li></ul>
+        </div>
+
+        <div class="board board-b" aria-hidden="true">
+          <div class="tile b-book" style="grid-area:b">
+            <h5>บันทึกกองกลาง</h5>
+            <table>
+              <thead><tr><th>วันที่</th><th>รายการ</th><th class="r">เข้า/ออก</th></tr></thead>
+              <tbody>
+                <tr><td>02.12</td><td>ฟ้า โอนเข้า</td><td class="r in">+3,000.00</td></tr>
+                <tr><td>03.12</td><td>แพร โอนเข้า</td><td class="r in">+3,000.00</td></tr>
+                <tr><td>04.12</td><td>มัดจำบ้านพัก</td><td class="r out">−6,000.00</td></tr>
+                <tr><td>04.12</td><td>ต้น โอนเข้า</td><td class="r in">+3,000.00</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="tile b-stamp" style="grid-area:s"><div><span>ได้รับแล้ว<small>RECEIVED 18.12</small></span></div></div>
+          <div class="tile b-perf" style="grid-area:f"></div>
+          <div class="tile b-qr" style="grid-area:q"><div><i></i></div></div>
+          <div class="tile b-grid" style="grid-area:g"><small>กองกลางคงเหลือ</small><b>฿18,000.00</b></div>
+          <div class="tile b-chips" style="grid-area:c"><i></i><i></i><i></i><i></i></div>
+          <div class="tile b-row" style="grid-area:r"><p class="rp"><span>แพร · ได้คืน</span><b>+1,150.00</b></p><p class="rn"><span>นุ่น · ต้องจ่าย</span><b>−770.00</b></p></div>
+        </div>
+
+        <div class="dir-grid three">
+          <div class="panel">
+            <h4>Palette</h4>
+            <ul class="sw">
+              <li><span class="chipc"><i style="background:#F4F2EC"></i><i style="background:#0E1424"></i></span><span><span class="nm">กระดาษ Paper · background</span><br><span class="hx">#F4F2EC / #0E1424</span></span></li>
+              <li><span class="chipc"><i style="background:#14213D"></i><i style="background:#E8ECF5"></i></span><span><span class="nm">หมึก Ink navy · ink</span><br><span class="hx">#14213D / #E8ECF5</span></span></li>
+              <li><span class="chipc"><i style="background:#1D4ED8"></i><i style="background:#8AB4FF"></i></span><span><span class="nm">ปากกาน้ำเงิน Pen blue · primary</span><br><span class="hx">#1D4ED8 / #8AB4FF</span></span></li>
+              <li><span class="chipc"><i style="background:#1E7A4C"></i><i style="background:#5FD49A"></i></span><span><span class="nm">ตรายาง Stamp green · owed (+)</span><br><span class="hx">#1E7A4C / #5FD49A</span></span></li>
+              <li><span class="chipc"><i style="background:#B3261E"></i><i style="background:#FF8C80"></i></span><span><span class="nm">หมึกแดง Red ink · owing (−)</span><br><span class="hx">#B3261E / #FF8C80</span></span></li>
+              <li><span class="chipc"><i style="background:#C9A24D"></i><i style="background:#E2B65C"></i></span><span><span class="nm">ทองเหลือง Brass · rules &amp; seals</span><br><span class="hx">#C9A24D / #E2B65C · decor only</span></span></li>
+            </ul>
+            <p class="sw-note">Pen blue works as both button fill (white text 6.7:1) and link text. Brass never carries text in light mode.</p>
+          </div>
+          <div class="panel">
+            <h4>Type</h4>
+            <p class="spec-d">เกาะกูด 4 วัน 3 คืน</p>
+            <p class="spec-b">ยอดที่ต้องโอน ครบกำหนด ศ. 18 ธ.ค. รายการจะแสดงในบันทึกกองกลาง</p>
+            <p class="spec-n">฿18,000.00</p>
+            <p class="spec-meta"><span>Display + body · IBM Plex Sans Thai 400–700 (loopless, technical, very even)</span><span>Numbers · IBM Plex Mono 600 (tabular, satang always shown)</span><span>One family, so Thai and Latin share a rhythm</span></p>
+          </div>
+          <div class="panel">
+            <h4>Motifs &amp; textures</h4>
+            <ul class="motifs">
+              <li><b>Ruled rows</b> with right-aligned mono amounts: the Pool log reads like a passbook.</li>
+              <li><b>Rubber stamp</b> "ได้รับแล้ว" when a receiving Member confirms a Settlement transfer.</li>
+              <li><b>Perforation</b> between a Collection and its Slip, like a tear-off counterfoil.</li>
+              <li><b>Grid paper</b> behind big totals.</li>
+              <li><b>Small radii</b> (6–8px), hairlines, almost no shadow.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="dir-grid2">
+          <div class="panel">
+            <h4>Tone of voice</h4>
+            <ul class="voice-list">
+              <li><p class="sit">Member hasn't paid a Collection</p><p class="th">ยอดที่ต้องโอน ฿3,000.00 ครบกำหนด ศ. 18 ธ.ค. สแกน QR พร้อมเพย์เพื่อชำระ</p><p class="en">Amount due ฿3,000.00 by Fri 18 Dec. Scan the PromptPay QR to pay.</p></li>
+              <li><p class="sit">Slip checked</p><p class="th">ตรวจสลิปแล้ว ฿3,000.00 เข้ากองกลาง เวลา 14:32 น.</p><p class="en">Slip checked. ฿3,000.00 added to the Pool wallet at 14:32.</p></li>
+              <li><p class="sit">Empty Pool log</p><p class="th">ยังไม่มีรายการ เมื่อมีการโอนเข้าหรือจ่ายออก รายการจะแสดงที่นี่</p><p class="en">No entries yet. Money in and out will be listed here.</p></li>
+              <li><p class="sit">Trip settled</p><p class="th">ยอดสุทธิของทุกคนเป็นศูนย์ ทริปนี้ปิดแล้ว</p><p class="en">Every Balance is zero. This Trip is closed.</p></li>
+            </ul>
+            <p class="register">Register: neutral polite Thai with no gendered particles (no ครับ/ค่ะ), full figures with satang, times with น. Short and factual; warmth comes from clarity, not jokes.</p>
+          </div>
+          <figure class="preview">
+            <div class="mini" aria-label="Trip home, Direction B">
+              <div class="mini-bar"></div>
+              <div class="mini-head">
+                <span class="mini-phase">ก่อนเดินทาง · อีก 72 วัน</span>
+                <p class="mini-trip">เกาะกูด 4 วัน 3 คืน</p>
+                <p class="mini-dates">14–17 ก.พ. 2570 · สมาชิก 8 คน</p>
+              </div>
+              <div class="mini-body">
+                <div class="mini-card">
+                  <p class="lbl">กองกลาง · เก็บแล้ว</p>
+                  <p class="big">฿18,000.00 <small>จากเป้า ฿24,000.00</small></p>
+                  <div class="meter"><i></i></div>
+                  <p class="sub">จ่ายแล้ว 6/8 คน · 75%</p>
+                </div>
+                <div class="mini-card">
+                  <p class="lbl">ยอดของคุณ</p>
+                  <p class="due"><svg width="16" height="16" aria-hidden="true"><use href="#i-clock"/></svg>ต้องโอน <b>฿3,000.00</b></p>
+                  <p class="sub">ครบกำหนด ศ. 18 ธ.ค.</p>
+                  <span class="btn"><svg width="18" height="18" aria-hidden="true"><use href="#i-qr"/></svg>ชำระด้วยพร้อมเพย์</span>
+                </div>
+                <div class="mini-card">
+                  <ul class="mini-mem">
+                    <li><span class="av">ฟ</span>ฟ้า<span class="st ok"><svg width="14" height="14" aria-hidden="true"><use href="#i-check"/></svg>ได้รับแล้ว</span></li>
+                    <li><span class="av">แพ</span>แพร<span class="st ok"><svg width="14" height="14" aria-hidden="true"><use href="#i-check"/></svg>ได้รับแล้ว</span></li>
+                    <li><span class="av">น</span>นุ่น<span class="st wait"><svg width="14" height="14" aria-hidden="true"><use href="#i-clock"/></svg>รอโอน</span></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <figcaption>Trip home · Direction B</figcaption>
+          </figure>
+        </div>
+      </article>
+
+      <!-- ============ C ============ -->
+      <article class="dir dC" id="dir-c" aria-labelledby="dir-c-h">
+        <div class="dir-head">
+          <p class="dir-tag">Direction C</p>
+          <h3 id="dir-c-h">เกาะต่อเกาะ<span>Island Hop</span></h3>
+          <p class="dir-line">The app is the trip's boarding pass. Lagoon teal, sunset gradients, luggage tags and postage stamps. Paying in is "checking in", settling up is "landing". Bright, optimistic and a little bit wanderlust.</p>
+          <ul class="kw" aria-label="Keywords"><li>สดใส bright</li><li>ผจญภัย adventurous</li><li>โปร่ง breezy</li><li>ไปด้วยกัน together</li></ul>
+        </div>
+
+        <div class="board board-c" aria-hidden="true">
+          <div class="tile c-sky" style="grid-area:b"><i></i><p>ไปให้ครบ<br>จ่ายให้จบ</p><small>Sunset over the Gulf of Thailand</small></div>
+          <div class="tile c-pass" style="grid-area:p"><div><section><small>FROM · TO</small><b>BKK → เกาะกูด</b><small>14 ก.พ. · 8 คน</small></section><section><small>ยอด</small><b>฿3,000</b></section></div></div>
+          <div class="tile c-tag" style="grid-area:t"><div><small>กองกลาง</small><b>฿24,000</b></div></div>
+          <div class="tile c-stamp" style="grid-area:s"><div><span>฿3,000</span></div></div>
+          <div class="tile c-waves" style="grid-area:w"></div>
+          <div class="tile c-chips" style="grid-area:c"><i></i><i></i><i></i><i></i></div>
+          <div class="tile c-pill" style="grid-area:l"><span><svg width="16" height="16"><use href="#i-check"/></svg>เช็คอินแล้ว</span><span>ดูบันทึกกองกลาง</span></div>
+        </div>
+
+        <div class="dir-grid three">
+          <div class="panel">
+            <h4>Palette</h4>
+            <ul class="sw">
+              <li><span class="chipc"><i style="background:#FFF8EF"></i><i style="background:#07222B"></i></span><span><span class="nm">ทราย Sand · background</span><br><span class="hx">#FFF8EF / #07222B</span></span></li>
+              <li><span class="chipc"><i style="background:#0B2E3A"></i><i style="background:#EAF7F7"></i></span><span><span class="nm">ทะเลลึก Deep sea · ink</span><br><span class="hx">#0B2E3A / #EAF7F7</span></span></li>
+              <li><span class="chipc"><i style="background:#0B7277"></i><i style="background:#4FD1C5"></i></span><span><span class="nm">ลากูน Lagoon · primary</span><br><span class="hx">#0B7277 / #4FD1C5</span></span></li>
+              <li><span class="chipc"><i style="background:#0F7B53"></i><i style="background:#5EE0A8"></i></span><span><span class="nm">ป่าชายเลน Mangrove · owed (+)</span><br><span class="hx">#0F7B53 / #5EE0A8</span></span></li>
+              <li><span class="chipc"><i style="background:#B93A22"></i><i style="background:#FF9A80"></i></span><span><span class="nm">ปะการัง Coral · owing (−)</span><br><span class="hx">#B93A22 / #FF9A80</span></span></li>
+              <li><span class="chipc"><i style="background:#FFC845"></i><i style="background:#FF6B4A"></i></span><span><span class="nm">พระอาทิตย์ Sun &amp; sunset · decor</span><br><span class="hx">#FFC845 · #FF6B4A · #7FD1E8 sky</span></span></li>
+            </ul>
+            <p class="sw-note">Owed green and lagoon primary sit close in hue; owed must always carry its + sign, arrow and word so it never reads as "just a button colour".</p>
+          </div>
+          <div class="panel">
+            <h4>Type</h4>
+            <p class="spec-d">เกาะกูด 4 วัน 3 คืน</p>
+            <p class="spec-b">เช็คอินแล้ว 6 จาก 8 คน อีกสองที่นั่งก็ออกเดินทางได้</p>
+            <p class="spec-n">฿18,000</p>
+            <p class="spec-meta"><span>Display + numbers · Prompt 700/800 (geometric, airline-signage)</span><span>Body · Noto Sans Thai Looped 400/600 (traditional loops, easiest for parents and aunties)</span></p>
+          </div>
+          <div class="panel">
+            <h4>Motifs &amp; textures</h4>
+            <ul class="motifs">
+              <li><b>Boarding pass</b> card with notches and a dashed tear line for each Collection.</li>
+              <li><b>Sunset gradient</b> header that shifts by phase: dawn (Pre-trip), noon (Trip), dusk (Settling).</li>
+              <li><b>Luggage tag</b> for the Pool wallet total.</li>
+              <li><b>Postage stamp</b> scallops for confirmed Settlement transfers.</li>
+              <li><b>Pill buttons</b>, big radii, soft wave pattern for empty states.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="dir-grid2">
+          <div class="panel">
+            <h4>Tone of voice</h4>
+            <ul class="voice-list">
+              <li><p class="sit">Member hasn't paid a Collection</p><p class="th">ที่นั่งของนุ่นรออยู่! โอน ฿3,000 ภายใน 18 ธ.ค. แล้วไปเกาะกูดด้วยกัน</p><p class="en">Nun's seat is waiting! Send ฿3,000 by 18 Dec and you're on board.</p></li>
+              <li><p class="sit">Slip checked</p><p class="th">เช็คอินแล้ว! ฿3,000 เข้ากองกลาง</p><p class="en">Checked in! ฿3,000 is in the Pool wallet.</p></li>
+              <li><p class="sit">Empty Pool log</p><p class="th">กระเป๋ายังว่าง เริ่มเก็บเงินก้อนแรกแล้วออกเดินทางกัน</p><p class="en">Nothing packed yet. Collect the first money and let's go.</p></li>
+              <li><p class="sit">Trip settled</p><p class="th">ถึงที่หมายแล้ว ทุกคนเคลียร์ครบ ทริปนี้ปิดแล้ว เก็บไว้เป็นความทรงจำ</p><p class="en">Landed. Everyone's square and this Trip is closed. Keep it as a memory.</p></li>
+            </ul>
+            <p class="register">Register: upbeat travel-buddy Thai, short lines, travel verbs (เช็คอิน, ออกเดินทาง, ถึงที่หมาย). The metaphor must never hide the amount or the due date.</p>
+          </div>
+          <figure class="preview">
+            <div class="mini" aria-label="Trip home, Direction C">
+              <div class="mini-head">
+                <div class="mini-bar" style="background:transparent"></div>
+                <span class="mini-phase">ก่อนเดินทาง · อีก 72 วัน</span>
+                <p class="mini-trip">เกาะกูด 4 วัน 3 คืน</p>
+                <p class="mini-dates">14–17 ก.พ. · 8 ที่นั่ง</p>
+              </div>
+              <div class="mini-body">
+                <div class="mini-card">
+                  <p class="lbl">กองกลาง</p>
+                  <p class="big">฿18,000 <small>จากเป้า ฿24,000</small></p>
+                  <div class="meter"><i></i></div>
+                  <p class="sub">เช็คอินแล้ว 6 จาก 8 คน</p>
+                </div>
+                <div class="mini-card">
+                  <p class="lbl">ยอดของคุณ</p>
+                  <p class="due"><svg width="16" height="16" aria-hidden="true"><use href="#i-clock"/></svg>ต้องโอน <b>฿3,000</b></p>
+                  <p class="sub">ภายใน 18 ธ.ค.</p>
+                  <hr class="tear"><span class="btn"><svg width="18" height="18" aria-hidden="true"><use href="#i-qr"/></svg>จ่ายแล้วเช็คอิน</span>
+                </div>
+                <div class="mini-card">
+                  <ul class="mini-mem">
+                    <li><span class="av">ฟ</span>ฟ้า<span class="st ok"><svg width="14" height="14" aria-hidden="true"><use href="#i-check"/></svg>เช็คอินแล้ว</span></li>
+                    <li><span class="av">แพ</span>แพร<span class="st ok"><svg width="14" height="14" aria-hidden="true"><use href="#i-check"/></svg>เช็คอินแล้ว</span></li>
+                    <li><span class="av">น</span>นุ่น<span class="st wait"><svg width="14" height="14" aria-hidden="true"><use href="#i-clock"/></svg>ยังไม่จ่าย</span></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <figcaption>Trip home · Direction C</figcaption>
+          </figure>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===================== 3. WIREFRAMES ===================== -->
+  <section class="sec" id="wireframes" aria-labelledby="wf-h">
+    <div class="wrap">
+      <div class="sec-h">
+        <p class="idx">03</p>
+        <h2 id="wf-h">Low-fi wireframes</h2>
+        <p>Direction-neutral structure for four key screens, drawn at phone size. Numbered dots match the notes beside or under each phone. Grey is placeholder; the copy is draft Thai so line lengths are realistic.</p>
+      </div>
+
+      <div class="wf-row">
+        <!-- Trip home -->
+        <div class="wf">
+          <div class="wf-h"><h3>Trip home</h3><span class="tag">SUC-15</span></div>
+          <div class="phone" aria-hidden="true">
+            <div class="notch"></div>
+            <div class="row"><div class="dot"></div><div class="grow"><span class="md">เกาะกูด 4 วัน 3 คืน</span>14–17 ก.พ. · 8 คน</div></div>
+            <div class="b line">ก่อนเดินทาง · อีก 72 วัน<span class="n">1</span></div>
+            <div class="b"><span class="n">2</span>กองกลาง<span class="lg">฿18,000 / 24,000</span><div class="ph" style="margin-top:6px;background:var(--c-ink);width:75%"></div>จ่ายแล้ว 6 จาก 8 คน</div>
+            <div class="b dark"><span class="n">3</span>ยอดของคุณ · <strong>ต้องโอน ฿3,000</strong><br>ภายใน ศ. 18 ธ.ค.</div>
+            <div class="b cta">จ่ายด้วยพร้อมเพย์</div>
+            <div class="b"><span class="n">4</span>
+              <div class="row"><div class="dot"></div><span class="grow">ฟ้า</span><span>✓ จ่ายแล้ว</span></div>
+              <div class="row" style="margin-top:4px"><div class="dot"></div><span class="grow">นุ่น</span><span>◷ ยังไม่จ่าย</span></div>
+              <div class="row" style="margin-top:4px"><div class="dot"></div><span class="grow">+6 คน</span><span>ดูทั้งหมด</span></div>
+            </div>
+            <div class="b line"><span class="n">5</span>บันทึกกองกลางล่าสุด<div class="row" style="margin-top:4px"><span class="grow">ฟ้า โอนเข้า</span><strong>+฿3,000</strong></div></div>
+            <div class="tabbar"><span>ทริป</span><span>บันทึก</span><span>เพิ่ม</span><span>สมาชิก</span><span class="n" style="top:-12px;right:-6px">6</span></div>
+          </div>
+          <ol class="notes">
+            <li><span>Phase chip: Pre-trip phase / Trip phase / Settling phase / Closed, so the screen's job is clear.</span></li>
+            <li><span>Pool wallet total and Collection progress, the largest number on screen.</span></li>
+            <li><span>"Your" card changes by phase: amount due (Pre-trip), your Balance (Trip, Settling). One primary action under it.</span></li>
+            <li><span>Members with paid/unpaid as icon + word. <span class="q">PM: should everyone see who hasn't paid?</span></span></li>
+            <li><span>Latest Pool log entries, link to the full list.</span></li>
+            <li><span><span class="tag spec">speculative</span> Bottom tabs. Might be unnecessary if most visits are deep links from LINE.</span></li>
+          </ol>
+        </div>
+
+        <!-- Pay a Collection -->
+        <div class="wf">
+          <div class="wf-h"><h3>Pay a Collection</h3><span class="tag">SUC-11</span><span class="tag">SlipOK</span></div>
+          <div class="phone" aria-hidden="true">
+            <div class="notch"></div>
+            <div class="row"><span>‹</span><strong class="grow" style="font-size:14px">จ่ายเงินเข้ากองกลาง</strong></div>
+            <div class="b"><span class="n">1</span>ค่าที่พัก + เรือ<span class="lg">฿3,000</span>ครบกำหนด ศ. 18 ธ.ค.</div>
+            <div class="b line" style="text-align:center"><span class="n">2</span>โอนให้ <strong>แพร</strong> (คนถือเงิน)<br>พร้อมเพย์ xxx-xxx-1234</div>
+            <div class="qr">QR</div>
+            <div class="row"><div class="b grow" style="text-align:center;min-height:44px;display:grid;place-items:center">บันทึกรูป QR<span class="n">3</span></div><div class="b grow" style="text-align:center;min-height:44px;display:grid;place-items:center">คัดลอกเลข</div></div>
+            <div class="b cta">อัปโหลดสลิป</div>
+            <div class="b dark"><span class="n">4</span>◷ กำลังตรวจสลิป… <br><strong>✓ ตรวจแล้ว · ฿3,000 เข้ากองกลาง</strong></div>
+          </div>
+          <ol class="notes">
+            <li><span>Collection name, amount and due date. Amount can differ per Member, so always "your" amount.</span></li>
+            <li><span>Who the money goes to: the Money holder's account. The app never holds money, and says so.</span></li>
+            <li><span>Saving a QR image inside LINE's in-app browser is unreliable; offer copy-number and "open in banking app". <span class="q">Dev to confirm.</span></span></li>
+            <li><span><span class="tag spec">speculative</span> Slip check states (checking, passed, failed with reason). Whether a passed Slip marks the Member paid with no human step is a product call.</span></li>
+          </ol>
+        </div>
+
+        <!-- Add expense -->
+        <div class="wf">
+          <div class="wf-h"><h3>Add an expense</h3><span class="tag spec">speculative layout</span></div>
+          <div class="phone" aria-hidden="true">
+            <div class="notch"></div>
+            <div class="row"><span>×</span><strong class="grow" style="font-size:14px">เพิ่มค่าใช้จ่าย</strong></div>
+            <div class="seg" style="position:relative"><span class="on">กองกลาง</span><span>สำรองจ่าย</span><span>จ่ายแยก</span><span class="n">1</span></div>
+            <div class="b" style="text-align:center"><span class="n">2</span>จำนวนเงิน<span class="lg" style="font-size:30px">฿1,240</span></div>
+            <div class="b line">ชื่อรายการ · ข้าวเย็นร้านริมทะเล</div>
+            <div class="b"><span class="n">3</span>จ่ายจาก · <strong>กองกลาง</strong> (แพร ถือเงิน)</div>
+            <div class="b"><span class="n">4</span>หารกับ · <strong>ทุกคน 8 คน</strong> · ฿155/คน
+              <div class="chips" style="margin-top:6px"><span class="on">ต้น</span><span class="on">แพร</span><span class="on">บอม</span><span class="on">มิ้นท์</span><span class="on">นุ่น</span><span class="on">+3</span></div>
+            </div>
+            <div class="b line" style="min-height:44px;display:grid;place-items:center"><span class="n">5</span>แนบรูปใบเสร็จ</div>
+            <div class="b cta">บันทึก</div>
+          </div>
+          <ol class="notes">
+            <li><span>Three kinds in plain words: Pool expense, Advance (you paid, the Pool wallet owes you back), Side expense (never touches the Pool wallet).</span></li>
+            <li><span>Amount first, big numeric keypad.</span></li>
+            <li><span>"Paid from" switches with the kind: Pool wallet, or you. <span class="q">PM: who approves an Advance?</span></span></li>
+            <li><span>Split among all Members or a chosen subset. Per-person figure shown, calculated by dev logic.</span></li>
+            <li><span>Receipt photo, optional.</span></li>
+          </ol>
+        </div>
+
+        <!-- Settlement -->
+        <div class="wf">
+          <div class="wf-h"><h3>Settlement</h3><span class="tag spec">speculative layout</span></div>
+          <div class="phone" aria-hidden="true">
+            <div class="notch"></div>
+            <div class="b line">ช่วงเคลียร์ยอด · ยืนยันแล้ว 1 จาก 3 รายการ<span class="n">1</span></div>
+            <div class="b dark" style="text-align:center"><span class="n">2</span>ยอดสุทธิของคุณ<span class="lg">▲ +฿420</span><strong>ได้คืน</strong></div>
+            <div class="b"><span class="n">3</span>
+              <div class="row"><span class="grow"><strong>บอม → คุณ</strong></span><strong>฿420</strong></div>
+              <div class="b cta" style="margin-top:6px;min-height:40px">ยืนยันว่าได้รับแล้ว</div>
+            </div>
+            <div class="b"><div class="row"><span class="grow">มิ้นท์ → แพร</span><strong>฿380</strong></div>◷ รอแพรยืนยัน</div>
+            <div class="b"><div class="row"><span class="grow">นุ่น → แพร</span><strong>฿770</strong></div>✓ ยืนยันแล้ว</div>
+            <div class="b line"><span class="n">4</span>ยอดสุทธิทุกคน
+              <div class="row" style="margin-top:4px"><span class="grow">แพร</span><span>▲ +1,150 ได้คืน</span></div>
+              <div class="row"><span class="grow">นุ่น</span><span>▼ −770 ต้องจ่าย</span></div>
+              <div class="row"><span class="grow">เจ ฟ้า โอ๊ต</span><span>= 0 ครบแล้ว</span></div>
+            </div>
+          </div>
+          <ol class="notes">
+            <li><span>Settling phase progress: how many transfers are confirmed.</span></li>
+            <li><span>Your Balance with sign, arrow and the word ได้คืน / ต้องจ่าย. Never colour alone.</span></li>
+            <li><span>Each transfer is confirmed by the Member who receives it, so the receiver gets the button.</span></li>
+            <li><span>Everyone's Balance, read-only. Reaches zero, then the Trip can become Closed.</span></li>
+          </ol>
+        </div>
+      </div>
+
+      <h3 class="terms-h">Draft Thai for glossary terms</h3>
+      <p class="terms-p">GLOSSARY.md is English only. The wireframes use these Thai words; they need a decision (and a glossary entry) before any screen ships.</p>
+      <div class="tbl-wrap" role="region" aria-label="Draft Thai terms" tabindex="0">
+        <table class="t">
+          <thead><tr><th scope="col">Glossary term</th><th scope="col">Draft Thai</th><th scope="col">Why / open question</th></tr></thead>
+          <tbody>
+            <tr><td>Pool wallet</td><td class="th-term">กองกลาง</td><td>What friends already say. "กระเป๋า" (wallet) would suggest the app holds money, which it does not.</td></tr>
+            <tr><td>Pool log</td><td class="th-term">บันทึกกองกลาง</td><td>Avoids บัญชี (account), which suggests a bank account.</td></tr>
+            <tr><td>Collection</td><td class="th-term">เก็บเงิน (เข้ากองกลาง)</td><td>Verb-like; a Trip can have several, so each needs a name ("ค่าที่พัก + เรือ").</td></tr>
+            <tr><td>Balance</td><td class="th-term">ยอดสุทธิ</td><td>Always paired with ได้คืน (owed, +) or ต้องจ่าย (owes, −).</td></tr>
+            <tr><td>Advance</td><td class="th-term">สำรองจ่าย</td><td>Common Thai office term for paying first and being paid back.</td></tr>
+            <tr><td>Side expense</td><td class="th-term">จ่ายแยก</td><td>Short; may need a helper line "ไม่ผ่านกองกลาง".</td></tr>
+            <tr><td>Settlement</td><td class="th-term">เคลียร์ยอด</td><td>Everyday Thai-English; a more formal option is ชำระยอดคงค้าง.</td></tr>
+            <tr><td>Money holder</td><td class="th-term">คนถือเงิน</td><td>Plain and neutral.</td></tr>
+            <tr><td>Shortfall</td><td class="th-term">กองกลางขาด</td><td>Must also name who covered it for now.</td></tr>
+            <tr><td>Slip / Receipt</td><td class="th-term">สลิป / ใบเสร็จ</td><td>Thai already separates these the way the glossary does.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 4. PICK / MIX ===================== -->
+  <section class="sec" id="pick" aria-labelledby="pick-h">
+    <div class="wrap">
+      <div class="sec-h">
+        <p class="idx">04</p>
+        <h2 id="pick-h">Pick one, or mix</h2>
+        <p>Trade-offs as I see them. None of these is a recommendation yet.</p>
+      </div>
+      <div class="tbl-wrap" role="region" aria-label="Direction trade-offs" tabindex="0">
+        <table class="t">
+          <thead><tr><th scope="col"><span class="vh">Criterion</span></th><th scope="col">A · Night Market</th><th scope="col">B · Passbook</th><th scope="col">C · Island Hop</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Feels like</th><td>A friend in the group chat</td><td>A tidy bank statement</td><td>A boarding pass</td></tr>
+            <tr><th scope="row">Trust with money</th><td>Medium: fun can read as casual when someone is ฿2,000 short</td><td>High: numbers look audited</td><td>Medium-high: clean, but metaphors can blur facts</td></tr>
+            <tr><th scope="row">Amounts at a glance</th><td>Good, rounded figures</td><td>Best, mono and right-aligned</td><td>Good, bold geometric figures</td></tr>
+            <tr><th scope="row">Thai readability</th><td>Good; Sriracha only in stickers</td><td>Very good; one family</td><td>Best for older Members (looped body)</td></tr>
+            <tr><th scope="row">Awkward moments (unpaid, Shortfall)</th><td>Softens them, risk of sounding flippant</td><td>Neutral, can feel cold</td><td>Positive framing, can feel forced</td></tr>
+            <tr><th scope="row">Distinctiveness</th><td>High</td><td>Low to medium</td><td>High</td></tr>
+            <tr><th scope="row">Build effort (shadcn + Tailwind)</th><td>Medium: shadows, stickers, masks</td><td>Low: closest to shadcn defaults</td><td>Medium: gradients per phase, ticket masks</td></tr>
+            <tr><th scope="row">Lasts beyond one trip type</th><td>Yes, any group outing</td><td>Yes</td><td>Beach-leaning; a mountain or city trip needs its own art</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mixes">
+        <div class="mix">
+          <div class="sw3" aria-hidden="true"><i style="background:#14213D"></i><i style="background:#1D4ED8"></i><i style="background:#F2A516"></i><i style="background:#C2185B"></i></div>
+          <h3>Mix 1 · B's numbers, A's moments</h3>
+          <p>Passbook structure, mono amounts and calm copy for every money screen; night-market warmth (stickers, mango, playful copy) only for celebrations, empty states and the LINE bot card. Probably the safest blend.</p>
+        </div>
+        <div class="mix">
+          <div class="sw3" aria-hidden="true"><i style="background:#0B7277"></i><i style="background:#FFC845"></i><i style="background:#FF6B4A"></i><i style="background:#14213D"></i></div>
+          <h3>Mix 2 · C as the brand, B as the engine</h3>
+          <p>Sunset headers and boarding-pass Collections give the trip its personality; inside, the Pool log and Settlement use B's ruled rows. Phase-coloured headers double as wayfinding.</p>
+        </div>
+        <div class="mix">
+          <div class="sw3" aria-hidden="true"><i style="background:#F2A516"></i><i style="background:#2E7D4F"></i><i style="background:#2A1A12"></i><i style="background:#FFF4E2"></i></div>
+          <h3>Pure A, toned down</h3>
+          <p>Keep the night-market palette and Mitr, drop the hard shadows and limit stickers to one per screen. Most "ours", most Thai, needs care in reminder copy.</p>
+        </div>
+      </div>
+
+      <div class="decide">
+        <h3>For you to decide</h3>
+        <ol>
+          <li><b>Direction:</b> A, B, C, or one of the mixes.</li>
+          <li><b>Voice register:</b> casual with particles (จ้า, นะ) or neutral polite with none. It can differ between the app and the LINE bot.</li>
+          <li><b>Thai words for glossary terms</b> (table above): for the pm agent to settle and add to GLOSSARY.md.</li>
+          <li><b>Dates:</b> Buddhist Era (2570) or Common Era (2027), and whether to show years at all on short trips.</li>
+          <li><b>Body font:</b> loopless (modern, A and B) or looped (traditional, C) Thai. Looped reads better for older family members on group trips.</li>
+          <li><b>Visibility of unpaid Members:</b> everyone sees who hasn't paid, or only the Money holder and the Member themselves. A product call, but it shapes the tone of every reminder.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Trip Puan · mood &amp; tone exploration · docs/design/mood-concept.html. Fonts from Google Fonts: Mitr, Anuphan, Sriracha, IBM Plex Sans Thai, IBM Plex Mono, Prompt, Noto Sans Thai Looped. All visuals are drawn in CSS; names and trips are made up.</p>
+    <p>Not a design system: no tokens here are final. Contrast pairs were checked for WCAG 2.2 AA; touch targets in the wireframes are drawn at 44px or more.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  function setTheme(t) {
+    if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t); else { root.removeAttribute('data-theme'); t = 'auto'; }
+    var btns = document.querySelectorAll('[data-set-theme]');
+    for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', String(btns[i].getAttribute('data-set-theme') === t));
+    try { localStorage.setItem('tm-mood-theme', t); } catch (e) {}
+  }
+  var start = 'auto';
+  try { start = localStorage.getItem('tm-mood-theme') || 'auto'; } catch (e) {}
+  var h = location.hash.slice(1);
+  if (h === 'light' || h === 'dark') start = h;
+  setTheme(start);
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-set-theme]');
+    if (b) setTheme(b.getAttribute('data-set-theme'));
+  });
+})();
+</script>
+</body>
+</html>
