@@ -1,4 +1,4 @@
-# Trip Money
+# Trip Puan (ทริปป่วน)
 
 Shared money for group trips: collecting contributions before a trip, recording spending during it, and settling up afterwards.
 
