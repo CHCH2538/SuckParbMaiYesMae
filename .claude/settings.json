@@ -1,0 +1,14 @@
+{
+  "enabledPlugins": {
+    "mattpocock-skills@claude-plugins-official": true,
+    "graphify@graphify": true
+  },
+  "extraKnownMarketplaces": {
+    "graphify": {
+      "source": {
+        "source": "github",
+        "repo": "Graphify-Labs/graphify"
+      }
+    }
+  }
+}

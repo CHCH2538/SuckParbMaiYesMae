@@ -1,0 +1,93 @@
+# Trip Money
+
+Shared money for group trips: collecting contributions before a trip, recording spending during it, and settling up afterwards.
+
+## Language
+
+**Trip**:
+A dated group journey with its own members and its own money, which is collected for, spent, and finally settled. The only top-level unit; a person can belong to many.
+_Avoid_: Group, event, project
+
+**Pre-trip phase**:
+The period of a Trip before its start date, when money is collected and the trip is planned.
+_Avoid_: Planning stage, setup
+
+**Trip phase**:
+The period between a Trip's start and end dates, when the journey is actually happening.
+_Avoid_: Active, live, on-trip
+
+**Settling phase**:
+The period after a Trip's end date until every member's balance is cleared.
+_Avoid_: Post-trip, wrap-up
+
+**Closed**:
+The final state of a Trip, in which its records can no longer be changed.
+_Avoid_: Archived, locked, finished
+
+**Itinerary**:
+A Trip's day-by-day list of planned items, each with a time, a title and a note.
+_Avoid_: Schedule, plan, agenda
+
+## People
+
+**Trip creator**:
+The person who set up a Trip and controls who belongs to it.
+_Avoid_: Owner, admin, organiser
+
+**Member**:
+A person who belongs to a Trip and shares in its money.
+_Avoid_: Participant, user, friend
+
+**Left member**:
+A Member who dropped out after money was recorded for them; their payments and Balance remain part of the Trip.
+_Avoid_: Removed, inactive, deleted
+
+**Money holder**:
+The one Member whose own bank account physically holds a Trip's shared money. May be the same person as the Trip creator.
+_Avoid_: Treasurer, banker, cashier
+
+## Money
+
+**Pool wallet**:
+The single record of a Trip's shared money: what was collected into the Money holder's account and what was spent from it. The app tracks this money and never holds it.
+_Avoid_: Pool, kitty, fund
+
+**Pool log**:
+The dated list of every movement of money into and out of the Pool wallet.
+_Avoid_: Ledger, transactions, history
+
+**Balance**:
+A Member's running position in a Trip: what they paid in and paid on others' behalf, minus their share of costs. Positive means they are owed money, negative means they owe.
+_Avoid_: Own wallet, credit, debt
+
+**Settlement**:
+The single set of transfers at the end of a Trip that brings every Member's Balance to zero, each one confirmed by the Member who receives it.
+_Avoid_: Settle-up, payout, refund
+
+**Collection**:
+A request for every Member to pay a stated amount into the Pool wallet by a due date. A Trip can have several, and the amount can differ per Member.
+_Avoid_: Round, fundraising, call for money
+
+**Pool expense**:
+A cost charged to the Pool wallet and shared by all Members or a chosen subset of them.
+_Avoid_: Group expense, shared cost
+
+**Advance**:
+A Pool expense that a Member paid with their own money, which the Pool wallet owes back to them once approved.
+_Avoid_: Out-of-pocket, reimbursement, claim
+
+**Side expense**:
+A cost one Member paid for a subset of Members that never touches the Pool wallet; the others owe that Member directly.
+_Avoid_: Private expense, personal expense, split
+
+**Shortfall**:
+The amount by which spending from the Pool wallet exceeds what was collected, covered for the time being by the Money holder's own money.
+_Avoid_: Overdraft, deficit, negative pool
+
+**Receipt**:
+A seller's proof of a purchase, attached to an expense as a photo.
+_Avoid_: Bill, invoice, slip
+
+**Slip**:
+The image a Thai bank produces as proof of a transfer, carrying a QR code that identifies the transaction.
+_Avoid_: Receipt, proof of payment
