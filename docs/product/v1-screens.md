@@ -1,0 +1,65 @@
+# Trip Puan v1 screen inventory
+
+Approved 2026-12-04. From [v1-flows.md](v1-flows.md). "Both" means the same screen in the LIFF app and on the website; sheets slide up over the screen they open from.
+
+## Setup
+
+| # | Screen | Surface | Flow | States |
+|---|---|---|---|---|
+| S01 | Sign in | website only | 1 | default, signing in, sign-in failed |
+| S02 | All trips (also the trip switcher) | both | 2 | first time (empty, with a Create trip call to action), list grouped as current / upcoming / closed, loading |
+| S03 | Create trip | both | 2 | details step (name, destination, dates), money step (Money holder, PromptPay ID), field errors, saving |
+| S04 | Invite | both | 3 | share to LINE, copy link, just created (first view) |
+| S05 | Join trip (preview) | both | 3 | preview with Join, already a Member (goes to Trip home), invite invalid, Trip closed |
+
+## Trip home (one screen, its body changes by phase)
+
+| # | Screen | Surface | Flow | States |
+|---|---|---|---|---|
+| S06a | Trip home, Pre-trip | both | 4, 5 | no Collection yet, open Collections with who has paid, you owe, you paid |
+| S06b | Trip home, Trip | both | 6, 7 | Pool balance, recent expenses, Shortfall banner, items waiting for approval (Money holder badge) |
+| S06c | Trip home, Settling | both | 8 | your transfers to pay or receive, overall progress |
+| S06d | Trip home, Closed | both | 9 | read-only summary, celebration on first view after closing |
+
+## Money
+
+| # | Screen | Surface | Flow | States |
+|---|---|---|---|---|
+| S07 | New Collection (sheet) | both | 4 | amount, due date, field errors, saving |
+| S08 | Collection detail | both | 4, 5 | paid / not yet per Member, overdue |
+| S09 | Pay (sheet) | both | 5 | PromptPay QR with amount, save QR, "I've paid, upload slip" |
+| S10 | Slip check | both | 5 | uploading, checking, verified (celebration), sent to Money holder, unreadable, already used |
+| S11 | Add expense (sheet) | both | 6, 7 | from Pool or "I paid with my own money" (Advance), split across all or chosen Members, field errors, saving |
+| S12 | Pool log | both | 6, 7 | list of money in and out, empty, filtered |
+| S13 | Expense detail | both | 6, 7 | waiting for approval, approved, rejected; approve and reject actions for the Money holder |
+| S14 | Approvals (Money holder) | both | 5, 6, 7 | slips to review, expenses and Advances to approve, all clear |
+| S15 | Settlement transfer (sheet) | both | 8 | pay: QR and "mark as sent"; receive: "confirm received"; done |
+
+## People and settings
+
+| # | Screen | Surface | Flow | States |
+|---|---|---|---|---|
+| S16 | Members | both | 3, 8 | list with Balance and role, Money holder marked |
+| S17 | Trip settings (Trip creator) | both | 2 | edit name, destination, dates, Money holder and PromptPay ID |
+| S18 | Account | website only | 1 | profile from LINE, sign out |
+
+## Shared states
+
+| # | Screen | Surface | States |
+|---|---|---|---|
+| S19 | Not found or no access | both | not a Member, Trip deleted, bad link |
+| S20 | Offline or error | both | retry |
+
+## LINE chat cards (bot messages)
+
+| # | Card | Sent to | Flow |
+|---|---|---|---|
+| C1 | Trip invite | group | 3 |
+| C2 | Collection started | group | 4 |
+| C3 | Payment reminder | group, before the due date | 5 |
+| C4 | Slip confirmed | group | 5 |
+| C5 | Needs your approval | Money holder, 1:1 | 5, 6, 7 |
+| C6 | Settlement started | group | 8 |
+| C7 | Settlement progress and Trip closed | group | 8, 9 |
+
+Totals: 20 screens (Trip home counted once, with four phase states) and 7 chat cards.
