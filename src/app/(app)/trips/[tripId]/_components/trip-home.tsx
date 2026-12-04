@@ -1,0 +1,186 @@
+// A server component (client leaves only: Avatar). Slots are rendered by the page.
+import type { ReactNode } from "react";
+import { Clock, Home, List as ListIcon, Lock, Users, Wallet } from "lucide-react";
+import { Amount, Banner, Icon, List, ListRow, RowIcon, Section, TabBar } from "@/components/tp";
+import { formatBaht } from "@/domain/money";
+import { format, getStrings } from "@/strings";
+import { BalanceRow } from "./balance-row";
+import { CollectionDues } from "./collection-dues";
+import { ItineraryNext } from "./itinerary-next";
+import { TripHomeHero } from "./trip-home-hero";
+import type { HomePhase, TripHomeProps } from "./types";
+
+export type { TripHomeProps } from "./types";
+
+type Strings = ReturnType<typeof getStrings>["tripHome"];
+
+function PoolLogSection({
+  slot,
+  href,
+  phase,
+  t,
+}: {
+  slot: ReactNode;
+  href: string;
+  phase: HomePhase;
+  t: Strings;
+}) {
+  const empty = slot === null || slot === undefined || slot === false;
+  return (
+    <Section title={t.poolLog.title} link={{ href, label: t.poolLog.all }}>
+      {empty ? (
+        <p className="m-0 mt-3 text-[15px] leading-[1.5] text-ink-muted">
+          {phase === "pre-trip" ? t.poolLog.emptyPreTrip : t.poolLog.empty}
+        </p>
+      ) : (
+        slot
+      )}
+    </Section>
+  );
+}
+
+function ClosedBody({ props, t }: { props: TripHomeProps; t: Strings }) {
+  const c = t.closed;
+  const stat = (label: string, satang: number) => (
+    <div className="border-t-2 border-ink pt-2 pb-3">
+      <p className="m-0 text-small text-ink-muted">{label}</p>
+      <Amount satang={satang} size="sm" className="mt-1 block text-[20px]" />
+    </div>
+  );
+  return (
+    <>
+      <div className="mt-space-5 grid grid-cols-2 gap-x-4">
+        {stat(c.collected, props.pool.collectedSatang)}
+        {stat(c.spent, props.pool.spentSatang)}
+      </div>
+      <List className="mt-2">
+        <ListRow
+          href={props.hrefs.poolLog}
+          chevron
+          lead={<RowIcon icon={ListIcon} />}
+          title={c.poolLog}
+          sub={c.poolLogSub}
+        />
+        <ListRow
+          href={props.hrefs.members}
+          chevron
+          lead={<RowIcon icon={Users} direction="in" />}
+          title={c.members}
+          sub={format(c.membersSub, { count: props.trip.memberCount })}
+        />
+      </List>
+      <p className="m-0 mt-4 flex items-center gap-2 text-small text-ink-muted">
+        <Icon icon={Lock} size={16} />
+        {c.locked}
+      </p>
+    </>
+  );
+}
+
+/**
+ * S06 Trip home: money status at a glance, one screen whose body changes by phase.
+ * Pre-trip: my Collections and who has paid. Trip: what is left and what was spent.
+ * Settling: my Balance and Settlement. Closed: a read-only summary.
+ */
+export function TripHome(props: TripHomeProps) {
+  const t = getStrings().tripHome;
+  const { trip, phaseInfo, viewer, pool, collections, balance, itinerary, hrefs, moneyHolderName } = props;
+  const phase = phaseInfo.phase;
+  const open = phase !== "closed";
+
+  const waiting = collections.some((c) => c.viewer.status === "waiting");
+  const shortfall = phase === "trip" && pool.shortfallSatang > 0;
+  // One banner per screen: a Shortfall beats a waiting Slip.
+  const banner = shortfall ? (
+    <Banner
+      title={format(t.banner.shortfallTitle, { amount: formatBaht(pool.shortfallSatang) })}
+      body={format(t.banner.shortfallBody, { holder: moneyHolderName })}
+      className="mt-4"
+    />
+  ) : waiting && (phase === "pre-trip" || phase === "trip") ? (
+    <Banner
+      variant="info"
+      icon={Clock}
+      title={t.banner.waitingTitle}
+      body={format(t.banner.waitingBody, { holder: moneyHolderName })}
+      className="mt-4"
+    />
+  ) : null;
+
+  const dues = (list: typeof collections) => (
+    <CollectionDues
+      collections={list}
+      moneyHolderName={moneyHolderName}
+      canCreateCollection={viewer.canCreateCollection}
+      newCollectionHref={hrefs.newCollection}
+      inviteHref={hrefs.invite}
+    />
+  );
+  const balanceRow = balance ? <BalanceRow balance={balance} displayName={viewer.displayName} href={hrefs.members} /> : null;
+  const poolLog = <PoolLogSection slot={props.recentPoolLog} href={hrefs.poolLog} phase={phase} t={t} />;
+  const itineraryNext = itinerary ? <ItineraryNext items={itinerary} href={hrefs.itinerary} /> : null;
+  // During the Trip, only Collections someone still owes stay on the home.
+  const stillOwed = collections.filter((c) => c.paidCount < c.memberCount);
+
+  let body: ReactNode;
+  switch (phase) {
+    case "pre-trip":
+      body = (
+        <>
+          {dues(collections)}
+          {balanceRow}
+          {poolLog}
+          {itineraryNext}
+        </>
+      );
+      break;
+    case "trip":
+      body = (
+        <>
+          {balanceRow}
+          {stillOwed.length > 0 ? dues(stillOwed) : null}
+          {props.spendingSlot}
+          {poolLog}
+          {itineraryNext}
+        </>
+      );
+      break;
+    case "settling":
+      body = (
+        <>
+          {props.settlementSlot}
+          {poolLog}
+        </>
+      );
+      break;
+    case "closed":
+      body = <ClosedBody props={props} t={t} />;
+      break;
+  }
+
+  return (
+    <div className="pb-28">
+      <TripHomeHero
+        trip={trip}
+        phaseInfo={phaseInfo}
+        pool={pool}
+        balance={balance}
+        isCreator={viewer.isCreator}
+        isMoneyHolder={viewer.isMoneyHolder}
+        tripsHref={hrefs.trips}
+        settingsHref={hrefs.settings}
+      />
+      {open ? props.approvalsSlot : null}
+      {banner}
+      {body}
+      <TabBar
+        className="fixed inset-x-0 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 mx-auto w-[min(398px,calc(100%-32px))]"
+        items={[
+          { href: `/trips/${encodeURIComponent(trip.tripId)}`, label: t.tabs.home, icon: Home, current: true, count: props.approvalsCount },
+          { href: hrefs.poolLog, label: t.tabs.poolLog, icon: Wallet },
+          { href: hrefs.members, label: t.tabs.members, icon: Users },
+        ]}
+      />
+    </div>
+  );
+}
