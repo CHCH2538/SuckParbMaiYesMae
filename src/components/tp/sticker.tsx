@@ -1,0 +1,30 @@
+import Image from "next/image";
+import { cn } from "@/lib/utils";
+
+export type StickerProps = {
+  /** A sticker id from src/lib/stickers.ts, e.g. "tokyo_tower". */
+  id: string;
+  /** Rendered size in px. */
+  size?: number;
+  className?: string;
+  /** Load early: the sticker on a hero or celebration above the fold. */
+  priority?: boolean;
+};
+
+/**
+ * A Trip's one sticker: a Fluent 3D emoji (Microsoft, MIT) with a white die-cut edge.
+ * Always decorative (alt=""). Never in buttons or rows, never more than one per area.
+ */
+export function Sticker({ id, size = 46, className, priority }: StickerProps) {
+  return (
+    <Image
+      src={`/stickers/emoji-${id}.webp`}
+      alt=""
+      width={size}
+      height={size}
+      unoptimized
+      priority={priority}
+      className={cn("tp-stk block", className)}
+    />
+  );
+}

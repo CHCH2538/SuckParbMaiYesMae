@@ -1,0 +1,59 @@
+import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
+import { format, getStrings } from "@/strings";
+import { cn } from "@/lib/utils";
+import { Glass } from "./glass";
+import { Icon } from "./icon";
+
+export type TabItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  current?: boolean;
+  /** Items waiting for the viewer (approvals). Shown as a square sun badge. */
+  count?: number;
+};
+
+export type TabBarProps = {
+  items: TabItem[];
+  /** Accessible name of the nav. Defaults to "เมนูทริป". */
+  label?: string;
+  className?: string;
+};
+
+/** The Trip's bottom navigation: a round glass bar floating above the safe area. Position it yourself. */
+export function TabBar({ items, label, className }: TabBarProps) {
+  const t = getStrings().tp;
+  return (
+    <Glass as="nav" aria-label={label ?? t.tripMenu} className={cn("flex max-w-full gap-1 p-1.5", className)}>
+      {items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={item.current ? "page" : undefined}
+          className={cn(
+            "relative grid min-h-[52px] flex-1 content-center justify-items-center gap-0.5 rounded-full text-[13px] leading-[1.2] font-semibold text-inherit no-underline",
+            item.current && "bg-ink text-surface",
+          )}
+        >
+          <Icon icon={item.icon} />
+          <span>{item.label}</span>
+          {item.count ? (
+            <>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "absolute top-[5px] left-[calc(50%+8px)] h-5 min-w-5 bg-sun px-[5px] text-center font-display text-[13px] leading-5 font-extrabold text-on-sun",
+                  item.current && "shadow-[0_0_0_2px_var(--ink)]",
+                )}
+              >
+                {item.count}
+              </span>
+              <span className="sr-only">, {format(t.pendingCount, { count: item.count })}</span>
+            </>
+          ) : null}
+        </Link>
+      ))}
+    </Glass>
+  );
+}

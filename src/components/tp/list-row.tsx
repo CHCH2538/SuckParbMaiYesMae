@@ -1,0 +1,69 @@
+import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Icon } from "./icon";
+
+export function List({ className, ...props }: ComponentProps<"ul">) {
+  return <ul className={cn("m-0 list-none p-0", className)} {...props} />;
+}
+
+export type ListRowProps = {
+  /** A RowIcon or an Avatar. */
+  lead?: ReactNode;
+  title: ReactNode;
+  sub?: ReactNode;
+  /** An Amount (size sm), a pill, or both. */
+  end?: ReactNode;
+  /** Rows that open something are links; the others are plain. */
+  href?: string;
+  chevron?: boolean;
+  className?: string;
+};
+
+/** A list row for expenses, Pool log entries, Members and approvals. 60px min, split by hairlines. */
+export function ListRow({ lead, title, sub, end, href, chevron, className }: ListRowProps) {
+  const inner = (
+    <>
+      {lead}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[16px] leading-[1.35] font-semibold group-hover/row:underline group-hover/row:underline-offset-3">
+          {title}
+        </span>
+        {sub ? <span className="block text-small text-ink-muted">{sub}</span> : null}
+      </span>
+      {end ? <span className="flex shrink-0 flex-col items-end gap-1 text-right">{end}</span> : null}
+      {chevron ? <Icon icon={ChevronRight} size={18} className="text-ink-muted" /> : null}
+    </>
+  );
+  const rowClass = cn(
+    "flex min-h-[60px] items-center gap-3 border-b border-line py-2 text-inherit no-underline",
+    className,
+  );
+  return (
+    <li>
+      {href ? (
+        <Link href={href} className={cn("group/row", rowClass)}>
+          {inner}
+        </Link>
+      ) : (
+        <div className={rowClass}>{inner}</div>
+      )}
+    </li>
+  );
+}
+
+/** The lead tile of a money row: a square sun tile for money out, a round ink one for money in. */
+export function RowIcon({ icon, direction = "out" }: { icon: LucideIcon; direction?: "in" | "out" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid size-11 shrink-0 place-items-center",
+        direction === "in" ? "rounded-full bg-ink text-surface" : "bg-sun text-on-sun",
+      )}
+    >
+      <Icon icon={icon} />
+    </span>
+  );
+}

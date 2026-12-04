@@ -1,0 +1,45 @@
+import type { ComponentProps, ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { Amount } from "./amount";
+import { ProgressBar } from "./progress-bar";
+import { tripStyle, type TripColors } from "./trip-style";
+
+export type PoolHeroProps = Omit<ComponentProps<"section">, "children"> & {
+  colors: TripColors;
+  /** "เงินกองกลาง" */
+  label: ReactNode;
+  amount: number;
+  /** A progress bar at 72% width, e.g. a Collection's progress. */
+  progress?: { value: number; label: string };
+  /** "เก็บแล้ว 4 จาก 6 คน" */
+  sub?: ReactNode;
+};
+
+/**
+ * The Pool wallet's one big number, on the Trip's own colour. One per screen.
+ * Decor: an accent disc rising from the bottom-right and one outlined square (curve and straight).
+ */
+export function PoolHero({ colors, label, amount, progress, sub, className, style, ...props }: PoolHeroProps) {
+  return (
+    <section
+      className={cn("relative isolate overflow-hidden bg-trip px-5 pt-[18px] pb-5 text-on-trip", className)}
+      style={{ ...tripStyle(colors), ...style }}
+      {...props}
+    >
+      <span aria-hidden="true" className="absolute -right-12 -bottom-[84px] -z-10 size-[180px] rounded-full bg-trip-accent" />
+      <span aria-hidden="true" className="absolute top-3.5 right-24 -z-10 size-[34px] border-2 border-current opacity-55" />
+      <p className="m-0 text-label">{label}</p>
+      <p className="m-0 mt-2">
+        <Amount value={amount} size="lg" />
+      </p>
+      {progress ? (
+        <ProgressBar
+          value={progress.value}
+          label={progress.label}
+          className="mt-3.5 max-w-[72%] [--track:color-mix(in_srgb,currentColor_22%,transparent)]"
+        />
+      ) : null}
+      {sub ? <p className="m-0 mt-2.5 text-[14px] leading-[1.4] font-medium">{sub}</p> : null}
+    </section>
+  );
+}

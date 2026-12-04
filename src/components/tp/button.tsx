@@ -1,0 +1,79 @@
+"use client";
+
+import type { ComponentProps, MouseEvent } from "react";
+import type { LucideIcon } from "lucide-react";
+import { getStrings } from "@/strings";
+import { cn } from "@/lib/utils";
+import { Icon } from "./icon";
+import { buttonVariants, type ButtonVariants } from "./button-variants";
+
+export type ButtonProps = ComponentProps<"button"> &
+  ButtonVariants & {
+    /** Leading icon. */
+    icon?: LucideIcon;
+    /**
+     * Pass `busy` (even `false`) on buttons that start work: it adds a polite status region that
+     * announces `busyLabel` while busy. A busy button keeps focus but ignores presses.
+     */
+    busy?: boolean;
+    /** Shown on the button and announced while busy. Defaults to "รอสักครู่…". */
+    busyLabel?: string;
+  };
+
+export function Button({
+  variant,
+  size,
+  block,
+  icon,
+  busy,
+  busyLabel,
+  disabled,
+  className,
+  children,
+  onClick,
+  type = "button",
+  ...props
+}: ButtonProps) {
+  const inert = Boolean(busy || disabled);
+  const label = busyLabel ?? getStrings().tp.busy;
+
+  // aria-disabled (not `disabled`) keeps a busy button focusable, so keyboard focus is not lost.
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (inert) {
+      event.preventDefault();
+      return;
+    }
+    onClick?.(event);
+  };
+
+  const button = (
+    <button
+      type={type}
+      aria-disabled={inert || undefined}
+      aria-busy={busy || undefined}
+      onClick={handleClick}
+      className={cn(buttonVariants({ variant, size, block }), disabled && !busy && "opacity-45", busy && "cursor-progress", className)}
+      {...props}
+    >
+      {busy ? (
+        <span
+          aria-hidden="true"
+          className="size-[18px] shrink-0 animate-spin rounded-full border-[2.5px] border-current border-r-transparent"
+        />
+      ) : icon ? (
+        <Icon icon={icon} />
+      ) : null}
+      <span>{busy ? label : children}</span>
+    </button>
+  );
+
+  if (busy === undefined) return button;
+  return (
+    <>
+      {button}
+      <span role="status" className="sr-only">
+        {busy ? label : ""}
+      </span>
+    </>
+  );
+}

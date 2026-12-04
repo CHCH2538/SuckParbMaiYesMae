@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* blobatar 2.7.0 (MIT): blink, look and breathe for avatars; stops itself under reduced motion. */
+@import "blobatar/motion.css";
+@import "../components/tp/tp.css";
 
 /*
  * Trip Puan design tokens (SUC-34). Source: docs/design/system/tokens.json and tokens.css.
