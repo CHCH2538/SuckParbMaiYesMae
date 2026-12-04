@@ -240,7 +240,7 @@ describe("app link", () => {
 
     const khaoYai = await newTrip("เขาใหญ่ 2 วัน");
     await handleLineEvents(deps(), [text("แอป", { userId: CREATOR.userId })]);
-    expect(altText()).toContain("ทริปของคุณ 2 ทริป");
+    expect(altText()).toContain("ทริปของฉัน 2 ทริป");
     expect(json()).toContain(`${LIFF}/trips/${khaoYai}`);
   });
 

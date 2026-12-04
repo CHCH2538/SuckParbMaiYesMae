@@ -36,6 +36,13 @@ describe("readAppwriteEnv", () => {
 });
 
 describe("readLineLoginEnv", () => {
+  it("trims a value pasted with a trailing newline or spaces", () => {
+    expect(readLineLoginEnv({ LINE_LOGIN_CHANNEL_ID: " 1650000000\n", LINE_LOGIN_CHANNEL_SECRET: "fake-secret \n" })).toEqual({
+      LINE_LOGIN_CHANNEL_ID: "1650000000",
+      LINE_LOGIN_CHANNEL_SECRET: "fake-secret",
+    });
+  });
+
   it("needs a numeric channel ID and a secret", () => {
     expect(readLineLoginEnv({ LINE_LOGIN_CHANNEL_ID: "1650000000", LINE_LOGIN_CHANNEL_SECRET: "s" })).toEqual({
       LINE_LOGIN_CHANNEL_ID: "1650000000",

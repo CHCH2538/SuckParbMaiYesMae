@@ -133,8 +133,12 @@ export type JoinPreview =
       trip: { name: string; destination: string; startDate: string; endDate: string; look: TripLook };
       inviterName: string | null;
       memberNames: string[];
-      /** Name-only Members the person may claim as themselves (nobody else has a claim on them). */
-      unclaimed: Array<{ id: string; name: string }>;
+      /**
+       * Name-only Members the person may claim as themselves (nobody else has a claim on them), and
+       * whether money is recorded for them (a claim on those waits for the Trip creator). Never how
+       * much: the person is not a Member yet, and amounts are for Members (A-32).
+       */
+      unclaimed: Array<{ id: string; name: string; hasMoneyRecorded: boolean }>;
     };
 
 export async function getJoinPreview(ctx: Ctx, token: string): Promise<JoinPreview> {
@@ -149,12 +153,17 @@ export async function getJoinPreview(ctx: Ctx, token: string): Promise<JoinPrevi
   const mine = claims.find((c) => c.userId === userId);
   if (mine) return { state: "claim-pending", tripName: trip.name, memberName: rows.find((r) => r.$id === mine.memberId)?.name ?? "" };
   const claimed = new Set(claims.map((c) => c.memberId));
+  const unclaimed = await Promise.all(
+    rows
+      .filter((r) => r.userId === null && !claimed.has(r.$id))
+      .map(async (r) => ({ id: r.$id, name: r.name, hasMoneyRecorded: await moneyRecords.hasMoneyRecorded(ctx.db, tripId, r.$id) })),
+  );
   return {
     state: "open",
     trip: { name: trip.name, destination: trip.destination, startDate: trip.startDate, endDate: trip.endDate, look: trip.look },
     inviterName: rows.find((r) => r.userId === trip.creatorUserId)?.name ?? null,
     memberNames: rows.map((r) => r.name),
-    unclaimed: rows.filter((r) => r.userId === null && !claimed.has(r.$id)).map((r) => ({ id: r.$id, name: r.name })),
+    unclaimed,
   };
 }
 

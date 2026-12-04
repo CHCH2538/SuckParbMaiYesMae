@@ -6,23 +6,26 @@ import { formatThaiTime } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
-import { listSlipsToReviewFor } from "@/server/data/slip-review";
+import { getSlipDecisionFor, listSlipsToReviewFor } from "@/server/data/slip-review";
 import { format, getStrings } from "@/strings";
+import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { ConfirmSlipSheet } from "./_components/confirm-slip-sheet";
+import { decisionToastText } from "./_components/decision-toast";
 import { RejectSlipSheet } from "./_components/reject-slip-sheet";
 import { SlipCard } from "./_components/slip-card";
 import { confirmSlipAction, rejectSlipAction } from "./actions";
 
 // S14 Approvals: the Money holder's queue of waiting Slips, oldest first. Anyone else goes to the
-// Trip home. `?confirm=<slipId>` opens the amount sheet, `?reject=<slipId>` the reject sheet. The bot
-// links here (SUC-17).
+// Trip home. `?confirm=<slipId>` opens the amount sheet, `?reject=<slipId>` the reject sheet, and
+// `?confirmed=<slipId>` / `?rejected=<slipId>` show the toast once after deciding. The bot links here (SUC-17).
 export default async function ApprovalsPage({ params, searchParams }: PageProps<"/trips/[tripId]/approvals">) {
   const { tripId } = await params;
   const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
   const path = `${tripPath}/approvals`;
   await requireActor(path);
-  const queue = await listSlipsToReviewFor(await getDataContext(), tripId);
+  const ctx = await getDataContext();
+  const queue = await listSlipsToReviewFor(ctx, tripId);
   if (!queue) redirect(tripPath);
 
   const t = getStrings().approvals;
@@ -35,6 +38,7 @@ export default async function ApprovalsPage({ params, searchParams }: PageProps<
   const confirming = pick("confirm");
   const rejecting = pick("reject");
   const href = (key: string, slipId: string) => `${path}?${key}=${encodeURIComponent(slipId)}`;
+  const toast = await decisionToast(ctx, tripId, query.confirmed, query.rejected);
 
   return (
     <main className="flex flex-1 flex-col pb-8">
@@ -85,6 +89,24 @@ export default async function ApprovalsPage({ params, searchParams }: PageProps<
           closeHref={path}
         />
       ) : null}
+      {toast ? <SavedToast message={toast} clearHref={path} /> : null}
     </main>
   );
+}
+
+/**
+ * The one-time toast after a decision. The query only names the Slip: what it says comes from the
+ * records, and only when that Slip really was confirmed (or rejected) by this Money holder.
+ */
+async function decisionToast(
+  ctx: Awaited<ReturnType<typeof getDataContext>>,
+  tripId: string,
+  confirmed: unknown,
+  rejected: unknown,
+): Promise<string | null> {
+  const status = typeof confirmed === "string" ? "confirmed" : typeof rejected === "string" ? "rejected" : null;
+  const slipId = status === "confirmed" ? confirmed : rejected;
+  if (!status || typeof slipId !== "string") return null;
+  const decision = await getSlipDecisionFor(ctx, tripId, slipId);
+  return decision?.status === status ? decisionToastText(decision) : null;
 }

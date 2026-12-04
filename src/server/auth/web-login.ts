@@ -59,7 +59,8 @@ export async function completeWebLogin(params: {
     await startSession(profile);
     return { outcome: "signed-in", returnTo };
   } catch (error) {
-    console.error("Web sign-in failed:", error instanceof Error ? error.message : "unknown error");
+    // The redirect origin is public and must match the one /start sent to LINE (same request host).
+    console.error("Web sign-in failed:", error instanceof Error ? error.message : "unknown error", `(redirect origin ${new URL(params.origin).origin})`);
     return { outcome: "failed", returnTo };
   }
 }

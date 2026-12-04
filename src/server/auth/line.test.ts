@@ -59,15 +59,38 @@ describe("exchangeCode", () => {
     });
   });
 
-  it("fails without echoing LINE's error body", async () => {
-    const fetch = vi.fn(async () => jsonResponse({ error: "invalid_grant", error_description: "secret detail" }, 400));
-    const error = await exchangeCode({ ...channel, code: "c", redirectUri: "r", codeVerifier: "v" }, fetch).catch((e) => e);
+  it("names the step and LINE's OAuth error, never what we sent", async () => {
+    const sent = { code: "the-auth-code", codeVerifier: "the-pkce-verifier", redirectUri: "https://x.example/cb" };
+    const fetch = vi.fn(async () =>
+      jsonResponse({ error: "invalid_grant", error_description: "code the-auth-code and channel-secret and the-pkce-verifier are bad" }, 400),
+    );
+    const error = await exchangeCode({ ...channel, ...sent }, fetch).catch((e) => e);
     expect(error).toBeInstanceOf(LineAuthError);
-    expect(String(error.message)).not.toContain("secret detail");
+    expect(error.message).toBe("LINE sign-in failed: LINE token returned 400 (invalid_grant: code [redacted] and [redacted] and [redacted] are bad)");
+    for (const value of ["the-auth-code", "channel-secret", "the-pkce-verifier"]) expect(error.message).not.toContain(value);
+  });
+
+  it("still fails cleanly when LINE's error body isn't JSON", async () => {
+    const fetch = vi.fn(async () => new Response("<html>oops</html>", { status: 400 }));
+    const error = await exchangeCode({ ...channel, code: "c", redirectUri: "r", codeVerifier: "v" }, fetch).catch((e) => e);
+    expect(error.message).toBe("LINE sign-in failed: LINE token returned 400");
+  });
+
+  it("caps LINE's text and keeps it to printable characters", async () => {
+    const fetch = vi.fn(async () => jsonResponse({ error: "invalid_client", error_description: `bad\n${"x".repeat(500)}` }, 401));
+    const error = await exchangeCode({ ...channel, code: "c", redirectUri: "r", codeVerifier: "v" }, fetch).catch((e) => e);
+    expect(error.message).toMatch(/^LINE sign-in failed: LINE token returned 401 \(invalid_client: bad x+\)$/);
+    expect(error.message.length).toBeLessThan(220);
   });
 });
 
 describe("verifyIdToken", () => {
+  it("names the verify step when LINE refuses the ID token", async () => {
+    const fetch = vi.fn(async () => jsonResponse({ error: "invalid_request", error_description: "Invalid IdToken Nonce." }, 400));
+    const error = await verifyIdToken({ idToken: "the-id-token", channelId: channel.channelId, nonce: "n-123" }, fetch, now).catch((e) => e);
+    expect(error.message).toBe("LINE sign-in failed: LINE verify returned 400 (invalid_request: Invalid IdToken Nonce.)");
+  });
+
   it("verifies with LINE and returns the profile", async () => {
     const fetch = vi.fn(async () => jsonResponse(claims));
     const profile = await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now);

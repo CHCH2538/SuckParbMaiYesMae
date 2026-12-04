@@ -1,5 +1,8 @@
 // Pool log (SUC-14): every movement into and out of the Pool wallet (S12), and the change history.
-// Thai terms: บันทึกกองกลาง (Pool log), กองกลาง (Pool wallet), รอบเก็บเงิน (Collection), คนถือเงิน (Money holder).
+// Thai terms: บันทึกกองกลาง (Pool log), กองกลาง (Pool wallet), รอบเก็บเงิน (Collection), คนถือเงิน (Money holder),
+// รายจ่าย (Pool expense), ประวัติการแก้ไข (Change history). ยอด is the Balance only: a plain amount is จำนวนเงิน or เงิน.
+// Spacing: a name placeholder joins the Thai word next to it ("{name}ยืนยันสลิป"), except a name that can
+// carry the viewer's "(ฉัน)" ({name} in row.payment, every {actor}): a space keeps the bracket off the verb.
 export const poolLog = {
   title: "บันทึกกองกลาง",
   viewer: "{name} (ฉัน)",
@@ -14,7 +17,7 @@ export const poolLog = {
 
   search: {
     label: "ค้นหาในบันทึกกองกลาง",
-    placeholder: "ชื่อสมาชิกหรือรอบเก็บเงิน",
+    placeholder: "สมาชิก รอบ หรือรายจ่าย",
     submit: "ค้นหา",
     clear: "ล้างคำค้น",
   },
@@ -23,7 +26,7 @@ export const poolLog = {
     label: "ตัวกรอง",
     /** The accessible name of a chip that is on: "สมาชิก: นุ่น เปลี่ยนตัวกรอง". */
     chosen: "{filter}: {value} เปลี่ยนตัวกรอง",
-    member: { chip: "สมาชิก", title: "กรองตามสมาชิกที่จ่าย", all: "ทุกคน" },
+    member: { chip: "สมาชิก", title: "กรองตามสมาชิก", all: "ทุกคน" },
     collection: { chip: "รอบเก็บเงิน", title: "กรองตามรอบเก็บเงิน", all: "ทุกรอบ" },
     date: { chip: "วันที่", title: "กรองตามวันที่", all: "ทุกวัน" },
     /** Stage 2: a row of three link chips; the one that is on is filled and ticked. */
@@ -41,7 +44,7 @@ export const poolLog = {
 
   empty: {
     title: "ยังไม่มีเงินเข้าออก",
-    body: "เมื่อคนถือเงินยืนยันการจ่ายรอบเก็บเงิน จะขึ้นที่นี่",
+    body: "เงินที่คนถือเงินยืนยันว่าได้รับ และรายจ่ายจากกองกลาง จะขึ้นที่นี่",
   },
   noMatch: {
     title: "ไม่พบรายการที่ตรงกัน",
@@ -52,7 +55,8 @@ export const poolLog = {
   more: "ดูเพิ่ม",
 
   row: {
-    payment: "{name} จ่ายรอบที่ {number}",
+    /** A no-break space keeps the number with รอบที่ at 375px. */
+    payment: "{name} จ่ายรอบที่\u00a0{number}",
     slip: "{name}ยืนยันสลิป",
     manual: "{name}บันทึกเอง",
     edited: "แก้ไขแล้ว",
@@ -72,7 +76,7 @@ export const poolLog = {
     only: "เฉพาะ: {subject}",
     showAll: "ดูทั้งหมด",
     empty: {
-      title: "ยังไม่มีการเปลี่ยนแปลง",
+      title: "ยังไม่มีประวัติการแก้ไข",
       body: "เมื่อมีคนเพิ่ม แก้ไข หรือลบรายการเงิน จะขึ้นที่นี่",
     },
     more: "ดูเพิ่ม",
@@ -97,12 +101,12 @@ export const poolLog = {
       delete: "{actor} ลบ{collection}",
     },
     fields: {
-      amount: "ยอด",
-      amountPerMember: "ยอดต่อคน",
-      memberAmount: "ยอดของ{name}",
+      amount: "จำนวนเงิน",
+      amountPerMember: "เงินต่อคน",
+      memberAmount: "{name}ต้องจ่าย",
       receivedDate: "วันที่ได้รับ",
       dueDate: "ครบกำหนด",
-      method: "จ่ายโดย",
+      method: "วิธีจ่าย",
       name: "ชื่อรอบ",
       note: "หมายเหตุ",
       title: "รายการ",

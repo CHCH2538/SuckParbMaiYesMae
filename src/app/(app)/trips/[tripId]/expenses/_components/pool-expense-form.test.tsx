@@ -73,7 +73,7 @@ describe("PoolExpenseForm", () => {
   it("previews the split across every Member as the amount is typed", () => {
     renderForm();
     expect(screen.getByRole("heading", { name: "เพิ่มรายจ่าย" })).toBeTruthy();
-    expect(screen.getByText("ใส่ยอดรวมของรายการนี้ แล้วจะหารให้เอง")).toBeTruthy();
+    expect(screen.getByText("ใส่จำนวนเงินทั้งหมดของรายการนี้ แล้วจะหารให้เอง")).toBeTruthy();
     type("จำนวนเงิน", "1,200");
     expect(screen.getByText("หาร 4 คน · คนละ ฿300")).toBeTruthy();
     type("จำนวนเงิน", "abc");

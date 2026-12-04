@@ -1,5 +1,6 @@
 // Trip home (SUC-15, ui-v1 S06a–S06d): the Pool wallet, my Collections, who has paid, my Balance.
-// Thai terms: กองกลาง = Pool wallet, บันทึกกองกลาง = Pool log, รอบเก็บเงิน = Collection, ยอดของฉัน = my Balance.
+// Thai terms: กองกลาง = Pool wallet, บันทึกกองกลาง = Pool log, รอบเก็บเงิน = Collection, ยอดของฉัน = my Balance,
+// ลงตัวแล้ว = a Balance of ฿0 (เคลียร์แล้ว only after Settlement), กำหนดการ = Itinerary.
 export const tripHome = {
   switcher: "สลับทริป ตอนนี้: {name}",
   meta: "{destination} · {dates} · {count} คน",
@@ -24,14 +25,14 @@ export const tripHome = {
     shortfall: "ขาด {amount}",
     owes: "ต้องจ่าย",
     owed: "ได้คืน",
-    even: "เคลียร์แล้ว",
+    even: "ลงตัวแล้ว",
   },
 
   banner: {
     waitingTitle: "สลิปรอคนถือเงินตรวจ",
-    waitingBody: "{holder}จะเช็กยอดในบัญชีแล้วยืนยัน ผลจะขึ้นที่หน้านี้ ไม่ต้องจ่ายซ้ำ",
+    waitingBody: "{holder}จะเช็กเงินเข้าบัญชีแล้วกดยืนยัน ผลจะขึ้นที่หน้านี้ ไม่ต้องจ่ายซ้ำ",
     shortfallTitle: "เงินกองกลางขาด {amount}",
-    shortfallBody: "ใช้ไปมากกว่าที่เก็บ {holder} (คนถือเงิน) ออกเงินตัวเองไปก่อน จะเคลียร์ตอนจบทริป",
+    shortfallBody: "ใช้ไปมากกว่าที่เก็บ {holder} (คนถือเงิน) ออกเงินตัวเองไปก่อน คิดรวมตอนเคลียร์เงิน",
     /** Under the Shortfall Banner, Trip creator and Money holder only: opens a new Collection to cover it. */
     topUp: "เก็บเงินเพิ่ม",
   },
@@ -41,7 +42,7 @@ export const tripHome = {
     /** The Collections head link for the Trip creator and the Money holder, once a Collection exists. */
     newRound: "เก็บเงินรอบใหม่",
     /** Under the Collections head when no Collection is left to pay (Trip creator and Money holder only). */
-    allPaid: "จ่ายครบทุกรอบแล้ว",
+    allPaid: "ทุกคนจ่ายครบทุกรอบแล้ว",
     due: "ภายใน {date}",
     mine: "ของฉัน",
     pill: {
@@ -70,7 +71,7 @@ export const tripHome = {
       body: "เริ่มเก็บเงินเข้ากองกลาง แล้วแชร์ในกลุ่ม LINE ให้ทุกคนกดจ่ายได้เลย",
       start: "เริ่มเก็บเงิน",
       invite: "ชวนเพื่อน",
-      wait: "รอคนสร้างทริปหรือคนถือเงินเริ่มเก็บเงิน แล้วจะเห็นยอดที่ต้องจ่ายที่นี่",
+      wait: "รอคนสร้างทริปหรือคนถือเงินเริ่มเก็บเงิน แล้วจะเห็นว่าต้องจ่ายเท่าไรที่นี่",
     },
   },
 
@@ -105,9 +106,9 @@ export const tripHome = {
   },
 
   itinerary: {
-    title: "แผนเที่ยว",
+    title: "กำหนดการ",
     all: "ดูทั้งหมด",
-    empty: "ยังไม่มีแผนเที่ยว",
+    empty: "ยังไม่มีกำหนดการ",
     today: "วันนี้",
   },
 
