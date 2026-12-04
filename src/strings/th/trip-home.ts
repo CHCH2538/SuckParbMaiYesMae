@@ -90,7 +90,8 @@ export const tripHome = {
     viewer: "{name} (ฉัน)",
     /** The visible line under a name, so these two never look like unpaid (C-23). */
     waiting: "รอตรวจ",
-    partial: "จ่ายบางส่วน",
+    /** Short so it stays on one line in the 375px grid; screen readers hear status.partial instead. */
+    partial: "ไม่ครบ",
     status: {
       paid: "จ่ายแล้ว",
       unpaid: "ยังไม่จ่าย",
