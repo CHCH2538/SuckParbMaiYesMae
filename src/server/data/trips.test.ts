@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
-import { createTrip, createTripInput, getTripFor, listTripsFor, updateTripLook } from "./trips";
+import { createTrip, createTripInput, getTripFor, listTripsFor, tripNameFor, updateTripLook } from "./trips";
 
 const LINE_ID = "U0123456789abcdef0123456789abcdef";
 const OTHER_LINE_ID = "Ufedcba9876543210fedcba9876543210";
@@ -346,5 +346,16 @@ describe("updateTripLook", () => {
     fake.tables("trips")[0]!.closedAt = "2027-02-01T00:00:00.000Z";
     await expect(updateTripLook.execute(creator(), { tripId, look })).rejects.toBeInstanceOf(ForbiddenError);
     await expect(updateTripLook.execute(creator(), { tripId: "nope", look })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+describe("tripNameFor (the browser tab title)", () => {
+  it("gives the name to a Member only; anyone else, signed out, or a bad ID gets null", async () => {
+    const { tripId } = await createTrip.execute(creator(), newTrip());
+    expect(await tripNameFor(creator(), tripId)).toBe("ญี่ปุ่นหน้าหนาว");
+    expect(await tripNameFor(other(), tripId)).toBeNull();
+    expect(await tripNameFor(signedOut(), tripId)).toBeNull();
+    expect(await tripNameFor(creator(), "../trips")).toBeNull();
+    expect(await tripNameFor(creator(), "nope")).toBeNull();
   });
 });
