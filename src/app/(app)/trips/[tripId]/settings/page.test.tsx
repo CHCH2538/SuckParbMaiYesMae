@@ -41,6 +41,7 @@ const trip: TripView = {
   phase: "pre-trip",
   group: "upcoming",
   closed: false,
+  archived: false,
   isCreator: true,
 };
 const open = () => TripSettingsPage({ params: Promise.resolve({ tripId: "t1" }) } as PageProps<"/trips/[tripId]/settings">);

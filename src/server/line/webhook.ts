@@ -181,7 +181,7 @@ async function myMoney(deps: BotDeps, actor: Actor, command: MoneyCommand): Prom
   if (!trip) return one(myTrips(deps, actor));
   const reply = await moneyReply(deps, { actor, tripId: trip.id, command, audience: "user" });
   if (!reply) return [];
-  const open = trips.filter((t) => !t.closed).length;
+  const open = trips.filter((t) => !t.closed && !t.archived).length;
   return open > 1 ? [forTripMessage(trip.name, open), reply] : [reply];
 }
 

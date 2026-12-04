@@ -19,7 +19,7 @@ import {
   type PaymentRow,
   type PoolLogEntry,
 } from "./pool-log";
-import { getTripRecord, rowId, type TripLook } from "./trips";
+import { acceptsChanges, getTripRecord, rowId, type TripLook } from "./trips";
 
 /**
  * The Trip home (SUC-15 S06), for the Trip's Members only (null otherwise): the phase, the Pool
@@ -187,7 +187,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
       memberCount: members.length,
     },
     phaseInfo: tripPhaseInfo(trip, today),
-    viewer: { memberId: me.$id, displayName: me.name, isCreator, isMoneyHolder, canCreateCollection: trip.closedAt === null && (isCreator || isMoneyHolder) },
+    viewer: { memberId: me.$id, displayName: me.name, isCreator, isMoneyHolder, canCreateCollection: acceptsChanges(trip) && (isCreator || isMoneyHolder) },
     moneyHolderName: nameOf(holderId) ?? "",
     pool: {
       walletSatang,

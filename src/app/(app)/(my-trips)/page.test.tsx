@@ -33,6 +33,7 @@ function card(overrides: Partial<TripCard>): TripCard {
     phase: "pre-trip",
     group: "upcoming",
     closed: false,
+    archived: false,
     isCreator: true,
     memberCount: 6,
     viewerRemainingSatang: null,

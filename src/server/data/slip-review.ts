@@ -9,7 +9,7 @@ import { bahtAmount } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 import { getPaymentRow, getSlipRow, getWalletRow, listSlipRows, slipImageSrc, SLIP_LIMIT, type PaymentRow, type SlipRow } from "./slips";
-import { getTripRecord, rowId } from "./trips";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
  * The Money holder's side of Slips (SUC-13, S14): the queue, confirming the amount received, and
@@ -33,7 +33,7 @@ async function decision(ctx: Ctx, tripId: string, slipId: string) {
     getWalletRow(ctx.db, tripId),
     getSlipRow(ctx.db, slipId),
   ]);
-  if (!trip || trip.closedAt !== null || !me || !wallet || !slip || slip.tripId !== tripId || slip.status !== "waiting") return null;
+  if (!trip || !acceptsChanges(trip) || !me || !wallet || !slip || slip.tripId !== tripId || slip.status !== "waiting") return null;
   if (wallet.moneyHolderMemberId !== me.$id || wallet.pendingHolderMemberId) return null;
   // A Collection's Slip holds a waiting payment; a Slip with no Collection gets its payment on confirm.
   const payment = await getPaymentRow(ctx.db, slip.paymentId);
@@ -197,7 +197,7 @@ export async function listSlipsToReviewFor(
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const { db } = ctx;
   const [trip, me, wallet] = await Promise.all([getTripRecord(db, tripId), actorMemberRow(ctx, tripId), getWalletRow(db, tripId)]);
-  if (!trip || trip.closedAt !== null || !me || !wallet || wallet.moneyHolderMemberId !== me.$id) return null;
+  if (!trip || !acceptsChanges(trip) || !me || !wallet || wallet.moneyHolderMemberId !== me.$id) return null;
   const [slips, members, { rows: collections }, { rows: payments }] = await Promise.all([
     listSlipRows(db, [Query.equal("tripId", tripId), Query.equal("status", "waiting")]),
     listMemberRows(db, tripId),
@@ -272,7 +272,7 @@ export async function getSlipDecisionFor(ctx: Ctx, tripId: string, slipId: strin
     getWalletRow(db, tripId),
     getSlipRow(db, slipId),
   ]);
-  if (!trip || trip.closedAt !== null || !me || !wallet || wallet.moneyHolderMemberId !== me.$id) return null;
+  if (!trip || !acceptsChanges(trip) || !me || !wallet || wallet.moneyHolderMemberId !== me.$id) return null;
   if (!slip || slip.tripId !== tripId || slip.decidedByMemberId !== me.$id) return null;
   const memberName = (await listMemberRows(db, tripId)).find((m) => m.$id === slip.memberId)?.name ?? "";
   if (slip.status === "rejected") return { status: "rejected", memberName };

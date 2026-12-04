@@ -17,7 +17,9 @@ export type ChangeAction =
   | "payment_confirmed"
   | "pool_expense_created"
   | "pool_expense_updated"
-  | "pool_expense_deleted";
+  | "pool_expense_deleted"
+  | "trip_archived"
+  | "trip_unarchived";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.
