@@ -311,6 +311,8 @@ export const SCHEMA: TableSpec[] = [
       { key: "paymentId", type: "varchar", size: ID_SIZE, required: false },
       // Who confirmed or rejected it, when, and why (rejected: 1–200 characters, shown to the Member).
       { key: "decidedByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      // Their name then, so a Slip still names who decided it after they leave the Trip.
+      { key: "decidedByName", type: "varchar", size: 80, required: false },
       { key: "decidedAt", type: "datetime", required: false },
       { key: "rejectReason", type: "varchar", size: 200, required: false },
     ],

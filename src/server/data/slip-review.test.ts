@@ -184,6 +184,14 @@ describe("rejectSlip (S14 reject)", () => {
       reason: "ชื่อบัญชีคนรับไม่ใช่แพร",
       byName: "แพร",
     });
+    expect(slipRow()).toMatchObject({ decidedByName: "แพร" });
+    // แพร leaves the Trip: the Slip still names her, marked as left, never the Money holder now.
+    const members = fake.tables("members");
+    members.splice(members.findIndex((m) => m.$id === memberIdOf("แพร")), 1);
+    expect((await getSlipPageFor(guy(), tripId, collectionId))!.slip).toMatchObject({ byName: "แพร (ออกจากทริปแล้ว)" });
+    // An older Slip with no name kept names nobody.
+    slipRow().decidedByName = null;
+    expect((await getSlipPageFor(guy(), tripId, collectionId))!.slip).toMatchObject({ byName: "" });
     expect(await send(guy(), { tripId, collectionId, image: await slipImage("REF0400") })).toMatchObject({ outcome: "used" });
     expect((await send(guy(), { tripId, collectionId, image: await slipImage("REF0401") })).outcome).toBe("sent");
   });
