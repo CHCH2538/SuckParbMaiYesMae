@@ -105,7 +105,13 @@ describe("signInLineProfile", () => {
     users.updateLabels.mockRejectedValue(new AppwriteException("down", 503, "general_unknown"));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(signInLineProfile(profile, users)).rejects.toThrow("down");
-    expect(log).toHaveBeenCalledWith(expect.stringContaining(profile.lineUserId));
+    expect(log).toHaveBeenCalledTimes(1);
+    const line = String(log.mock.calls[0]![0]);
+    // Never the raw LINE user ID or the name (SUC-50): a 16-hex hash only.
+    expect(line).not.toContain(profile.lineUserId);
+    expect(line).not.toContain(profile.displayName);
+    expect(line).toMatch(/user [0-9a-f]{16}\b/);
+    log.mockRestore();
     expect(users.createSession).not.toHaveBeenCalled();
   });
 

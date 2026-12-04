@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { AppwriteException } from "node-appwrite";
 import type { Actor } from "../data/mutation";
 import type { LineProfile } from "./line";
@@ -77,8 +78,10 @@ async function findOrCreateAccount(users: AccountUsersApi, userId: string, name:
     try {
       await users.updateLabels({ userId, labels });
     } catch (error) {
-      // Without the label this account can't sign in. Logged so someone can add "line" by hand.
-      console.error(`LINE label not set on new account ${userId}; add label "${LINE_ACCOUNT_LABEL}" in Appwrite`);
+      // Without the label this account can't sign in. Logged so someone can add "line" by hand: never the
+      // raw LINE user ID (SUC-50), only a 16-hex hash of it, as the Trip delete log does.
+      const logId = createHash("sha256").update(userId).digest("hex").slice(0, 16);
+      console.error(`LINE label not set on new account (user ${logId}); find the account with no "${LINE_ACCOUNT_LABEL}" label in Appwrite and add it`);
       throw error;
     }
   }
