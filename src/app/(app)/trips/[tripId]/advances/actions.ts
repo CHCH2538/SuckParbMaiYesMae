@@ -100,7 +100,7 @@ export async function rejectAdvanceAction(
 
 /**
  * The Money holder pays an approved Advance back early. FormData: `amount` (baht text), `paidOn`
- * (YYYY-MM-DD). The sheet's `method` and `note` are not stored (no columns for them yet).
+ * (YYYY-MM-DD), `method` ("transfer" | "cash"), `note` (optional, up to 200).
  */
 export async function recordAdvanceRepaymentAction(
   tripId: string,
@@ -109,7 +109,7 @@ export async function recordAdvanceRepaymentAction(
   _state: AdvanceActionResult | null,
   formData: FormData,
 ): Promise<AdvanceActionResult> {
-  const result = await runAction(recordAdvanceRepayment, { tripId, expenseId, version, amount: text(formData, "amount"), paidOn: text(formData, "paidOn") });
+  const result = await runAction(recordAdvanceRepayment, { tripId, expenseId, version, amount: text(formData, "amount"), paidOn: text(formData, "paidOn"), method: text(formData, "method"), note: text(formData, "note") });
   if (!result.ok) {
     // The sheet's word for "more than the Pool wallet still owes" is `too_big`.
     if (result.error === "invalid") {

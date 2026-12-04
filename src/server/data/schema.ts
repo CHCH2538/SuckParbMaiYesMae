@@ -546,6 +546,10 @@ export const SCHEMA: TableSpec[] = [
       { key: "paidOn", type: "varchar", size: 10, required: true },
       // The Money holder who recorded it.
       { key: "recordedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+      // Added after the table (additive, so optional live): how the money went out, and a note of up to
+      // 200 characters. Every write sets `method`; rows from before it have neither.
+      { key: "method", type: "enum", required: false, elements: ["transfer", "cash"] },
+      { key: "note", type: "varchar", size: 200, required: false },
     ],
     indexes: [
       { key: "trip", type: "key", columns: ["tripId"] },

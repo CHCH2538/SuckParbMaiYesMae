@@ -423,7 +423,7 @@ async function approvedAdvance(tripId: string) {
   return expenseId;
 }
 
-const repay = (tripId: string, expenseId: string, amount: string, paidOn = "2027-01-01") => ({ tripId, expenseId, amount, paidOn });
+const repay = (tripId: string, expenseId: string, amount: string, paidOn = "2027-01-01") => ({ tripId, expenseId, amount, paidOn, method: "transfer" });
 
 describe("an approved Advance", () => {
   it("is not money out of the Pool wallet: the Pool log, Trip home and Balances are unchanged", async () => {
@@ -457,6 +457,35 @@ describe("an approved Advance", () => {
 });
 
 describe("recordAdvanceRepayment", () => {
+  it("keeps how it was paid and the note, and shows both on the Advance", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    await recordAdvanceRepayment.execute(prae(), { ...repay(tripId, expenseId, "100"), method: "cash", note: "  ให้ที่ล็อบบี้ " });
+    expect(fake.tables("advance_repayments")[0]).toMatchObject({ method: "cash", note: "ให้ที่ล็อบบี้" });
+    expect(JSON.parse(String(changes().at(-1)!.fields))).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: "method", after: "cash" }), expect.objectContaining({ field: "note", after: "ให้ที่ล็อบบี้" })]),
+    );
+    expect((await getAdvanceFor(guy(), tripId, expenseId))!.advance.repayments[0]).toMatchObject({ method: "cash", note: "ให้ที่ล็อบบี้" });
+
+    // A repayment from before method was stored shows without it.
+    const row = fake.tables("advance_repayments")[0]!;
+    delete row.method;
+    delete row.note;
+    const old = (await getAdvanceFor(guy(), tripId, expenseId))!.advance.repayments[0]!;
+    expect(old).not.toHaveProperty("method");
+    expect(old).not.toHaveProperty("note");
+  });
+
+  it("needs how it was paid, and a note of at most 200 characters", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    const { method: _, ...noMethod } = repay(tripId, expenseId, "100");
+    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), { ...noMethod, version: versionNow(expenseId) }))).toContainEqual(expect.objectContaining({ path: "method" }));
+    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), { ...repay(tripId, expenseId, "100"), method: "card" }))).toContainEqual(expect.objectContaining({ path: "method" }));
+    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), { ...repay(tripId, expenseId, "100"), note: "x".repeat(201) }))).toContainEqual(expect.objectContaining({ path: "note" }));
+    expect(fake.tables("advance_repayments")).toHaveLength(0);
+  });
+
   it("is money out of the Pool wallet, in the Pool log and on the Trip home", async () => {
     const { tripId } = await newTrip();
     const expenseId = await approvedAdvance(tripId);
@@ -472,6 +501,8 @@ describe("recordAdvanceRepayment", () => {
         amountSatang: 20_000,
         paidOn: "2027-01-02",
         recordedByMemberId: memberIdOf("แพร"),
+        method: "transfer",
+        note: null,
       }),
     ]);
     expect(changes().at(-1)).toEqual(expect.objectContaining({ action: "advance_repaid", targetId: expenseId }));
@@ -773,7 +804,7 @@ describe("getAdvanceFor and getNewAdvanceFor", () => {
     const expenseId = await approvedAdvance(tripId);
     await recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "100"));
     expect((await getAdvanceFor(guy(), tripId, expenseId))!.advance.repayments).toEqual([
-      { repaymentId: expect.any(String), satang: 10_000, paidOn: "2027-01-01", recordedBy: { memberId: memberIdOf("แพร"), displayName: "แพร" } },
+      { repaymentId: expect.any(String), satang: 10_000, paidOn: "2027-01-01", recordedBy: { memberId: memberIdOf("แพร"), displayName: "แพร" }, method: "transfer" },
     ]);
   });
 });

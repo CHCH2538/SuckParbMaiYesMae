@@ -114,10 +114,10 @@ describe("Advance actions", () => {
 
   it("repay: the amount and the day, never more than owed (the sheet's too_big), then the Advance with its toast", async () => {
     runAction.mockResolvedValue({ ok: true, data: { repaymentId: "r1", owedSatang: 30_000 } });
-    expect(await redirectOf(recordAdvanceRepaymentAction("t1", "x1", V, null, form([["amount", "200"], ["paidOn", "2027-01-02"]])))).toBe(
+    expect(await redirectOf(recordAdvanceRepaymentAction("t1", "x1", V, null, form([["amount", "200"], ["paidOn", "2027-01-02"], ["method", "cash"], ["note", "ล็อบบี้"]])))).toBe(
       "/trips/t1/advances/x1?paidBack=r1",
     );
-    expect(runAction).toHaveBeenLastCalledWith({ name: "recordAdvanceRepayment" }, { tripId: "t1", expenseId: "x1", version: V, amount: "200", paidOn: "2027-01-02" });
+    expect(runAction).toHaveBeenLastCalledWith({ name: "recordAdvanceRepayment" }, { tripId: "t1", expenseId: "x1", version: V, amount: "200", paidOn: "2027-01-02", method: "cash", note: "ล็อบบี้" });
     runAction.mockResolvedValue({ ok: false, error: "invalid", issues: [{ path: "amount", code: "more_than_owed" }] });
     expect(await recordAdvanceRepaymentAction("t1", "x1", V, null, form([["amount", "900"]]))).toEqual({
       ok: false,
