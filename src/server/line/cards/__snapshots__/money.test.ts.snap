@@ -256,7 +256,7 @@ exports[`snapshots > balanceReply, 1:1 owes 1`] = `
         {
           "color": "#0A0F2C",
           "size": "13px",
-          "text": "ทริปป่วน · โตเกียว 5 วัน",
+          "text": "ทริปป่วน · โตเกียว 5 วัน",
           "type": "text",
           "wrap": false,
         },
@@ -790,7 +790,7 @@ exports[`snapshots > poolCard, group 1`] = `
         {
           "color": "#0A0F2C",
           "size": "13px",
-          "text": "ทริปป่วน · โตเกียว 5 วัน",
+          "text": "ทริปป่วน · โตเกียว 5 วัน",
           "type": "text",
           "wrap": false,
         },
@@ -1194,7 +1194,7 @@ exports[`snapshots > statusReply, 1:1 with the Money holder 1`] = `
         {
           "color": "#0A0F2C",
           "size": "13px",
-          "text": "ทริปป่วน · โตเกียว 5 วัน",
+          "text": "ทริปป่วน · โตเกียว 5 วัน",
           "type": "text",
           "wrap": false,
         },

@@ -77,7 +77,7 @@ const flex = (altText: string, contents: Flex): LineMessage => ({
   contents,
 });
 /** Thai wraps between any two words: keep a Trip name on one line. */
-const noBreak = (name: string) => name.replace(/ /g, " ");
+const noBreak = (name: string) => name.replace(/ /g, "\u00A0");
 
 /** The head in the Trip's colour: kicker, title, optional extra rows, one disc cut off the corner. */
 function head(tripName: string, title: string, colors: TripColors, extra: Flex[] = []): Flex {
