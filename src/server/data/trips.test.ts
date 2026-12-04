@@ -44,6 +44,16 @@ describe("createTripInput", () => {
     expect(createTripInput.safeParse({ ...base, look: { ...base.look, theme: { kind: "mix", hue: 360, tone: "sod" } } }).success).toBe(false);
     expect(createTripInput.safeParse({ ...base, promptPayId: "12345" }).success).toBe(false);
   });
+
+  it("accepts only themes, tones and stickers the pickers offer", () => {
+    const base = newTrip();
+    const withLook = (lookPatch: object) => ({ ...base, look: { ...base.look, ...lookPatch } });
+    expect(createTripInput.safeParse(withLook({ theme: { kind: "preset", id: "cream" } })).success).toBe(true);
+    expect(createTripInput.safeParse(withLook({ theme: { kind: "preset", id: "rainbow" } })).success).toBe(false);
+    expect(createTripInput.safeParse(withLook({ theme: { kind: "mix", hue: 10, tone: "vivid" } })).success).toBe(false);
+    expect(createTripInput.safeParse(withLook({ sticker: "money_with_wings" })).success).toBe(true);
+    expect(createTripInput.safeParse(withLook({ sticker: "not_a_sticker" })).success).toBe(false);
+  });
 });
 
 describe("createTrip", () => {
@@ -64,6 +74,19 @@ describe("createTrip", () => {
     expect(fake.tables("trips")).toEqual([]);
     expect(fake.tables("members")).toEqual([]);
     expect(fake.openTransactions()).toBe(0);
+  });
+
+  it("refuses a 21st Trip that is not Closed, as an invalid-input issue on the trip", async () => {
+    for (let i = 0; i < 20; i++) await createTrip.execute(creator(), newTrip({ name: `ทริป ${i}` }));
+    const refused = createTrip.execute(creator(), newTrip({ name: "ทริปที่ 21" }));
+    await expect(refused).rejects.toBeInstanceOf(InvalidInputError);
+    await expect(refused).rejects.toMatchObject({ issues: [{ path: "trip", code: "too_many_trips" }] });
+    expect(fake.tables("trips")).toHaveLength(20);
+
+    await createTrip.execute(other(), newTrip({ name: "คนอื่นยังสร้างได้" }));
+    fake.tables("trips")[0]!.closedAt = "2027-02-01T00:00:00.000Z";
+    await createTrip.execute(creator(), newTrip({ name: "ปิดไปหนึ่ง สร้างได้อีกหนึ่ง" }));
+    expect(fake.tables("trips")).toHaveLength(22);
   });
 
   it("needs a signed-in person and valid input", async () => {
