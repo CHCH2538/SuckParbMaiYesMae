@@ -1,22 +1,14 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/tp";
 import { formatThaiDateRange } from "@/domain/thai-date";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
+import { inviteLinkUrl } from "@/server/data/invite-token";
 import { getInviteFor } from "@/server/data/invites";
 import { getTripFor } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
 import { TripLookCover } from "../../../_components/trip-look-cover";
 import { InvitePanel } from "./_components/invite-panel";
-
-/** This site's origin as the browser reached it, for the link the Trip creator copies. */
-async function siteOrigin(): Promise<string> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 // S04 Invite: the Trip creator copies or shares the link, turns it off, or makes a new one.
 // Anyone else gets "not found": the link is a bearer secret. `?created=1` is the first view after S03.
@@ -32,7 +24,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/t
   const t = getStrings().members.invite;
   let link = null;
   if (invite.state === "on") {
-    const url = `${await siteOrigin()}/join/${invite.token}`;
+    const url = inviteLinkUrl(invite.token);
     const text = `${format(t.shareText, { name: trip.name })}\n${url}`;
     link = { url, shareHref: `https://line.me/R/share?text=${encodeURIComponent(text)}` };
   }
