@@ -94,6 +94,8 @@ export const collections = {
     recordFor: "บันทึกเองว่า{name}จ่าย",
     /** The viewer's own pay button (S08 → S09). */
     pay: "จ่าย {amount}",
+    /** The viewer's own Slip waits for the Money holder (S08 → S10). */
+    viewSlip: "ดูสลิปที่ส่ง",
     holderPendingTitle: "รอคนถือเงินคนใหม่ตอบรับก่อน",
     holderPendingBody: "ระหว่างนี้ยังบันทึกการจ่ายไม่ได้",
     /** S08 manage: the Trip creator or Money holder, at the end of the screen. */

@@ -22,6 +22,8 @@ type PoolWalletRow = Models.Row & {
   promptPayId: string;
   /** The Member the Trip creator asked to take over, until they accept or decline. */
   pendingHolderMemberId?: string | null;
+  /** When the current Money holder took over. Missing on older rows: since the Trip began. */
+  holderSince?: string | null;
 };
 type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
 
@@ -177,12 +179,18 @@ export const acceptMoneyHolder = defineMutation({
     // Re-read just before writing: the request may have been cancelled or the lock reached since.
     const request = await openRequestFor(ctx, input.tripId);
     if (!request || (await moneyHolderLock.hasConfirmedPayment(ctx.db, input.tripId))) throw new ForbiddenError("acceptMoneyHolder");
-    const { moneyHolderMemberId, promptPayId: oldPromptPayId } = request.wallet;
+    const { moneyHolderMemberId, promptPayId: oldPromptPayId, holderSince = null } = request.wallet;
+    // holderSince changes in the same write as the holder: a Slip check never sees one without the other.
     await ctx.db.updateRow({
       databaseId: DATABASE_ID,
       tableId: TABLES.poolWallets,
       rowId: request.wallet.$id,
-      data: { moneyHolderMemberId: request.me.$id, promptPayId: input.promptPayId, pendingHolderMemberId: null },
+      data: {
+        moneyHolderMemberId: request.me.$id,
+        promptPayId: input.promptPayId,
+        pendingHolderMemberId: null,
+        holderSince: new Date().toISOString(),
+      },
     });
     // And once more after writing: a payment confirmed in the meantime went to the old Money holder,
     // so the change is put back and refused.
@@ -191,7 +199,7 @@ export const acceptMoneyHolder = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.poolWallets,
         rowId: request.wallet.$id,
-        data: { moneyHolderMemberId, promptPayId: oldPromptPayId, pendingHolderMemberId: null },
+        data: { moneyHolderMemberId, promptPayId: oldPromptPayId, pendingHolderMemberId: null, holderSince },
       });
       throw new ForbiddenError("acceptMoneyHolder");
     }

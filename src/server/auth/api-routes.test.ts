@@ -13,8 +13,11 @@ import { describe, expect, it } from "vitest";
  */
 const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session" | "cron-secret"> = {
   "/api/cron/reminders": "cron-secret",
+  "/api/cron/slip-drafts": "cron-secret",
   "/api/health": "none",
   "/api/line/webhook": "line-signature",
+  // getSlipImageFor: the Slip's sender, the Money holder or the Trip creator; 404 for everyone else.
+  "/api/trips/[tripId]/slips/[slipId]/image": "session",
 };
 
 function apiRoutes(): string[] {
