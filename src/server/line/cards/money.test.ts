@@ -1,0 +1,525 @@
+import { describe, expect, it } from "vitest";
+import type { LineMessage } from "../client";
+import {
+  balanceReply,
+  poolCard,
+  statusReply,
+  type BalanceGroupInput,
+  type BalanceUserInput,
+  type PoolCardGroupInput,
+  type PoolCardUserInput,
+  type StatusCollection,
+  type StatusGroupInput,
+  type StatusUserInput,
+} from "./money";
+
+// Sample data only: made-up names, fake URLs.
+const LIFF = (path: string) => `https://liff.line.me/fake-liff${path}`;
+const TRIP = { name: "โตเกียว 5 วัน", themeKey: "tomato" };
+const TODAY = "2027-01-10";
+const baht = (n: number) => n * 100;
+
+type Node = Record<string, unknown>;
+
+function walk(node: unknown, visit: (n: Node) => void) {
+  if (Array.isArray(node)) return node.forEach((child) => walk(child, visit));
+  if (typeof node !== "object" || node === null) return;
+  visit(node as Node);
+  for (const value of Object.values(node)) walk(value, visit);
+}
+
+function all(message: LineMessage, test: (n: Node) => boolean): Node[] {
+  const found: Node[] = [];
+  walk(message, (n) => test(n) && found.push(n));
+  return found;
+}
+
+const buttonUris = (message: LineMessage) =>
+  all(message, (n) => n.type === "button").map((n) => (n.action as { uri: string }).uri);
+
+/** Every piece of text the person can read: text, spans and the altText. */
+const visibleText = (message: LineMessage) =>
+  [message.altText as string, ...all(message, (n) => n.type === "text" || n.type === "span").map((n) => n.text as string)]
+    .filter(Boolean)
+    .join("\n");
+
+// ---------------------------------------------------------------- sample inputs
+
+const collectionOne: StatusCollection = {
+  label: "เก็บเงินรอบที่ 1",
+  perPersonSatang: baht(10_000),
+  collectedSatang: baht(30_000),
+  dueDate: "2027-01-15",
+  members: [
+    { name: "แพร", state: "paid" },
+    { name: "ต้น", state: "paid" },
+    { name: "บอม", state: "paid" },
+    { name: "มิ้นท์", state: "waiting" },
+    { name: "นุ่น", state: "rejected" },
+    { name: "กาย", state: "unpaid" },
+  ],
+  latestConfirmation: { by: "แพร", name: "บอม", at: "2027-01-10T07:32:00Z" },
+  url: LIFF("/t/trip1/c/col1"),
+};
+
+const statusBase = {
+  trip: TRIP,
+  moneyHolderName: "แพร",
+  collections: [collectionOne],
+  lastCollection: null,
+  today: TODAY,
+  links: { trip: LIFF("/t/trip1") },
+};
+const statusGroup: StatusGroupInput = { ...statusBase, audience: "group" };
+const statusHolder: StatusUserInput = {
+  ...statusBase,
+  audience: "user",
+  pendingApprovals: { count: 2, slipsFrom: ["นุ่น", "กาย"], url: LIFF("/t/trip1/approvals") },
+};
+
+const poolBase = {
+  trip: TRIP,
+  poolSatang: baht(50_000),
+  collect: {
+    kind: "open" as const,
+    label: "เก็บเงินรอบที่ 1",
+    dueDate: "2027-01-15",
+    collectedSatang: baht(50_000),
+    targetSatang: baht(60_000),
+    paidCount: 5,
+    memberCount: 6,
+  },
+  today: TODAY,
+  links: { log: LIFF("/t/trip1/log") },
+};
+const logRows = [
+  { direction: "in" as const, title: "นุ่น จ่ายรอบที่ 1", date: "2027-01-09", satang: baht(10_123) },
+  { direction: "in" as const, title: "มิ้นท์ จ่ายรอบที่ 1", date: "2027-01-08", satang: baht(10_000) },
+  { direction: "in" as const, title: "บอม จ่ายรอบที่ 1", date: "2027-01-07", satang: baht(10_000) },
+  { direction: "in" as const, title: "ต้น จ่ายรอบที่ 1", date: "2027-01-06", satang: baht(10_000) },
+  { direction: "in" as const, title: "แพร จ่ายรอบที่ 1", date: "2027-01-05", satang: baht(10_000) },
+  { direction: "in" as const, title: "ไม่ควรเห็นแถวที่หก", date: "2027-01-04", satang: baht(1) },
+];
+const poolGroup: PoolCardGroupInput = {
+  ...poolBase,
+  audience: "group",
+  log: logRows.map(({ direction, title, date }) => ({ direction, title, date })),
+};
+const poolUser: PoolCardUserInput = { ...poolBase, audience: "user", log: logRows };
+const poolTrip: PoolCardUserInput = {
+  ...poolUser,
+  poolSatang: baht(-3_240),
+  collect: { kind: "all", collectedSatang: baht(60_000), targetSatang: baht(60_000), paidCount: 6, memberCount: 6 },
+  spending: [
+    { label: "ที่พัก", satang: baht(24_000) },
+    { label: "อาหาร", satang: baht(14_460) },
+    { label: "เดินทาง", satang: baht(13_440) },
+    { label: "กิจกรรม", satang: baht(5_700) },
+    { label: "เครื่องดื่ม", satang: baht(3_480) },
+    { label: "ช้อปปิ้ง", satang: baht(2_160) },
+  ],
+};
+
+const balanceGroup: BalanceGroupInput = { audience: "group", links: { me: LIFF("/t/trip1/me") } };
+const balanceOwe: BalanceUserInput = {
+  audience: "user",
+  trip: TRIP,
+  memberName: "นุ่น",
+  balance: {
+    satang: baht(-770),
+    asOf: "2027-04-05",
+    paidInSatang: baht(15_000),
+    advancesSatang: baht(1_200),
+    shareSatang: baht(16_970),
+    settlementSatang: 0,
+    settledOn: null,
+  },
+  paidInSatang: baht(15_000),
+  collections: [],
+  links: { member: LIFF("/t/trip1/members/m1") },
+};
+const balanceOwed: BalanceUserInput = {
+  ...balanceOwe,
+  memberName: "บอม",
+  balance: { ...balanceOwe.balance!, satang: baht(1_080), advancesSatang: baht(3_840), shareSatang: baht(17_760) },
+};
+const balanceClear: BalanceUserInput = {
+  ...balanceOwe,
+  memberName: "มิ้นท์",
+  balance: {
+    satang: 0,
+    asOf: "2027-04-09",
+    paidInSatang: baht(15_000),
+    advancesSatang: 0,
+    shareSatang: baht(15_310),
+    settlementSatang: baht(310),
+    settledOn: "2027-04-09",
+  },
+};
+const balancePre: BalanceUserInput = {
+  ...balanceOwe,
+  balance: null,
+  paidInSatang: baht(10_000),
+  collections: [
+    { label: "เก็บเงินรอบที่ 1", dueDate: "2027-01-15", state: "paid", satang: baht(10_000) },
+    { label: "เก็บเงินรอบที่ 2", dueDate: "2027-03-01", state: "unpaid", satang: baht(5_000) },
+  ],
+  links: { member: LIFF("/t/trip1/members/m1"), pay: LIFF("/t/trip1/pay/col2") },
+};
+
+const every: Array<[string, LineMessage]> = [
+  ["status group", statusReply(statusGroup)],
+  ["status holder", statusReply(statusHolder)],
+  ["status two", statusReply({ ...statusGroup, collections: [collectionOne, { ...collectionOne, label: "เก็บเงินรอบที่ 2", dueDate: "2027-03-01" }] })],
+  ["status none", statusReply({ ...statusGroup, collections: [], lastCollection: { label: "เก็บเงินรอบที่ 2", paidCount: 6, memberCount: 6 } })],
+  ["pool group", poolCard(poolGroup)],
+  ["pool user", poolCard(poolUser)],
+  ["pool shortfall", poolCard(poolTrip)],
+  ["balance group", balanceReply(balanceGroup)],
+  ["balance owe", balanceReply(balanceOwe)],
+  ["balance owed", balanceReply(balanceOwed)],
+  ["balance clear", balanceReply(balanceClear)],
+  ["balance pre", balanceReply(balancePre)],
+];
+
+// ---------------------------------------------------------------- every card
+
+describe.each(every)("%s", (_name, message) => {
+  it("is a flex message with altText of at most 400 characters", () => {
+    expect(message.type).toBe("flex");
+    expect(typeof message.altText).toBe("string");
+    expect((message.altText as string).length).toBeLessThanOrEqual(400);
+  });
+
+  it("has no size under 13px", () => {
+    for (const node of all(message, (n) => typeof n.size === "string" && /px$/.test(n.size as string))) {
+      expect(Number.parseFloat(node.size as string)).toBeGreaterThanOrEqual(13);
+    }
+  });
+
+  it("keeps button labels within LINE's 40 characters", () => {
+    for (const node of all(message, (n) => n.type === "button")) {
+      expect(((node.action as { label: string }).label).length).toBeLessThanOrEqual(40);
+    }
+  });
+
+  it("never carries a LINE user id or an @mention", () => {
+    const json = JSON.stringify(message);
+    expect(json).not.toMatch(/\bU[0-9a-f]{32}\b/);
+    expect(json).not.toMatch(/"type":"mention"/);
+    expect(visibleText(message)).not.toContain("@");
+  });
+});
+
+describe.each(every)("%s: Trip name", (name, message) => {
+  it("keeps the Trip name on one line with non-breaking spaces", () => {
+    if (name === "balance group") return; // names no Trip
+    const kicker = all(message, (n) => n.type === "text" && String(n.text).startsWith("ทริปป่วน · "))[0];
+    expect(kicker?.text).toBe("ทริปป่วน · โตเกียว\u00A05\u00A0วัน");
+    expect(String(kicker?.text).slice("ทริปป่วน · ".length)).not.toContain(" ");
+  });
+});
+
+// ---------------------------------------------------------------- B: status
+
+describe("statusReply", () => {
+  it("groups Members in words with counts, in a fixed order", () => {
+    const text = visibleText(statusReply(statusGroup));
+    const order = ["ยังไม่จ่าย · 2 คน", "รอแพรตรวจ · 1 คน", "จ่ายแล้ว · 3 คน"].map((label) => text.indexOf(label));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).toContain("จ่ายแล้ว 3 จาก 6 คน");
+    expect(text).toContain("ล่าสุด: แพรยืนยันของบอม 14:32 น.");
+  });
+
+  /** The names line right after a group's pill. */
+  const namesUnder = (message: LineMessage, pill: string) => {
+    const texts = all(message, (n) => n.type === "text").map((n) => n.text as string);
+    return texts[texts.indexOf(pill) + 1];
+  };
+
+  it("group: a rejected Slip never shows; that name sits under ยังไม่จ่าย", () => {
+    const message = statusReply(statusGroup);
+    expect(visibleText(message)).not.toContain("สลิปไม่ผ่าน");
+    expect(namesUnder(message, "ยังไม่จ่าย · 2 คน")).toBe("นุ่น, กาย");
+  });
+
+  it("1:1 with a Member who is not the Money holder: the same as the group", () => {
+    const message = statusReply({ ...statusBase, audience: "user" });
+    expect(visibleText(message)).not.toContain("สลิปไม่ผ่าน");
+    expect(namesUnder(message, "ยังไม่จ่าย · 2 คน")).toBe("นุ่น, กาย");
+  });
+
+  it("1:1 with the Money holder: the rejected group shows on its own", () => {
+    const message = statusReply(statusHolder);
+    expect(namesUnder(message, "สลิปไม่ผ่าน ส่งใหม่ได้ · 1 คน")).toBe("นุ่น");
+    expect(namesUnder(message, "ยังไม่จ่าย · 1 คน")).toBe("กาย");
+    expect(message.altText).toContain("สลิปไม่ผ่าน ส่งใหม่ได้ นุ่น");
+  });
+
+  it("1:1 with the Money holder and nothing waiting: still sees the rejected group", () => {
+    const message = statusReply({ ...statusHolder, pendingApprovals: { ...statusHolder.pendingApprovals!, count: 0 } });
+    expect(visibleText(message)).toContain("สลิปไม่ผ่าน ส่งใหม่ได้ · 1 คน");
+  });
+
+  /** นุ่น asks; both นุ่น and กาย have a rejected Slip. */
+  const twoRejected: StatusCollection = {
+    ...collectionOne,
+    members: collectionOne.members.map((m) =>
+      m.name === "นุ่น" ? { ...m, isViewer: true } : m.name === "กาย" ? { ...m, state: "rejected" as const } : m,
+    ),
+  };
+
+  it("1:1 with a Member: they see their own rejected Slip, not anyone else's", () => {
+    const message = statusReply({ ...statusBase, audience: "user", collections: [twoRejected] });
+    expect(namesUnder(message, "สลิปไม่ผ่าน ส่งใหม่ได้ · 1 คน")).toBe("นุ่น");
+    expect(namesUnder(message, "ยังไม่จ่าย · 1 คน")).toBe("กาย");
+    expect(message.altText).toContain("สลิปไม่ผ่าน ส่งใหม่ได้ นุ่น");
+    expect(message.altText).not.toMatch(/สลิปไม่ผ่าน[^·]*กาย/);
+  });
+
+  it("1:1 with the Money holder: every rejected Slip, the viewer flag changes nothing", () => {
+    const message = statusReply({ ...statusHolder, collections: [twoRejected] });
+    expect(namesUnder(message, "สลิปไม่ผ่าน ส่งใหม่ได้ · 2 คน")).toBe("นุ่น, กาย");
+  });
+
+  it("group: never a rejection, even with a viewer flag passed in", () => {
+    const message = statusReply({ ...statusGroup, collections: [twoRejected] });
+    expect(visibleText(message)).not.toContain("สลิปไม่ผ่าน");
+    expect(namesUnder(message, "ยังไม่จ่าย · 2 คน")).toBe("นุ่น, กาย");
+  });
+
+  it("shows the amount per person only as the shared amount, else says amounts differ", () => {
+    expect(visibleText(statusReply(statusGroup))).toContain("คนละ ฿10,000");
+    const varies = visibleText(statusReply({ ...statusGroup, collections: [{ ...collectionOne, perPersonSatang: null }] }));
+    expect(varies).toContain("ยอดต่อคนไม่เท่ากัน");
+    expect(varies).not.toContain("คนละ");
+  });
+
+  it("says ครบกำหนด once the due date has passed, never overdue words", () => {
+    const text = visibleText(statusReply({ ...statusGroup, today: "2027-01-20" }));
+    expect(text).toContain("ครบกำหนด 15 ม.ค.");
+    expect(text).not.toMatch(/เลยกำหนด|ค้าง|สาย/);
+  });
+
+  it("group: no approvals box and no Balance", () => {
+    const message = statusReply(statusGroup);
+    expect(visibleText(message)).not.toContain("รออนุมัติ");
+    expect(buttonUris(message)).toEqual([collectionOne.url]);
+  });
+
+  it("group input has no pendingApprovals field", () => {
+    const input: StatusGroupInput = {
+      ...statusBase,
+      audience: "group",
+      // @ts-expect-error The Money holder's approvals count is 1:1 only.
+      pendingApprovals: { count: 2, slipsFrom: ["นุ่น"], url: LIFF("/t/trip1/approvals") },
+    };
+    // Even if one slips through at runtime, the group reply ignores it.
+    expect(visibleText(statusReply(input))).not.toContain("รออนุมัติ");
+  });
+
+  it("1:1 with the Money holder: N รออนุมัติ with a button into S14, footer steps down to a link", () => {
+    const message = statusReply(statusHolder);
+    const text = visibleText(message);
+    expect(text).toContain("2 รออนุมัติ");
+    expect(text).toContain("สลิปของนุ่น, กาย");
+    expect(text).toContain("รอตรวจ · 1 คน");
+    expect(text).not.toContain("รอแพรตรวจ");
+    expect(buttonUris(message)).toEqual([LIFF("/t/trip1/approvals"), collectionOne.url]);
+    expect(all(message, (n) => n.type === "button").map((n) => n.style)).toEqual(["primary", "link"]);
+  });
+
+  it("1:1 with nothing waiting: no box", () => {
+    const message = statusReply({ ...statusHolder, pendingApprovals: { ...statusHolder.pendingApprovals!, count: 0 } });
+    expect(visibleText(message)).not.toContain("รออนุมัติ");
+  });
+
+  it("two open Collections: a carousel, earliest due first, every button goes to its Collection", () => {
+    const second = { ...collectionOne, label: "เก็บเงินรอบที่ 2", dueDate: "2027-03-01", url: LIFF("/t/trip1/c/col2") };
+    const message = statusReply({ ...statusGroup, collections: [second, collectionOne] });
+    const contents = message.contents as { type: string; contents: unknown[] };
+    expect(contents.type).toBe("carousel");
+    expect(buttonUris(message)).toEqual([collectionOne.url, second.url]);
+  });
+
+  it("at most 12 bubbles", () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({ ...collectionOne, label: `รอบ ${i}` }));
+    const contents = statusReply({ ...statusGroup, collections: many }).contents as { contents: unknown[] };
+    expect(contents.contents).toHaveLength(12);
+  });
+
+  it("no open Collection: points at the last one and the Trip home", () => {
+    const message = statusReply({ ...statusGroup, collections: [], lastCollection: { label: "เก็บเงินรอบที่ 2", paidCount: 6, memberCount: 6 } });
+    expect(visibleText(message)).toContain("ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่");
+    expect(buttonUris(message)).toEqual([statusGroup.links.trip]);
+  });
+
+  it("20 Members with long names wrap as plain text; altText stays within 400", () => {
+    const members = Array.from({ length: 20 }, (_, i) => ({
+      name: `สมาชิกชื่อยาวมากเป็นพิเศษคนที่ ${i + 1}`,
+      state: (["unpaid", "rejected", "waiting", "paid"] as const)[i % 4]!,
+    }));
+    const message = statusReply({ ...statusGroup, collections: [{ ...collectionOne, members }] });
+    expect((message.altText as string).length).toBeLessThanOrEqual(400);
+    const nameLines = all(message, (n) => n.type === "text" && typeof n.text === "string" && (n.text as string).startsWith("สมาชิกชื่อยาว"));
+    // Group: rejected folds into unpaid, so three groups of names.
+    expect(nameLines).toHaveLength(3);
+    for (const line of nameLines) expect(line.wrap).toBe(true);
+    expect(visibleText(message)).toContain("จ่ายแล้ว 5 จาก 20 คน");
+  });
+});
+
+// ---------------------------------------------------------------- A: pool card
+
+describe("poolCard", () => {
+  it("shows the Pool wallet amount large, the count in words and the button into the Pool log", () => {
+    const message = poolCard(poolUser);
+    const text = visibleText(message);
+    expect(text).toContain("50,000");
+    expect(text).toContain("จ่ายแล้ว 5 จาก 6 คน");
+    expect(text).toContain("ยังไม่มีรายจ่าย");
+    expect(buttonUris(message)).toEqual([poolUser.links.log]);
+    const big = all(message, (n) => n.type === "span" && n.size === "44px");
+    expect(big.length).toBeGreaterThan(0);
+  });
+
+  it("shows only the 5 newest Pool log rows", () => {
+    const text = visibleText(poolCard(poolUser));
+    expect(text).toContain("5 รายการ");
+    expect(text).not.toContain("ไม่ควรเห็นแถวที่หก");
+  });
+
+  it("1:1: Pool log rows carry signed amounts", () => {
+    expect(visibleText(poolCard(poolUser))).toContain("+฿10,123");
+  });
+
+  it("group: Pool log rows carry no amount, so no name is paired with what they paid", () => {
+    const text = visibleText(poolCard(poolGroup));
+    expect(text).toContain("นุ่น จ่ายรอบที่ 1");
+    expect(text).not.toContain("10,123");
+    expect(text).not.toMatch(/\+฿/);
+  });
+
+  it("group: amounts passed in by mistake are still dropped", () => {
+    const leaky = { ...poolGroup, log: logRows } as PoolCardGroupInput;
+    expect(visibleText(poolCard(leaky))).not.toContain("10,123");
+  });
+
+  it("spending: top 3, the rest folded into อีก n หมวด with an outlined bar, percents add up to 100", () => {
+    const message = poolCard(poolTrip);
+    const text = visibleText(message);
+    expect(text).toContain("อีก 3 หมวด");
+    expect(text).toContain("กิจกรรม, เครื่องดื่ม, ช้อปปิ้ง");
+    expect(text).not.toContain("อื่นๆ");
+    const percents = all(message, (n) => n.type === "span" && /%$/.test(String(n.text))).map((n) => Number.parseInt(String(n.text).trim(), 10));
+    expect(percents).toHaveLength(4);
+    expect(percents.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(all(message, (n) => n.borderWidth === "2px" && n.borderColor === "#0A0F2C" && n.height === "8px")).toHaveLength(1);
+  });
+
+  it("Shortfall: a true minus in the head and the banner in words", () => {
+    const text = visibleText(poolCard(poolTrip));
+    expect(text).toContain("−");
+    expect(text).toContain("เงินกองกลางขาด ฿3,240");
+    expect(text).toContain("กองกลางตอนนี้");
+  });
+
+  it("no Collection yet and an empty Pool log read calmly", () => {
+    const text = visibleText(poolCard({ ...poolGroup, poolSatang: 0, collect: { kind: "none" }, log: [] }));
+    expect(text).toContain("ยังไม่มีรอบเก็บเงิน");
+    expect(text).toContain("ยังไม่มีรายการ");
+  });
+
+  it("long titles stay on one line, so 5 rows always fit", () => {
+    const long = { direction: "out" as const, title: "ค่าอาหารเย็นร้านดังริมแม่น้ำสุมิดะกับทุกคนในทริป", date: "2027-04-05" };
+    const message = poolCard({ ...poolGroup, log: Array.from({ length: 5 }, () => long) });
+    const rows = all(message, (n) => n.type === "text" && n.text === long.title);
+    expect(rows).toHaveLength(5);
+    for (const row of rows) expect(row.wrap).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- C: Balance
+
+describe("balanceReply", () => {
+  it("1:1: the sender's own Balance, signed, with the word", () => {
+    expect(visibleText(balanceReply(balanceOwe))).toMatch(/−[\s\S]*770[\s\S]*ต้องจ่าย/);
+    expect(visibleText(balanceReply(balanceOwed))).toContain("ได้คืน");
+    expect(visibleText(balanceReply(balanceOwed))).toContain("+฿1,080");
+    const clear = visibleText(balanceReply(balanceClear));
+    expect(clear).toContain("เคลียร์แล้ว");
+    expect(clear).toContain("เคลียร์เงินครบเมื่อ 9 เม.ย.");
+    expect(clear).toContain("โอนตอนเคลียร์เงิน");
+  });
+
+  it("1:1: names whose Balance it is and opens their Balance in the app", () => {
+    const message = balanceReply(balanceOwe);
+    expect(visibleText(message)).toContain("ยอดของนุ่น");
+    expect(buttonUris(message)).toEqual([balanceOwe.links.member]);
+  });
+
+  it("Stage 1 (no Pool expense, Balance null): what they paid in and the next Pay button", () => {
+    const message = balanceReply(balancePre);
+    const text = visibleText(message);
+    expect(text).toContain("จ่ายเข้ากองกลางแล้ว");
+    expect(text).toContain("ยังไม่มีรายจ่าย");
+    expect(text).toContain("ต้องจ่าย ฿5,000");
+    expect(text).not.toContain("ได้คืน ");
+    expect(buttonUris(message)).toEqual([balancePre.links.pay]);
+  });
+
+  it("Stage 1 with their own rejected Slip: says สลิปไม่ผ่าน and opens S10, Pay steps down to a link", () => {
+    const withRejected: BalanceUserInput = {
+      ...balancePre,
+      collections: [
+        { label: "เก็บเงินรอบที่ 1", dueDate: "2027-01-15", state: "rejected", satang: baht(10_000) },
+        { label: "เก็บเงินรอบที่ 2", dueDate: "2027-03-01", state: "unpaid", satang: baht(5_000) },
+      ],
+      links: { ...balancePre.links, slip: LIFF("/t/trip1/slips/s1") },
+    };
+    const message = balanceReply(withRejected);
+    const text = visibleText(message);
+    expect(text).toContain("สลิปไม่ผ่าน");
+    expect(message.altText).toContain("เก็บเงินรอบที่ 1 สลิปไม่ผ่าน ส่งใหม่ได้");
+    expect(buttonUris(message)).toEqual([LIFF("/t/trip1/slips/s1"), balancePre.links.pay]);
+    expect(all(message, (n) => n.type === "button").map((n) => n.style)).toEqual(["primary", "link"]);
+  });
+
+  it("Stage 1 with everything paid: opens the app instead", () => {
+    const message = balanceReply({ ...balancePre, collections: [balancePre.collections[0]!] });
+    expect(buttonUris(message)).toEqual([balancePre.links.member]);
+  });
+
+  it("group: no amount anywhere, the altText included, and one เปิดในแอป button to /me", () => {
+    const message = balanceReply(balanceGroup);
+    const text = visibleText(message);
+    expect(text).not.toMatch(/฿|\d/);
+    expect(buttonUris(message)).toEqual([balanceGroup.links.me]);
+    expect(all(message, (n) => n.type === "button").map((n) => (n.action as { label: string }).label)).toEqual(["เปิดในแอป"]);
+  });
+
+  it("group input has no amount field", () => {
+    const input: BalanceGroupInput = {
+      audience: "group",
+      links: { me: LIFF("/t/trip1/me") },
+      // @ts-expect-error A group Balance reply carries no amount.
+      balance: balanceOwe.balance,
+    };
+    expect(visibleText(balanceReply(input))).not.toMatch(/฿|\d/);
+  });
+});
+
+// ---------------------------------------------------------------- snapshots
+
+describe("snapshots", () => {
+  it("statusReply, 1:1 with the Money holder", () => {
+    expect(statusReply(statusHolder)).toMatchSnapshot();
+  });
+  it("poolCard, group", () => {
+    expect(poolCard(poolGroup)).toMatchSnapshot();
+  });
+  it("balanceReply, 1:1 owes", () => {
+    expect(balanceReply(balanceOwe)).toMatchSnapshot();
+  });
+});
