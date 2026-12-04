@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 
-const member: MutationContext = { actor: { userId: "user-1" } };
+const member: MutationContext = { actor: { userId: "user-1", name: "แพร" } };
 const signedOut: MutationContext = { actor: null };
 
 function renameTrip(run = vi.fn(async (_ctx: MutationContext, input: { tripId: string; name: string }) => input.name)) {

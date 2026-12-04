@@ -23,3 +23,20 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
   }
   return parsed.data;
 }
+
+const lineEnvSchema = z.object({
+  LINE_LOGIN_CHANNEL_ID: z.string().regex(/^\d+$/),
+  LINE_LOGIN_CHANNEL_SECRET: z.string().min(1),
+});
+
+export type LineEnv = z.infer<typeof lineEnvSchema>;
+
+/** LINE Login channel settings, read only when someone signs in. Same no-values error rule. */
+export function readLineEnv(source: Record<string, string | undefined> = process.env): LineEnv {
+  const parsed = lineEnvSchema.safeParse(source);
+  if (!parsed.success) {
+    const names = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".")))];
+    throw new Error(`Missing or invalid server environment variables: ${names.join(", ")}`);
+  }
+  return parsed.data;
+}

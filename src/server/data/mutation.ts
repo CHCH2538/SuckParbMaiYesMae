@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
 
-/** Who is making the change. `null` until SUC-7 adds sign-in. */
-export type Actor = { userId: string };
+/** The signed-in person making the change. `userId` is their LINE user ID. */
+export type Actor = { userId: string; name: string };
 
 export type MutationContext = { actor: Actor | null };
 

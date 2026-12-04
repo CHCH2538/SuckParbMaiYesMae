@@ -1,15 +1,16 @@
 import "server-only";
 import { Query, TablesDB } from "node-appwrite";
 import { createAdminClient } from "../appwrite";
+import { getActor } from "../auth/session";
 import { memoizeFor } from "../memoize";
 import type { Mutation, MutationContext } from "./mutation";
 
 export { defineMutation, ForbiddenError, InvalidInputError } from "./mutation";
 export type { Actor, Mutation, MutationContext } from "./mutation";
 
-/** The signed-in person for this request. SUC-7 replaces this with the LINE session. */
+/** The signed-in person for this request, from the session cookie (never from the request body). */
 async function getMutationContext(): Promise<MutationContext> {
-  return { actor: null };
+  return { actor: await getActor() };
 }
 
 /**

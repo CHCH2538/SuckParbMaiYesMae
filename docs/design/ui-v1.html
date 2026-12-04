@@ -674,6 +674,19 @@ body.hot .phone a,body.hot .phone button{outline:2px dashed var(--cobalt-text);o
 .reason .tp-av{grid-row:span 2}
 .reason__k{margin:0;font:700 14px/1.4 var(--font-text)}
 .reason__q{margin:0;font:500 15px/1.5 var(--font-text)}
+/* SUC-35: reason field (textarea), quick picks, what the Member sees */
+.tp-input--area{align-items:flex-start;padding:12px 14px}
+.tp-input textarea{all:unset;flex:1;min-width:0;min-height:72px;font:inherit;line-height:1.5;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.tp-input textarea::placeholder{color:var(--ink-muted)}
+.tp-field__help.count{display:flex;justify-content:space-between;gap:12px}
+.tp-field__help.count span:last-child{flex:none;font-variant-numeric:tabular-nums}
+button.chip{background:transparent;color:inherit;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.who-sheet{display:flex;align-items:center;gap:12px;margin:2px 0 4px}
+.who-sheet p{margin:0}
+.who-sheet .tp-amt{font-size:20px}
+.locked .tp-input{border-style:dashed}
+.locked .tp-input input{color:var(--ink-muted)}
 
 /* celebration */
 .cel{position:relative;display:grid;place-items:center;width:200px;height:132px;margin:0 auto}
@@ -762,9 +775,75 @@ a.anno:hover{color:var(--ink);border-color:var(--ink)}
 .tp-chat__head--cover::after{width:110px;height:110px;right:-30px;top:-34px}
 .tp-chat__head--cover img{position:absolute;z-index:1;right:12px;top:30px;width:58px;height:58px;transform:rotate(8deg)}
 .tp-chat__t .tp-ico{width:18px;height:18px;vertical-align:-3px;margin-right:4px}
+.tp-chat__q{margin:10px 0 4px;padding:10px 12px;border-left:4px solid #0A0F2C;background:#F4EFE6;font:500 14px/1.5 var(--font-text)}
+.tp-chat__q b{display:block;font-weight:700;font-size:13px;color:#4A4F66}
 .inputbar{display:flex;align-items:center;gap:10px;color:#4A4F66}
 .inputbar .pill{flex:1;min-height:38px;border-radius:var(--radius-full);background:#EEF0F4;display:flex;align-items:center;padding:0 14px;font-size:15px}
 .scr.line .dock{background:#fff;border-top-color:#E6E1D6}
+
+/* ===== SUC-25 spending charts: one ink series on a line track, sun only for today ===== */
+.spend__ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.seg{display:inline-flex;gap:2px;padding:2px;border:2px solid var(--ink);border-radius:var(--radius-full)}
+.seg>a,.seg>span{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:var(--radius-full);font:600 14px/1.2 var(--font-text);color:var(--ink);text-decoration:none;white-space:nowrap}
+.seg>[aria-current]{background:var(--ink);color:var(--surface)}
+.seg .tp-ico,.chip--sm .tp-ico{width:16px;height:16px;stroke-width:3}
+.chip--sm{padding:0 14px}
+.spend__sum{margin:10px 0 0;font:500 13px/1.45 var(--font-text);color:var(--ink-muted)}
+.spend__empty{margin:10px 0 0;color:var(--ink-muted)}
+.cats{list-style:none;margin:4px 0 0;padding:0}
+.cat{display:grid;grid-template-columns:minmax(0,1fr) 18px;column-gap:10px;row-gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+a.cat:hover .cat__n{text-decoration:underline;text-underline-offset:3px}
+.cat__top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;min-width:0}
+.cat__n{min-width:0;font:600 16px/1.35 var(--font-text);overflow-wrap:anywhere}
+.cat__s{display:block;font:500 13px/1.45 var(--font-text);color:var(--ink-muted)}
+.cat__top>.tp-amt{flex:none;font-size:17px;font-weight:700;line-height:1.35}
+.cat__row{display:flex;align-items:center;gap:10px}
+.cat__track{flex:1;height:12px;background:var(--line)}
+.cat__track i{display:block;height:100%;background:var(--ink)}
+.cat--fold .cat__track i{background:var(--surface);box-shadow:inset 0 0 0 2px var(--ink)}
+.cat__p{flex:none;min-width:3em;text-align:right;font:700 14px/1 var(--font-text);font-variant-numeric:tabular-nums}
+.cat>.chev{grid-column:2;grid-row:1/3;width:18px;height:18px;color:var(--ink-muted)}
+.days{margin-top:14px}
+.days__plot{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;height:170px;border-bottom:2px solid var(--ink)}
+.dcol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;height:100%}
+.dcol__v{position:relative;z-index:2;margin-bottom:6px;padding:0 3px;background:var(--surface)}
+.dcol__v.tp-amt{font-size:13px;font-weight:700;letter-spacing:-.02em}
+.dcol--future .dcol__v{font:500 13px/1.3 var(--font-text);color:var(--ink-muted)}
+.dcol__b{display:block;width:26px;background:var(--ink)}
+.dcol--today .dcol__b{background:var(--sun);box-shadow:inset 0 0 0 2px var(--ink)}
+.days__avg{position:absolute;left:0;right:0;z-index:1;height:2px;background:var(--ink-muted);box-shadow:0 0 0 2px var(--surface)}
+.days__avg span{position:absolute;right:0;bottom:6px;padding:0 4px;background:var(--surface);font:600 13px/1.3 var(--font-text);color:var(--ink-muted)}
+.days__x{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:6px;text-align:center;font:500 13px/1.35 var(--font-text)}
+.days__x .is-future{color:var(--ink-muted)}
+.days__x .is-today{font-weight:700}
+.today-tag{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:var(--radius-full);background:var(--sun);color:var(--on-sun);font:700 13px/1.2 var(--font-text)}
+.days__key{display:flex;align-items:center;gap:8px;margin:12px 0 0;font:500 13px/1.45 var(--font-text)}
+.days__key i{flex:none;width:22px;height:2px;background:var(--ink-muted)}
+.numtab{width:100%;margin-top:10px;border-collapse:collapse;font:500 15px/1.4 var(--font-text)}
+.numtab th,.numtab td{padding:11px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.numtab thead th{padding:6px 0;border-bottom:2px solid var(--ink);font:600 13px/1.4 var(--font-text);color:var(--ink-muted)}
+.numtab tbody th{font-weight:600;overflow-wrap:anywhere}
+.numtab .r{text-align:right;padding-left:12px;white-space:nowrap}
+.numtab td .tp-amt{font-size:16px;font-weight:700}
+.numtab tfoot th,.numtab tfoot td{border-bottom:0;font-weight:700}
+.numtab tfoot tr:first-child>*{border-top:2px solid var(--ink)}
+.numtab a{color:inherit;text-underline-offset:3px}
+.numtab .today-tag,.numtab .muted{margin:0 0 0 6px;font-size:13px}
+.chip[aria-checked="true"]{background:var(--ink);color:var(--surface)}
+.chip--add{border-style:dashed}
+.newcat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin-top:10px}
+.newcat .tp-field{margin-top:0}
+.newcat .tp-btn{min-height:52px;margin-top:26px}
+/* C9 reference: the pool card's spending bars, fixed light colours like every chat card */
+.tp-chat__h{margin:12px 0 2px;font:700 13px/1.4 var(--font-text);color:#4A4F66}
+.sprow{padding:7px 0}
+.sprow__t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font:600 14px/1.35 var(--font-text);color:#0A0F2C}
+.sprow__t .tp-amt{font-size:14px;font-weight:700}
+.sprow__t small{margin-left:4px;font:600 13px/1 var(--font-text);color:#4A4F66}
+.sprow__s{display:block;font:500 13px/1.4 var(--font-text);color:#4A4F66}
+.sprow__b{height:8px;margin-top:5px;background:#E6E1D6}
+.sprow__b i{display:block;height:100%;background:#0A0F2C}
+.sprow--fold .sprow__b i{background:#fff;box-shadow:inset 0 0 0 2px #0A0F2C}
 
 /* ===== Flows view ===== */
 .fl h1{margin:0 0 6px;font:800 26px/1.2 var(--font-display);letter-spacing:-.02em}
@@ -931,6 +1010,20 @@ function topbar(title, back, right = '') {
 }
 const banner = (t, s, o = {}) => `<div class="tp-banner${o.info ? ' tp-banner--info' : ''}" role="${o.alert ? 'alert' : 'status'}" style="margin:${o.m || '0 0 16px'}">${I(o.icon || 'alert')}<span><span class="tp-banner__t">${M(t)}</span>${s ? `<span class="tp-banner__s">${M(s)}</span>` : ''}</span></div>`;
 const kvs = arr => `<div class="kvs">${arr.map(x => { const [k, v] = x.split('|'); return `<div class="kv"><span>${k}</span><span>${M(v)}</span></div>`; }).join('')}</div>`;
+/* SUC-35: single-choice list (radio rows) and the reject-with-reason block */
+const radios = (label, items) => `<div class="tp-choices" role="radiogroup" aria-label="${label}" style="grid-template-columns:1fr;margin-top:8px">${items.map(([lead, t, sub, on]) => `<span class="tp-choice" role="radio" aria-checked="${!!on}" tabindex="${on ? 0 : -1}">${lead}<span style="flex:1;min-width:0">${t}${sub ? `<span class="tp-row__s" style="color:inherit;opacity:.85">${sub}</span>` : ''}</span><span class="tp-check">${I('check')}</span></span>`).join('')}</div>`;
+/* quick picks: a short label that puts a full, editable sentence in the field */
+const QPICK = {
+  slip:[['ยังไม่เห็นเงินเข้า', 'ยังไม่เห็นเงินเข้าบัญชีแพร เช็กในแอปธนาคารว่าโอนสำเร็จแล้วส่งสลิปใหม่ได้เลย'], ['ยอดไม่ตรง', 'ยอดที่เข้าบัญชีไม่ตรงกับ ฿10,000 ที่ต้องจ่ายรอบนี้ โอนส่วนที่ขาดแล้วส่งสลิปใหม่ได้เลย'], ['โอนผิดบัญชี', 'ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย'], ['รูปไม่ชัด', 'รูปสลิปไม่ชัด อ่านยอดกับชื่อคนรับไม่ได้ ส่งรูปสลิปตัวเต็มมาใหม่ได้เลย']],
+  exp:[['ยอดไม่ตรงใบเสร็จ', 'ยอดไม่ตรงกับใบเสร็จ แก้ยอดแล้วบันทึกใหม่ได้เลย'], ['ไม่ใช่ของทริป', 'รายการนี้ไม่ใช่ค่าใช้จ่ายของทริป ถ้าเป็นของส่วนตัวไม่ต้องบันทึก'], ['หารผิดคน', 'หารผิดคน แก้รายชื่อคนที่หารแล้วบันทึกใหม่ได้เลย'], ['บันทึกซ้ำ', 'รายการนี้ซ้ำกับรายการที่บันทึกไว้แล้ว']]
+};
+function rejectBody({kind, who, head, text = '', picked = -1, err = false}) {
+  const id = 'f' + (++fid);
+  const q = QPICK[kind].map(([l], i) => `<button type="button" class="chip" aria-pressed="${i === picked}">${i === picked ? I('check') : ''}${l}</button>`).join('');
+  const field = `<div class="tp-field${err ? ' tp-field--error' : ''}" style="margin-top:14px"><label class="tp-field__label" for="${id}">เหตุผล (ต้องใส่)</label><span class="tp-input tp-input--area"><textarea id="${id}" rows="3" maxlength="200" required placeholder="บอก${who}ว่าไม่ผ่านเพราะอะไร ต้องทำอะไรต่อ"${err ? ` aria-invalid="true" aria-describedby="${id}e"` : ` aria-describedby="${id}h"`}>${text}</textarea></span>${err ? `<p class="tp-field__error" id="${id}e">${I('alert')}ใส่เหตุผลก่อน ${who}จะได้รู้ว่าต้องแก้อะไร</p>` : `<p class="tp-field__help count" id="${id}h"><span>${who}จะเห็นข้อความนี้ในแอป</span><span>${text.length}/200</span></p>`}</div>`;
+  return `${head}<p class="tp-field__label" style="margin:16px 0 0" id="${id}q">เหตุผลที่ใช้บ่อย</p><div class="chips" role="group" aria-labelledby="${id}q" style="margin-top:8px">${q}</div>${field}
+    ${text ? `<p class="grp" style="margin-top:22px">${who}จะเห็นแบบนี้</p>${reason('แพร', text).replace('class="reason"', 'class="reason" style="margin-top:0"')}` : ''}`;
+}
 const toast = (t, overTabs) => `<div class="toastwrap${overTabs ? ' over-tabs' : ''}"><div class="tp-toast tp-glass" role="status" data-blur="2">${I('check')}<span>${t}</span></div></div>`;
 
 /* the logo mark: a square, a disc, a half-round and an outlined square */
@@ -1003,6 +1096,88 @@ const EXP = [
   {t:'รถไฟ Skyliner', a:7800, s:'หาร 6 คน · จ่ายจากกองกลาง · ต้น', d:'3 เม.ย.'}
 ];
 const expRows = arr => arr.map(e => row({lead: ico('out'), title: e.t, sub: e.s, trail: end(A(-e.a), 'ออก'), go: 'S13/approved'}));
+
+/* ---------- SUC-25 spending charts (approved Pool expenses only, same as "ใช้ไป" in the hero) ----------
+   Tokyo timeline, all split 6 ways except the taxi (4):
+   3 เม.ย. ค่าโรงแรมคืนแรก 24,000 ที่พัก · รถไฟ Skyliner 7,800 เดินทาง                     = 31,800
+   4 เม.ย. แท็กซี่ไปชิบูย่า 3,840 เดินทาง · ราเมนอิจิรัน 5,940 อาหาร                         =  9,780 (total 41,580)
+   5 เม.ย. ตั๋ว teamLab 5,700 กิจกรรม · ซูชิ 4,320 อาหาร · Suica 1,800 เดินทาง · อิซากายะ 3,480 เครื่องดื่ม = 15,300 (total 56,880)
+   6 เม.ย. ยากินิกุ 4,200 อาหาร · ของฝากที่ดองกิ 2,160 ช้อปปิ้ง (added by the Trip creator)   =  6,360 (total 63,240, Shortfall 3,240)
+   7 เม.ย. nothing: 63,240 is the whole-Trip total used by C6, C7 and S06d. */
+const TRIP_CATS = ['อาหาร', 'เครื่องดื่ม', 'ที่พัก', 'เดินทาง', 'กิจกรรม', 'อื่นๆ']; /* every Trip starts with these (SUC-20); the Trip creator can add more */
+const DAYS5 = ['3 เม.ย.', '4 เม.ย.', '5 เม.ย.', '6 เม.ย.', '7 เม.ย.'];
+const SPEND = {
+  one:{day:1, cats:[['ที่พัก', 24000]], days:[24000]},
+  d2:{day:2, cats:[['ที่พัก', 24000], ['เดินทาง', 11640], ['อาหาร', 5940]], days:[31800, 9780]},
+  d3:{day:3, cats:[['ที่พัก', 24000], ['เดินทาง', 13440], ['อาหาร', 10260], ['กิจกรรม', 5700], ['เครื่องดื่ม', 3480]], days:[31800, 9780, 15300]},
+  d4:{day:4, cats:[['ที่พัก', 24000], ['อาหาร', 14460], ['เดินทาง', 13440], ['กิจกรรม', 5700], ['เครื่องดื่ม', 3480], ['ช้อปปิ้ง', 2160]], days:[31800, 9780, 15300, 6360]},
+  long:{day:4, cats:[['ที่พัก', 24000], ['อาหาร', 14460], ['เดินทาง', 13440], ['บัตรสวนสนุกกับพิพิธภัณฑ์ที่จองไว้', 5700], ['เครื่องดื่ม', 3480], ['ช้อปปิ้ง', 1300], ['อื่นๆ', 860]], days:[31800, 9780, 15300, 6360]}
+};
+const sum = a => a.reduce((s, x) => s + x, 0);
+/* whole percents that always add up to 100 (largest remainder) */
+const pcts = vals => { const t = sum(vals), raw = vals.map(v => v * 100 / t), fl = raw.map(Math.floor); let left = 100 - sum(fl);
+  raw.map((r, i) => [r - fl[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => fl[i]++); return fl; };
+/* up to 6 categories show; 7 or more show the top 5 and fold the rest into "อีก n หมวด" (never "อื่นๆ": that is a real category) */
+function foldCats(cats, top = 5, keep = 6) {
+  const c = [...cats].sort((a, b) => b[1] - a[1]);
+  if (c.length <= keep) return c.map(x => ({n:x[0], a:x[1]}));
+  const rest = c.slice(top);
+  return c.slice(0, top).map(x => ({n:x[0], a:x[1]})).concat({n:`อีก ${rest.length} หมวด`, a:sum(rest.map(x => x[1])), sub:rest.map(x => x[0]).join(', '), fold:true});
+}
+const SPEND_GO = {cat:'S06b/cats', day:'S06b/days', catT:'S06b/numbers', dayT:'S06b/numbersDay'};
+function spendCats(d) {
+  const rows = foldCats(d.cats), p = pcts(rows.map(r => r.a)), max = Math.max(...rows.map(r => r.a));
+  return `<ul class="cats">${rows.map((r, i) => `<li><a class="cat${r.fold ? ' cat--fold' : ''}" href="#${r.fold ? SPEND_GO.catT : 'S12/cat'}"><span class="cat__top"><span class="cat__n">${r.n}${r.sub ? `<span class="cat__s">${r.sub}</span>` : ''}</span>${A(r.a)}</span><span class="cat__row"><span class="cat__track" aria-hidden="true"><i style="width:${(r.a / max * 100).toFixed(1)}%"></i></span><span class="cat__p">${p[i]}%<span class="vh"> ของที่ใช้ไป</span></span></span>${I('chev', 'chev')}</a></li>`).join('')}</ul>`;
+}
+function spendDays(d) {
+  const H = 124, spent = d.days.slice(0, d.day), max = Math.max(...spent), tot = sum(spent), avg = Math.round(tot / d.day);
+  const cols = DAYS5.map((dt, i) => {
+    const fut = i >= d.day, today = i === d.day - 1, v = spent[i] || 0;
+    return `<div class="dcol${fut ? ' dcol--future' : ''}${today ? ' dcol--today' : ''}">${fut ? '<span class="dcol__v">ยังไม่ถึง</span>' : `<span class="dcol__v tp-amt"><span class="cur">฿</span>${v.toLocaleString('en-US')}</span><i class="dcol__b" style="height:${Math.round(v / max * H)}px"></i>`}</div>`;
+  }).join('');
+  const label = `ใช้ไปรายวัน ${TRIP.dates}: ` + DAYS5.map((dt, i) => i >= d.day ? `${dt} ยังไม่ถึง` : `${dt}${i === d.day - 1 ? ' (วันนี้)' : ''} ${B(spent[i])}`).join(', ') + `. เฉลี่ยวันละ ${B(avg)} จาก ${d.day} วันแรก`;
+  return `<div class="days" role="img" aria-label="${label}"><div class="days__plot">${cols}<span class="days__avg" style="bottom:${Math.round(avg / max * H)}px"><span>เฉลี่ย</span></span></div>
+    <div class="days__x">${DAYS5.map((dt, i) => `<span class="${i >= d.day ? 'is-future' : i === d.day - 1 ? 'is-today' : ''}">${dt}${i === d.day - 1 ? '<br><span class="today-tag">วันนี้</span>' : ''}</span>`).join('')}</div></div>
+    <p class="days__key"><i aria-hidden="true"></i><span>เส้นเฉลี่ย: วันละ ${M(B(avg))} (${d.day} วันแรก)</span></p>`;
+}
+const numTab = (cap, head, rows, foot) => `<table class="numtab"><caption class="vh">${cap}</caption><thead><tr>${head.map((h, i) => `<th scope="col"${i ? ' class="r"' : ''}>${h}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(r => `<tr><th scope="row">${r[0]}</th>${r.slice(1).map(c => `<td class="r">${c}</td>`).join('')}</tr>`).join('')}</tbody>
+  <tfoot>${foot.map(r => `<tr><th scope="row">${r[0]}</th>${r.slice(1).map(c => `<td class="r">${c}</td>`).join('')}</tr>`).join('')}</tfoot></table>`;
+function spendCatTable(d) {
+  const c = [...d.cats].sort((a, b) => b[1] - a[1]), p = pcts(c.map(x => x[1])), tot = sum(c.map(x => x[1]));
+  return numTab('ใช้ไปแยกตามหมวด ทุกหมวด', ['หมวด', 'ใช้ไป', '%'], c.map((x, i) => [`<a href="#S12/cat">${x[0]}</a>`, A(x[1]), p[i] + '%']), [[`รวม ${c.length} หมวด`, A(tot), '100%']]);
+}
+function spendDayTable(d) {
+  const spent = d.days.slice(0, d.day), tot = sum(spent);
+  return numTab('ใช้ไปรายวัน', ['วัน', 'ใช้ไป'], DAYS5.map((dt, i) => i >= d.day ? [`${dt}<span class="muted">ยังไม่ถึง</span>`, '—'] : [`${dt}${i === d.day - 1 ? '<span class="today-tag">วันนี้</span>' : ''}`, A(spent[i])]),
+    [[`รวม ${d.day} วันแรก`, A(tot)], ['เฉลี่ยต่อวัน', A(Math.round(tot / d.day))]]);
+}
+/* the Trip home section: view 'cat' | 'day', table = the plain-number view */
+function spendSec(d, view = 'cat', table = false) {
+  const t = 'ใช้ไปกับอะไร';
+  if (!d) return sec(t, '', `<p class="spend__empty">ยังไม่มีรายจ่าย พอบันทึกรายการแรก จะเห็นว่าใช้ไปกับหมวดไหน วันไหนเท่าไร</p>`);
+  const s = (k, l, go) => lnk(go, `${view === k ? I('check') : ''}${l}`, '', view === k ? 'aria-current="true"' : '');
+  const ctl = `<div class="spend__ctl"><div class="seg" role="group" aria-label="ดูแบบ">${s('cat', 'หมวด', table ? SPEND_GO.catT : SPEND_GO.cat)}${s('day', 'รายวัน', table ? SPEND_GO.dayT : SPEND_GO.day)}</div>
+    ${lnk(table ? SPEND_GO[view] : SPEND_GO[view + 'T'], `${table ? I('check') : I('list')}ดูเป็นตัวเลข`, 'chip chip--sm', table ? 'aria-current="true"' : '')}</div>`;
+  const tot = sum(d.cats.map(x => x[1]));
+  const sumTxt = view === 'cat' ? `${d.cats.length} หมวด · รวม ${M(B(tot))} · กดหมวดเพื่อดูรายการ` : `${d.day} วันแรกจาก 5 วัน · รวม ${M(B(tot))}`;
+  const body = view === 'cat' ? (table ? spendCatTable(d) : spendCats(d)) : (table ? spendDayTable(d) : spendDays(d));
+  return sec(t, '', `${ctl}<p class="spend__sum">${sumTxt}</p>${body}`);
+}
+const meRow = v => list([row({lead:av('นุ่น'), title:'ยอดของฉัน', sub:'จ่ายเข้า − ส่วนที่ต้องหาร', trail:v >= 0 ? end(A(v, {plus:true}), 'ได้คืน') : end(A(v), 'ต้องจ่าย'), go:'S16/list', chev:true})]);
+const EXP3 = [
+  {t:'อิซากายะที่ชินจูกุ', a:3480, s:'หาร 6 คน · จ่ายจากกองกลาง · ต้น'},
+  {t:'เติมบัตร Suica', a:1800, s:'หาร 6 คน · จ่ายจากกองกลาง · มิ้นท์'},
+  {t:'ซูชิมื้อเที่ยงที่สึกิจิ', a:4320, s:'หาร 6 คน · จ่ายจากกองกลาง · กาย'}];
+const EXP4 = [
+  {t:'ของฝากที่ดองกิ', a:2160, s:'หาร 6 คน · จ่ายจากกองกลาง · ต้น'},
+  {t:'ยากินิกุมื้อเย็น', a:4200, s:'หาร 6 คน · จ่ายจากกองกลาง · แพร'},
+  EXP3[0]];
+const recentSec = arr => sec('รายจ่ายล่าสุด', slink('S12/list', 'ดูทั้งหมด'), list(expRows(arr)));
+/* day 3 home: 56,880 of 60,000 spent */
+const d3home = (body) => scr(`${tripHero({chip:TRIP_CHIP(3), label:'กองกลางเหลือ', amt:3120, pct:95, sub:`ใช้ไป ${B(56880)} จาก ${B(60000)}`})}${meRow(200)}${body}${recentSec(EXP3)}`, tripDock('S06b/cats'), true);
+const SHORT_BANNER = () => `<div style="margin-top:16px">${banner(`เงินกองกลางขาด ${B(3240)}`, 'ใช้ไปมากกว่าที่เก็บ แพร (คนถือเงิน) ออกเงินตัวเองไปก่อน จะเคลียร์ตอนจบทริป', {m:'0'})}</div>`;
+const d4home = (d) => scr(`${tripHero({chip:TRIP_CHIP(4), label:'กองกลางเหลือ', amt:0, pct:100, sub:`ใช้ไป ${B(63240)} จาก ${B(60000)} · ขาด ${B(3240)}`})}${SHORT_BANNER()}${meRow(-860)}${spendSec(d)}${recentSec(EXP4)}`, tripDock('S06b/shortfall'), true);
 
 /* ================= Screens ================= */
 const SC = {};
@@ -1111,9 +1286,9 @@ def('S03', {name:'Create trip', group:'setup', surface:'both', flows:[2], as:'�
 ]});
 
 /* ---------- S04 Invite ---------- */
-const inviteBody = () => `${topbar('ชวนเพื่อน', 'S06a/none')}
+const inviteBody = (code = 'K7Q2', o = {}) => `${topbar('ชวนเพื่อน', o.back || 'S06a/none')}
   ${cover('tokyo', 112, 84)}<p class="ttl" style="margin-top:12px">${TRIP.name}</p><p class="eyebrow">${TRIP.route} · ${TRIP.dates}</p>
-  ${field('ลิงก์เชิญ', 'liff.line.me/…/j/K7Q2', {lead:'link', mono:true})}`;
+  ${field('ลิงก์เชิญ', 'liff.line.me/…/j/' + code, {lead:'link', mono:true, help:o.help})}`;
 def('S04', {name:'Invite', group:'setup', surface:'both', flows:[3], as:'ต้น (Trip creator)',
   notes:'Primary action is sharing into the LINE group (LIFF share target picker); copy link is the fallback for the website.',
   states:[
@@ -1128,7 +1303,14 @@ def('S04', {name:'Invite', group:'setup', surface:'both', flows:[3], as:'ต้�
        row({lead:`<span class="tp-check" aria-hidden="true">${I('check')}</span>`, title:'ครอบครัว', sub:'4 คน'}),
        row({lead:`<span class="tp-check" aria-hidden="true">${I('check')}</span>`, title:'ทีมงาน', sub:'12 คน'})])}`, btn('ส่ง (1)', 'C1/card', 'l'))},
   {k:'copy', label:'Copy link', n:'Toast confirms the copy; the share button stays the primary action.',
-   r:() => scr(inviteBody(), btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})), false, {toast:toast('คัดลอกลิงก์แล้ว วางในแชทไหนก็ได้')})}
+   r:() => scr(inviteBody(), btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})), false, {toast:toast('คัดลอกลิงก์แล้ว วางในแชทไหนก็ได้')})},
+  {k:'manage', label:'Manage the link (Trip creator)', n:'New (SUC-9). Opened from Members (S16) or Trip settings later in the Trip. The help line says what the link does: anyone with it joins at once, no approval. "ปิดลิงก์นี้" is a quiet text action under the field, so it is never hit by mistake instead of Share.',
+   r:() => scr(`${inviteBody('K7Q2', {back:'S16/creator', help:'ใครมีลิงก์นี้กดเข้าร่วมได้ทันที ถ้าส่งผิดกลุ่ม ปิดลิงก์แล้วสร้างใหม่ได้'})}<div style="margin-top:6px">${btn('ปิดลิงก์นี้', 'S04/off', 'g', {icon:'lock', inline:true, sm:true})}</div>`, btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})))},
+  {k:'off', label:'Link turned off', n:'New (SUC-9). The old link stops working at once: whoever opens it sees S05 "Invite invalid". Members already in stay. The one action is to make a new link; until then there is no link to copy or share.',
+   r:() => scr(`${topbar('ชวนเพื่อน', 'S16/creator')}${cover('tokyo', 112, 84)}<p class="ttl" style="margin-top:12px">${TRIP.name}</p><p class="eyebrow">${TRIP.route} · ${TRIP.dates}</p>
+     <div style="margin-top:16px">${banner('ปิดลิงก์เชิญแล้ว', 'ลิงก์ …/j/K7Q2 เปิดไม่ได้แล้ว คนที่กดจะเห็นว่าลิงก์ใช้ไม่ได้ สมาชิกที่เข้ามาแล้วยังอยู่ครบ', {info:true, icon:'lock', m:'0'})}</div>${annos(auto('S05/invalid', 'old link opened → S05 Invite invalid'))}`, btn('สร้างลิงก์ใหม่', 'S04/renewed', 'p', {icon:'link'}))},
+  {k:'renewed', label:'New link made', n:'New (SUC-9). A new code replaces the old one; share it into the group again.',
+   r:() => scr(inviteBody('M9X4', {back:'S16/creator', help:'ลิงก์ใหม่ ลิงก์เก่า …/j/K7Q2 ใช้ไม่ได้แล้ว'}), btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})), false, {toast:toast('สร้างลิงก์ใหม่แล้ว แชร์เข้ากลุ่มได้เลย')})}
 ]});
 
 /* ---------- S05 Join trip ---------- */
@@ -1143,6 +1325,9 @@ def('S05', {name:'Join trip (preview)', group:'setup', surface:'both', flows:[3]
    r:() => scr(`${result({spin:true, title:'เป็นสมาชิกทริปนี้แล้ว', body:'กำลังพาไปหน้าทริป…'})}${annos(auto('S06a/owe', 'auto → S06a Trip home'))}`)},
   {k:'invalid', label:'Invite invalid', n:'Says what to do: ask for a new link.',
    r:() => scr(result({icon:'link', tone:'err', title:'ลิงก์เชิญใช้ไม่ได้แล้ว', body:'ขอลิงก์ใหม่จากคนสร้างทริปในกลุ่ม LINE'}), btn('ไปที่ทริปของฉัน', 'S02/list'))},
+  {k:'claim', label:'Claim a name-only Member', as:'จูน (invited; ต้น added the name จูน earlier)', n:'New (SUC-9). Shown instead of the plain preview when the Trip has name-only Members nobody has claimed. The person picks their name (money recorded for it comes along) or joins as someone new. The new-person choice is always there, so nobody is forced into a name.',
+   r:() => scr(`${cover('tokyo', 120, 92, 'bleed')}<p class="eyebrow" style="margin-top:16px">ต้นชวนเข้าทริปนี้</p><h3 class="ttl">${TRIP.name}</h3><p class="eyebrow">${TRIP.route} · ${TRIP.dates}</p>
+     ${sec('ต้นใส่ชื่อคุณไว้แล้วหรือยัง', '', `<p class="tp-field__help" style="margin-top:10px">ถ้าใช่ เลือกชื่อนั้น เงินที่บันทึกไว้ให้จะเป็นของคุณ</p>${radios('เลือกชื่อของคุณ', [[av('จูน', {sm:true}), 'จูน', `ต้นใส่ชื่อไว้ · จ่ายแล้ว ${B(10000)}`, true], [`<span class="tp-row__ico tp-row__ico--in" style="width:32px;height:32px">${I('plus')}</span>`, 'ไม่ใช่ เข้าร่วมเป็นคนใหม่', 'ใช้ชื่อจาก LINE', false]])}`)}`, btn('เข้าร่วมเป็นจูน', 'S06a/paid'))},
   {k:'closed', label:'Trip closed', n:'Closed Trips cannot take new Members.',
    r:() => scr(result({icon:'lock', title:'ทริปนี้ปิดไปแล้ว', body:`${TRIP.name} เคลียร์เงินและปิดทริปแล้ว เข้าร่วมไม่ได้`}), btn('ไปที่ทริปของฉัน', 'S02/list'))}
 ]});
@@ -1152,6 +1337,8 @@ def('S05', {name:'Join trip (preview)', group:'setup', surface:'both', flows:[3]
 const due = (k, amt, pill, after = '') => `<div class="tp-due"><div><div class="tp-due__k">${k}</div><span class="tp-due__my">ของฉัน</span>${A(amt)}</div>${pill}</div>${after}`;
 const c1card = (st) => st === 'paid'
   ? due('เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.', 10000, PAID(), `<p class="due-note">${I('check')}แพรยืนยันแล้ว 14:32 น.</p>`)
+  : st === 'rejected'
+  ? due('เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.', 10000, pl('สลิปไม่ผ่าน', 'x', 'alert'), `${reason('แพร', 'ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย').replace('class="reason"', 'class="reason" style="margin-top:12px"')}<div class="due-act">${btn('ส่งสลิปใหม่', 'S09/upload')}</div>`)
   : st === 'wait'
   ? due('เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.', 10000, WAIT('รอคนถือเงินตรวจ'), `<p class="due-note">${I('clock')}ส่งสลิปแล้ว 14:32 น. · แพรเป็นคนตรวจ</p>`)
   : due('เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.', 10000, UNPAID(), `<div class="due-act">${btn(`จ่าย ${B(10000)}`, 'S09/qr')}</div>`);
@@ -1172,8 +1359,11 @@ def('S06a', {name:'Trip home · Pre-trip', group:'home', surface:'both', flows:[
    r:() => scr(`${tripHero({chip:PRE_CHIP, label:'กองกลาง', amt:40000, pct:67, sub:`จากรอบที่ 1 ${B(60000)}`})}${rounds(c1card('owe') + c2early())}${whoBlock(0)}`, tnav('home', 'S06a/owe'), true)},
   {k:'waiting', label:'Slip waiting for the Money holder', n:'New (decision 4). After a Slip goes to the Money holder, the home says so with a sun banner and a waiting pill instead of "You owe"; no pay button for that round. Reached from S10 "sent to Money holder".',
    r:() => scr(`${tripHero({chip:PRE_CHIP, label:'กองกลาง', amt:40000, pct:67, sub:`จากรอบที่ 1 ${B(60000)}`})}
-     <div style="margin-top:16px">${banner('สลิปรอคนถือเงินตรวจ', 'แพรจะเช็กยอดในบัญชีแล้วแจ้งผลในแชท ไม่ต้องจ่ายซ้ำ', {info:true, icon:'clock', m:'0'})}</div>
+     <div style="margin-top:16px">${banner('สลิปรอคนถือเงินตรวจ', 'แพรจะเช็กยอดในบัญชีแล้วยืนยัน ผลจะขึ้นที่หน้านี้ ไม่ต้องจ่ายซ้ำ', {info:true, icon:'clock', m:'0'})}</div>
      ${rounds(c1card('wait') + c2early())}${whoBlock('wait')}`, tnav('home', 'S06a/waiting'), true)},
+  {k:'rejected', label:'Slip rejected', n:'New (SUC-35). After the Money holder rejects a Slip, the round shows a "สลิปไม่ผ่าน" pill (x icon and words), the reason in their words, and goes back to unpaid with "send a new Slip" as its action. There is no LINE notice for a rejection (only payment reminders are pushed, decided 4 Dec 2026), so this and S10 are where the Member hears about it.',
+   r:() => scr(`${tripHero({chip:PRE_CHIP, label:'กองกลาง', amt:40000, pct:67, sub:`จากรอบที่ 1 ${B(60000)}`})}
+     ${rounds(c1card('rejected') + c2early())}${whoBlock(0)}`, tnav('home', 'S06a/rejected'), true)},
   {k:'paid', label:'You paid', n:'Paid state says how it was confirmed (Slip checked) and when.',
    r:() => scr(`${tripHero({chip:PRE_CHIP, label:'กองกลาง', amt:50000, pct:83, sub:`จากรอบที่ 1 ${B(60000)}`})}${rounds(c1card('paid') + c2early())}${whoBlock(1)}`, tnav('home', 'S06a/paid'), true)}
 ]});
@@ -1181,19 +1371,30 @@ def('S06a', {name:'Trip home · Pre-trip', group:'home', surface:'both', flows:[
 /* ---------- S06b Trip home, Trip ---------- */
 const tripDock = (home, count = 0) => `<div class="float__act">${btn('เพิ่มรายจ่าย', 'S11/pool', 'p', {icon:'plus'})}</div>${tnav('home', home, count)}`;
 def('S06b', {name:'Trip home · Trip', group:'home', surface:'both', flows:[6,7], as:'นุ่น (Member)',
-  notes:'During the Trip the home is about the Pool wallet: what is left, what was spent. "Add expense" is always one tap away above the tab bar.',
+  notes:'During the Trip the home is about the Pool wallet: what is left, what was spent, and on what. "Add expense" is always one tap away above the tab bar. Order under the hero: (Shortfall banner) → ยอดของฉัน → ใช้ไปกับอะไร (SUC-25) → รายจ่ายล่าสุด. The spending section answers the hero\'s "ใช้ไป" directly, so it sits right under it. It counts approved Pool expenses only (the same total as the hero); waiting and rejected items are left out. One series, two colours: ink bars on a line track; sun only marks today, always with an ink outline and the word "วันนี้". Every bar prints its number as text, and "ดูเป็นตัวเลข" swaps the chart for a real table.',
   states:[
-  {k:'balance', label:'Pool wallet balance', n:'Day 1: everything collected, nothing spent yet.',
+  {k:'balance', label:'Pool wallet balance (no expenses yet)', n:'Day 1: everything collected, nothing spent yet. The spending section says so in words; no empty axes or ghost bars (they would read as ฿0 data).',
    r:() => scr(`${tripHero({chip:TRIP_CHIP(1), label:'กองกลางเหลือ', amt:60000, pct:0, sub:`ใช้ไป ${B(0)} จาก ${B(60000)}`})}
+     ${spendSec(null)}
      ${sec('รายจ่ายล่าสุด', '', `<p class="muted" style="margin:12px 0 0">ยังไม่มีรายจ่าย กด “เพิ่มรายจ่าย” เมื่อจ่ายจากกองกลางหรือสำรองจ่าย</p>`)}`, tripDock('S06b/balance'), true)},
-  {k:'recent', label:'Recent expenses', n:'Most recent first; Advances are labelled "สำรองจ่าย" with who paid. My Balance is one line under the hero.',
+  {k:'one', label:'One expense', n:'New (SUC-25). Day 1, right after the first approved expense (ค่าโรงแรมคืนแรก ฿24,000, ที่พัก). The section appears with one full bar at 100%: the layout stays the same as more expenses arrive, so nothing jumps.',
+   r:() => scr(`${tripHero({chip:TRIP_CHIP(1), label:'กองกลางเหลือ', amt:36000, pct:40, sub:`ใช้ไป ${B(24000)} จาก ${B(60000)}`})}${meRow(6000)}
+     ${spendSec(SPEND.one)}${recentSec([EXP[2]])}`, tripDock('S06b/one'), true)},
+  {k:'recent', label:'Recent expenses', n:'Day 2. Most recent first; Advances are labelled "สำรองจ่าย" with who paid. My Balance is one line under the hero. Spending by category (SUC-25): ที่พัก ฿24,000 58%, เดินทาง ฿11,640 28%, อาหาร ฿5,940 14% = ฿41,580.',
    r:() => scr(`${tripHero({chip:TRIP_CHIP(2), label:'กองกลางเหลือ', amt:18420, pct:69, sub:`ใช้ไป ${B(41580)} จาก ${B(60000)}`})}
-     ${list([row({lead:av('นุ่น'), title:'ยอดของฉัน', sub:'จ่ายเข้า − ส่วนที่ต้องหาร', trail:end(A(2750, {plus:true}), 'ได้คืน'), go:'S16/list', chev:true})])}
-     ${sec('รายจ่ายล่าสุด', slink('S12/list', 'ดูทั้งหมด'), list(expRows(EXP)))}`, tripDock('S06b/recent'), true)},
-  {k:'shortfall', label:'Shortfall banner', n:'Display only. States the amount and who is covering it; words and an icon carry it, not colour.',
-   r:() => scr(`${tripHero({chip:TRIP_CHIP(4), label:'กองกลางเหลือ', amt:0, pct:100, sub:`ใช้ไป ${B(63240)} จาก ${B(60000)} · ขาด ${B(3240)}`})}
-     <div style="margin-top:16px">${banner(`เงินกองกลางขาด ${B(3240)}`, 'ใช้ไปมากกว่าที่เก็บ แพร (คนถือเงิน) ออกเงินตัวเองไปก่อน จะเคลียร์ตอนจบทริป', {m:'0'})}</div>
-     ${sec('รายจ่ายล่าสุด', slink('S12/list', 'ดูทั้งหมด'), list(expRows([{t:'ค่าโรงแรมคืนที่ 2', a:21660, s:'หาร 6 คน · จ่ายจากกองกลาง · แพร', d:''}, ...EXP.slice(0,2)])))}`, tripDock('S06b/shortfall'), true)},
+     ${meRow(2750)}${spendSec(SPEND.d2)}${recentSec(EXP)}`, tripDock('S06b/recent'), true)},
+  {k:'cats', label:'Spending by category', n:'New (SUC-25). Day 3 of 5, ฿56,880 spent. Rows sorted by amount; each row is name, amount (Amount style) and % of what was spent, with the bar scaled to the largest category (so the top row is always full). Percents are whole numbers that add up to 100. The whole row is a link to the Pool log filtered to that category (S12 filtered by category). Up to 6 categories show; with 7 or more, the top 5 show and the rest fold into "อีก n หมวด" (see the long-names state).',
+   r:() => d3home(spendSec(SPEND.d3, 'cat'))},
+  {k:'days', label:'Spending by day', n:'New (SUC-25). Same data by Trip day (3–7 เม.ย.). One column per day with its amount printed on top; today is the sun column with an ink outline plus the word "วันนี้" under its date; days still to come say "ยังไม่ถึง". The line is the daily average so far (total ÷ days so far, today included), named in the key under the chart, not only by its colour. The chart is role="img" with the whole series in its aria-label.',
+   r:() => d3home(spendSec(SPEND.d3, 'day'))},
+  {k:'numbers', label:'Plain numbers · by category', n:'New (SUC-25). "ดูเป็นตัวเลข" swaps the chart for a real table: every category (none folded), amount, %, and the total. The view (หมวด / รายวัน, chart / numbers) is remembered on the device.',
+   r:() => d3home(spendSec(SPEND.d3, 'cat', true))},
+  {k:'numbersDay', label:'Plain numbers · by day', n:'New (SUC-25). The by-day table: each Trip day with its amount, "วันนี้" and "ยังไม่ถึง" as words, then the total and the daily average.',
+   r:() => d3home(spendSec(SPEND.d3, 'day', true))},
+  {k:'shortfall', label:'Shortfall banner', n:'Display only. States the amount and who is covering it; words and an icon carry it, not colour. Day 4 (SUC-25 data): the latest expenses are ของฝากที่ดองกิ (in ช้อปปิ้ง, a category the Trip creator added), ยากินิกุ and อิซากายะ. The spending chart is unchanged by a Shortfall: percents are of what was spent (฿63,240), not of what was collected, so they still add up to 100 and the banner stays above.',
+   r:() => d4home(SPEND.d4)},
+  {k:'long', label:'Long category names, folded categories', n:'New (SUC-25), stress test on the day-4 data. The Trip creator renamed an activity category to a long name (up to 40 characters) and added ช้อปปิ้ง; อื่นๆ (the default "other") was also used. A long name wraps to a second line and the amount stays on the first line. 7 categories: the top 5 show, the last row "อีก 2 หมวด" folds ช้อปปิ้ง and อื่นๆ (names listed under it, outlined bar so it does not read as one category); it opens the plain-number view, which lists every category.',
+   r:() => d4home(SPEND.long)},
   {k:'approval', label:'Waiting for approval (Money holder)', as:'แพร (Money holder)', n:'Money holder sees a badge and a count; the approvals block comes before everything else under the Trip header.',
    r:() => scr(`${tripHero({chip:TRIP_CHIP(2), badge:HOLDER_BADGE, label:'กองกลางเหลือ', amt:18420, sub:`ใช้ไป ${B(41580)} จาก ${B(60000)}`, compact:true})}
      ${sec(`${I('clock')} รออนุมัติ 2 รายการ`, '', `${list([
@@ -1247,28 +1448,45 @@ const s07 = (o = {}) => `${o.err ? banner('แก้ 2 ช่องก่อน�
   ${field('ครบกำหนด', o.err ? '2 ธ.ค. 2569' : '15 ม.ค. 2570', {icon:'cal', focus:o.focus === 'due', err:o.err ? 'วันครบกำหนดต้องเป็นวันนี้หรือหลังจากนี้' : '', help:o.err ? '' : 'บอทจะเตือนคนที่ยังไม่จ่ายก่อนถึงวันนี้'})}
   ${o.pad === 'num' ? keypad() : ''}${o.pad === 'cal' ? calPick() : ''}`;
 def('S07', {name:'New Collection', group:'money', surface:'both', sheet:true, flows:[4], as:'ต้น (Trip creator)', base:'S06a/none', title:'เริ่มเก็บเงิน',
-  notes:'Sheet over the Trip home. Same amount for every Member in v1. Saving makes the bot post C2 in the group.',
+  notes:'Sheet over the Trip home. Same amount for every Member in v1. After saving, the creator can share C2 into the group with LINE\'s share picker (their own message, free; SUC-10).',
   states:[
   {k:'amount', label:'Amount', n:'Amount field focused, numeric keypad up. Helper shows the total so the creator can sanity-check.', r:() => scr(s07({focus:'amt', pad:'num'}), btn('เริ่มเก็บเงิน', 'S07/saving'))},
   {k:'due', label:'Due date', n:'Date picker open for the due date.', r:() => scr(s07({focus:'due', pad:'cal'}), btn('เริ่มเก็บเงิน', 'S07/saving'))},
   {k:'errors', label:'Field errors', n:'Errors under each field plus a short summary.', r:() => scr(s07({err:true}), btn('เริ่มเก็บเงิน', 'S07/errors'))},
-  {k:'saving', label:'Saving', n:'Busy button. On success: sheet closes to Collection detail and the bot posts C2.', r:() => scr(s07() + annos(auto('S08/paid', 'saved → S08 Collection detail'), auto('C2/card', 'bot posts → C2')), btn('กำลังบันทึก…', null, 'p', {busy:true}))}
+  {k:'saving', label:'Saving', n:'Busy button. On success: sheet closes to Collection detail; the creator can share C2 into the group (LINE share picker, their own message).', r:() => scr(s07() + annos(auto('S08/paid', 'saved → S08 Collection detail'), auto('C2/card', 'share to the group → C2')), btn('กำลังบันทึก…', null, 'p', {busy:true}))}
 ]});
 
 /* ---------- S08 Collection detail ---------- */
-const s08rows = (overdue) => {
+const s08rows = (overdue, o = {}) => {
   const st = overdue ? pl('เลยกำหนด', 'alert', 'alert') : UNPAID();
-  return `${sec('ยังไม่จ่าย (2)', '', list([row({lead:av('กาย', {mark:'no'}), title:'กาย', sub:overdue ? 'เลยกำหนด 2 วัน' : 'ยังไม่ส่งสลิป', trail:st}), row({lead:av('นุ่น', {mark:'no'}), title:'นุ่น (ฉัน)', sub:overdue ? 'เลยกำหนด 2 วัน' : 'ยังไม่ส่งสลิป', trail:st})]))}
-   ${sec('จ่ายแล้ว (4)', '', list([['ต้น','3 ม.ค.'],['มิ้นท์','3 ม.ค.'],['บอม','5 ม.ค.'],['แพร','3 ม.ค.']].map(([n,d]) => row({lead:av(n, {mark:'yes'}), title:n + (n === 'แพร' ? ' · คนถือเงิน' : ''), sub:`ยืนยันสลิปแล้ว ${d}`, trail:PAID()}))))}`;
+  const rec = n => o.holder ? btn('บันทึกเอง', 'S08/record', 's', {sm:true, inline:true}) : st;
+  const unpaid = [row({lead:av('กาย', {mark:'no'}), title:'กาย', sub:overdue ? 'เลยกำหนด 2 วัน' : 'ยังไม่ส่งสลิป', trail:rec('กาย')}), row({lead:av('นุ่น', {mark:'no'}), title:'นุ่น' + (o.holder ? '' : ' (ฉัน)'), sub:overdue ? 'เลยกำหนด 2 วัน' : 'ยังไม่ส่งสลิป', trail:rec('นุ่น')})];
+  const paidRows = [['ต้น','3 ม.ค.'],['มิ้นท์','3 ม.ค.'],['บอม','5 ม.ค.'],['แพร','3 ม.ค.']].map(([n,d]) => row({lead:av(n, {mark:'yes'}), title:n + (n === 'แพร' ? ' · คนถือเงิน' : ''), sub:`ยืนยันสลิปแล้ว ${d}`, trail:PAID()}));
+  if (o.recorded) return `${sec('ยังไม่จ่าย (1)', '', list([unpaid[1]]))}
+   ${sec('จ่ายบางส่วน (1)', '', list([row({lead:av('กาย', {mark:'no'}), title:'กาย', sub:`ได้รับ ${B(5000)} · แพรบันทึกเอง 16 ม.ค. · เงินสด`, trail:pl(`เหลือ ${B(5000)}`, 'circle', 'dash')})]))}
+   ${sec('จ่ายแล้ว (4)', '', list(paidRows))}`;
+  return `${sec('ยังไม่จ่าย (2)', '', list(unpaid))}
+   ${sec('จ่ายแล้ว (4)', '', list(paidRows))}`;
 };
-const colHero = (lbl, sub) => `<div class="tp-hero tp-trip--tomato"><p class="tp-hero__label">${M(lbl)}</p><p class="tp-hero__amt">${A(40000)}</p>${bar(67)}<p class="tp-hero__sub">${M(sub)}</p></div>`;
+const colHero = (lbl, sub, amt = 40000, pct = 67) => `<div class="tp-hero tp-trip--tomato"><p class="tp-hero__label">${M(lbl)}</p><p class="tp-hero__amt">${A(amt)}</p>${bar(pct)}<p class="tp-hero__sub">${M(sub)}</p></div>`;
+const s08holder = (rec) => `${topbar('เก็บเงินรอบที่ 1', 'S06a/open')}${colHero(`${B(10000)} ต่อคน · ภายใน 15 ม.ค.`, rec ? `เข้ากองกลางแล้ว จาก ${B(60000)} · 4 จาก 6 คน จ่ายครบ` : `เข้ากองกลางแล้ว จาก ${B(60000)} · 4 จาก 6 คน`, rec ? 45000 : 40000, rec ? 75 : 67)}${s08rows(false, {holder:true, recorded:rec})}`;
 def('S08', {name:'Collection detail', group:'money', surface:'both', flows:[4,5], as:'นุ่น (Member)',
   notes:'Unpaid Members listed first, since that is what people open this to check.',
   states:[
   {k:'paid', label:'Paid / not yet per Member', n:'Each row: name, how it was confirmed, status pill (filled tick vs. dashed circle). Unpaid blobatars are outlines; paid ones fill and smile.',
    r:() => scr(`${topbar('เก็บเงินรอบที่ 1', 'S06a/owe')}${colHero(`${B(10000)} ต่อคน · ภายใน 15 ม.ค.`, `เข้ากองกลางแล้ว จาก ${B(60000)} · 4 จาก 6 คน`)}${s08rows(false)}`, btn(`จ่าย ${B(10000)}`, 'S09/qr'))},
   {k:'overdue', label:'Overdue', n:'Banner names the due date; overdue rows get a warning icon and the word "เลยกำหนด".',
-   r:() => scr(`${topbar('เก็บเงินรอบที่ 1', 'S06a/owe')}${banner('เลยกำหนดแล้ว 2 วัน', 'ครบกำหนด 15 ม.ค. ยังไม่จ่าย 2 คน')}${colHero(`${B(10000)} ต่อคน`, `จาก ${B(60000)} · 4 จาก 6 คน`)}${s08rows(true)}`, btn(`จ่าย ${B(10000)}`, 'S09/qr'))}
+   r:() => scr(`${topbar('เก็บเงินรอบที่ 1', 'S06a/owe')}${banner('เลยกำหนดแล้ว 2 วัน', 'ครบกำหนด 15 ม.ค. ยังไม่จ่าย 2 คน')}${colHero(`${B(10000)} ต่อคน`, `จาก ${B(60000)} · 4 จาก 6 คน`)}${s08rows(true)}`, btn(`จ่าย ${B(10000)}`, 'S09/qr'))},
+  {k:'holder', label:'Money holder view: record by hand', as:'แพร (Money holder)', n:'New (SUC-10). The Trip creator and the Money holder see "บันทึกเอง" on every unpaid row: for cash, for a transfer whose Slip never came, for name-only Members, and as the fallback when Slip checking is down. Other Members see the plain list.',
+   r:() => scr(s08holder(false))},
+  {k:'record', label:'Record a payment (sheet)', as:'แพร (Money holder)', sheet:true, base:'S08/holder', title:'บันทึกการจ่ายเอง', n:'New (SUC-10). Amount starts at what is owed and can be lowered for a part payment; the line under it says what the status will be. How it was paid is a required choice. Everyone in the Trip sees who recorded it, and it goes into the Pool log and change history.',
+   r:() => scr(`<div class="who-sheet">${av('กาย')}<div><p><b>กาย</b> · เก็บเงินรอบที่ 1</p><p class="small muted">ต้องจ่าย ${A(10000)}</p></div></div>
+     ${field('ได้รับ', '5,000', {pre:'฿', mode:'numeric', focus:true, help:`น้อยกว่า ${B(10000)} = จ่ายบางส่วน · กายจะเหลือ ${B(5000)}`})}
+     <p class="tp-field__label" style="margin:16px 0 0">จ่ายยังไง</p><div class="tp-choices" role="radiogroup" aria-label="จ่ายยังไง" style="margin-top:8px"><span class="tp-choice" role="radio" aria-checked="false" tabindex="-1"><span class="tp-check">${I('check')}</span>โอนเข้าบัญชีแพร</span><span class="tp-choice" role="radio" aria-checked="true" tabindex="0"><span class="tp-check">${I('check')}</span>เงินสด</span></div>
+     ${field('วันที่ได้รับ', '16 ม.ค. 2570', {icon:'cal'})}${field('หมายเหตุ (ไม่ใส่ก็ได้)', 'ให้เงินสดตอนเจอกันที่ออฟฟิศ')}
+     <p class="note">${I('users')}ทุกคนในทริปเห็นว่าแพรเป็นคนบันทึก รายการนี้จะขึ้นในบันทึกกองกลางเป็นเงินเข้า</p>`, btn(`บันทึกว่ากายจ่าย ${B(5000)}`, 'S08/recorded'))},
+  {k:'recorded', label:'Recorded (part payment)', as:'แพร (Money holder)', n:'New (SUC-10). กาย moves to "part paid" with what is left, said in words and a dashed pill (not colour alone). The row says who recorded it, when and how. The Pool total and bar move up.',
+   r:() => scr(s08holder(true), '', false, {toast:toast(`บันทึกแล้ว กายจ่าย ${B(5000)} เหลือ ${B(5000)}`)})}
 ]});
 
 /* ---------- S09 Pay (sheet) ---------- */
@@ -1294,19 +1512,19 @@ def('S09', {name:'Pay', group:'money', surface:'both', sheet:true, flows:[5], as
 /* ---------- S10 Slip check ---------- */
 const reason = (who, q) => `<div class="reason">${av(who, {sm:true})}<p class="reason__k">เหตุผลจาก${who} (คนถือเงิน)</p><p class="reason__q">“${M(q)}”</p></div>`;
 def('S10', {name:'Slip check', group:'money', surface:'both', flows:[5], as:'นุ่น (Member)',
-  notes:'In-app check (decision): the app reads the Slip\'s QR and blocks a Slip already used in any Trip. The QR carries no amount or receiver, so every readable Slip goes to the Money holder (C5), who checks their bank app and confirms. Confirmed: paid + celebration + C4. The Trip home shows "waiting" until then. If the Money holder rejects it, the Member sees why. Every outcome ends with a clear next step.',
+  notes:'In-app check (decision): the app reads the Slip\'s QR and blocks a Slip already used in any Trip. The QR carries no amount or receiver, so every readable Slip goes to the Money holder (C5), who checks their bank app and confirms. Confirmed: paid + celebration the next time the Member opens the app (no chat message: only payment reminders are pushed). The Trip home shows "waiting" until then. If the Money holder rejects it, the Member sees why. Every outcome ends with a clear next step.',
   states:[
   {k:'uploading', label:'Uploading', n:'Shows the chosen Slip and upload progress.',
    r:() => scr(`<div class="res">${slipImg(120)}<h3>กำลังอัปโหลดสลิป</h3><div style="width:200px;margin-top:6px" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" aria-label="อัปโหลดสลิป">${bar(60).replace('role="img" aria-label="60%"', 'aria-hidden="true"')}</div><p>60%</p></div>${annos(auto('S10/checking', 'auto → checking'))}`)},
   {k:'checking', label:'Checking', n:'Says what is being checked. Outcome links below let you walk each branch.',
    r:() => scr(`${result({spin:true, title:'กำลังอ่านสลิป', body:'อ่าน QR ในสลิปและเช็กว่าไม่เคยใช้มาก่อน ใช้เวลาไม่กี่วินาที'})}${annos(auto('S10/sent', 'readable, not used → sent to Money holder'), auto('S10/verified', 'Money holder confirms → confirmed'), auto('S10/unreadable', 'unreadable'), auto('S10/used', 'already used'))}`)},
-  {k:'verified', label:'Confirmed by the Money holder (celebration)', cel:true, n:'Plays when the Member opens the app (or the C4 link) after the Money holder confirms. Celebration plays once: the tick draws, the "จ่ายแล้ว" stamp slams in, confetti in the four primaries. Amount, time and where the money went are restated. Reduced motion shows the end frame.',
+  {k:'verified', label:'Confirmed by the Money holder (celebration)', cel:true, n:'Plays when the Member next opens the app after the Money holder confirms (no LINE message is sent for it; the bot\'s สถานะ/กองกลาง replies show it to anyone who asks). Celebration plays once: the tick draws, the "จ่ายแล้ว" stamp slams in, confetti in the four primaries. Amount, time and where the money went are restated. Reduced motion shows the end frame.',
    r:() => scr(`<div class="res res--cel">${cel('จ่ายแล้ว')}<h3>แพรยืนยันแล้ว</h3><p>${A(10000)} เข้ากองกลาง 14:32 น.</p></div>
      ${kvs(['โอนเข้า|แพร (คนถือเงิน)', 'รอบ|เก็บเงินรอบที่ 1', 'สถานะ|จ่ายแล้ว'])}
-     ${annos(auto('C4/card', 'bot posts → C4 Slip confirmed'))}`, btn('กลับหน้าทริป', 'S06a/paid'))},
+     `, btn('กลับหน้าทริป', 'S06a/paid'))},
   {k:'sent', label:'Sent to Money holder', n:'The normal outcome: the Slip is readable and new, and now waits for the Money holder to see the money in their bank app. Says who and how they will hear back. Back on the Trip home the round shows "waiting" (S06a waiting).',
-   r:() => scr(`${result({ring:'dash', icon:'clock', title:'ส่งสลิปให้แพรแล้ว', body:'แพรจะเช็กยอดในแอปธนาคารแล้วกดยืนยัน ผลจะแจ้งในแชท ไม่ต้องจ่ายซ้ำ', extra:`<div style="margin-top:10px">${WAIT('รอคนถือเงินตรวจ')}</div>`})}${annos(auto('C5/card', 'Money holder gets → C5'), auto('S10/rejected', 'Money holder rejects → rejected'))}`, btn('กลับหน้าทริป', 'S06a/waiting'))},
-  {k:'rejected', label:'Rejected by the Money holder', n:'New (decision 5). The Member is told why, in the Money holder\'s words, and the one action is to upload a Slip again. Nothing was counted.',
+   r:() => scr(`${result({ring:'dash', icon:'clock', title:'ส่งสลิปให้แพรแล้ว', body:'แพรจะเช็กยอดในแอปธนาคารแล้วกดยืนยัน ดูผลได้ในหน้าทริป หรือพิมพ์ “สถานะ” ในแชท ไม่ต้องจ่ายซ้ำ', extra:`<div style="margin-top:10px">${WAIT('รอคนถือเงินตรวจ')}</div>`})}${annos(auto('C5/card', 'Money holder gets → C5'), auto('S10/rejected', 'Money holder rejects → rejected'))}`, btn('กลับหน้าทริป', 'S06a/waiting'))},
+  {k:'rejected', label:'Rejected by the Money holder', n:'New (decision 5). The Member is told why, in the Money holder\'s words (typed in the S14 reject sheet), and the one action is to upload a Slip again. Nothing was counted. The Trip home shows it too (S06a rejected). There is no LINE notice: only payment reminders are pushed (decided 4 Dec 2026).',
    r:() => scr(`${result({icon:'x', tone:'err', title:'สลิปไม่ผ่าน', body:'แพรตรวจแล้ว ยังไม่นับว่าจ่ายรอบที่ 1'})}${reason('แพร', 'ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย')}`, `${btn('ส่งสลิปใหม่', 'S09/upload')}${btn('กลับหน้าทริป', 'S06a/owe', 's')}`)},
   {k:'unreadable', label:'QR unreadable', n:'Offers a retake first. Sending it anyway is allowed, but without the QR the app cannot block a reused Slip, so the Money holder\'s card flags it.',
    r:() => scr(result({icon:'alert', tone:'err', title:'อ่าน QR ในสลิปไม่ได้', body:'รูปอาจเบลอ หรือ QR ถูกตัด ลองเลือกรูปสลิปตัวเต็มอีกครั้ง ถ้ายังไม่ได้ ส่งให้แพรดูเองได้'}), `${btn('เลือกรูปใหม่', 'S09/upload')}${btn('ส่งให้แพรดูเอง', 'S10/sent', 's')}`)},
@@ -1321,58 +1539,73 @@ const s11 = (o = {}) => {
   const ch = (go, on, label) => lnk(go, `${on ? I('check') : I('circle')}<span>${label}</span>`, 'tp-choice', on ? 'aria-current="true"' : '');
   const seg = `<div class="tp-field"><span class="tp-field__label" id="who-l">ใครจ่าย</span><div class="tp-choices" role="group" aria-labelledby="who-l">${ch('S11/pool', !adv, 'จ่ายจากกองกลาง')}${ch('S11/advance', adv, 'ฉันจ่ายเงินตัวเองไปก่อน')}</div>
     ${adv ? `<p class="tp-field__help">เป็นการสำรองจ่าย หลังคนถือเงินอนุมัติ กองกลางจะคืนเงินให้ผ่านยอดของฉัน</p>` : ''}</div>`;
-  const amt = adv ? '3,840' : '5,940', title = adv ? 'แท็กซี่ไปชิบูย่า' : 'ราเมนอิจิรัน';
+  const amt = o.amt || (adv ? '3,840' : '5,940'), title = o.title || (adv ? 'แท็กซี่ไปชิบูย่า' : 'ราเมนอิจิรัน');
+  /* SUC-25: one category per expense, required; preselected with the last one I used in this Trip, else อาหาร */
+  const cats = TRIP_CATS.concat(o.added ? ['ช้อปปิ้ง'] : []), cur = o.cat || (adv ? 'เดินทาง' : 'อาหาร');
+  const catF = `<div class="tp-field"><span class="tp-field__label" id="cat-l">หมวด</span><div class="chips" role="radiogroup" aria-labelledby="cat-l" style="margin:0">${cats.map(c => `<button type="button" class="chip" role="radio" aria-checked="${c === cur}" tabindex="${c === cur ? 0 : -1}">${c === cur ? I('check') : ''}${c}</button>`).join('')}${o.creator && !o.adding ? lnk('S11/newCat', `${I('plus')}เพิ่มหมวด`, 'chip chip--add') : ''}</div>
+    ${o.adding ? `<div class="newcat">${field('ชื่อหมวดใหม่', 'ช้อปปิ้ง', {focus:true, help:'ทุกคนในทริปเลือกหมวดนี้ได้ · ไม่เกิน 40 ตัวอักษร'})}${btn('เพิ่ม', 'S11/catAdded', 's', {inline:true, sm:true})}</div>`
+      : `<p class="tp-field__help">${o.catHelp || (o.cat ? '' : 'เลือกไว้ให้ตามหมวดที่ใช้ล่าสุด')}</p>`}</div>`;
   const split = `<div class="tp-field${o.err ? ' tp-field--error' : ''}"><span class="tp-field__label" id="split-l">หารกับ</span><div class="tp-choices" role="group" aria-labelledby="split-l">${ch('S11/pool', !o.chosen, 'ทุกคน (6)')}${ch('S11/chosen', o.chosen, 'เลือกคน')}</div>
-    ${o.chosen ? `<div class="tp-choices" style="margin-top:8px" role="group" aria-label="เลือกคนที่หารด้วย" data-split="5940">${MEMBERS6.map(([n, c]) => `<button type="button" class="tp-choice" role="checkbox" aria-checked="${o.err ? 'false' : c ? 'true' : 'false'}"><span class="tp-check">${I('check')}</span>${n}</button>`).join('')}</div><p class="tp-field__help" data-split-help>${o.err ? '' : `4 คน · คนละ ${B(1485)}`}</p>` : `<p class="tp-field__help">คนละ ${B(adv ? 640 : 990)}</p>`}
+    ${o.chosen ? `<div class="tp-choices" style="margin-top:8px" role="group" aria-label="เลือกคนที่หารด้วย" data-split="5940">${MEMBERS6.map(([n, c]) => `<button type="button" class="tp-choice" role="checkbox" aria-checked="${o.err ? 'false' : c ? 'true' : 'false'}"><span class="tp-check">${I('check')}</span>${n}</button>`).join('')}</div><p class="tp-field__help" data-split-help>${o.err ? '' : `4 คน · คนละ ${B(1485)}`}</p>` : `<p class="tp-field__help">คนละ ${B(o.per || (adv ? 640 : 990))}</p>`}
     ${o.err ? `<p class="tp-field__error">${I('alert')}เลือกอย่างน้อย 1 คน</p>` : ''}</div>`;
   return `${o.err ? banner('กรอกให้ครบก่อนบันทึก', 'มี 3 ช่องที่ต้องแก้', {alert:true}) : ''}${seg}
     ${field('จำนวนเงิน', o.err ? '' : amt, {pre:'฿', mode:'numeric', err:o.err ? 'ใส่จำนวนเงิน' : '', ph:'0'})}
-    ${field('รายการ', o.err ? '' : title, {err:o.err ? 'ใส่ชื่อรายการ' : '', ph:'เช่น ค่าอาหารเย็น'})}${split}
+    ${field('รายการ', o.err ? '' : title, {err:o.err ? 'ใส่ชื่อรายการ' : '', ph:'เช่น ค่าอาหารเย็น'})}${catF}${split}
     <p class="note">${I('clock')}แพร (คนถือเงิน) ต้องอนุมัติก่อนจะนับเข้ากองกลาง</p>`;
 };
 def('S11', {name:'Add expense', group:'money', surface:'both', sheet:true, flows:[6,7], as:'นุ่น (Member)', base:'S06b/recent', title:'เพิ่มรายจ่าย',
-  notes:'One form for both Pool expenses and Advances; the "who paid" switch is first because it changes what happens after saving. When the recorder is the Money holder, the approval line disappears.',
+  notes:'One form for both Pool expenses and Advances; the "who paid" switch is first because it changes what happens after saving. When the recorder is the Money holder, the approval line disappears. Category (SUC-25): every expense has exactly one, so the field is a single-choice row of round chips (role=radiogroup, arrow keys move) under the item name; it is never empty because it is preselected with the last category I used in this Trip, or อาหาร the first time. Chips keep the Trip\'s category order (the six defaults, then the ones the Trip creator added) so each sits in the same place every time; the chosen one is filled ink with a tick. Only the Trip creator sees the dashed "เพิ่มหมวด" chip.',
   states:[
-  {k:'pool', label:'From Pool wallet, split across all', n:'Default: paid from the Pool wallet, split across all Members.', r:() => scr(s11({}), btn('บันทึก', 'S11/saving'))},
-  {k:'advance', label:'"I paid with my own money" (Advance)', n:'Advance: helper explains the Pool wallet owes it back once approved.', r:() => scr(s11({mode:'adv'}), btn('บันทึก', 'S11/saving'))},
+  {k:'pool', label:'From Pool wallet, split across all', n:'Default: paid from the Pool wallet, split across all Members. Category preselected (อาหาร, last used) with a line saying so.', r:() => scr(s11({}), btn('บันทึก', 'S11/saving'))},
+  {k:'advance', label:'"I paid with my own money" (Advance)', n:'Advance: helper explains the Pool wallet owes it back once approved.', r:() => scr(s11({mode:'adv', cat:'เดินทาง'}), btn('บันทึก', 'S11/saving'))},
   {k:'chosen', label:'Split across chosen Members', n:'Member checkboxes (square ticks fill with sun); the per-person share updates as you tick.', r:() => scr(s11({chosen:true}), btn('บันทึก', 'S11/saving'))},
-  {k:'errors', label:'Field errors', n:'Message under each field, summary on top.', r:() => scr(s11({err:true, chosen:true}), btn('บันทึก', 'S11/errors'))},
-  {k:'saving', label:'Saving', n:'Busy button, then Expense detail in "waiting for approval".', r:() => scr(s11({}) + annos(auto('S13/waiting', 'saved → S13 waiting for approval'), auto('C5/card', 'Money holder gets → C5')), btn('กำลังบันทึก…', null, 'p', {busy:true}))}
+  {k:'errors', label:'Field errors', n:'Message under each field, summary on top. Category cannot be in error: it always has a value.', r:() => scr(s11({err:true, chosen:true}), btn('บันทึก', 'S11/errors'))},
+  {k:'saving', label:'Saving', n:'Busy button, then Expense detail in "waiting for approval".', r:() => scr(s11({}) + annos(auto('S13/waiting', 'saved → S13 waiting for approval'), auto('C5/card', 'Money holder gets → C5')), btn('กำลังบันทึก…', null, 'p', {busy:true}))},
+  {k:'newCat', label:'Add a category (Trip creator)', as:'ต้น (Trip creator)', n:'New (SUC-25). The picker as the Trip creator sees it: the six categories plus "เพิ่มหมวด". Tapping it opens a name field in place (no second sheet), focused, with "เพิ่ม" beside it. Name 1–40 characters; a name the Trip already has (spaces and case ignored) gets "มีหมวดนี้แล้ว" under the field and selects that one instead. The selection stays on อาหาร until the new one is added.',
+   r:() => scr(s11({creator:true, adding:true, cat:'อาหาร', title:'ของฝากที่ดองกิ', amt:'2,160', per:360}), btn('บันทึก', 'S11/saving'))},
+  {k:'catAdded', label:'Category added and chosen', as:'ต้น (Trip creator)', n:'New (SUC-25). The new chip ช้อปปิ้ง joins the end of the row already chosen, and from now on every Member sees it in this Trip and on the spending chart (S06b shortfall).',
+   r:() => scr(s11({creator:true, added:true, cat:'ช้อปปิ้ง', catHelp:'เพิ่มหมวด “ช้อปปิ้ง” แล้ว ทุกคนในทริปเลือกได้', title:'ของฝากที่ดองกิ', amt:'2,160', per:360}), btn('บันทึก', 'S11/saving'))}
 ]});
 
 /* ---------- S12 Pool log ---------- */
 const logRows = (onlyOut) => {
   const out = (t, a, s) => row({lead:ico('out'), title:t, sub:s, trail:end(A(-a), 'เงินออก'), go:'S13/approved'});
   const inn = (t, a, s) => row({lead:ico('in', 'in'), title:t, sub:s, trail:end(A(a, {plus:true}), 'เงินเข้า')});
-  let h = `<p class="grp">4 เม.ย.</p>${list([out('ราเมนอิจิรัน', 5940, 'มิ้นท์ · หาร 6 คน'), out('แท็กซี่ไปชิบูย่า', 3840, 'สำรองจ่าย · บอม · หาร 4 คน')])}
-    <p class="grp">3 เม.ย.</p>${list([out('ค่าโรงแรมคืนแรก', 24000, 'แพร · หาร 6 คน'), out('รถไฟ Skyliner', 7800, 'ต้น · หาร 6 คน')])}`;
+  let h = `<p class="grp">4 เม.ย.</p>${list([out('ราเมนอิจิรัน', 5940, 'อาหาร · มิ้นท์ · หาร 6 คน'), out('แท็กซี่ไปชิบูย่า', 3840, 'เดินทาง · สำรองจ่าย · บอม · หาร 4 คน')])}
+    <p class="grp">3 เม.ย.</p>${list([out('ค่าโรงแรมคืนแรก', 24000, 'ที่พัก · แพร · หาร 6 คน'), out('รถไฟ Skyliner', 7800, 'เดินทาง · ต้น · หาร 6 คน')])}`;
   if (!onlyOut) h += `<p class="grp">15 ม.ค.</p>${list([inn('นุ่น จ่ายรอบที่ 1', 10000, 'แพรยืนยันแล้ว'), inn('กาย จ่ายรอบที่ 1', 10000, 'คนถือเงินยืนยัน')])}
     <p class="grp">3 ม.ค.</p>${list([inn('ต้น จ่ายรอบที่ 1', 10000, 'แพรยืนยันแล้ว'), inn('มิ้นท์ จ่ายรอบที่ 1', 10000, 'แพรยืนยันแล้ว')])}<p class="small muted center" style="margin-top:12px">… อีก 2 รายการ</p>`;
   return h;
 };
 const sum3 = (a, b, c) => `<div class="sum3"><div><p>เข้า</p>${A(a)}</div><div><p>ออก</p>${A(b)}</div><div class="hl"><p>เหลือ</p>${A(c)}</div></div>`;
-const chips = (cur) => `<div class="chips" role="group" aria-label="ตัวกรอง">${[['all','ทั้งหมด','S12/list'],['in','เงินเข้า',null],['out','เงินออก','S12/filtered']].map(([k,l,g]) => lnk(g, `${cur === k ? I('check') : ''}${l}`, 'chip', cur === k ? 'aria-current="true"' : '')).join('')}</div>`;
+const chips = (cur) => `<div class="chips" role="group" aria-label="ตัวกรอง">${[['all','ทั้งหมด','S12/list'],['in','เงินเข้า',null],['out','เงินออก','S12/filtered']].map(([k,l,g]) => lnk(g, `${cur === k ? I('check') : ''}${l}`, 'chip', cur === k ? 'aria-current="true"' : '')).join('')}${cur === 'cat' ? lnk('S12/list', `${I('check')}อาหาร${I('x')}<span class="vh"> กดเพื่อล้างตัวกรองหมวด</span>`, 'chip', 'aria-current="true"') : ''}</div>`;
 def('S12', {name:'Pool log', group:'money', surface:'both', flows:[6,7], as:'นุ่น (Member)',
   notes:'Dated list of every movement into and out of the Pool wallet. Direction is carried by sign, the words เงินเข้า / เงินออก and the icon tile (square for out, round for in).',
   states:[
-  {k:'list', label:'List of money in and out', n:'Totals on top, grouped by date, newest first.',
+  {k:'list', label:'List of money in and out', n:'Totals on top, grouped by date, newest first. Expense rows start their second line with the category (SUC-25).',
    r:() => scr(`${topbar('บันทึกกองกลาง')}${sum3(60000, 41580, 18420)}${chips('all')}${logRows(false)}`, tnav('log', 'S06b/recent'), true)},
   {k:'empty', label:'Empty', n:'Explains what will appear here.',
    r:() => scr(`${topbar('บันทึกกองกลาง')}${sum3(0, 0, 0)}${result({icon:'list', title:'ยังไม่มีเงินเข้าออก', body:'เมื่อมีคนจ่ายรอบเก็บเงินหรือบันทึกรายจ่าย จะขึ้นที่นี่'})}`, tnav('log', 'S06a/none'), true)},
   {k:'filtered', label:'Filtered', n:'Active filter is filled and ticked; result count and a clear link.',
-   r:() => scr(`${topbar('บันทึกกองกลาง')}${chips('out')}<p class="filter-sum"><span>เงินออก 4 รายการ · รวม ${A(41580)}</span><a class="sec-link" href="#S12/list">ล้างตัวกรอง</a></p>${logRows(true)}`, tnav('log', 'S06b/recent'), true)}
+   r:() => scr(`${topbar('บันทึกกองกลาง')}${chips('out')}<p class="filter-sum"><span>เงินออก 4 รายการ · รวม ${A(41580)}</span><a class="sec-link" href="#S12/list">ล้างตัวกรอง</a></p>${logRows(true)}`, tnav('log', 'S06b/recent'), true)},
+  {k:'cat', label:'Filtered by category', n:'New (SUC-25). Opened from a category row on the Trip home (S06b), here อาหาร on day 3. The category is an extra chip at the end of the filter row, filled and ticked, with an x: tapping it (or "ล้างตัวกรอง") clears it. A category filter implies money out, so เงินเข้า rows never show. The summary line gives the count, the total and its share of what was spent, matching the home chart (฿10,260, 18%). Back from here returns to the Trip home.',
+   r:() => scr(`${topbar('บันทึกกองกลาง')}${chips('cat')}<p class="filter-sum"><span>อาหาร 2 รายการ · รวม ${A(10260)}</span><a class="sec-link" href="#S12/list">ล้างตัวกรอง</a></p><p class="small muted" style="margin:0">18% ของที่ใช้ไป ${B(56880)} (ถึง 5 เม.ย.)</p>
+     <p class="grp">5 เม.ย.</p>${list([row({lead:ico('out'), title:'ซูชิมื้อเที่ยงที่สึกิจิ', sub:'อาหาร · กาย · หาร 6 คน', trail:end(A(-4320), 'เงินออก'), go:'S13/approved'})])}
+     <p class="grp">4 เม.ย.</p>${list([row({lead:ico('out'), title:'ราเมนอิจิรัน', sub:'อาหาร · มิ้นท์ · หาร 6 คน', trail:end(A(-5940), 'เงินออก'), go:'S13/approved'})])}`, tnav('log', 'S06b/cats'), true)}
 ]});
 
 /* ---------- S13 Expense detail ---------- */
 const s13 = (status, extra = '') => `${topbar('รายจ่าย', 'S06b/recent')}<p class="eyebrow">จ่ายจากกองกลาง</p><h3 class="ttl">ราเมนอิจิรัน</h3><p class="amtl">${A(5940)}</p><div class="stat-row">${status}</div>${extra}
-  ${kvs(['บันทึกโดย|นุ่น · 4 เม.ย. 12:40', 'จ่ายจาก|กองกลาง', 'หาร|6 คน · คนละ ' + B(990)])}
+  ${kvs(['บันทึกโดย|นุ่น · 4 เม.ย. 12:40', 'หมวด|อาหาร', 'จ่ายจาก|กองกลาง', 'หาร|6 คน · คนละ ' + B(990)])}
   ${sec('ส่วนของแต่ละคน', '', list(['ต้น','กาย','นุ่น','มิ้นท์','บอม','แพร'].map(n => row({lead:av(n), title:n + (n === 'นุ่น' ? ' (ฉัน)' : ''), trail:A(990)}))))}`;
 def('S13', {name:'Expense detail', group:'money', surface:'both', flows:[6,7], as:'นุ่น (Member)',
   notes:'Status sits right under the amount. Approve and reject appear only for the Money holder, and only for items they did not record. A rejected item shows the Money holder\'s reason.',
   states:[
   {k:'waiting', label:'Waiting for approval', n:'Recorder\'s view: says who needs to approve.', r:() => scr(s13(WAIT('รอแพรอนุมัติ')))},
   {k:'holder', label:'Waiting · Money holder actions', as:'แพร (Money holder)', n:'Approve is primary (square); reject is the round secondary beside it at equal size.',
-   r:() => scr(s13(WAIT('รออนุมัติ')), btnrow(btn('ไม่อนุมัติ', 'S13/rejected', 's', {icon:'x'}), btn('อนุมัติ', 'S13/approved', 'p', {icon:'check'})))},
+   r:() => scr(s13(WAIT('รออนุมัติ')), btnrow(btn('ไม่อนุมัติ', 'S13/reject', 's', {icon:'x'}), btn('อนุมัติ', 'S13/approved', 'p', {icon:'check'})))},
+  {k:'reject', label:'Reject with a reason (sheet)', as:'แพร (Money holder)', sheet:true, base:'S13/holder', title:'ไม่อนุมัติรายจ่าย', n:'New (SUC-35). Same sheet as the Slip reject (S14): a quick pick puts an editable sentence in the field, the reason is required (1–200 characters), and the preview shows exactly what นุ่น will see. Here the holder picked "ยอดไม่ตรงใบเสร็จ" and added the two amounts.',
+   r:() => scr(rejectBody({kind:'exp', who:'นุ่น', picked:0, text:'ใบเสร็จเขียน ฿4,940 ไม่ใช่ ฿5,940 แก้ยอดแล้วบันทึกใหม่ได้เลย', head:`<div class="who-sheet">${av('นุ่น')}<div><p><b>ราเมนอิจิรัน</b> · บันทึกโดยนุ่น</p><p>${A(5940)}</p></div></div>`}), btnrow(btn('ยกเลิก', 'S13/holder', 's'), btn('ไม่อนุมัติ ส่งเหตุผล', 'S13/rejected', 'p', {icon:'x'})))},
   {k:'approved', label:'Approved', n:'Counted in the Pool wallet and Balances.', r:() => scr(s13(PAID('อนุมัติแล้ว · แพร 4 เม.ย. 13:05')))},
   {k:'rejected', label:'Rejected', n:'Not counted. States who rejected, when, and why (decision 5: the Member is told the reason).',
    r:() => scr(s13(pl('ไม่อนุมัติ · แพร 4 เม.ย. 13:05', 'x', 'alert'), `${reason('แพร', 'ใบเสร็จเขียน ฿4,940 ไม่ใช่ ฿5,940 แก้ยอดแล้วบันทึกใหม่ได้เลย')}<p class="note">${I('alert')}รายการนี้ไม่นับเข้ากองกลางและยอดของใคร</p>`))}
@@ -1383,13 +1616,23 @@ const s14items = () => list([
   row({lead:av('บอม'), title:'แท็กซี่ไปชิบูย่า', sub:'บอม · สำรองจ่าย · หาร 4 คน', trail:A(3840), go:'S13/holder', chev:true}),
   row({lead:av('มิ้นท์'), title:'ขนมที่ดองกิ', sub:'มิ้นท์ · จ่ายจากกองกลาง · หาร 6 คน', trail:A(860), go:'S13/holder', chev:true})]);
 def('S14', {name:'Approvals', group:'money', surface:'both', flows:[5,6,7], as:'แพร (Money holder)',
-  notes:'Money holder only. Every Slip lands here (in-app check, decision): oldest first because Members are waiting on them. Each shows the Slip and the amount owed; the holder checks their bank app, then confirms or rejects with a reason.',
+  notes:'Money holder only. Every Slip lands here (in-app check, ADR 0001): oldest first because Members are waiting on them. Each shows the Slip, the amount owed and what the app could check: only that the QR was not used before (the QR carries no amount or receiver, so the app never claims the amount or account matches). The holder checks their bank app, then confirms, or rejects with a required reason.',
   states:[
   {k:'slips', label:'Slips to review', n:'Shows the Slip image next to the expected amount so the holder can compare with their bank app.',
    r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}
-     ${sec('สลิปที่ต้องตรวจ (1)', '', `<div class="slipcard" style="margin-top:12px">${slipImg(84, '฿10,000', 'สลิปของนุ่น')}<div style="min-width:0"><p><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p style="margin:4px 0">${A(10000)}</p><p class="note small" style="margin:6px 0 0">${I('alert')}ยอดหรือบัญชีในสลิปไม่ตรงกับ QR</p><p class="small muted" style="margin-top:4px">เช็กยอดในแอปธนาคารก่อนยืนยัน</p></div></div>
-     <div style="margin-top:14px">${btnrow(btn('ไม่ผ่าน', 'S14/items', 's', {sm:true}), btn('ได้รับเงินแล้ว', 'S14/items', 'p', {sm:true}))}</div>`)}
+     ${sec('สลิปที่ต้องตรวจ (1)', '', `<div class="slipcard" style="margin-top:12px">${slipImg(84, '฿10,000', 'สลิปของนุ่น')}<div style="min-width:0"><p><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p style="margin:4px 0">${A(10000)}</p><div style="margin:8px 0 0">${pl('QR นี้ยังไม่เคยใช้', 'check', 'line')}</div><p class="small muted" style="margin-top:6px">เช็กยอดและชื่อคนโอนในแอปธนาคารก่อนยืนยัน</p></div></div>
+     <div style="margin-top:14px">${btnrow(btn('ไม่ผ่าน', 'S14/reject', 's', {sm:true}), btn('ได้รับเงินแล้ว', 'S14/items', 'p', {sm:true}))}</div>`)}
      ${sec('รายจ่ายและสำรองจ่าย (2)', slink('S14/items', 'ดู'), '')}`)},
+  {k:'flagged', label:'Slip flagged: QR unreadable', n:'New (SUC-35, ADR 0001). The Member sent it anyway after the QR could not be read, so reuse was not checked. A tomato pill with an alert icon and the words say so; the holder must find this exact transfer in their bank app.',
+   r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}
+     ${sec('สลิปที่ต้องตรวจ (1)', '', `<div class="slipcard" style="margin-top:12px">${slipImg(84, '฿10,000', 'สลิปของกาย')}<div style="min-width:0"><p><b>กาย</b> · เก็บเงินรอบที่ 1</p><p style="margin:4px 0">${A(10000)}</p><div style="margin:8px 0 0">${pl('อ่าน QR ไม่ได้', 'alert', 'alert')}</div><p class="small" style="margin-top:6px">เช็กไม่ได้ว่าสลิปนี้เคยใช้แล้วหรือยัง หารายการนี้ในแอปธนาคารให้เจอก่อนยืนยัน</p></div></div>
+     <div style="margin-top:14px">${btnrow(btn('ไม่ผ่าน', 'S14/reject', 's', {sm:true}), btn('ได้รับเงินแล้ว', 'S14/items', 'p', {sm:true}))}</div>`)}`)},
+  {k:'reject', label:'Reject a Slip with a reason (sheet)', sheet:true, base:'S14/slips', title:'สลิปไม่ผ่าน', n:'New (SUC-35). The reason is required: 1–200 characters, saved on the Slip and in change history. Quick picks are short labels that put a full sentence in the field, filled with this Trip\'s holder name and amount; the holder can edit it. The preview is exactly what นุ่น sees in S10 and on the Trip home.',
+   r:() => scr(rejectBody({kind:'slip', who:'นุ่น', picked:2, text:'ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย', head:`<div class="who-sheet">${slipImg(48, '฿10,000', 'สลิปของนุ่น')}<div><p><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p>${A(10000)}</p><p class="small muted">ส่งสลิป 15 ม.ค. 14:32 น.</p></div></div>`}), btnrow(btn('ยกเลิก', 'S14/slips', 's'), btn('ไม่ผ่าน ส่งเหตุผล', 'S14/rejected', 'p', {icon:'x'})))},
+  {k:'rejectErr', label:'Reject without a reason (error)', sheet:true, base:'S14/slips', title:'สลิปไม่ผ่าน', n:'New (SUC-35). The button stays enabled; pressing it with an empty field shows the error under the field (thicker border, icon and words) and moves focus there. Nothing is sent.',
+   r:() => scr(rejectBody({kind:'slip', who:'นุ่น', err:true, head:`<div class="who-sheet">${slipImg(48, '฿10,000', 'สลิปของนุ่น')}<div><p><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p>${A(10000)}</p><p class="small muted">ส่งสลิป 15 ม.ค. 14:32 น.</p></div></div>`}), btnrow(btn('ยกเลิก', 'S14/slips', 's'), btn('ไม่ผ่าน ส่งเหตุผล', 'S14/rejectErr', 'p', {icon:'x'})))},
+  {k:'rejected', label:'After rejecting', n:'New (SUC-35). The Slip leaves the list; a toast confirms who was told. นุ่น sees S10 rejected and S06a rejected next time they open the app (no LINE message: only reminders are pushed).',
+   r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}${sec('สลิปที่ต้องตรวจ (0)', '', `<p class="small muted" style="margin:6px 0 0">ตรวจครบแล้ว</p>`)}${sec('รายจ่ายและสำรองจ่าย (2)', '', s14items())}${annos(auto('S10/rejected', 'นุ่น sees → S10 rejected'), auto('S06a/rejected', 'นุ่น sees → S06a rejected'))}`, '', false, {toast:toast('ส่งเหตุผลให้นุ่นแล้ว')})},
   {k:'items', label:'Expenses and Advances to approve', n:'Each row opens Expense detail with approve / reject.',
    r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}${sec('สลิปที่ต้องตรวจ (0)', '', `<p class="small muted" style="margin:6px 0 0">ตรวจครบแล้ว</p>`)}${sec('รายจ่ายและสำรองจ่าย (2)', '', s14items())}`)},
   {k:'clear', label:'All clear', n:'Reassures and says how new items will arrive (LINE 1:1 message C5).',
@@ -1412,6 +1655,12 @@ def('S15', {name:'Settlement transfer', group:'money', surface:'both', sheet:tru
 
 /* ---------- S16 Members ---------- */
 const BAL = [['ต้น',1080,'คนสร้างทริป'],['แพร',800,'คนถือเงิน'],['กาย',-310,''],['มิ้นท์',-380,''],['บอม',-420,''],['นุ่น',-770,'ฉัน']];
+function creatorList(withM) {
+  const extra = [['เอ็ม', null, 'S16/member'], ['จูน', 'name', 'S16/creator']].filter(([n]) => withM || n !== 'เอ็ม');
+  const rows = BAL.map(([n,v,r]) => row({lead:av(n), title:n + (n === 'ต้น' ? ' (ฉัน)' : ''), sub:r === 'คนถือเงิน' ? pl('คนถือเงิน', '', 'solid') : r === 'คนสร้างทริป' ? pl('คนสร้างทริป', '', 'line') : '', trail:balTxt(v), go:n === 'บอม' ? 'S16/cantremove' : 'S16/creator', chev:true}))
+    .concat(extra.map(([n, k, go]) => row({lead:av(n, {mark:k ? 'no' : ''}), title:n, sub:k ? pl('ยังไม่มี LINE', '', 'dash') : 'เพิ่งเข้าร่วม', trail:end(A(0), 'ยังไม่มีรายการ'), go, chev:true})));
+  return `${topbar(`สมาชิก (${6 + extra.length})`)}<div class="btnrow" style="grid-template-columns:1fr 1fr;margin:0 0 6px">${btn('เพิ่มชื่อ', 'S16/add', 's', {icon:'plus', sm:true})}${btn('ลิงก์เชิญ', 'S04/manage', 's', {icon:'link', sm:true})}</div>${list(rows)}`;
+}
 const balTxt = v => v > 0 ? end(A(v, {plus:true}), 'ได้คืน') : v < 0 ? end(A(v), 'ต้องจ่าย') : end(A(0), 'เคลียร์แล้ว');
 def('S16', {name:'Members', group:'people', surface:'both', flows:[3,8], as:'นุ่น (Member)',
   notes:'Every Member sees every Balance (decision). Roles are words in pills, the Money holder pill is filled.',
@@ -1419,7 +1668,23 @@ def('S16', {name:'Members', group:'people', surface:'both', flows:[3,8], as:'น
   {k:'list', label:'List with Balance and role', n:'Balance shows sign and a word (ได้คืน / ต้องจ่าย). Money holder marked with a filled pill.',
    r:() => scr(`${topbar('สมาชิก (6)')}<p class="tp-field__help" style="margin:0 0 6px">ยอดสุทธิ = จ่ายเข้า − ส่วนที่ต้องหาร · บวกคือได้คืน ลบคือต้องจ่าย</p>
      ${list(BAL.map(([n,v,r]) => row({lead:av(n), title:n, sub:r ? (r === 'คนถือเงิน' ? pl('คนถือเงิน', '', 'solid') : pl(r, '', 'line')) : '', trail:balTxt(v)})))}
-     <div style="margin-top:18px">${btn('ชวนเพื่อน', 'S04/copy', 's', {icon:'share'})}</div>`, tnav('members', 'S06c/transfers'), true)}
+     <div style="margin-top:18px">${btn('ชวนเพื่อน', 'S04/copy', 's', {icon:'share'})}</div>`, tnav('members', 'S06c/transfers'), true)},
+  {k:'creator', label:'Trip creator view', as:'ต้น (Trip creator)', n:'New (SUC-9). The creator sees two extra actions (add a name-only Member, manage the invite link) and every row opens that Member\'s sheet. A name-only Member carries a dashed "ยังไม่มี LINE" pill; a Member with nothing recorded says so instead of a Balance.',
+   r:() => scr(creatorList(true), tnav('members', 'S06a/open'), true)},
+  {k:'add', label:'Add a name-only Member (sheet)', as:'ต้น (Trip creator)', sheet:true, base:'S16/creator', title:'เพิ่มสมาชิกแบบใส่ชื่อ', n:'New (SUC-9). Name only: for a child, or someone who will not sign in. The creator or Money holder records their payments (S08). If they open the invite link later, they can claim this name (S05 claim).',
+   r:() => scr(`${field('ชื่อ', 'จูน', {focus:true, help:'ชื่อที่เพื่อนในทริปเรียก ไม่ต้องตรงกับ LINE'})}
+     <p class="note">${I('users')}จูนจะอยู่ในรายชื่อ หารค่าใช้จ่าย และมียอดเหมือนทุกคน คุณหรือคนถือเงินบันทึกการจ่ายแทนได้</p>
+     <p class="note">${I('link')}ถ้าวันหลังจูนกดลิงก์เชิญ เลือกชื่อนี้ได้เลย เงินที่บันทึกไว้จะตามไปด้วย</p>`, btn('เพิ่มจูน', 'S16/creator', 'p', {icon:'plus'}))},
+  {k:'member', label:'Member sheet: remove, make Money holder', as:'ต้น (Trip creator)', sheet:true, base:'S16/creator', title:'เอ็ม', n:'New (SUC-9). Actions for one Member. เอ็ม has no money recorded, so removing is allowed. Making someone Money holder opens S17 (only until the first payment is confirmed).',
+   r:() => scr(`<div class="who-sheet">${av('เอ็ม', {lg:true})}<div><p><b>เอ็ม</b></p><p class="small muted">เข้าร่วม 5 ม.ค. · ยังไม่มีรายการเงิน</p></div></div>
+     ${list([row({lead:ico('wallet'), title:'ให้เป็นคนถือเงิน', sub:'ตอนนี้แพรเป็นคนถือเงิน', go:'S17/holder', chev:true}), row({lead:ico('x'), title:'ลบเอ็มออกจากทริป', sub:'ลบได้ เพราะยังไม่มีรายการเงิน', go:'S16/remove', chev:true})])}`)},
+  {k:'cantremove', label:'Member sheet: has money, cannot remove', as:'ต้น (Trip creator)', sheet:true, base:'S16/creator', title:'บอม', n:'New (SUC-9). บอม has payments and shares recorded, so removing would break the money. The row is not a button; it says why, with a lock icon. (Marking a Member as left is out of v1: handled by hand.)',
+   r:() => scr(`<div class="who-sheet">${av('บอม', {lg:true})}<div><p><b>บอม</b></p><p class="small muted">จ่ายแล้ว ${B(10000)} · หาร 3 รายการ</p></div></div>
+     ${list([row({lead:ico('lock'), title:'ลบออกจากทริปไม่ได้', sub:'บอมมีรายการเงินในทริปแล้ว ต้องอยู่จนเคลียร์เงินเสร็จ'})])}`)},
+  {k:'remove', label:'Confirm remove', as:'ต้น (Trip creator)', sheet:true, base:'S16/creator', title:'ลบเอ็มออกจากทริป', n:'New (SUC-9). Says what happens and that it can be undone by inviting again.',
+   r:() => scr(`<p style="margin:4px 0 0">เอ็มจะหายจากรายชื่อสมาชิกและไม่ถูกหารค่าใช้จ่าย</p><p class="small muted" style="margin-top:8px">ถ้าลบผิด ส่งลิงก์เชิญให้เอ็มกดเข้ามาใหม่ได้</p>`, btnrow(btn('ยกเลิก', 'S16/member', 's'), btn('ลบเอ็มออก', 'S16/removed', 'p', {icon:'x'})))},
+  {k:'removed', label:'Removed', as:'ต้น (Trip creator)', n:'New (SUC-9). Back on the list without เอ็ม; a toast confirms.',
+   r:() => scr(creatorList(false) + toast('ลบเอ็มออกจากทริปแล้ว', true), tnav('members', 'S06a/open'), true)}
 ]});
 
 /* ---------- S17 Trip settings ---------- */
@@ -1429,7 +1694,13 @@ def('S17', {name:'Trip settings', group:'people', surface:'both', flows:[2], as:
   {k:'edit', label:'Edit name, destination, dates, look, Money holder, PromptPay ID', n:'Grouped under headings: Trip, Look (same picker as Create trip), Money.',
    r:() => scr(`${topbar('ตั้งค่าทริป', 'S06a/none')}${sec('ทริป', '', `${field('ชื่อทริป', TRIP.name)}${field('ไปที่ไหน', 'โตเกียว ญี่ปุ่น')}<div class="grid2">${field('วันเริ่ม', '3 เม.ย. 2570', {icon:'cal'})}${field('วันกลับ', '7 เม.ย. 2570', {icon:'cal'})}</div>`).replace('class="tp-sec"', 'class="tp-sec" style="margin-top:4px"')}
      ${sec('หน้าตาทริป', '', lookBlock({more:false}))}
-     ${sec('เงิน', '', `${field('คนถือเงิน', 'แพร', {icon:'down'})}${field('พร้อมเพย์ของคนถือเงิน', '08x-xxx-4821', {mode:'tel', help:'QR จ่ายเงินทุกอันจะใช้พร้อมเพย์นี้'})}`)}`, btn('บันทึก', 'S06a/none'))}
+     ${sec('เงิน', '', `${field('คนถือเงิน', 'แพร', {icon:'down', help:'เปลี่ยนได้จนกว่าจะยืนยันเงินเข้ากองกลางครั้งแรก'})}${field('พร้อมเพย์ของคนถือเงิน', '08x-xxx-4821', {mode:'tel', help:'QR จ่ายเงินทุกอันจะใช้พร้อมเพย์นี้'})}${annos(auto('S17/holder', 'tap คนถือเงิน → change sheet'))}`)}`, btn('บันทึก', 'S06a/none'))},
+  {k:'holder', label:'Change the Money holder (sheet)', sheet:true, base:'S17/edit', title:'เปลี่ยนคนถือเงิน', n:'New (SUC-9). Trip creator only, and only before the first payment into the Pool wallet is confirmed (shown here for a Trip with no confirmed payment yet). The new holder\'s own PromptPay ID is required, because every QR pays into it.',
+   r:() => scr(`<p class="tp-field__help" style="margin:0">คนถือเงินรับเงินกองกลางเข้าบัญชีตัวเอง เปลี่ยนได้จนกว่าจะยืนยันเงินเข้ากองกลางครั้งแรก</p>
+     ${radios('เลือกคนถือเงิน', [[av('แพร', {sm:true}), 'แพร', 'คนถือเงินตอนนี้', false], [av('มิ้นท์', {sm:true}), 'มิ้นท์', '', true], [av('ต้น', {sm:true}), 'ต้น (ฉัน)', '', false]])}
+     ${field('พร้อมเพย์ของมิ้นท์', '', {mode:'tel', ph:'เบอร์มือถือหรือเลขบัตรประชาชน', help:'QR จ่ายเงินทุกอันจะเปลี่ยนไปใช้พร้อมเพย์นี้'})}`, btn('เปลี่ยนเป็นมิ้นท์', 'S17/edit'))},
+  {k:'locked', label:'Money holder locked', n:'New (SUC-9). After the first confirmed payment the Money holder is fixed: the field is dashed, has a lock icon and says why and since when. Other fields stay editable.',
+   r:() => scr(`${topbar('ตั้งค่าทริป', 'S06a/none')}${sec('เงิน', '', `<div class="locked">${field('คนถือเงิน', 'แพร', {icon:'lock', help:'ล็อกแล้ว เพราะยืนยันเงินเข้ากองกลางครั้งแรกเมื่อ 3 ม.ค.'})}</div>${field('พร้อมเพย์ของคนถือเงิน', '08x-xxx-4821', {mode:'tel', help:'QR จ่ายเงินทุกอันจะใช้พร้อมเพย์นี้'})}`).replace('class="tp-sec"', 'class="tp-sec" style="margin-top:4px"')}`, btn('บันทึก', 'S06a/none'))}
 ]});
 
 /* ---------- S18 Account ---------- */
@@ -1474,7 +1745,7 @@ cardDef('C1', {name:'Trip invite', sent:'group', flows:[3], as:'Group chat แ�
   states:[{k:'card', label:'Card', n:'The head is the Trip\'s cover (colour, giant code, sticker); where and when; one button.',
    r:() => scr(chat({before:[['ต้น','สร้างทริปแล้ว กดเข้าร่วมกันนะ']], card:ccard({coverHead:true, t:'ต้นชวนเข้าทริป', body:`${kv(['เส้นทาง|BKK → HND', 'วันที่|3–7 เม.ย.'])}${btn('เข้าร่วมทริป', 'S05/preview', 'c')}`})}))}]});
 cardDef('C2', {name:'Collection started', sent:'group', flows:[4], as:'Group chat แก๊งญี่ปุ่น 2570',
-  notes:'Posted when a Collection is saved (S07).',
+  notes:'Sent by the Trip creator or Money holder from the app with LINE\'s share picker, as their own message (free, not a bot push; SUC-10).',
   states:[{k:'card', label:'Card', n:'Amount per person is the biggest number; button goes straight to Pay.',
    r:() => scr(chat({card:ccard({t:'เริ่มเก็บเงินรอบที่ 1', body:`${A(10000).replace('tp-amt', 'tp-amt big')}<span class="per">ต่อคน</span>${kv(['ครบกำหนด|15 ม.ค.', 'รวม|' + B(60000) + ' จาก 6 คน'])}${btn('จ่ายเลย', 'S09/qr', 'c')}`}), after:[['มิ้นท์','รับทราบ']]}))}]});
 cardDef('C3', {name:'Payment reminder', sent:'group', flows:[5], as:'Group chat แก๊งญี่ปุ่น 2570',
@@ -1482,19 +1753,19 @@ cardDef('C3', {name:'Payment reminder', sent:'group', flows:[5], as:'Group chat 
   states:[{k:'card', label:'Card', n:'Days left and who is still unpaid.',
    r:() => scr(chat({card:ccard({t:'อีก 3 วันครบกำหนด', body:`<p class="tp-chat__lead" style="font-weight:500;color:#4A4F66">เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.</p>${kv(['ยังไม่จ่าย|กาย, นุ่น', 'คนละ|' + B(10000), 'จ่ายแล้ว|4 จาก 6 คน'])}${btn('จ่ายเลย', 'S09/qr', 'c')}`})}))}]});
 cardDef('C4', {name:'Slip confirmed', sent:'group', flows:[5], as:'Group chat แก๊งญี่ปุ่น 2570',
-  notes:'Posted when the Money holder confirms a Slip.',
+  notes:'Not posted automatically: only payment reminders are pushed (decided 4 Dec 2026), and one post per payment to a group would use the free quota fast. The same news shows in the bot\'s replies to สถานะ / กองกลาง (SUC-36). Kept as the reference look for payment news.',
   states:[{k:'card', label:'Card', n:'Who paid, how much, the new Pool wallet total.',
    r:() => scr(chat({card:ccard({t:`${I('check')}ยืนยันสลิปแล้ว`, body:`<p class="tp-chat__lead">ได้รับ ${A(10000)} จากนุ่น</p>${kv(['กองกลางมี|' + B(50000), 'จ่ายแล้ว|5 จาก 6 คน'])}${btn('ดูใครจ่ายแล้ว', 'S08/paid', 'c')}`}), after:[['ต้น','เหลือคนเดียว!']]}))}]});
 cardDef('C5', {name:'Needs your approval', sent:'Money holder 1:1', flows:[5,6,7], as:'1:1 chat between ทริปป่วน and แพร',
-  notes:'Sent 1:1 to the Money holder, never to the group.',
+  notes:'Sent 1:1 to the Money holder, never to the group. Push budget (decided 4 Dec 2026): the bot pushes only payment reminders, so a bot-started send like this needs a decision on how it reaches people (PM).',
   states:[{k:'card', label:'Card', n:'Counts by type, then one button into Approvals.',
    r:() => scr(chat({card:ccard({t:'มี 3 รายการรออนุมัติ', body:`${kv(['สลิป|นุ่น ' + B(10000), 'สำรองจ่าย|บอม ' + B(3840), 'รายจ่าย|มิ้นท์ ' + B(860)])}${btn('ตรวจรายการ', 'S14/slips', 'c')}`})}))}]});
 cardDef('C6', {name:'Settlement started', sent:'group', flows:[8], as:'Group chat แก๊งญี่ปุ่น 2570',
-  notes:'Posted after the end date when the Trip enters the Settling phase.',
+  notes:'Posted after the end date when the Trip enters the Settling phase. Push budget (decided 4 Dec 2026): the bot pushes only payment reminders, so a bot-started send like this needs a decision on how it reaches people (PM).',
   states:[{k:'card', label:'Card', n:'Totals and number of transfers; button opens the Settling home.',
    r:() => scr(chat({card:ccard({t:'ทริปจบแล้ว ได้เวลาเคลียร์เงิน', body:`${kv(['ใช้ไปทั้งหมด|' + B(63240), 'เฉลี่ยต่อคน|' + B(10540), 'รายการโอน|4 รายการ'])}${btn('ดูว่าต้องโอนให้ใคร', 'S06c/transfers', 'c')}`})}))}]});
 cardDef('C7', {name:'Settlement progress and Trip closed', sent:'group', flows:[8,9], as:'Group chat แก๊งญี่ปุ่น 2570',
-  notes:'Progress is posted after each confirmed transfer; the closed version replaces it when every Balance is zero.',
+  notes:'Progress is posted after each confirmed transfer; the closed version replaces it when every Balance is zero. Push budget (decided 4 Dec 2026): the bot pushes only payment reminders, so a bot-started send like this needs a decision on how it reaches people (PM).',
   states:[
   {k:'progress', label:'Settlement progress', n:'What just happened and what is left.',
    r:() => scr(chat({card:ccard({t:'เคลียร์แล้ว 3 จาก 4 รายการ', body:`${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น ' + B(770), 'เหลือ|กาย → ต้น ' + B(310)])}${btn('ดูความคืบหน้า', 'S06c/progress', 'c')}`})}))},
@@ -1502,20 +1773,32 @@ cardDef('C7', {name:'Settlement progress and Trip closed', sent:'group', flows:[
    r:() => scr(chat({card:ccard({t:'เคลียร์ครบ ปิดทริป', body:`${kv(['ทุกคนเหลือ|฿0', 'ใช้ไปทั้งหมด|' + B(63240)])}${btn('ดูสรุปทริป', 'S06d/celebrate', 'c')}`}), after:[['บอม','ปิดจ็อบ ขอบคุณแพร']]}))}
 ]});
 
+/* C9 (SUC-25): reference for the spending bars in the bot's pool card (SUC-18). The Flex JSON lives in docs/design/bot-replies-v1.html. */
+function poolBars(d) {
+  const rows = foldCats(d.cats, 3, 4), p = pcts(rows.map(r => r.a)), max = Math.max(...rows.map(r => r.a));
+  return rows.map((r, i) => `<div class="sprow${r.fold ? ' sprow--fold' : ''}"><div class="sprow__t"><span>${r.n}${r.sub ? `<span class="sprow__s">${r.sub}</span>` : ''}</span><span>${A(r.a)}<small>${p[i]}%</small></span></div><div class="sprow__b" aria-hidden="true"><i style="width:${(r.a / max * 100).toFixed(1)}%"></i></div></div>`).join('');
+}
+cardDef('C9', {name:'Pool card spending (reference)', sent:'group', flows:[6], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'New (SUC-25). Reference only: how the spending bars render inside the bot\'s pool card (SUC-18), so the app chart (S06b) and the LINE card agree. The full card and its Flex JSON live in docs/design/bot-replies-v1.html; this shows the same data as S06b by category on day 3. Fixed light colours like every chat card: bars navy #0A0F2C on an #E6E1D6 track (bar 18.8:1 on white, 14.4:1 on its track), text #0A0F2C, % in #4A4F66 (8.1:1 on white). Rules: the top 3 categories by amount, then one row "อีก n หมวด" for the rest with the folded names under it and an outlined bar (never the label "อื่นๆ", which is a real category name); with 4 or fewer categories, all show. Bars scaled to the largest row; percents of what was spent, whole numbers adding up to 100. Every bar carries its amount and % as text, and the Flex altText repeats them, so nothing depends on the bars.',
+  states:[{k:'card', label:'Card (spending part)', n:'altText: "กองกลางเหลือ ฿3,120 · ใช้ไป ฿56,880: ที่พัก ฿24,000 42%, เดินทาง ฿13,440 24%, อาหาร ฿10,260 18%, อีก 2 หมวด ฿9,180 16%". Flex mapping per row: a horizontal box (name, flex 1 | amount + %, align end), then a 8px box with backgroundColor #E6E1D6 holding a child box with width "<share of largest>%" and backgroundColor #0A0F2C; the fold row\'s child box has borderWidth 2px, borderColor #0A0F2C and no fill.',
+   r:() => scr(chat({before:[['กาย','pool']], card:ccard({t:'กองกลาง · วันที่ 3 จาก 5', body:`<p class="tp-chat__lead">เหลือ ${A(3120)}</p>${kv(['ใช้ไป|' + B(56880) + ' จาก ' + B(60000)])}<p class="tp-chat__h">ใช้ไปกับอะไร</p>${poolBars(SPEND.d3)}${btn('ดูหน้าทริป', 'S06b/cats', 'c')}`})}))}]});
+
 /* ================= Flows ================= */
 const FLOWS = [
   {n:1, g:'Setup', t:'Sign in', role:'Anyone · website (LIFF signs in automatically, no screen)', steps:['S01/default','S01/signing','S02/list'], br:['S01/failed','S18/profile']},
   {n:2, g:'Setup', t:'Create a Trip', role:'Trip creator', steps:['S02/empty','S03/details','S03/look','S03/money','S03/saving','S04/created'], br:['S03/errors','S02/list','S17/edit']},
-  {n:3, g:'Setup', t:'Invite and join', role:'Trip creator, then a new Member', steps:['S04/created','S04/share','C1/card','S05/preview','S06a/owe'], br:['S04/copy','S05/member','S05/invalid','S05/closed','S16/list']},
-  {n:4, g:'Pre-trip', t:'Start a Collection', role:'Trip creator or Money holder', steps:['S06a/none','S07/amount','S07/due','S07/saving','C2/card','S08/paid'], br:['S07/errors']},
-  {n:5, g:'Pre-trip', t:'Pay a Collection', role:'Member', steps:['S06a/owe','S09/qr','S09/save','S09/upload','S10/uploading','S10/checking','S10/verified','C4/card','S06a/paid'], br:['C3/card','S10/unreadable','S10/sent','S06a/waiting','C5/card','S14/slips','S10/rejected','S10/used','S08/overdue','S06a/open','S09/early']},
-  {n:6, g:'Trip', t:'Record a Pool expense', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/pool','S11/chosen','S11/saving','S13/waiting','C5/card','S14/items','S13/holder','S13/approved','S12/list'], br:['S06b/balance','S11/errors','S13/rejected','S14/clear','S12/filtered','S12/empty','S06b/approval']},
+  {n:3, g:'Setup', t:'Invite and join', role:'Trip creator, then a new Member', steps:['S04/created','S04/share','C1/card','S05/preview','S06a/owe'], br:['S04/copy','S05/member','S05/invalid','S05/closed','S16/list','S05/claim','S16/creator','S16/add','S16/member','S16/cantremove','S04/manage','S04/off','S04/renewed','S17/holder','S17/locked']},
+  {n:4, g:'Pre-trip', t:'Start a Collection', role:'Trip creator or Money holder', steps:['S06a/none','S07/amount','S07/due','S07/saving','C2/card','S08/paid'], br:['S07/errors','S08/holder','S08/record','S08/recorded']},
+  {n:5, g:'Pre-trip', t:'Pay a Collection', role:'Member', steps:['S06a/owe','S09/qr','S09/save','S09/upload','S10/uploading','S10/checking','S10/verified','S06a/paid'], br:['C3/card','S10/unreadable','S10/sent','S06a/waiting','C5/card','S14/slips','S10/rejected','S10/used','S08/overdue','S06a/open','S09/early','S14/reject','S14/rejectErr','S14/flagged','S06a/rejected']},
+  {n:6, g:'Trip', t:'Record a Pool expense', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/pool','S11/chosen','S11/saving','S13/waiting','C5/card','S14/items','S13/holder','S13/approved','S12/list'], br:['S06b/balance','S11/errors','S13/reject','S13/rejected','S14/clear','S12/filtered','S12/empty','S06b/approval','S06b/one','S06b/cats','S06b/days','S06b/numbers','S06b/numbersDay','S12/cat','S06b/long','S11/newCat','S11/catAdded','C9/card']},
   {n:7, g:'Trip', t:'Record an Advance', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/advance','S11/saving','S13/waiting','C5/card','S14/items','S13/holder','S13/approved','S06b/shortfall'], br:['S16/list']},
   {n:8, g:'Settling', t:'Settle up', role:'Everyone (payer marks sent, receiver confirms)', steps:['C6/card','S06c/transfers','S15/pay','S15/receive','S15/done','C7/progress','S06c/progress'], br:['S16/list']},
   {n:9, g:'Settling', t:'Close', role:'Automatic when every Balance is zero', steps:['S06c/progress','C7/closed','S06d/celebrate','S06d/summary','S02/list'], br:[]}
 ];
 const DECISIONS = ['Settlement transfers need only the receiver\'s confirmation, no Slip check.', 'Slips are checked in the app, not by an outside service: the app reads the QR and blocks reuse, and the Money holder confirms every payment against their bank app.', 'A Trip can have more than one open Collection; they are listed on the Trip home.', 'Every Member can see every Member\'s Balance.',
-  'After a Slip is sent to the Money holder, the Trip home shows that round as waiting (S06a waiting), not "You owe".', 'A rejected Slip or expense tells the Member why, in the Money holder\'s words (S10 rejected, S13 rejected).', 'Members may pay a later round early: every round on the Pre-trip home is a DueBlock with its own pay action (S09 early).'];
+  'After a Slip is sent to the Money holder, the Trip home shows that round as waiting (S06a waiting), not "You owe".', 'A rejected Slip or expense tells the Member why, in the Money holder\'s words (S10 rejected, S13 rejected).', 'Members may pay a later round early: every round on the Pre-trip home is a DueBlock with its own pay action (S09 early).',
+  'Rejecting a Slip or an expense needs a reason (1–200 characters), saved with the record and its change history; the Member sees it in the app (S14 reject, S13 reject, S10 rejected, S06a rejected).', 'Only payment reminders are pushed (decided 4 Dec 2026): no LINE message for a confirmed or rejected Slip. Payment news shows in the app and in the bot\'s free replies to สถานะ / กองกลาง.', 'The app only claims what the Slip QR can show: that the Slip was not used before. It never says the amount or account matches (ADR 0001).', 'The Trip creator and Money holder can record a payment by hand, including a part payment (S08 record).', 'The Money holder can be changed until the first payment is confirmed, then it is locked (S17).',
+  'Every Pool expense has exactly one category; the picker preselects the last one I used in the Trip, else อาหาร, and only the Trip creator can add a category (S11 newCat).', 'Spending charts count approved Pool expenses only, the same total as "ใช้ไป"; percents are of what was spent, so they still add up to 100 during a Shortfall (S06b).', 'The Trip home shows up to 6 categories; with 7 or more it shows the top 5 and folds the rest into "อีก n หมวด", never "อื่นๆ", which is a real category (S06b long). The pool card shows the top 3 the same way (C9).', 'Every chart value is printed as text on the chart, and "ดูเป็นตัวเลข" swaps the chart for a table with the same numbers (S06b numbers).', 'The daily average is the total spent so far ÷ Trip days so far, today included (S06b days).'];
 const TERMS = [['Trip','ทริป'],['Pre-trip phase','ก่อนเดินทาง'],['Trip phase','ระหว่างทริป'],['Settling phase','ช่วงเคลียร์เงิน'],['Closed','ปิดทริปแล้ว'],['Trip creator','คนสร้างทริป'],['Member','สมาชิก'],['Money holder','คนถือเงิน'],['Pool wallet','กองกลาง'],['Pool log','บันทึกกองกลาง'],['Balance','ยอด / ยอดสุทธิ (+ ได้คืน, − ต้องจ่าย)'],['Collection','รอบเก็บเงิน (เก็บเงินรอบที่ 1)'],['Pool expense','รายจ่าย (จ่ายจากกองกลาง)'],['Advance','สำรองจ่าย (ฉันจ่ายเงินตัวเองไปก่อน)'],['Shortfall','เงินกองกลางขาด'],['Settlement','เคลียร์เงิน'],['Slip','สลิป']];
 
 /* ================= Router + render ================= */
@@ -1553,13 +1836,13 @@ function plain(out) {
 }
 function phoneHTML(s, st) {
   let vp;
-  if (s.sheet) {
+  if (s.sheet || st.sheet) {
     const baseKey = st.base || s.base; const bp = parse('#' + baseKey);
     const baseOut = bp.st.r();
     const out = st.r();
     const sub = st.sub ? `<div class="tp-scrim scrim sub"></div><div class="tp-sheet sheet sub" role="dialog" aria-modal="true" aria-label="เลือกรูปสลิป"><div class="tp-sheet__grab"></div><div class="sheet__bd" style="padding-top:8px">${st.sub()}</div></div>` : '';
     vp = `<div class="base" inert aria-hidden="true">${plain(baseOut)}</div><div class="tp-scrim scrim"></div>
-      <div class="tp-sheet sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"${st.sub ? ' inert' : ''}><div class="tp-sheet__grab"></div><div class="sheet__hd"><h3 class="tp-sheet__title" id="sh-t">${s.title}</h3><a class="tp-iconbtn" href="#${baseKey}" aria-label="ปิด">${I('x')}</a></div>
+      <div class="tp-sheet sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"${st.sub ? ' inert' : ''}><div class="tp-sheet__grab"></div><div class="sheet__hd"><h3 class="tp-sheet__title" id="sh-t">${st.title || s.title}</h3><a class="tp-iconbtn" href="#${baseKey}" aria-label="ปิด">${I('x')}</a></div>
       <div class="sheet__bd">${out.b}</div>${out.d ? `<div class="sheet__ft">${out.d}</div>` : ''}${out.toast || ''}</div>${sub}`;
   } else if (st.overlay) {
     const bp = parse('#' + st.overlay); const out = st.r();
@@ -1590,13 +1873,13 @@ function flowBar(s, st) {
 
 function renderScreen(s, st) {
   const i = ORDER.indexOf(s.id); const prev = ORDER[i-1], next = ORDER[i+1];
-  const kind = s.sheet ? 'Sheet' : s.group === 'cards' ? 'Chat card' : 'Screen';
+  const kind = (s.sheet || st.sheet) ? 'Sheet' : s.group === 'cards' ? 'Chat card' : 'Screen';
   const tags = [`<li class="tag tag-strong">${kind}</li>`, `<li class="tag">${surfTxt(s)}</li>`];
   if (s.surface === 'web') tags.push(`<li class="tag tag-strong">website only</li>`);
   if (s.sent) tags.push(`<li class="tag">Sent to: ${s.sent}</li>`);
   tags.push(`<li class="tag">Flows: ${flowLinks(s.flows)}</li>`);
   const tabs = s.states.map(x => `<a href="#${s.id}/${x.k}"${x === st ? ' aria-current="true"' : ''}>${x.label}</a>`).join('');
-  const baseKey = s.sheet ? (st.base || s.base) : st.overlay;
+  const baseKey = (s.sheet || st.sheet) ? (st.base || s.base) : st.overlay;
   return `<div class="page"><div class="head"><h1 tabindex="-1"><span class="mono">${s.id}</span>${s.name}</h1><ul class="tags">${tags.join('')}</ul></div>
     <div class="states"><h2 id="st-h">States (${s.states.length})</h2><div class="tabs" role="group" aria-labelledby="st-h">${tabs}</div></div>
     ${flowBar(s, st)}
