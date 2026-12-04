@@ -1,0 +1,109 @@
+import { describe, expect, it, vi } from "vitest";
+import { buildAuthorizeUrl, exchangeCode, LineAuthError, verifyIdToken } from "./line";
+
+const channel = { channelId: "1650000000", channelSecret: "channel-secret" };
+const now = () => 1_800_000_000_000;
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+const claims = {
+  iss: "https://access.line.me",
+  sub: "U0123456789abcdef0123456789abcdef",
+  aud: "1650000000",
+  exp: 1_800_000_600,
+  iat: 1_799_999_000,
+  nonce: "n-123",
+  name: "แพร",
+  picture: "https://profile.line-scdn.net/abc",
+};
+
+describe("buildAuthorizeUrl", () => {
+  it("asks for openid + profile with state, nonce and S256 PKCE", () => {
+    const url = new URL(
+      buildAuthorizeUrl({ channelId: "1650000000", redirectUri: "https://app.test/auth/line/callback", state: "s", nonce: "n", codeChallenge: "c" }),
+    );
+    expect(url.origin + url.pathname).toBe("https://access.line.me/oauth2/v2.1/authorize");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      response_type: "code",
+      client_id: "1650000000",
+      redirect_uri: "https://app.test/auth/line/callback",
+      state: "s",
+      nonce: "n",
+      scope: "openid profile",
+      code_challenge: "c",
+      code_challenge_method: "S256",
+    });
+  });
+});
+
+describe("exchangeCode", () => {
+  it("posts the code with the verifier and secret, returns the ID token", async () => {
+    const fetch = vi.fn(async () => jsonResponse({ id_token: "id.tok.en", access_token: "a" }));
+    const idToken = await exchangeCode(
+      { ...channel, code: "code-1", redirectUri: "https://app.test/cb", codeVerifier: "v" },
+      fetch,
+    );
+    expect(idToken).toBe("id.tok.en");
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.line.me/oauth2/v2.1/token");
+    expect(Object.fromEntries(new URLSearchParams(init.body as string))).toEqual({
+      grant_type: "authorization_code",
+      code: "code-1",
+      redirect_uri: "https://app.test/cb",
+      client_id: "1650000000",
+      client_secret: "channel-secret",
+      code_verifier: "v",
+    });
+  });
+
+  it("fails without echoing LINE's error body", async () => {
+    const fetch = vi.fn(async () => jsonResponse({ error: "invalid_grant", error_description: "secret detail" }, 400));
+    const error = await exchangeCode({ ...channel, code: "c", redirectUri: "r", codeVerifier: "v" }, fetch).catch((e) => e);
+    expect(error).toBeInstanceOf(LineAuthError);
+    expect(String(error.message)).not.toContain("secret detail");
+  });
+});
+
+describe("verifyIdToken", () => {
+  it("verifies with LINE and returns the profile", async () => {
+    const fetch = vi.fn(async () => jsonResponse(claims));
+    const profile = await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now);
+    expect(profile).toEqual({ lineUserId: claims.sub, displayName: "แพร", pictureUrl: claims.picture });
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.line.me/oauth2/v2.1/verify");
+    expect(Object.fromEntries(new URLSearchParams(init.body as string))).toEqual({
+      id_token: "t",
+      client_id: "1650000000",
+      nonce: "n-123",
+    });
+  });
+
+  it("works without a nonce (LIFF tokens) and without a picture", async () => {
+    const fetch = vi.fn(async () => jsonResponse({ ...claims, nonce: undefined, picture: undefined }));
+    const profile = await verifyIdToken({ idToken: "t", channelId: "1650000000" }, fetch, now);
+    expect(profile.pictureUrl).toBeNull();
+    expect(new URLSearchParams((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).has("nonce")).toBe(false);
+  });
+
+  it.each([
+    ["LINE rejects the token", jsonResponse({ error: "invalid_request" }, 400)],
+    ["wrong audience", jsonResponse({ ...claims, aud: "999" })],
+    ["wrong issuer", jsonResponse({ ...claims, iss: "https://evil.example" })],
+    ["expired", jsonResponse({ ...claims, exp: 1_799_999_999 })],
+    ["nonce mismatch", jsonResponse({ ...claims, nonce: "other" })],
+    ["malformed sub", jsonResponse({ ...claims, sub: "../../x" })],
+  ])("rejects when %s", async (_case, response) => {
+    const fetch = vi.fn(async () => response);
+    await expect(verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now)).rejects.toBeInstanceOf(
+      LineAuthError,
+    );
+  });
+
+  it("ignores a non-https picture URL", async () => {
+    const fetch = vi.fn(async () => jsonResponse({ ...claims, picture: "javascript:alert(1)" }));
+    const profile = await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now);
+    expect(profile.pictureUrl).toBeNull();
+  });
+});
