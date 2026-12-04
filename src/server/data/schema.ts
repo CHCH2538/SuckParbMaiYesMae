@@ -24,6 +24,7 @@ export const TABLES = {
   claims: "claims",
   slips: "slips",
   unlinkedNotices: "unlinked_notices",
+  remindersSent: "reminders_sent",
 } as const;
 
 /**
@@ -141,7 +142,11 @@ export const SCHEMA: TableSpec[] = [
       // What each Member pays, unless collection_amounts has their own amount.
       { key: "amountSatang", type: "integer", required: true, min: 0, max: MAX_SATANG },
     ],
-    indexes: [{ key: "trip_number", type: "unique", columns: ["tripId", "number"] }],
+    indexes: [
+      { key: "trip_number", type: "unique", columns: ["tripId", "number"] },
+      // SUC-37: the daily reminder job finds the Collections due in 3 days and tomorrow.
+      { key: "due", type: "key", columns: ["dueDate"] },
+    ],
   },
   {
     id: TABLES.collectionAmounts,
@@ -313,5 +318,22 @@ export const SCHEMA: TableSpec[] = [
       { key: "sentAt", type: "datetime", required: true },
     ],
     indexes: [{ key: "group", type: "unique", columns: ["groupId"] }],
+  },
+  {
+    // SUC-37: every Collection reminder the daily job has handled, written BEFORE the push. The unique
+    // index makes a rerun on the same day find its marker and send nothing, even two runs at once.
+    id: TABLES.remindersSent,
+    name: "Reminders sent",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "collectionId", type: "varchar", size: ID_SIZE, required: true },
+      // Which of the two reminders: 3 days before the due date, or the day before.
+      { key: "kind", type: "enum", required: true, elements: ["3-days", "1-day"] },
+      // The Bangkok calendar day it was handled, YYYY-MM-DD.
+      { key: "date", type: "varchar", size: 10, required: true },
+      // Empty while the push is under way. quota: skipped, the month's push quota would be passed.
+      { key: "result", type: "enum", required: false, elements: ["sent", "quota", "no-group", "failed", "type-off"] },
+    ],
+    indexes: [{ key: "collection_kind_date", type: "unique", columns: ["collectionId", "kind", "date"] }],
   },
 ];

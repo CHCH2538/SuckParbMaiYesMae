@@ -97,11 +97,14 @@ export const botMoney = {
     collectionOwes: "ต้องจ่าย {amount}",
     /** Their own rejected Slip, 1:1 only. The reason stays in the app (S10). */
     collectionRejected: "สลิปไม่ผ่าน",
+    /** A Slip was sent and the Money holder has not confirmed it yet: not owed, not paid. */
+    collectionWaiting: "รอตรวจสลิป",
     viewSlip: "ดูสลิปที่ไม่ผ่าน",
     pay: "จ่ายเข้ากองกลาง",
     altPre: "ยอดของ{name} ทริป{trip}: จ่ายเข้ากองกลางแล้ว {amount} · ยังไม่มีรายจ่าย",
     altPreOwes: "{label} ต้องจ่าย {amount} ภายใน {date}",
     altPreRejected: "{label} สลิปไม่ผ่าน ส่งใหม่ได้",
+    altPreWaiting: "{label} ส่งสลิปแล้ว รอตรวจ",
     // In a group: no amount anywhere, the altText included (it shows in the chat list).
     groupTitle: "ยอดเงินดูในแอปได้เลย",
     groupBody: "ในกลุ่มไม่แสดงยอดเงินของใคร",
