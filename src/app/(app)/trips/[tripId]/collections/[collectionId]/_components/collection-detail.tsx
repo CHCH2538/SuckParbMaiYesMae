@@ -2,12 +2,13 @@
 // it out of "use client" files; a client parent would need a plain href base instead.
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
-import { Avatar, Banner, List, ListRow, Pill, PoolHero, Section, buttonVariants } from "@/components/tp";
-import { formatBaht } from "@/domain/money";
+import { Check, Lock, Pencil, Trash2 } from "lucide-react";
+import { Avatar, Banner, Icon, List, ListRow, Pill, PoolHero, RowIcon, Section, buttonVariants } from "@/components/tp";
+import { formatBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { bangkokDay, formatThaiDate } from "@/domain/thai-date";
+import { SavedToast } from "./saved-toast";
 import type { CollectionMemberRow, CollectionSummary, PaymentStatus } from "./types";
 
 export type CollectionDetailProps = {
@@ -22,6 +23,16 @@ export type CollectionDetailProps = {
   shareSlot?: ReactNode;
   /** Opens the record sheet for a Member (a route or a query). */
   recordHref?: (memberId: string) => string;
+  /**
+   * Trip creator or Money holder only (canManage). `deleteHref` only while delete is allowed
+   * (canDelete: nobody has paid or sent a Slip); without it the delete row shows, disabled, with why.
+   */
+  manage?: { editHref: string; deleteHref?: string };
+  /**
+   * After a payment is recorded by hand (`?recorded=<memberId>`): that Member's name, the amount
+   * just recorded and what they still owe. Shows the "saved" toast once, then clears the query.
+   */
+  recordedToast?: { displayName: string; amountSatang: Satang; remainingSatang: Satang };
 };
 
 /** Unpaid Members first: that is what people open this screen to check. */
@@ -125,9 +136,49 @@ function MemberRow({
   );
 }
 
+/** The delete row's tile: tomato, so it reads as the destructive one next to the edit row (icon and words say it too). */
+function DangerIcon() {
+  return (
+    <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center bg-tomato text-on-tomato">
+      <Icon icon={Trash2} />
+    </span>
+  );
+}
+
+/** S08 manage: edit the name and due date, or delete while nothing is paid. */
+function ManageSection({ manage, t }: { manage: NonNullable<CollectionDetailProps["manage"]>; t: Strings["manage"] }) {
+  return (
+    <Section title={t.title}>
+      <List>
+        <ListRow lead={<RowIcon icon={Pencil} />} title={t.edit} href={manage.editHref} chevron />
+        {manage.deleteHref ? (
+          <ListRow lead={<DangerIcon />} title={t.delete} sub={t.deleteOk} href={manage.deleteHref} chevron />
+        ) : (
+          // Not a link: says why, with a lock (as S16 does for a Member who can't be removed).
+          <ListRow
+            lead={<RowIcon icon={Lock} />}
+            title={<span className="text-ink-muted">{t.delete}</span>}
+            sub={t.deleteBlocked}
+          />
+        )}
+      </List>
+    </Section>
+  );
+}
+
 /** S08: one Collection. Who has paid, who has not, and (for the Trip creator or Money holder) recording by hand. */
-export function CollectionDetail({ summary, members, canRecord, justCreated, shareSlot, recordHref }: CollectionDetailProps) {
+export function CollectionDetail({
+  summary,
+  members,
+  canRecord,
+  justCreated,
+  shareSlot,
+  recordHref,
+  manage,
+  recordedToast,
+}: CollectionDetailProps) {
   const t = getStrings().collections.detail;
+  const recordT = getStrings().collections.record;
   const due = formatThaiDate(summary.dueDate);
   const unpaidCount = summary.memberCount - summary.paidCount;
 
@@ -192,6 +243,18 @@ export function CollectionDetail({ summary, members, canRecord, justCreated, sha
           </Section>
         );
       })}
+
+      {manage ? <ManageSection manage={manage} t={t.manage} /> : null}
+
+      {recordedToast ? (
+        <SavedToast
+          message={format(recordedToast.remainingSatang > 0 ? recordT.doneLeft : recordT.done, {
+            name: recordedToast.displayName,
+            amount: formatBaht(recordedToast.amountSatang),
+            left: formatBaht(recordedToast.remainingSatang),
+          })}
+        />
+      ) : null}
     </div>
   );
 }

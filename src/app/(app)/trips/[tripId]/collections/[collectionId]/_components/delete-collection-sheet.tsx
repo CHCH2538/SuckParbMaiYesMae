@@ -1,0 +1,76 @@
+"use client";
+
+import { useActionState, useEffect, useId, useRef } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
+import { Banner, Button, Sheet, buttonVariants } from "@/components/tp";
+import { cn } from "@/lib/utils";
+import { format, getStrings } from "@/strings";
+import type { FormAction } from "../../_components/types";
+
+export type DeleteCollectionSheetProps = {
+  collection: { collectionId: string; collectionNumber: number; name: string | null };
+  /**
+   * The Server Action, already bound to the Trip and this Collection: the form sends no fields.
+   * `forbidden` once anyone has paid or sent a Slip; on success it redirects to the Trip home.
+   */
+  action: FormAction;
+  /** Where closing or cancelling goes (the Collection). */
+  closeHref: string;
+};
+
+/** S08 delete: the confirm step. Says what happens, and that Change history keeps it. */
+export function DeleteCollectionSheet({ collection, action, closeHref }: DeleteCollectionSheetProps) {
+  const t = getStrings().collections;
+  const router = useRouter();
+  const [state, formAction, isPending] = useActionState(action, null);
+  const formId = useId();
+
+  // Someone paid or sent a Slip after the sheet opened: deleting can't work any more.
+  const forbidden = state?.ok === false && state.error === "forbidden";
+  const failed = state?.ok === false && !forbidden;
+  const number = collection.collectionNumber;
+  // The confirm button that had focus is gone: hand focus to the one way out.
+  const closeRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (forbidden) closeRef.current?.focus();
+  }, [forbidden]);
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) router.push(closeHref);
+      }}
+      title={format(t.delete.title, { number })}
+      footer={
+        forbidden ? (
+          <Link ref={closeRef} href={closeHref} className={cn(buttonVariants({ variant: "secondary", block: true }))}>
+            {t.delete.close}
+          </Link>
+        ) : (
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+            <Link href={closeHref} className={cn(buttonVariants({ variant: "secondary" }), "px-4")}>
+              {t.delete.cancel}
+            </Link>
+            <Button type="submit" form={formId} icon={Trash2} busy={isPending} busyLabel={t.delete.deleting} className="px-4">
+              {t.delete.confirm}
+            </Button>
+          </div>
+        )
+      }
+    >
+      <form id={formId} action={formAction}>
+        {forbidden ? (
+          <Banner live="alert" title={t.delete.forbidden} className="mt-2" />
+        ) : (
+          <>
+            {failed ? <Banner live="alert" title={t.failed} className="mt-2" /> : null}
+            <p className="m-0 mt-2">{t.delete.body}</p>
+          </>
+        )}
+      </form>
+    </Sheet>
+  );
+}
