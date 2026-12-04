@@ -193,7 +193,7 @@ export function AdvanceDetail({ tripId, advance, approverNames, decide, payBackH
                 key={p.paybackId}
                 lead={<RowIcon icon={ArrowUpRight} />}
                 title={formatThaiDate(p.paidOn)}
-                sub={[format(d.paybackBy, { name: p.recordedBy.displayName, method: t.payBack[p.method] }), p.note].filter(Boolean).join(" · ")}
+                sub={[p.method ? format(d.paybackBy, { name: p.recordedBy.displayName, method: t.payBack[p.method] }) : format(d.paybackByName, { name: p.recordedBy.displayName }), p.note].filter(Boolean).join(" · ")}
                 end={<Amount satang={p.satang} size="sm" />}
               />
             ))}

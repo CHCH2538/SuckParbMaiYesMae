@@ -55,7 +55,7 @@ export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
     case "advancePayback": {
       // "คืนเงินสำรองจ่ายให้บีม" / "“ค่าน้ำแข็ง” · โอน": who got it back, then what it was for and how.
       title = format(t.row.advancePayback, { name: memberName(entry.member, t) });
-      sub = join(day, format(t.row.advancePaybackFor, { title: entry.title }), t.method[entry.method], entry.isEdited && t.row.edited);
+      sub = join(day, format(t.row.advancePaybackFor, { title: entry.title }), entry.method && t.method[entry.method], entry.isEdited && t.row.edited);
       break;
     }
     default: {

@@ -28,6 +28,9 @@ vi.mock("@/server/data/slips", () => ({ myRejectionsFor: () => myRejectionsFor()
 type SideList = Awaited<ReturnType<typeof import("@/server/data/side-expenses").listSideExpensesFor>>;
 const listSideExpensesFor = vi.fn(async (): Promise<SideList> => null);
 vi.mock("@/server/data/side-expenses", () => ({ listSideExpensesFor: () => listSideExpensesFor() }));
+type Pending = Awaited<ReturnType<typeof import("@/server/data/advances").listPendingAdvancesFor>>;
+const listPendingAdvancesFor = vi.fn(async (): Promise<Pending> => null);
+vi.mock("@/server/data/advances", () => ({ listPendingAdvancesFor: () => listPendingAdvancesFor() }));
 
 const { default: TripPage } = await import("./page");
 const strings = getStrings();
@@ -157,6 +160,55 @@ describe("Trip home page (S06)", () => {
     expect(screen.getByRole("heading", { name: "รออนุมัติ 1 รายการ" })).toBeTruthy();
     expect(screen.getByText("สลิปของนุ่น")).toBeTruthy();
     expect(screen.getByRole("link", { name: "ตรวจสลิป" }).getAttribute("href")).toBe("/trips/t1/approvals");
+  });
+
+  it("counts the Advances waiting for the viewer with the Slips, but not their own (SUC-22)", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    const advance = (expenseId: string, canDecide: boolean, name: string) => ({
+      expenseId,
+      title: "ค่าน้ำแข็ง",
+      satang: 50_000,
+      spentOn: "2027-01-03",
+      category: { categoryId: "drinks", name: "เครื่องดื่ม" },
+      paidBy: { memberId: "m3", displayName: name },
+      recordedAt: "2027-01-03T07:32:00.000Z",
+      shareCount: 2,
+      chargedToAll: false,
+      canDecide,
+      hasReceiptOrWaiver: true,
+      shares: [],
+      receipt: null,
+      receiptWaived: false,
+      version: "0123456789abcdef",
+    });
+    listPendingAdvancesFor.mockResolvedValueOnce([advance("x1", true, "บีม"), advance("x2", false, "ต้น")]);
+    render(await TripPage(props()));
+    expect(screen.getByRole("heading", { name: "รออนุมัติ 1 รายการ" })).toBeTruthy();
+    expect(screen.getByText("สำรองจ่ายของบีม")).toBeTruthy();
+    expect(screen.queryByText("สำรองจ่ายของต้น")).toBeNull();
+    expect(screen.getByRole("link", { name: "ตรวจสลิป" }).getAttribute("href")).toBe("/trips/t1/approvals");
+  });
+
+  it("lists an early Advance pay-back in the recent Pool log, opening the Advance (SUC-22)", async () => {
+    getTripHomeFor.mockResolvedValueOnce(
+      home({
+        recentPoolLog: [
+          {
+            kind: "advanceRepayment",
+            entryId: "r1",
+            at: "2027-04-03T05:00:00.000Z",
+            satang: 10_000,
+            expenseId: "x1",
+            title: "ค่าน้ำแข็ง",
+            member: { memberId: "m3", displayName: "บีม", isViewer: false },
+            recordedByName: "แพร",
+            isEdited: false,
+          },
+        ],
+      }),
+    );
+    render(await TripPage(props()));
+    expect(screen.getByRole("link", { name: /คืนเงินสำรองจ่ายให้ บีม/ }).getAttribute("href")).toBe("/trips/t1/advances/x1?from=home");
   });
 
   it("shows the viewer their own rejected Slip with the reason, and a new Slip link", async () => {
