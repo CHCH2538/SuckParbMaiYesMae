@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/server/data";
@@ -16,5 +17,7 @@ export async function createTripAction(input: unknown): Promise<ActionResult<nev
 /** S17 Trip settings: the Trip creator changes the code, colour or sticker. */
 export async function updateTripLookAction(input: unknown): Promise<ActionResult> {
   const result = await runAction(updateTripLook, input);
-  return result.ok ? { ok: true, data: undefined } : result;
+  if (!result.ok) return result;
+  revalidatePath("/", "layout"); // the look shows on My Trips and every page of the Trip
+  return { ok: true, data: undefined };
 }
