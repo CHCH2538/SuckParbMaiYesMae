@@ -17,6 +17,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const OUTCOMES: Record<string, QrReadResult> = {
   phone: { ok: true, payload: "example-phone-payload", id: { kind: "phone", value: "0812345678" }, hadAmount: false },
   "national-id": { ok: true, payload: "example-id-payload", id: { kind: "national-id", value: "1100700000012" }, hadAmount: false },
+  ewallet: { ok: true, payload: "example-ewallet-payload", id: { kind: "ewallet", value: "140000000004321" }, hadAmount: false },
   "had-amount": { ok: true, payload: "example-amount-payload", id: { kind: "phone", value: "0812345678" }, hadAmount: true },
   "no-qr": { ok: false, reason: "no-qr" },
   "not-payment": { ok: false, reason: "not-payment" },

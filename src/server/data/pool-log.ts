@@ -3,15 +3,19 @@ import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import type { Satang } from "@/domain/money";
 import { poolWalletFigures } from "@/domain/pool-wallet";
+import { isPoolExpenseComplete } from "@/domain/receipts";
 import { bangkokDay } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
+import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
 import type { ChangeAction as StoredAction } from "./change-history";
 import { actorMemberRow, listCollectionRows, listMemberRows } from "./collections";
 import type { MutationContext } from "./mutation";
 import {
   expenseAt,
   inTripOrder,
+  isAdvanceRow,
   isChargedToAll,
+  listAllExpenseRows,
   listCategories,
   listExpenseRows,
   listShareRowsOfTrip,
@@ -84,9 +88,33 @@ export type PoolExpenseEntry = {
   /** Advances are SUC-22. */
   isAdvance: false;
   isEdited: boolean;
+  /** SUC-21: neither a Receipt nor a waiver. Still counted in every total for now. */
+  isIncomplete: boolean;
 };
 
-export type PoolLogEntry = PoolPaymentEntry | PoolExpenseEntry;
+/**
+ * SUC-22: the Money holder paying an approved Advance back before the Settlement. Money out. (The
+ * Advance itself is not in the Pool log: a Member's own money paid it, not the Pool wallet.)
+ */
+export type AdvanceRepaymentEntry = {
+  kind: "advanceRepayment";
+  entryId: string;
+  /** When it was recorded, if that was on its paidOn day; else noon of that day (Bangkok). */
+  at: string;
+  satang: Satang;
+  /** The Advance it pays back. */
+  expenseId: string;
+  /** The Advance's title now. */
+  title: string;
+  /** Who was paid back. */
+  member: PoolLogMemberRef;
+  /** The Money holder who recorded it. */
+  recordedByName: string;
+  /** Repayments can't be edited. */
+  isEdited: false;
+};
+
+export type PoolLogEntry = PoolPaymentEntry | PoolExpenseEntry | AdvanceRepaymentEntry;
 
 export type PoolPaymentEntry = {
   kind: "collectionPayment";
@@ -240,6 +268,32 @@ export function toPoolExpenseEntries(
         shareCount: shares.filter((s) => s.expenseId === e.$id).length,
         isAdvance: false,
         isEdited: edited.has(e.$id),
+        isIncomplete: !isPoolExpenseComplete(e),
+      }),
+    )
+    .sort(newestFirst);
+}
+
+/** SUC-22: early Advance repayments as Pool log entries (money out), newest first. */
+export function toAdvanceRepaymentEntries(
+  repayments: readonly RepaymentRow[],
+  advances: readonly Pick<ExpenseRow, "$id" | "title">[],
+  refs: Refs,
+): AdvanceRepaymentEntry[] {
+  const { formerMember } = getStrings().poolLog.history;
+  return repayments
+    .map(
+      (r): AdvanceRepaymentEntry => ({
+        kind: "advanceRepayment",
+        entryId: r.$id,
+        at: expenseAt({ $createdAt: r.$createdAt, spentOn: r.paidOn }),
+        satang: r.amountSatang,
+        expenseId: r.expenseId,
+        // A repaid Advance can't be deleted, so its title is always there.
+        title: advances.find((a) => a.$id === r.expenseId)?.title ?? "",
+        member: refs.members.get(r.memberId) ?? { memberId: r.memberId, displayName: formerMember, isViewer: false },
+        recordedByName: refs.members.get(r.recordedByMemberId)?.displayName ?? formerMember,
+        isEdited: false,
       }),
     )
     .sort(newestFirst);
@@ -250,7 +304,7 @@ export const newestFirst = (a: { at: string; entryId: string }, b: { at: string;
   b.at.localeCompare(a.at) || b.entryId.localeCompare(a.entryId);
 
 const sum = (entries: readonly PoolLogEntry[]) => entries.reduce((total, e) => total + e.satang, 0);
-const direction = (entry: PoolLogEntry): "in" | "out" => (entry.kind === "poolExpense" ? "out" : "in");
+const direction = (entry: PoolLogEntry): "in" | "out" => (entry.kind === "collectionPayment" ? "in" : "out");
 const folded = (text: string) => text.normalize("NFC").toLowerCase();
 
 // ---------------------------------------------------------------- reads
@@ -264,18 +318,22 @@ export async function getPoolLogFor(ctx: Ctx, tripId: string, query: PoolLogQuer
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const [refs, payments, edited, expenses, shares, categories] = await Promise.all([
+  const [refs, payments, edited, allExpenses, shares, categories, repayments] = await Promise.all([
     loadRefs(ctx.db, tripId, me.$id),
     listPaymentRowsOfTrip(ctx.db, tripId, "confirmed"),
     editedRecordIds(ctx.db, tripId),
-    listExpenseRows(ctx.db, tripId),
+    listAllExpenseRows(ctx.db, tripId),
     listShareRowsOfTrip(ctx.db, tripId),
     listCategories(ctx.db, tripId),
+    listRepaymentRows(ctx.db, tripId),
   ]);
+  // SUC-22: Advances are not money out; only their early repayments are.
+  const expenses = allExpenses.filter((e) => !isAdvanceRow(e));
   const categoryRefs = categories.map(({ categoryId, name }) => ({ categoryId, name }));
   const all: PoolLogEntry[] = [
     ...toPoolLogEntries(payments, refs, edited),
     ...toPoolExpenseEntries(expenses, shares, categoryRefs, edited),
+    ...toAdvanceRepaymentEntries(repayments, allExpenses, refs),
   ].sort(newestFirst);
 
   const filters: PoolLogQuery = { ...query };
@@ -295,6 +353,15 @@ export async function getPoolLogFor(ctx: Ctx, tripId: string, query: PoolLogQuer
         (!q || folded(e.member.displayName).includes(q) || folded(e.collection.name).includes(q))
       );
     }
+    if (e.kind === "advanceRepayment") {
+      // Not spending, so no category; the Member filter keeps the Member paid back.
+      return (
+        !filters.category &&
+        !filters.collection &&
+        (!filters.member || e.member.memberId === filters.member) &&
+        (!q || folded(e.member.displayName).includes(q) || folded(e.title).includes(q))
+      );
+    }
     return (
       !filters.collection &&
       (!filters.category || e.category.categoryId === filters.category) &&
@@ -306,7 +373,7 @@ export async function getPoolLogFor(ctx: Ctx, tripId: string, query: PoolLogQuer
   const limit = filters.limit ?? DEFAULT_LIMIT;
 
   const inSatang = payments.reduce((total, p) => total + p.amountSatang, 0);
-  const outSatang = expenses.reduce((total, e) => total + e.amountSatang, 0);
+  const outSatang = expenses.reduce((total, e) => total + e.amountSatang, 0) + repaidSatangOf(repayments);
   const { walletSatang, shortfallSatang } = poolWalletFigures({ inSatang, outSatang });
   const inOf = (entries: readonly PoolLogEntry[]) => sum(entries.filter((e) => direction(e) === "in"));
   const outOf = (entries: readonly PoolLogEntry[]) => sum(entries.filter((e) => direction(e) === "out"));

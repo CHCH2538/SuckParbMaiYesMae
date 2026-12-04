@@ -3,13 +3,14 @@
 import { useActionState, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { RadioGroup } from "radix-ui";
-import { Check, History, LogOut, Plus, TriangleAlert, Wallet, X } from "lucide-react";
-import { Banner, Button, CheckChoices, Field, Icon, Pill, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
+import { Check, History, Plus, TriangleAlert, Wallet, X } from "lucide-react";
+import { Banner, Button, CheckChoices, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
 import { formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { splitEqually } from "@/domain/split";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
+import { joinNames, LeftPill } from "../../../_components/left-pill";
 import { formErrors, type FormErrors } from "../../collections/_components/issues";
 import { bahtText, categoryKey, memberLabel, splitLine } from "./expense-format";
 import type { AddCategoryAction, ExpenseActionResult, ExpenseCategory, ExpenseFormAction, ExpenseMember } from "./types";
@@ -20,9 +21,10 @@ const CATEGORY_MAX = 40;
 
 export type PoolExpenseFormProps = {
   /**
-   * Every Member who can be charged, in Trip order, Name-only Members included. Create: Left members
-   * out. Edit: also the Left members in the stored split, marked `isLeft`, so their shares don't
-   * quietly move onto everyone else.
+   * Every Member, in Trip order, Name-only Members included, and every Left member marked `isLeft`
+   * (SUC-26). ทุกคน is the Members who are not Left; a Left member is only charged when ticked by
+   * hand in เลือกคน. Edit: also anyone in the stored split who is no longer in the Trip, as `isLeft`,
+   * so their shares don't quietly move onto everyone else.
    */
   members: ExpenseMember[];
   /** Trip order: the six defaults, then the ones the Trip creator added. */
@@ -39,7 +41,10 @@ export type PoolExpenseFormProps = {
     spentOn: string;
     categoryId: string;
     note?: string;
-    /** "all": every Member now (the label reads "ทุกคน (N)"). Otherwise the chosen memberIds. */
+    /**
+     * "all": exactly the Members now who are not Left (the label reads "ทุกคน (N)"). Otherwise the
+     * chosen memberIds, which is how a stored split with a Left member in it comes back.
+     */
     chargedTo: "all" | string[];
   };
   /** Trip creator only: shows the dashed "เพิ่มหมวด" chip. A Server Action called directly. */
@@ -174,32 +179,21 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
   const [spentOn, setSpentOn] = useState(initial?.spentOn ?? today);
   const [note, setNote] = useState(initial?.note ?? "");
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? defaultCategoryId);
-  // ทุกคน means the Members now. Left members only come in edit, from the stored split.
+  // ทุกคน means the Members now who are not Left (SUC-26). Left members are a second group in
+  // เลือกคน: never ticked by ทุกคน, always there to tick by hand.
   const current = members.filter((m) => !m.isLeft);
-  const hasLeft = current.length < members.length;
-  // A stored split with Left members opens in เลือกคน, so saving keeps them unless someone takes them out.
-  const [mode, setMode] = useState<"all" | "some">(initial && (initial.chargedTo !== "all" || hasLeft) ? "some" : "all");
-  // Switching to เลือกคน starts with everyone ticked: untick whoever isn't in.
+  const left = members.filter((m) => m.isLeft);
+  // A stored split with a Left member in it comes as a list, so it opens in เลือกคน and keeps them.
+  const [mode, setMode] = useState<"all" | "some">(initial && initial.chargedTo !== "all" ? "some" : "all");
+  // Switching to เลือกคน starts with ทุกคน ticked: untick whoever isn't in, tick a Left member by hand.
   const [chosen, setChosen] = useState<string[]>(() =>
     initial && initial.chargedTo !== "all"
       ? initial.chargedTo.filter((id) => members.some((m) => m.memberId === id))
-      : members.map((m) => m.memberId),
+      : current.map((m) => m.memberId),
   );
-  // A Left member shows only while ticked: once taken out, they can't be ticked again.
-  const pickable = members.filter((m) => !m.isLeft || chosen.includes(m.memberId));
-  const pickRef = useRef<HTMLDivElement>(null);
-  const [refocus, setRefocus] = useState<{ index: number } | null>(null);
-  useEffect(() => {
-    if (!refocus) return;
-    // The unticked box is gone: focus whichever now sits in its place, or the last one.
-    const boxes = pickRef.current?.querySelectorAll<HTMLElement>('[role="checkbox"]');
-    if (boxes?.length) boxes[Math.min(refocus.index, boxes.length - 1)]!.focus();
-  }, [refocus]);
-  const changeChosen = (next: string[]) => {
-    const removed = pickable.findIndex((m) => m.isLeft && !next.includes(m.memberId));
-    setChosen(next);
-    if (removed >= 0) setRefocus({ index: removed });
-  };
+  const isLeftId = (id: string) => left.some((m) => m.memberId === id);
+  /** One group's ticks change; the other group's stay. */
+  const changeGroup = (ofLeft: boolean) => (next: string[]) => setChosen([...chosen.filter((id) => isLeftId(id) !== ofLeft), ...next]);
 
   // Categories the Trip creator added here, until the page's own list catches up.
   const [added, setAdded] = useState<ExpenseCategory[]>([]);
@@ -236,9 +230,10 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
   const categoryErrorId = useId();
   const splitLabelId = useId();
   const pickLabelId = useId();
+  const leftLabelId = useId();
 
   // Members in Trip order, so the preview gives the leftover satang to the same people the server does.
-  const chargedIds = (mode === "all" ? current : pickable.filter((m) => chosen.includes(m.memberId))).map((m) => m.memberId);
+  const chargedIds = (mode === "all" ? current : members.filter((m) => chosen.includes(m.memberId))).map((m) => m.memberId);
   const satang = amount.trim() ? parseBaht(amount) : null;
   const shares = satang && satang > 0 && chargedIds.length > 0 ? splitEqually(satang, chargedIds) : null;
   // An Advance is paid with the Member's own money: the Pool wallet has nothing to run short of here.
@@ -391,31 +386,47 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
               { value: "some", label: t.form.splitSome },
             ]}
           />
+          {mode === "all" && left.length > 0 ? (
+            // Says who ทุกคน leaves out, so the call is never a surprise (SUC-26).
+            <p className="m-0 text-small text-ink-muted">
+              {format(getStrings().leftMember.picker.allNote, { names: joinNames(left.map((m) => m.displayName)) })}
+            </p>
+          ) : null}
           {mode === "some" ? (
-            <div ref={pickRef} className="mt-1 grid gap-1.5" data-invalid={memberError ? "" : undefined}>
+            <div className="mt-1 grid gap-1.5" data-invalid={memberError ? "" : undefined}>
               <p id={pickLabelId} className="sr-only">
                 {t.form.pickMembers}
               </p>
               <CheckChoices
                 labelledBy={pickLabelId}
-                value={chosen}
-                onValueChange={changeChosen}
-                // One per row while a Left member's pill needs the width; it stays so after they're taken out.
-                layout={hasLeft ? "list" : "grid"}
-                options={pickable.map((m) => ({
-                  value: m.memberId,
-                  label: m.isLeft ? (
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      {memberLabel(m)}
-                      {/* A space so a screen reader says the name and the pill as two words; flex hides it. */}{" "}
-                      <Pill icon={LogOut}>{t.form.left}</Pill>
-                    </span>
-                  ) : (
-                    memberLabel(m)
-                  ),
-                }))}
+                value={chosen.filter((id) => !isLeftId(id))}
+                onValueChange={changeGroup(false)}
+                options={current.map((m) => ({ value: m.memberId, label: memberLabel(m) }))}
               />
-              {pickable.some((m) => m.isLeft) ? <p className="m-0 text-small text-ink-muted">{t.form.leftHelp}</p> : null}
+              {left.length > 0 ? (
+                <>
+                  <p id={leftLabelId} className="m-0 mt-1.5 text-small text-ink-muted">
+                    {getStrings().leftMember.picker.groupHelp}
+                  </p>
+                  <CheckChoices
+                    labelledBy={leftLabelId}
+                    value={chosen.filter(isLeftId)}
+                    onValueChange={changeGroup(true)}
+                    // One per row: the name and its pill need the width, and the tick box stays first like above.
+                    className="grid-cols-1"
+                    options={left.map((m) => ({
+                      value: m.memberId,
+                      label: (
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {memberLabel(m)}
+                          {/* A space so a screen reader says the name and the pill as two words; flex hides it. */}{" "}
+                          <LeftPill />
+                        </span>
+                      ),
+                    }))}
+                  />
+                </>
+              ) : null}
               {chargedIds.map((memberId) => (
                 <input key={memberId} type="hidden" name="member" value={memberId} />
               ))}
@@ -423,7 +434,7 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
                 <ErrorLine>{memberError}</ErrorLine>
               ) : (
                 <p className="m-0 text-small text-ink-muted" aria-live="polite">
-                  {format(t.form.picked, { count: chargedIds.length, total: pickable.length })}
+                  {format(t.form.picked, { count: chargedIds.length, total: members.length })}
                 </p>
               )}
             </div>

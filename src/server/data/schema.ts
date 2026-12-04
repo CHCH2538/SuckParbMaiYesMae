@@ -32,18 +32,24 @@ export const TABLES = {
   poolExpenses: "pool_expenses",
   poolExpenseShares: "pool_expense_shares",
   expenseCategories: "expense_categories",
+  advanceRepayments: "advance_repayments",
   sideExpenses: "side_expenses",
   sideExpenseShares: "side_expense_shares",
   deletedTrips: "deleted_trips",
+  itineraryItems: "itinerary_items",
 } as const;
 
 /**
  * Storage buckets. `slips` holds Slip images: no permissions and file security off, so no browser can
  * read or list them; only the server API key can (SUC-12). The image route decides who may see one.
+ * Receipt photos (SUC-21) live in the same bucket, the same way: the Appwrite plan allows one bucket.
+ * Every file ID is unique and only reached through its own row (a payment's Slip, an expense's
+ * `receiptFileId`), so sharing the bucket lets no route serve the other kind. Every Member of the
+ * expense's Trip may see its Receipt.
  */
-export const BUCKETS = { slips: "slips" } as const;
+export const BUCKETS = { slips: "slips", receipts: "slips" } as const;
 
-/** Slips are re-encoded on the server to a JPEG of at most 2000 px, so 3 MB is more than any needs. */
+/** Slips and Receipts are re-encoded on the server to a JPEG of at most 2000 px, so 3 MB is more than any needs. */
 export const BUCKET_SPECS = [
   { id: BUCKETS.slips, name: "Slips", maximumFileSize: 3 * 1024 * 1024, allowedFileExtensions: ["jpg"] },
 ];
@@ -239,6 +245,15 @@ export const SCHEMA: TableSpec[] = [
           "trip_unarchived",
           "promptpay_set",
           "promptpay_changed",
+          // SUC-22. targetId: the Advance (also for advance_repaid).
+          "advance_recorded",
+          "advance_updated",
+          "advance_deleted",
+          "advance_approved",
+          "advance_rejected",
+          "advance_repaid",
+          "receipt_attached",
+          "receipt_waived",
           "side_expense_created",
           "side_expense_updated",
           "side_expense_deleted",
@@ -463,6 +478,26 @@ export const SCHEMA: TableSpec[] = [
       { key: "note", type: "varchar", size: 200, required: false },
       // The Trip creator or Money holder who recorded it. Every Member of the Trip sees who.
       { key: "recordedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+      // ---- SUC-22 Advances (advances.ts). All empty on a Pool expense paid from the Pool wallet.
+      // The Member who paid with their own money: set means the row is an Advance, never money out of
+      // the Pool wallet. They also recorded it.
+      { key: "paidByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      // Only an approved Advance counts. The Trip creator or Money holder (never the payer) decides.
+      { key: "advanceStatus", type: "enum", required: false, elements: ["pending", "approved", "rejected"] },
+      // Who approved or rejected it, their name then, when, and why (rejected: 1–200 characters).
+      { key: "decidedByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      { key: "decidedByName", type: "varchar", size: 80, required: false },
+      { key: "decidedAt", type: "datetime", required: false },
+      { key: "rejectReason", type: "varchar", size: 200, required: false },
+      // ---- end SUC-22
+      // SUC-21 Receipts. The Receipt photo: a file in the private `receipts` bucket. Empty: none yet.
+      { key: "receiptFileId", type: "varchar", size: ID_SIZE, required: false },
+      // The Trip creator or Money holder who waived the Receipt, their name then (so it still names
+      // them after they leave), and when. Empty: not waived. With neither a Receipt nor a waiver the
+      // expense is incomplete.
+      { key: "receiptWaivedByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      { key: "receiptWaivedByName", type: "varchar", size: 80, required: false },
+      { key: "receiptWaivedAt", type: "datetime", required: false },
     ],
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },
@@ -496,6 +531,28 @@ export const SCHEMA: TableSpec[] = [
     indexes: [{ key: "trip_name", type: "unique", columns: ["tripId", "nameKey"] }],
   },
   {
+    // SUC-22: the Money holder paying an approved Advance back before the Settlement. Money out of the
+    // Pool wallet, shown in the Pool log. Never more than the Advance still owed.
+    id: TABLES.advanceRepayments,
+    name: "Advance repayments",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // The Advance (a pool_expenses row) this pays back.
+      { key: "expenseId", type: "varchar", size: ID_SIZE, required: true },
+      // Who was paid back: the Advance's payer, kept so Balances read it without the Advance.
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
+      // The Bangkok calendar day the money went out, YYYY-MM-DD.
+      { key: "paidOn", type: "varchar", size: 10, required: true },
+      // The Money holder who recorded it.
+      { key: "recordedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+    ],
+    indexes: [
+      { key: "trip", type: "key", columns: ["tripId"] },
+      { key: "expense", type: "key", columns: ["expenseId"] },
+    ],
+  },
+  {
     // SUC-23: a cost one Member paid for a subset of Members. It never touches the Pool wallet: it is
     // not in the Pool log and only moves the Balances of the Members involved. Who shares it is in
     // side_expense_shares, computed on the server with splitEqually. A deleted one's row is gone; the
@@ -512,6 +569,8 @@ export const SCHEMA: TableSpec[] = [
       { key: "note", type: "varchar", size: 200, required: false },
       // The Member who recorded it, who is also who paid. Only they may edit or delete it.
       { key: "paidByMemberId", type: "varchar", size: ID_SIZE, required: true },
+      // Added after the table (additive, so optional live); every write requires it, 1 to 80 characters.
+      { key: "title", type: "varchar", size: 80, required: false },
     ],
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },
@@ -538,5 +597,25 @@ export const SCHEMA: TableSpec[] = [
     name: "Deleted trips",
     columns: [{ key: "deletedAt", type: "datetime", required: true }],
     indexes: [],
+  },
+  {
+    // SUC-19: one item of a Trip's Itinerary. Only the Trip creator adds, edits, moves or deletes one;
+    // every Member reads them. A deleted item's row is gone: the Itinerary has no Change history.
+    id: TABLES.itineraryItems,
+    name: "Itinerary items",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // A calendar day of the Trip, YYYY-MM-DD. It may fall outside the Trip after its dates change.
+      { key: "date", type: "varchar", size: 10, required: true },
+      // HH:MM, 24-hour. Empty: no time.
+      { key: "time", type: "varchar", size: 5, required: false },
+      { key: "title", type: "varchar", size: 80, required: true },
+      { key: "note", type: "varchar", size: 300, required: false },
+      // An http(s) link, checked on the server. Empty: no link.
+      { key: "mapUrl", type: "varchar", size: 2000, required: false },
+      // The saved order, across the whole Trip: a new item goes last; a move swaps two items' positions.
+      { key: "position", type: "integer", required: true, min: 0, max: 1_000_000_000 },
+    ],
+    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },
 ];

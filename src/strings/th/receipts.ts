@@ -63,7 +63,8 @@ export const receipts = {
     title: "ยกเว้นใบเสร็จรายการนี้?",
     points: [
       "รายการนี้จะครบโดยไม่ต้องมีรูปใบเสร็จ",
-      "ยกเลิกการยกเว้นได้ทุกเมื่อ และยังแนบรูปทีหลังได้",
+      // SUC-21 has no undo for a waiver (the ticket doesn't ask for one): promise only what exists.
+      "ยังแนบรูปทีหลังได้",
     ],
     /** Above a preview of the waived line. */
     everyone: "ทุกคนในทริปจะเห็นบนรายการนี้",
@@ -84,5 +85,7 @@ export const receipts = {
     /** A Side expense with no photo: never needed. */
     notNeeded: "รายการนี้ไม่ต้องมีใบเสร็จ",
     attach: "แนบรูปใบเสร็จ",
+    /** Closes the attach sheet: the photo is already saved on pick. */
+    close: "ปิด",
   },
 } as const;

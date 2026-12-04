@@ -1,0 +1,703 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
+import { fakeSlipImages } from "@/test/fake-slip-images";
+import { fakeTablesDb } from "@/test/fake-tables-db";
+import {
+  advanceAmountsOf,
+  advanceVersionOf,
+  approveAdvance as approveAdvanceMutation,
+  deleteAdvance as deleteAdvanceMutation,
+  getAdvanceFor,
+  getNewAdvanceFor,
+  listApprovedAdvanceRecords,
+  listPendingAdvancesFor,
+  recordAdvance,
+  recordAdvanceRepayment as recordAdvanceRepaymentMutation,
+  rejectAdvance as rejectAdvanceMutation,
+  updateAdvance as updateAdvanceMutation,
+  type AdvanceRow,
+} from "./advances";
+import { listBalancesFor } from "./balance";
+import { createCollection } from "./collections";
+import { addNameOnlyMember, joinTrip, moneyRecords, removeMember } from "./members";
+import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+import { recordPayment } from "./payments";
+import { getPoolExpenseFor, getTopUpFor, recordPoolExpense } from "./pool-expenses";
+import { getPoolLogFor } from "./pool-log";
+import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
+import { getTripHomeFor } from "./trip-home";
+import { attachReceipt, waiveReceipt } from "./receipts";
+import { createTrip } from "./trips";
+
+const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
+const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
+const GUY = "U11111111111111111111111111111111"; // a plain Member
+const MINT = "U33333333333333333333333333333333"; // another plain Member
+const STRANGER = "U22222222222222222222222222222222";
+
+let fake = fakeTablesDb();
+const as = (actor: MutationContext["actor"]): MutationContext => ({ actor, db: fake.db });
+const ton = () => as({ userId: TON, name: "ต้น" });
+const prae = () => as({ userId: PRAE, name: "แพร" });
+const guy = () => as({ userId: GUY, name: "Guy" });
+const mint = () => as({ userId: MINT, name: "มิ้นท์" });
+const stranger = () => as({ userId: STRANGER, name: "คนอื่น" });
+
+/** advanceVersionOf the Advance as it is now: what a screen opened just before the action would bind. */
+const versionNow = (expenseId: string) => {
+  const row = fake.tables("pool_expenses").find((r) => r.$id === expenseId);
+  if (!row) return "0000000000000000";
+  const shares = fake.tables("pool_expense_shares").filter((r) => r.expenseId === expenseId) as unknown as Parameters<typeof advanceVersionOf>[1];
+  const repaid = fake.tables("advance_repayments").filter((r) => r.expenseId === expenseId) as unknown as Parameters<typeof advanceVersionOf>[2];
+  return advanceVersionOf(row as unknown as AdvanceRow, shares, repaid);
+};
+/** The mutation, with the version a fresh screen would bind unless the test passes its own. */
+function asSeen<Result>(m: { execute(ctx: MutationContext, rawInput: unknown): Promise<Result> }) {
+  return {
+    execute: (ctx: MutationContext, input: Record<string, unknown> & { expenseId: string; version?: string }) =>
+      m.execute(ctx, { ...input, version: input.version ?? versionNow(input.expenseId) }),
+  };
+}
+const approveAdvance = asSeen(approveAdvanceMutation);
+const rejectAdvance = asSeen(rejectAdvanceMutation);
+const updateAdvance = asSeen(updateAdvanceMutation);
+const deleteAdvance = asSeen(deleteAdvanceMutation);
+const recordAdvanceRepayment = asSeen(recordAdvanceRepaymentMutation);
+
+const memberIdOf = (name: string) => fake.tables("members").find((m) => m.name === name)!.$id;
+const at = (iso: string) => vi.setSystemTime(new Date(iso));
+const advanceRow = (expenseId: string) => fake.tables("pool_expenses").find((e) => e.$id === expenseId)!;
+const sharesOf = (expenseId: string) =>
+  Object.fromEntries(
+    fake
+      .tables("pool_expense_shares")
+      .filter((s) => s.expenseId === expenseId)
+      .map((s) => [fake.tables("members").find((m) => m.$id === s.memberId)?.name ?? s.memberId, s.amountSatang]),
+  );
+const changes = () => fake.tables("change_history").filter((c) => String(c.action).startsWith("advance_"));
+const closeTrip = () => {
+  fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
+};
+
+/**
+ * ต้น's Trip, in join order: ต้น (Trip creator), แพร (Money holder), Guy, มิ้นท์, น้อง (name-only).
+ * ฿10,000 paid in by ต้น, so the Pool wallet holds ฿10,000.
+ */
+async function newTrip() {
+  at("2027-01-01T03:00:00Z");
+  const { tripId } = await createTrip.execute(ton(), {
+    details: { name: "ญี่ปุ่น", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
+    look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+    promptPayId: "0812345678",
+  });
+  const token = fake.tables("invites")[0]!.token as string;
+  await joinTrip.execute(prae(), { token });
+  await joinTrip.execute(guy(), { token });
+  await joinTrip.execute(mint(), { token });
+  await addNameOnlyMember.execute(ton(), { tripId, name: "น้อง" });
+  await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
+  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
+  const { collectionId } = await createCollection.execute(ton(), { tripId, name: "", amount: "10,000", dueDate: "2027-01-15" });
+  await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("ต้น"), amount: "10,000", receivedDate: "2027-01-01", method: "cash" });
+  return { tripId, token };
+}
+
+const advance = (tripId: string, patch: Record<string, unknown> = {}) => ({
+  tripId,
+  title: "ค่าแท็กซี่",
+  amount: "500",
+  spentOn: "2027-01-01",
+  categoryId: "transport",
+  note: "",
+  chargedTo: "all",
+  ...patch,
+});
+
+const issuesOf = async (promise: Promise<unknown>) => {
+  const error = await promise.catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(InvalidInputError);
+  return (error as InvalidInputError).issues;
+};
+
+/** The Pool wallet as every screen shows it. */
+async function poolFigures(tripId: string) {
+  const [log, home] = await Promise.all([getPoolLogFor(guy(), tripId), getTripHomeFor(guy(), tripId, "2027-01-01")]);
+  return { totals: log!.totals, entries: log!.entries.map((e) => e.kind), home: home!.pool, recent: home!.recentPoolLog.map((e) => e.kind) };
+}
+
+beforeEach(() => {
+  fake = fakeTablesDb();
+  vi.useFakeTimers({ toFake: ["Date"] });
+});
+afterEach(() => vi.useRealTimers());
+
+describe("recordAdvance", () => {
+  it("lets any Member record an Advance they paid; it waits for approval, split like a Pool expense", async () => {
+    const { tripId } = await newTrip();
+    at("2027-01-01T05:00:00Z");
+    const { expenseId } = await recordAdvance.execute(guy(), advance(tripId, { amount: "0.07", note: "สนามบิน" }));
+    expect(advanceRow(expenseId)).toEqual(
+      expect.objectContaining({
+        tripId,
+        title: "ค่าแท็กซี่",
+        amountSatang: 7,
+        spentOn: "2027-01-01",
+        categoryId: "transport",
+        note: "สนามบิน",
+        recordedByMemberId: memberIdOf("Guy"),
+        paidByMemberId: memberIdOf("Guy"),
+        advanceStatus: "pending",
+      }),
+    );
+    // 7 satang across 5 in join order: the first 2 take the leftover satang.
+    expect(sharesOf(expenseId)).toEqual({ ต้น: 2, แพร: 2, Guy: 1, มิ้นท์: 1, น้อง: 1 });
+    expect(changes()).toEqual([
+      expect.objectContaining({ action: "advance_recorded", targetId: expenseId, memberId: memberIdOf("Guy"), memberName: "Guy" }),
+    ]);
+    expect(fake.openTransactions()).toBe(0);
+  });
+
+  it("splits across chosen Members and checks the fields like a Pool expense", async () => {
+    const { tripId } = await newTrip();
+    const { expenseId } = await recordAdvance.execute(
+      mint(),
+      advance(tripId, { amount: "300", chargedTo: "some", member: [memberIdOf("มิ้นท์"), memberIdOf("Guy")] }),
+    );
+    expect(sharesOf(expenseId)).toEqual({ Guy: 15_000, มิ้นท์: 15_000 });
+    expect(await issuesOf(recordAdvance.execute(guy(), advance(tripId, { title: " ", amount: "0", chargedTo: "some", member: [] })))).toEqual([
+      { path: "title", code: "required" },
+      { path: "amount", code: "too_small" },
+      { path: "member", code: "too_small" },
+    ]);
+    // A Member of another Trip, or a category the Trip doesn't have.
+    await expect(recordAdvance.execute(guy(), advance(tripId, { chargedTo: "some", member: ["m-elsewhere"] }))).rejects.toBeInstanceOf(InvalidInputError);
+    await expect(recordAdvance.execute(guy(), advance(tripId, { categoryId: "c-elsewhere" }))).rejects.toBeInstanceOf(InvalidInputError);
+  });
+
+  it("is for Members of an open Trip only", async () => {
+    const { tripId } = await newTrip();
+    await expect(recordAdvance.execute(stranger(), advance(tripId))).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(recordAdvance.execute(as(null), advance(tripId))).rejects.toBeInstanceOf(ForbiddenError);
+    // Archived (SUC-46): read-only like a Closed Trip.
+    fake.tables("trips")[0]!.archivedAt = "2027-05-01T00:00:00.000Z";
+    await expect(recordAdvance.execute(guy(), advance(tripId))).rejects.toBeInstanceOf(ForbiddenError);
+    fake.tables("trips")[0]!.archivedAt = null;
+    closeTrip();
+    await expect(recordAdvance.execute(guy(), advance(tripId))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(fake.tables("pool_expenses")).toEqual([]);
+  });
+
+  it("counts nowhere while it waits: not in the Pool wallet, Pool log, Trip home, Balances or Pool expenses", async () => {
+    const { tripId } = await newTrip();
+    const before = await poolFigures(tripId);
+    const balancesBefore = await listBalancesFor(guy(), tripId);
+    const { expenseId } = await recordAdvance.execute(guy(), advance(tripId, { amount: "20,000" }));
+    expect(await poolFigures(tripId)).toEqual(before);
+    expect(await listBalancesFor(guy(), tripId)).toEqual(balancesBefore);
+    // A ฿20,000 Pool expense would be a Shortfall; a waiting Advance is not.
+    expect(await getTopUpFor(ton(), tripId)).toBeNull();
+    // It is not a Pool expense: the Pool expense screen doesn't open it.
+    expect(await getPoolExpenseFor(ton(), tripId, expenseId)).toBeNull();
+  });
+
+  it("makes the payer a Member with money recorded: they can't be removed", async () => {
+    const { tripId } = await newTrip();
+    const mintId = memberIdOf("มิ้นท์");
+    expect(await moneyRecords.hasMoneyRecorded(fake.db, tripId, mintId)).toBe(false);
+    // Charged to someone else only: mint has no share, but paid it.
+    await recordAdvance.execute(mint(), advance(tripId, { chargedTo: "some", member: [memberIdOf("Guy")] }));
+    expect(await moneyRecords.hasMoneyRecorded(fake.db, tripId, mintId)).toBe(true);
+    await expect(removeMember.execute(ton(), { tripId, memberId: mintId })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+/** A Receipt or a waiver on the row, as SUC-21's attachReceipt and waiveReceipt leave it. */
+const withReceipt = (expenseId: string) => {
+  advanceRow(expenseId).receiptFileId = "receipt-file-1";
+};
+const withWaiver = (expenseId: string) => {
+  advanceRow(expenseId).receiptWaivedAt = "2027-01-03T02:00:00.000Z";
+};
+
+/** Guy's ฿500 Advance, split across all 5 Members, with a Receipt, waiting. */
+async function guysAdvance(tripId: string, patch: Record<string, unknown> = {}) {
+  const { expenseId } = await recordAdvance.execute(guy(), advance(tripId, patch));
+  withReceipt(expenseId);
+  return expenseId;
+}
+
+/** A db whose first read of `rowId` runs `change` right after: something moved between authorize and run. */
+function changesAfterFirstRead(rowId: string, change: () => void): MutationContext["db"] {
+  const db = fake.db;
+  let reads = 0;
+  return new Proxy(db, {
+    get(target, key, receiver) {
+      if (key !== "getRow") return Reflect.get(target, key, receiver);
+      return async (args: { tableId: string; rowId: string }) => {
+        // A copy: what this read saw stays as it was, like a real database read.
+        const row = { ...(await target.getRow(args as never)) };
+        if (args.rowId === rowId && ++reads === 1) change();
+        return row;
+      };
+    },
+  });
+}
+
+describe("approveAdvance and rejectAdvance", () => {
+  it("lets the Trip creator or the Money holder decide, and nobody else", async () => {
+    const { tripId } = await newTrip();
+    const a = await guysAdvance(tripId);
+    const b = await guysAdvance(tripId);
+    for (const who of [guy(), mint(), stranger(), as(null)]) {
+      await expect(approveAdvance.execute(who, { tripId, expenseId: a })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(rejectAdvance.execute(who, { tripId, expenseId: a, reason: "ไม่ใช่" })).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    await approveAdvance.execute(ton(), { tripId, expenseId: a });
+    await approveAdvance.execute(prae(), { tripId, expenseId: b });
+    expect(advanceRow(a)).toEqual(expect.objectContaining({ advanceStatus: "approved", decidedByMemberId: memberIdOf("ต้น"), decidedByName: "ต้น" }));
+    expect(advanceRow(b)).toEqual(expect.objectContaining({ advanceStatus: "approved", decidedByMemberId: memberIdOf("แพร") }));
+    expect(changes().filter((c) => c.action === "advance_approved").map((c) => c.targetId)).toEqual([a, b]);
+    // Decided already: not again.
+    await expect(rejectAdvance.execute(ton(), { tripId, expenseId: a, reason: "ไม่ใช่" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(approveAdvance.execute(ton(), { tripId, expenseId: a })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("never lets anyone decide their own Advance, Trip creator and Money holder included", async () => {
+    const { tripId } = await newTrip();
+    const { expenseId: tons } = await recordAdvance.execute(ton(), advance(tripId));
+    const { expenseId: praes } = await recordAdvance.execute(prae(), advance(tripId));
+    withReceipt(tons);
+    withReceipt(praes);
+    await expect(approveAdvance.execute(ton(), { tripId, expenseId: tons })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(rejectAdvance.execute(prae(), { tripId, expenseId: praes, reason: "x" })).rejects.toBeInstanceOf(ForbiddenError);
+    // The other one may.
+    await approveAdvance.execute(prae(), { tripId, expenseId: tons });
+    await approveAdvance.execute(ton(), { tripId, expenseId: praes });
+    expect([advanceRow(tons).advanceStatus, advanceRow(praes).advanceStatus]).toEqual(["approved", "approved"]);
+  });
+
+  it("refuses approval without a Receipt or a waiver; rejecting needs neither", async () => {
+    const { tripId } = await newTrip();
+    const { expenseId } = await recordAdvance.execute(guy(), advance(tripId));
+    expect(await issuesOf(approveAdvance.execute(ton(), { tripId, expenseId }))).toEqual([{ path: "receipt", code: "receipt-required" }]);
+    expect(advanceRow(expenseId).advanceStatus).toBe("pending");
+    withReceipt(expenseId);
+    await approveAdvance.execute(ton(), { tripId, expenseId });
+    expect(advanceRow(expenseId).advanceStatus).toBe("approved");
+
+    const { expenseId: waived } = await recordAdvance.execute(guy(), advance(tripId));
+    withWaiver(waived);
+    await approveAdvance.execute(prae(), { tripId, expenseId: waived });
+    expect(advanceRow(waived).advanceStatus).toBe("approved");
+
+    const { expenseId: bare } = await recordAdvance.execute(guy(), advance(tripId));
+    await rejectAdvance.execute(prae(), { tripId, expenseId: bare, reason: "ไม่มีใบเสร็จ" });
+    expect(advanceRow(bare).advanceStatus).toBe("rejected");
+  });
+
+  it("checks the Receipt again in run: one removed after authorize stops the approval", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    const db = changesAfterFirstRead(expenseId, () => {
+      advanceRow(expenseId).receiptFileId = null;
+    });
+    const error = await approveAdvance.execute({ actor: { userId: TON, name: "ต้น" }, db }, { tripId, expenseId }).catch((e: unknown) => e);
+    // The Receipt is part of what the approver saw, so the version check refuses it first.
+    expect((error as InvalidInputError).issues).toEqual([{ path: "version", code: "changed" }]);
+    expect(advanceRow(expenseId).advanceStatus).toBe("pending");
+  });
+
+  it("asks a reason of 1–200 characters to reject, and keeps it", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    expect(await issuesOf(rejectAdvance.execute(ton(), { tripId, expenseId, reason: "  " }))).toEqual([{ path: "reason", code: "required" }]);
+    expect(await issuesOf(rejectAdvance.execute(ton(), { tripId, expenseId, reason: "ก".repeat(201) }))).toEqual([{ path: "reason", code: "too_long" }]);
+    await rejectAdvance.execute(prae(), { tripId, expenseId, reason: " ไม่ได้ไปด้วยกัน " });
+    expect(advanceRow(expenseId)).toEqual(expect.objectContaining({ advanceStatus: "rejected", rejectReason: "ไม่ได้ไปด้วยกัน" }));
+    expect(changes().at(-1)).toEqual(expect.objectContaining({ action: "advance_rejected", reason: "ไม่ได้ไปด้วยกัน" }));
+  });
+
+  it("decides once when approve and reject race: the second is refused and nothing is half-written", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    const results = await Promise.allSettled([
+      approveAdvance.execute(ton(), { tripId, expenseId }),
+      rejectAdvance.execute(prae(), { tripId, expenseId, reason: "ซ้ำ" }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const refused = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(refused.reason).toBeInstanceOf(ForbiddenError);
+    const decisions = changes().filter((c) => c.action === "advance_approved" || c.action === "advance_rejected");
+    expect(decisions).toHaveLength(1);
+    expect(advanceRow(expenseId).advanceStatus).toBe(decisions[0]!.action === "advance_approved" ? "approved" : "rejected");
+    expect(fake.openTransactions()).toBe(0);
+  });
+
+  it("refuses every decision on a Closed Trip, and on a Pool expense", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    const { expenseId: poolExpense } = await recordPoolExpense.execute(ton(), advance(tripId));
+    await expect(approveAdvance.execute(ton(), { tripId, expenseId: poolExpense })).rejects.toBeInstanceOf(ForbiddenError);
+    closeTrip();
+    await expect(approveAdvance.execute(ton(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(rejectAdvance.execute(prae(), { tripId, expenseId, reason: "x" })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+describe("updateAdvance and deleteAdvance", () => {
+  it("lets only the payer change a waiting Advance", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    for (const who of [ton(), prae(), mint(), stranger()]) {
+      await expect(updateAdvance.execute(who, { ...advance(tripId, { amount: "1" }), expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(deleteAdvance.execute(who, { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    await updateAdvance.execute(guy(), { ...advance(tripId, { amount: "0.05", chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("ต้น")] }), expenseId });
+    expect(advanceRow(expenseId)).toEqual(expect.objectContaining({ amountSatang: 5, advanceStatus: "pending" }));
+    expect(sharesOf(expenseId)).toEqual({ ต้น: 3, Guy: 2 });
+    expect(changes().at(-1)).toEqual(expect.objectContaining({ action: "advance_updated", targetId: expenseId }));
+    await deleteAdvance.execute(guy(), { tripId, expenseId });
+    expect(fake.tables("pool_expenses")).toEqual([]);
+    expect(fake.tables("pool_expense_shares")).toEqual([]);
+    expect(changes().at(-1)).toEqual(expect.objectContaining({ action: "advance_deleted", targetId: expenseId }));
+  });
+
+  it("sends a rejected Advance its payer edits back to wait; the payer can also delete it", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    await rejectAdvance.execute(ton(), { tripId, expenseId, reason: "ยอดผิด" });
+    // Nothing changed: it stays rejected.
+    await updateAdvance.execute(guy(), { ...advance(tripId), expenseId });
+    expect(advanceRow(expenseId).advanceStatus).toBe("rejected");
+    await updateAdvance.execute(guy(), { ...advance(tripId, { amount: "450" }), expenseId });
+    expect(advanceRow(expenseId)).toEqual(
+      expect.objectContaining({ amountSatang: 45_000, advanceStatus: "pending", rejectReason: null, decidedByMemberId: null }),
+    );
+    await approveAdvance.execute(ton(), { tripId, expenseId });
+    expect(advanceRow(expenseId).advanceStatus).toBe("approved");
+
+    const other = await guysAdvance(tripId);
+    await rejectAdvance.execute(ton(), { tripId, expenseId: other, reason: "ซ้ำ" });
+    await deleteAdvance.execute(guy(), { tripId, expenseId: other });
+    expect(fake.tables("pool_expenses").some((e) => e.$id === other)).toBe(false);
+  });
+
+  it("once approved, lets only the Trip creator or Money holder change it: the payer can't any more", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    await approveAdvance.execute(ton(), { tripId, expenseId });
+    await expect(updateAdvance.execute(guy(), { ...advance(tripId, { amount: "9,999" }), expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(deleteAdvance.execute(guy(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(updateAdvance.execute(mint(), { ...advance(tripId, { amount: "1" }), expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    await updateAdvance.execute(prae(), { ...advance(tripId, { amount: "400" }), expenseId });
+    expect(advanceRow(expenseId)).toEqual(expect.objectContaining({ amountSatang: 40_000, advanceStatus: "approved" }));
+    await deleteAdvance.execute(ton(), { tripId, expenseId });
+    expect(fake.tables("pool_expenses")).toEqual([]);
+  });
+
+  it("refuses the payer's edit when it was approved after authorize (checked again in run)", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    const db = changesAfterFirstRead(expenseId, () => {
+      advanceRow(expenseId).advanceStatus = "approved";
+    });
+    const ctx = { actor: { userId: GUY, name: "Guy" }, db };
+    await expect(updateAdvance.execute(ctx, { ...advance(tripId, { amount: "9,999" }), expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(advanceRow(expenseId).amountSatang).toBe(50_000);
+  });
+
+  it("refuses every change on a Closed Trip", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    closeTrip();
+    await expect(updateAdvance.execute(guy(), { ...advance(tripId, { amount: "1" }), expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(deleteAdvance.execute(guy(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+/** Guy's approved ฿500 Advance. */
+async function approvedAdvance(tripId: string) {
+  const expenseId = await guysAdvance(tripId);
+  await approveAdvance.execute(ton(), { tripId, expenseId });
+  return expenseId;
+}
+
+const repay = (tripId: string, expenseId: string, amount: string, paidOn = "2027-01-01") => ({ tripId, expenseId, amount, paidOn });
+
+describe("an approved Advance", () => {
+  it("is not money out of the Pool wallet: the Pool log, Trip home and Balances are unchanged", async () => {
+    const { tripId } = await newTrip();
+    const before = await poolFigures(tripId);
+    const balancesBefore = await listBalancesFor(guy(), tripId);
+    await approvedAdvance(tripId);
+    expect(await poolFigures(tripId)).toEqual(before);
+    // SUC-24 folds Advances into Balances; until then they are untouched (credit and shares alike).
+    expect(await listBalancesFor(guy(), tripId)).toEqual(balancesBefore);
+  });
+
+  it("gives SUC-24 each Member's paid and repaid amounts, and only approved Advances count", async () => {
+    const { tripId } = await newTrip();
+    const approved = await approvedAdvance(tripId);
+    await guysAdvance(tripId, { amount: "999" }); // waiting
+    const rejected = await recordAdvance.execute(mint(), advance(tripId, { amount: "777" }));
+    await rejectAdvance.execute(ton(), { tripId, expenseId: rejected.expenseId, reason: "ไม่ใช่" });
+    await recordAdvanceRepayment.execute(prae(), repay(tripId, approved, "120"));
+
+    const records = await listApprovedAdvanceRecords(fake.db, tripId);
+    expect(records.advances.map((a) => a.$id)).toEqual([approved]);
+    expect(records.shares.map((s) => s.amountSatang)).toEqual([10_000, 10_000, 10_000, 10_000, 10_000]);
+    const amounts = advanceAmountsOf(
+      fake.tables("members").map((m) => m.$id),
+      records,
+    );
+    expect(amounts.get(memberIdOf("Guy"))).toEqual({ paidSatang: 50_000, repaidSatang: 12_000 });
+    expect(amounts.get(memberIdOf("มิ้นท์"))).toEqual({ paidSatang: 0, repaidSatang: 0 });
+  });
+});
+
+describe("recordAdvanceRepayment", () => {
+  it("is money out of the Pool wallet, in the Pool log and on the Trip home", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    at("2027-01-02T05:00:00Z");
+    const { repaymentId, owedSatang } = await recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "200", "2027-01-02"));
+    expect(owedSatang).toBe(30_000);
+    expect(fake.tables("advance_repayments")).toEqual([
+      expect.objectContaining({
+        $id: repaymentId,
+        tripId,
+        expenseId,
+        memberId: memberIdOf("Guy"),
+        amountSatang: 20_000,
+        paidOn: "2027-01-02",
+        recordedByMemberId: memberIdOf("แพร"),
+      }),
+    ]);
+    expect(changes().at(-1)).toEqual(expect.objectContaining({ action: "advance_repaid", targetId: expenseId }));
+
+    const log = (await getPoolLogFor(guy(), tripId))!;
+    expect(log.totals).toEqual({ inSatang: 1_000_000, outSatang: 20_000, poolSatang: 980_000, shortfallSatang: 0 });
+    expect(log.entries[0]).toEqual({
+      kind: "advanceRepayment",
+      entryId: repaymentId,
+      at: "2027-01-02T05:00:00.000Z",
+      satang: 20_000,
+      expenseId,
+      title: "ค่าแท็กซี่",
+      member: { memberId: memberIdOf("Guy"), displayName: "Guy", isViewer: true },
+      recordedByName: "แพร",
+      isEdited: false,
+    });
+    expect(log.filterOptions.directions).toEqual(["in", "out"]);
+    expect((await getPoolLogFor(guy(), tripId, { dir: "out" }))!.entries.map((e) => e.entryId)).toEqual([repaymentId]);
+    expect((await getPoolLogFor(guy(), tripId, { member: memberIdOf("Guy") }))!.entries.map((e) => e.entryId)).toEqual([repaymentId]);
+    expect((await getPoolLogFor(guy(), tripId, { q: "แท็กซี่" }))!.entries.map((e) => e.entryId)).toEqual([repaymentId]);
+    // Not spending: a category filter leaves it out.
+    expect((await getPoolLogFor(guy(), tripId, { category: "transport" }))!.entries).toEqual([]);
+
+    const home = (await getTripHomeFor(guy(), tripId, "2027-01-02"))!;
+    expect(home.pool).toEqual(expect.objectContaining({ walletSatang: 980_000, collectedSatang: 1_000_000 }));
+    expect(home.recentPoolLog[0]!.kind).toBe("advanceRepayment");
+  });
+
+  it("is for the Money holder only, on an approved Advance of an open Trip", async () => {
+    const { tripId } = await newTrip();
+    const waiting = await guysAdvance(tripId);
+    await expect(recordAdvanceRepayment.execute(prae(), repay(tripId, waiting, "1"))).rejects.toBeInstanceOf(ForbiddenError);
+    const expenseId = await approvedAdvance(tripId);
+    for (const who of [ton(), guy(), mint(), stranger(), as(null)]) {
+      await expect(recordAdvanceRepayment.execute(who, repay(tripId, expenseId, "1"))).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    closeTrip();
+    await expect(recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "1"))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(fake.tables("advance_repayments")).toEqual([]);
+  });
+
+  it("never pays back more than is still owed, over several repayments", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "500.01")))).toEqual([
+      { path: "amount", code: "more_than_owed" },
+    ]);
+    await recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "300"));
+    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "200.01")))).toEqual([
+      { path: "amount", code: "more_than_owed" },
+    ]);
+    const { owedSatang } = await recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "200"));
+    expect(owedSatang).toBe(0);
+    await expect(recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "0.01"))).rejects.toBeInstanceOf(InvalidInputError);
+    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "", "2027-01-02")))).toEqual([
+      { path: "amount", code: "required" },
+      { path: "paidOn", code: "future" },
+    ]);
+  });
+
+  it("lets only one of two repayments at once through, so together they never pass what is owed", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    const results = await Promise.allSettled([
+      recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "400")),
+      recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "400")),
+    ]);
+    expect(results.map((r) => r.status).toSorted()).toEqual(["fulfilled", "rejected"]);
+    expect(fake.tables("advance_repayments").map((r) => r.amountSatang)).toEqual([40_000]);
+    expect(fake.openTransactions()).toBe(0);
+  });
+
+  it("keeps the Advance from being deleted, or edited below what was paid back", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    await recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "300"));
+    expect(await issuesOf(deleteAdvance.execute(ton(), { tripId, expenseId }))).toEqual([{ path: "expenseId", code: "repaid" }]);
+    expect(await issuesOf(updateAdvance.execute(ton(), { ...advance(tripId, { amount: "299.99" }), expenseId }))).toEqual([
+      { path: "amount", code: "below_repaid" },
+    ]);
+    await updateAdvance.execute(ton(), { ...advance(tripId, { amount: "300" }), expenseId });
+    expect(advanceRow(expenseId).amountSatang).toBe(30_000);
+  });
+});
+
+describe("what the viewer saw (security #128)", () => {
+  it("refuses an approval after the payer raised the amount, and approves only the amount seen", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    const seen = (await getAdvanceFor(ton(), tripId, expenseId))!.version;
+    await updateAdvance.execute(guy(), { ...advance(tripId, { amount: "5,000" }), expenseId });
+    expect(await issuesOf(approveAdvance.execute(ton(), { tripId, expenseId, version: seen }))).toEqual([{ path: "version", code: "changed" }]);
+    expect(await issuesOf(rejectAdvance.execute(ton(), { tripId, expenseId, version: seen, reason: "x" }))).toEqual([{ path: "version", code: "changed" }]);
+    expect(advanceRow(expenseId).advanceStatus).toBe("pending");
+    // Opened again, it shows the new amount, and that is what gets approved.
+    const fresh = (await getAdvanceFor(ton(), tripId, expenseId))!;
+    expect(fresh.advance.satang).toBe(500_000);
+    await approveAdvance.execute(ton(), { tripId, expenseId, version: fresh.version });
+    expect(advanceRow(expenseId)).toMatchObject({ advanceStatus: "approved", amountSatang: 500_000 });
+  });
+
+  it("refuses an edit, delete or pay-back of an approved Advance that changed since it was opened", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    const seen = (await getAdvanceFor(prae(), tripId, expenseId))!.version;
+    await recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "100"));
+    const changed = [{ path: "version", code: "changed" }];
+    expect(await issuesOf(updateAdvance.execute(ton(), { ...advance(tripId, { amount: "50" }), expenseId, version: seen }))).toEqual(changed);
+    expect(await issuesOf(deleteAdvance.execute(ton(), { tripId, expenseId, version: seen }))).toEqual(changed);
+    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), { ...repay(tripId, expenseId, "100"), version: seen }))).toEqual(changed);
+    expect(fake.tables("advance_repayments")).toHaveLength(1);
+    expect(advanceRow(expenseId).amountSatang).toBe(50_000);
+  });
+
+  it("refuses a version that isn't one", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    expect(await issuesOf(approveAdvance.execute(ton(), { tripId, expenseId, version: "" }))).toEqual([expect.objectContaining({ path: "version" })]);
+  });
+});
+
+describe("an Advance's Receipt (security #128)", () => {
+  it("the Money holder never pays back their own Advance early", async () => {
+    const { tripId } = await newTrip();
+    const { expenseId } = await recordAdvance.execute(prae(), advance(tripId));
+    withReceipt(expenseId);
+    await approveAdvance.execute(ton(), { tripId, expenseId });
+    await expect(recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "1"))).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await getAdvanceFor(prae(), tripId, expenseId))!.canRepay).toBe(false);
+  });
+
+  it("is locked once approved: nobody replaces or waives it", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    const jpeg = new Uint8Array(await sharp({ create: { width: 10, height: 10, channels: 3, background: "#fff" } }).jpeg().toBuffer());
+    for (const who of [guy(), ton(), prae()]) {
+      await expect(attachReceipt({ images: fakeSlipImages().images }).execute(who, { tripId, expenseId, image: jpeg })).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    advanceRow(expenseId).receiptFileId = null;
+    await expect(waiveReceipt.execute(ton(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("is never waived by the Advance's own payer", async () => {
+    const { tripId } = await newTrip();
+    const { expenseId } = await recordAdvance.execute(prae(), advance(tripId));
+    await expect(waiveReceipt.execute(prae(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    await waiveReceipt.execute(ton(), { tripId, expenseId });
+    expect(advanceRow(expenseId).receiptWaivedAt).toBeTruthy();
+  });
+});
+
+describe("listPendingAdvancesFor", () => {
+  it("lists the waiting Advances, oldest first, for the Trip creator and Money holder only", async () => {
+    const { tripId } = await newTrip();
+    at("2027-01-01T05:00:00Z");
+    const { expenseId: first } = await recordAdvance.execute(mint(), advance(tripId, { title: "ข้าว", note: "มื้อเช้า" }));
+    at("2027-01-01T06:00:00Z");
+    const second = await guysAdvance(tripId, { chargedTo: "some", member: [memberIdOf("Guy")] });
+    await approvedAdvance(tripId);
+    const { expenseId: own } = await recordAdvance.execute(prae(), advance(tripId));
+
+    const list = (await listPendingAdvancesFor(prae(), tripId))!;
+    expect(list.map((a) => a.expenseId)).toEqual([first, second, own]);
+    expect(list[0]).toEqual({
+      expenseId: first,
+      title: "ข้าว",
+      satang: 50_000,
+      spentOn: "2027-01-01",
+      category: expect.objectContaining({ categoryId: "transport" }),
+      note: "มื้อเช้า",
+      paidBy: { memberId: memberIdOf("มิ้นท์"), displayName: "มิ้นท์" },
+      recordedAt: "2027-01-01T05:00:00.000Z",
+      shareCount: 5,
+      chargedToAll: true,
+      canDecide: true,
+      hasReceiptOrWaiver: false,
+      version: expect.stringMatching(/^[0-9a-f]{16}$/),
+    });
+    expect(list[1]).toEqual(expect.objectContaining({ shareCount: 1, chargedToAll: false, hasReceiptOrWaiver: true }));
+    // Her own: listed, but someone else decides it.
+    expect(list[2]).toEqual(expect.objectContaining({ canDecide: false, paidBy: expect.objectContaining({ isViewer: true }) }));
+    expect((await listPendingAdvancesFor(ton(), tripId))!.map((a) => a.expenseId)).toEqual([first, second, own]);
+
+    for (const who of [guy(), stranger(), as(null)]) expect(await listPendingAdvancesFor(who, tripId)).toBeNull();
+    closeTrip();
+    expect(await listPendingAdvancesFor(ton(), tripId)).toBeNull();
+  });
+});
+
+describe("getAdvanceFor and getNewAdvanceFor", () => {
+  it("shows a waiting Advance to its payer, the Trip creator and Money holder only, with what each may do", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    expect(await getAdvanceFor(mint(), tripId, expenseId)).toBeNull();
+    expect(await getAdvanceFor(stranger(), tripId, expenseId)).toBeNull();
+    const mine = (await getAdvanceFor(guy(), tripId, expenseId))!;
+    expect(mine.advance).toEqual(expect.objectContaining({ status: "pending", satang: 50_000, owedSatang: 50_000, repayments: [], chargedToAll: true }));
+    expect(mine).toEqual(expect.objectContaining({ canEdit: true, canDelete: true, canDecide: false, canRepay: false, hasReceiptOrWaiver: true }));
+    expect(await getAdvanceFor(ton(), tripId, expenseId)).toEqual(expect.objectContaining({ canEdit: false, canDecide: true }));
+
+    await rejectAdvance.execute(ton(), { tripId, expenseId, reason: "ยอดผิด" });
+    expect((await getAdvanceFor(guy(), tripId, expenseId))!.advance.decision).toEqual({ byName: "ต้น", at: expect.any(String), reason: "ยอดผิด" });
+    expect(await getAdvanceFor(mint(), tripId, expenseId)).toBeNull();
+  });
+
+  it("shows an approved Advance to every Member; the Money holder may pay it back", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    await recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "100"));
+    expect(await getAdvanceFor(mint(), tripId, expenseId)).toEqual(expect.objectContaining({ canEdit: false, canRepay: false }));
+    expect(await getAdvanceFor(guy(), tripId, expenseId)).toEqual(expect.objectContaining({ canEdit: false, canDelete: false }));
+    const holder = (await getAdvanceFor(prae(), tripId, expenseId))!;
+    expect(holder).toEqual(expect.objectContaining({ canEdit: true, canDelete: false, canRepay: true }));
+    expect(holder.advance).toEqual(expect.objectContaining({ owedSatang: 40_000, repayments: [expect.objectContaining({ satang: 10_000 })] }));
+    // A Pool expense's ID is not an Advance.
+    const { expenseId: poolExpense } = await recordPoolExpense.execute(ton(), advance(tripId));
+    expect(await getAdvanceFor(ton(), tripId, poolExpense)).toBeNull();
+  });
+
+  it("gives the form to any Member of an open Trip", async () => {
+    const { tripId } = await newTrip();
+    const form = (await getNewAdvanceFor(guy(), tripId))!;
+    expect(form.members.map((m) => m.displayName)).toEqual(["ต้น", "แพร", "Guy", "มิ้นท์", "น้อง"]);
+    expect(form.defaultCategoryId).toBe("food");
+    expect(await getNewAdvanceFor(stranger(), tripId)).toBeNull();
+    closeTrip();
+    expect(await getNewAdvanceFor(guy(), tripId)).toBeNull();
+  });
+});

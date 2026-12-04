@@ -45,4 +45,6 @@ export type CollectionMemberRow = {
   isViewer?: boolean;
   /** The Trip's Money holder: "· คนถือเงิน". */
   isMoneyHolder?: boolean;
+  /** SUC-26: a Left member. Their row stays as it was, with "ออกจากทริปแล้ว" by the name. */
+  isLeft?: boolean;
 };

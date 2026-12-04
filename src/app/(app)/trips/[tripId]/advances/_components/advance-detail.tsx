@@ -2,13 +2,14 @@
 // pending, approved, paid back in part or in full, rejected with a reason. Modelled on S13.
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowUpRight, History, LogOut, Pencil, Trash2, Wallet } from "lucide-react";
+import { ArrowUpRight, History, Pencil, Trash2, Wallet } from "lucide-react";
 import { Amount, Avatar, Icon, List, ListRow, Pill, Reason, RowIcon, Section, TopBar, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDate, formatThaiTime } from "@/domain/thai-date";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { categoryIcon, memberLabel, perPersonText } from "../../expenses/_components/expense-format";
+import { LeftPill } from "../../../_components/left-pill";
 import { AdvanceDecision } from "./advance-decision";
 import { advancePaidBack, advanceState, approversText } from "./advance-format";
 import { AdvanceStatusPill } from "./advance-row";
@@ -211,7 +212,7 @@ export function AdvanceDetail({ tripId, advance, approverNames, decide, payBackH
                 member.isLeft ? (
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     {memberLabel(member)}{" "}
-                    <Pill icon={LogOut}>{getStrings().expenses.form.left}</Pill>
+                    <LeftPill />
                   </span>
                 ) : (
                   memberLabel(member)

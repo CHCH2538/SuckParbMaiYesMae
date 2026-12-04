@@ -63,6 +63,7 @@ async function newTrip() {
 
 const sideExpense = (tripId: string, patch: Record<string, unknown> = {}) => ({
   tripId,
+  title: "ค่านวด",
   amount: "100",
   spentOn: "2027-01-01",
   categoryId: "food",
@@ -89,12 +90,13 @@ describe("recordSideExpense", () => {
     at("2027-01-02T05:00:00Z");
     const { sideExpenseId } = await recordSideExpense.execute(
       guy(),
-      sideExpense(tripId, { amount: "0.05", spentOn: "2027-01-02", note: " แท็กซี่ ", chargedTo: "some", member: [memberIdOf("น้อง"), memberIdOf("Guy")] }),
+      sideExpense(tripId, { title: " แท็กซี่ไปตลาด ", amount: "0.05", spentOn: "2027-01-02", note: " แท็กซี่ ", chargedTo: "some", member: [memberIdOf("น้อง"), memberIdOf("Guy")] }),
     );
     expect(fake.tables("side_expenses")).toEqual([
       expect.objectContaining({
         $id: sideExpenseId,
         tripId,
+        title: "แท็กซี่ไปตลาด",
         amountSatang: 5,
         spentOn: "2027-01-02",
         categoryId: "food",
@@ -108,6 +110,7 @@ describe("recordSideExpense", () => {
       expect.objectContaining({ action: "side_expense_created", targetId: sideExpenseId, memberId: memberIdOf("Guy"), memberName: "Guy" }),
     ]);
     expect(JSON.parse(changes()[0]!.fields as string)).toEqual([
+      { field: "title", after: "แท็กซี่ไปตลาด" },
       { field: "amountSatang", after: 5 },
       { field: "spentOn", after: "2027-01-02" },
       { field: "categoryId", after: "food" },
@@ -160,17 +163,35 @@ describe("recordSideExpense", () => {
     expect(fake.tables("side_expenses")).toEqual([]);
   });
 
+  it("refuses one whose only chosen Member is the payer: nobody would owe anything", async () => {
+    const { tripId } = await newTrip();
+    expect(await issuesOf(recordSideExpense.execute(guy(), sideExpense(tripId, { chargedTo: "some", member: [memberIdOf("Guy")] })))).toEqual([
+      { path: "member", code: "only_payer" },
+    ]);
+    // "Everyone" in a Trip of one is the payer alone too.
+    const solo = await createTrip.execute(guy(), {
+      details: { name: "เดี่ยว", destination: "Bangkok", startDate: "2027-04-03", endDate: "2027-04-07" },
+      look: { code: "BKK", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+      promptPayId: "0811111111",
+    });
+    expect(await issuesOf(recordSideExpense.execute(guy(), sideExpense(solo.tripId)))).toEqual([{ path: "member", code: "only_payer" }]);
+    expect(fake.tables("side_expenses")).toEqual([]);
+    expect(changes()).toEqual([]);
+  });
+
   it("checks the fields and names each failure", async () => {
     const { tripId } = await newTrip();
     expect(
-      await issuesOf(recordSideExpense.execute(guy(), sideExpense(tripId, { amount: "", spentOn: "", note: "x".repeat(201), chargedTo: "some", member: [] }))),
+      await issuesOf(recordSideExpense.execute(guy(), sideExpense(tripId, { title: "  ", amount: "", spentOn: "", note: "x".repeat(201), chargedTo: "some", member: [] }))),
     ).toEqual([
+      { path: "title", code: "required" },
       { path: "amount", code: "required" },
       { path: "spentOn", code: "required" },
       { path: "note", code: "too_long" },
       { path: "member", code: "too_small" },
     ]);
-    expect(await issuesOf(recordSideExpense.execute(guy(), sideExpense(tripId, { amount: "0", spentOn: "2027-01-02", chargedTo: "x" })))).toEqual([
+    expect(await issuesOf(recordSideExpense.execute(guy(), sideExpense(tripId, { title: "x".repeat(81), amount: "0", spentOn: "2027-01-02", chargedTo: "x" })))).toEqual([
+      { path: "title", code: "too_long" },
       { path: "amount", code: "too_small" },
       { path: "spentOn", code: "future" },
       { path: "chargedTo", code: "required" },
@@ -211,17 +232,28 @@ describe("updateSideExpense", () => {
     at("2027-01-01T09:00:00Z");
     await updateSideExpense.execute(
       guy(),
-      sideExpense(tripId, { sideExpenseId, amount: "0.05", chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("ต้น")] }),
+      sideExpense(tripId, { sideExpenseId, title: "นวดเท้า", amount: "0.05", chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("ต้น")] }),
     );
     expect(sharesOf(sideExpenseId)).toEqual({ ต้น: 3, Guy: 2 });
-    expect(fake.tables("side_expenses")[0]).toEqual(expect.objectContaining({ amountSatang: 5, paidByMemberId: memberIdOf("Guy") }));
+    expect(fake.tables("side_expenses")[0]).toEqual(expect.objectContaining({ title: "นวดเท้า", amountSatang: 5, paidByMemberId: memberIdOf("Guy") }));
     const update = changes().find((c) => c.action === "side_expense_updated")!;
     expect(update).toEqual(expect.objectContaining({ targetId: sideExpenseId, memberId: memberIdOf("Guy") }));
     expect(JSON.parse(update.fields as string)).toEqual([
+      { field: "title", before: "ค่านวด", after: "นวดเท้า" },
       { field: "amountSatang", before: 10_000, after: 5 },
       { field: "chargedTo", before: ["ต้น", "แพร", "Guy", "น้อง"].map(memberIdOf), after: [memberIdOf("ต้น"), memberIdOf("Guy")] },
     ]);
     expect(fake.openTransactions()).toBe(0);
+  });
+
+  it("refuses an edit that leaves the payer as the only one chosen, and keeps the record as it was", async () => {
+    const { tripId } = await newTrip();
+    const { sideExpenseId } = await recordSideExpense.execute(guy(), sideExpense(tripId, { chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("แพร")] }));
+    expect(await issuesOf(updateSideExpense.execute(guy(), sideExpense(tripId, { sideExpenseId, chargedTo: "some", member: [memberIdOf("Guy")] })))).toEqual([
+      { path: "member", code: "only_payer" },
+    ]);
+    expect(sharesOf(sideExpenseId)).toEqual({ แพร: 5000, Guy: 5000 });
+    expect(changes().map((c) => c.action)).toEqual(["side_expense_created"]);
   });
 
   it("writes nothing when nothing changed", async () => {
@@ -241,7 +273,7 @@ describe("updateSideExpense", () => {
     await updateSideExpense.execute(guy(), sideExpense(tripId, { sideExpenseId, amount: "60", chargedTo: "some", member: [memberIdOf("Guy"), noong] }));
     expect(sharesOf(sideExpenseId)).toEqual({ Guy: 3000, [noong]: 3000 });
 
-    await updateSideExpense.execute(guy(), sideExpense(tripId, { sideExpenseId, amount: "60", chargedTo: "some", member: [memberIdOf("Guy")] }));
+    await updateSideExpense.execute(guy(), sideExpense(tripId, { sideExpenseId, amount: "60", chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("แพร")] }));
     expect(await issuesOf(updateSideExpense.execute(guy(), sideExpense(tripId, { sideExpenseId, chargedTo: "some", member: [noong] })))).toEqual([
       { path: "member", code: "invalid" },
     ]);
@@ -268,6 +300,7 @@ describe("updateSideExpense", () => {
       look: { code: "BKK", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
       promptPayId: "0811111111",
     });
+    await addNameOnlyMember.execute(guy(), { tripId: other.tripId, name: "เพื่อน" });
     const { sideExpenseId } = await recordSideExpense.execute(guy(), sideExpense(other.tripId));
     await expect(updateSideExpense.execute(guy(), sideExpense(tripId, { sideExpenseId, amount: "1" }))).rejects.toBeInstanceOf(ForbiddenError);
     await expect(deleteSideExpense.execute(guy(), { tripId, sideExpenseId })).rejects.toBeInstanceOf(ForbiddenError);
@@ -285,6 +318,7 @@ describe("deleteSideExpense", () => {
     const deleted = changes().find((c) => c.action === "side_expense_deleted")!;
     expect(deleted).toEqual(expect.objectContaining({ targetId: sideExpenseId, memberId: memberIdOf("Guy") }));
     expect(JSON.parse(deleted.fields as string)).toEqual([
+      { field: "title", before: "ค่านวด" },
       { field: "amountSatang", before: 10_000 },
       { field: "spentOn", before: "2027-01-01" },
       { field: "categoryId", before: "food" },
@@ -324,6 +358,7 @@ describe("reads", () => {
     expect(asTon?.sideExpenses.every((s) => !s.canManage)).toBe(true);
     expect(asTon?.sideExpenses[1]).toEqual({
       sideExpenseId: taxi,
+      title: "ค่านวด",
       satang: 5,
       spentOn: "2027-01-01",
       category: { categoryId: "transport", name: getStrings().expenses.categories.transport, defaultKey: "transport" },
@@ -335,13 +370,23 @@ describe("reads", () => {
         { member: { memberId: memberIdOf("Guy"), displayName: "Guy" }, satang: 3 },
         { member: { memberId: memberIdOf("น้อง"), displayName: "น้อง" }, satang: 2 },
       ],
+      shareCount: 2,
+      forViewer: { role: "none" },
       chargedToAll: false,
       canManage: false,
     });
     expect(asTon?.sideExpenses[0]).toEqual(expect.objectContaining({ satang: 4000, chargedToAll: true, isEdited: false }));
 
+    // What each one means for the viewer: their share, or what the others owe them back.
+    expect(asTon?.sideExpenses.map((s) => s.forViewer)).toEqual([{ role: "share", satang: 1000 }, { role: "none" }]);
+    expect(asTon?.sideExpenses[0]?.shareCount).toBe(4);
+
     const asGuy = await listSideExpensesFor(guy(), tripId);
     expect(asGuy?.sideExpenses.map((s) => s.canManage)).toEqual([false, true]);
+    // Guy paid 5 satang and has 3 of it himself: 2 comes back.
+    expect(asGuy?.sideExpenses.map((s) => s.forViewer)).toEqual([{ role: "share", satang: 1000 }, { role: "paid", owedBackSatang: 2 }]);
+    // แพร paid ฿40 across all four, her own ฿10 included: ฿30 comes back.
+    expect((await listSideExpensesFor(prae(), tripId))?.sideExpenses[0]?.forViewer).toEqual({ role: "paid", owedBackSatang: 3000 });
     expect(asGuy?.sideExpenses[1]?.paidBy).toEqual({ memberId: memberIdOf("Guy"), displayName: "Guy", isViewer: true });
 
     expect(await listSideExpensesFor(stranger(), tripId)).toBeNull();
@@ -354,13 +399,24 @@ describe("reads", () => {
     expect(closed?.sideExpenses.map((s) => s.canManage)).toEqual([false, false]);
   });
 
+  it("a payer outside the split is owed the whole amount back", async () => {
+    const { tripId } = await newTrip();
+    await recordSideExpense.execute(guy(), sideExpense(tripId, { amount: "30.01", chargedTo: "some", member: [memberIdOf("แพร"), memberIdOf("ต้น")] }));
+    const [asGuy, asTon, asPrae] = await Promise.all([guy(), ton(), prae()].map((ctx) => listSideExpensesFor(ctx, tripId)));
+    expect(asGuy?.sideExpenses[0]?.forViewer).toEqual({ role: "paid", owedBackSatang: 3001 });
+    // 3,001 satang across ต้น and แพร in join order: ต้น gets the leftover satang.
+    expect(asTon?.sideExpenses[0]?.forViewer).toEqual({ role: "share", satang: 1501 });
+    expect(asPrae?.sideExpenses[0]?.forViewer).toEqual({ role: "share", satang: 1500 });
+  });
+
   it("one Side expense: for every Member, with the edit form only for the Member who recorded it", async () => {
     const { tripId } = await newTrip();
     const { sideExpenseId } = await recordSideExpense.execute(guy(), sideExpense(tripId, { amount: "90", chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("น้อง")] }));
 
     const seen = await getSideExpenseFor(ton(), tripId, sideExpenseId);
-    expect(seen?.sideExpense).toEqual(expect.objectContaining({ sideExpenseId, satang: 9000, canManage: false }));
+    expect(seen?.sideExpense).toEqual(expect.objectContaining({ sideExpenseId, title: "ค่านวด", satang: 9000, canManage: false }));
     expect(seen?.form).toBeNull();
+    expect(seen?.canRecord).toBe(true);
 
     const mine = await getSideExpenseFor(guy(), tripId, sideExpenseId);
     expect(mine?.sideExpense.canManage).toBe(true);
@@ -369,7 +425,8 @@ describe("reads", () => {
         members: ["ต้น", "แพร", "Guy", "น้อง"].map((name) => expect.objectContaining({ memberId: memberIdOf(name), displayName: name })),
         defaultCategoryId: "food",
         today: "2027-01-01",
-        initial: { satang: 9000, spentOn: "2027-01-01", categoryId: "food", chargedTo: [memberIdOf("Guy"), memberIdOf("น้อง")] },
+        // The form sends one `member` per chosen person, so the stored split comes as memberIds.
+        initial: { title: "ค่านวด", satang: 9000, spentOn: "2027-01-01", categoryId: "food", memberIds: [memberIdOf("Guy"), memberIdOf("น้อง")] },
       }),
     );
 
@@ -381,6 +438,12 @@ describe("reads", () => {
       promptPayId: "0811111111",
     });
     expect(await getSideExpenseFor(guy(), other.tripId, sideExpenseId)).toBeNull();
+
+    fake.tables("trips").find((t) => t.$id === tripId)!.closedAt = "2027-05-01T00:00:00.000Z";
+    const closed = await getSideExpenseFor(guy(), tripId, sideExpenseId);
+    expect(closed?.canRecord).toBe(false);
+    expect(closed?.sideExpense.canManage).toBe(false);
+    expect(closed?.form).toBeNull();
   });
 
   it("the new form: for any Member of an open Trip", async () => {

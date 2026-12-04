@@ -19,6 +19,7 @@ import {
 import { createCollection } from "./collections";
 import { createGroupLinkCode, linkGroup } from "./group-links";
 import { createInviteLink } from "./invites";
+import { saveItineraryItem } from "./itinerary";
 import { addNameOnlyMember, joinTrip } from "./members";
 import { ForbiddenError } from "./mutation";
 import { recordPayment } from "./payments";
@@ -40,14 +41,16 @@ import {
 // SUC-46: the Trip creator archives, brings back or deletes a Trip. Obviously fake IDs.
 const GROUP = "C00000000000000000000000000000000";
 const TRIP_NAME = "ญี่ปุ่น";
-const deleteTrip = () => deleteTripMutation(bucket.images);
+/** Slips and Receipts share the fake bucket here, as they share the live one (schema.ts BUCKETS). */
+const tripFiles = () => ({ slips: bucket.images, receipts: bucket.images });
+const deleteTrip = () => deleteTripMutation(tripFiles());
 
 /** Every table a Trip's rows live in, from schema.ts: the trips table and each table with a tripId. */
 const TRIP_TABLES = [TABLES.trips, ...SCHEMA.filter((t) => t.columns.some((c) => c.key === "tripId")).map((t) => t.id)];
 /** The daily cron, once the Trip row may go (DELETE_SETTLE_MS after the mark). */
 async function settleAndRunCron() {
   vi.setSystemTime(Date.now() + DELETE_SETTLE_MS);
-  return finishPendingTripDeletions(fake.db, bucket.images);
+  return finishPendingTripDeletions(fake.db, tripFiles());
 }
 
 const rowsOf = (tripId: string) =>
@@ -63,9 +66,13 @@ async function fullTrip() {
   await createCollection.execute(ton(), { tripId, amount: "500", dueDate: "2027-02-15", amounts: { [memberIdOf("น้อง")]: "0" } });
   const { code } = await createGroupLinkCode.execute(ton(), { tripId });
   await linkGroup.execute(ton(), { code, groupId: GROUP });
+  await saveItineraryItem.execute(ton(), { tripId, date: "2027-04-03", time: "09:00", title: "ตลาดปลา", note: "", mapUrl: "" });
   // Bot bookkeeping the mutations here don't write: a waiting Collection pick (with its image) and markers.
   fake.tables("slip_picks").push({ $id: "pick1", tripId, memberId: memberIdOf("กาย") });
   await bucket.images.put("pick1", new Uint8Array([1]));
+  // A Receipt photo on the Pool expense (SUC-21): its file ID is not the row's ID.
+  fake.tables("pool_expenses").find((row) => row.tripId === tripId)!.receiptFileId = "receipt1";
+  await bucket.images.put("receipt1", new Uint8Array([2]));
   fake.tables("reminders_sent").push({ $id: "rem1", tripId, collectionId, kind: "3-days", date: "2027-01-12", result: "sent" });
   fake.tables("celebrations_sent").push({ $id: `${collectionId}-paid`, tripId, collectionId, kind: "collection", paymentId: "p", result: "sent" });
   return { tripId, collectionId };
@@ -187,12 +194,12 @@ describe("delete", () => {
     expect(rowsOf(tripId)).toHaveLength(before);
   });
 
-  it("removes the Trip and every row and Slip file under it; other Trips are untouched", async () => {
+  it("removes the Trip and every row, Slip image and Receipt photo under it; other Trips are untouched", async () => {
     const { tripId } = await fullTrip();
     const other = await othersTrip();
     const othersRows = rowsOf(other).length;
     const files = [...bucket.files.keys()];
-    expect(files.length).toBeGreaterThanOrEqual(2);
+    expect(files).toEqual(expect.arrayContaining(["pick1", "receipt1"]));
 
     // Trimmed and NFC, as the confirm sheet compares.
     await deleteTrip().execute(ton(), { tripId, name: `  ${TRIP_NAME.normalize("NFD")} ` });
@@ -201,7 +208,7 @@ describe("delete", () => {
     expect(rowsOf(tripId).map((row) => row.$id)).toEqual([tripId]);
     // A write authorised just before the mark lands after the sweep: the cron's second sweep removes it.
     fake.tables("payments").push({ $id: "late", tripId, memberId: "m", collectionId: "c", amountSatang: 1, status: "confirmed" });
-    expect(await finishPendingTripDeletions(fake.db, bucket.images)).toBe(1);
+    expect(await finishPendingTripDeletions(fake.db, tripFiles())).toBe(1);
     expect(rowsOf(tripId).map((row) => row.$id)).toEqual([tripId]);
     expect(await settleAndRunCron()).toBe(1);
     expect(rowsOf(tripId)).toEqual([]);
@@ -251,15 +258,15 @@ describe("delete", () => {
     expect(rowsOf(tripId)).toEqual([]);
     expect(bucket.files.size).toBe(0);
     // Safe to run again.
-    expect(await finishPendingTripDeletions(fake.db, bucket.images)).toBe(0);
-    await finishTripDeletion(fake.db, bucket.images, tripId);
+    expect(await finishPendingTripDeletions(fake.db, tripFiles())).toBe(0);
+    await finishTripDeletion(fake.db, tripFiles(), tripId);
   });
 
   it("the job never empties a Trip that was not marked for deleting", async () => {
     const { tripId } = await fullTrip();
     const before = rowsOf(tripId).length;
-    await expect(finishTripDeletion(fake.db, bucket.images, tripId)).rejects.toThrow("not being deleted");
-    expect(await finishPendingTripDeletions(fake.db, bucket.images)).toBe(0);
+    await expect(finishTripDeletion(fake.db, tripFiles(), tripId)).rejects.toThrow("not being deleted");
+    expect(await finishPendingTripDeletions(fake.db, tripFiles())).toBe(0);
     expect(rowsOf(tripId)).toHaveLength(before);
   });
 

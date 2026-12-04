@@ -15,10 +15,12 @@ import { splitEqually } from "@/domain/split";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
 import { getStrings } from "@/strings";
+import { listRepaymentRows, repaidSatangOf } from "./advance-repayments";
 import { addChange, type FieldChange } from "./change-history";
 import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWalletRoles } from "./collections";
 import { bahtAmount, choice, optionalName, requiredText, spentOn } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+import { canAttachReceiptFor, receiptViewOf, type ReceiptView } from "./receipts";
 import { DATABASE_ID, TABLES } from "./schema";
 import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
@@ -34,7 +36,7 @@ import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
 type Db = Ctx["db"];
-type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
+export type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
 
 export type ExpenseRow = Models.Row & {
   tripId: string;
@@ -44,6 +46,13 @@ export type ExpenseRow = Models.Row & {
   categoryId: string;
   note: string | null;
   recordedByMemberId: string;
+  /** SUC-22: set on an Advance (advances.ts), which the Pool wallet reads below skip. */
+  paidByMemberId?: string | null;
+  // SUC-21 Receipts (receipts.ts). Missing on rows from before the columns existed.
+  receiptFileId?: string | null;
+  receiptWaivedByMemberId?: string | null;
+  receiptWaivedByName?: string | null;
+  receiptWaivedAt?: string | null;
 };
 export type ShareRow = Models.Row & { tripId: string; expenseId: string; memberId: string; amountSatang: number };
 type CategoryRow = Models.Row & { tripId: string; name: string; nameKey: string };
@@ -74,9 +83,13 @@ export type PoolExpenseView = {
     shares: Array<{ member: ExpenseMember; satang: Satang }>;
     /** True only while the stored split is exactly the Members now. */
     chargedToAll: boolean;
-  };
+  } & ReceiptView;
   /** The viewer is the Trip creator or Money holder and the Trip is not Closed. */
   canManage: boolean;
+  /** SUC-21: the viewer recorded it, created the Trip or holds its money, and the Trip is not Closed. */
+  canAttachReceipt: boolean;
+  /** SUC-21: the viewer is the Trip creator or Money holder, the Trip is not Closed, and it has neither a Receipt nor a waiver. */
+  canWaiveReceipt: boolean;
   /** The edit form's props, for whoever can manage. */
   form: (PoolExpenseForm & { initial: PoolExpenseInitial }) | null;
 };
@@ -118,7 +131,11 @@ export function inTripOrder<T extends Models.Row>(rows: readonly T[]): T[] {
   return rows.toSorted((a, b) => Number(a.$sequence) - Number(b.$sequence) || a.$createdAt.localeCompare(b.$createdAt));
 }
 
-export async function listExpenseRows(db: Db, tripId: string): Promise<ExpenseRow[]> {
+/** SUC-22: an Advance, paid with a Member's own money. Never money out of the Pool wallet. */
+export const isAdvanceRow = (row: Pick<ExpenseRow, "paidByMemberId">): boolean => Boolean(row.paidByMemberId);
+
+/** Every pool_expenses row of the Trip, Advances included (advances.ts reads them). */
+export async function listAllExpenseRows(db: Db, tripId: string): Promise<ExpenseRow[]> {
   const { rows } = await db.listRows<ExpenseRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.poolExpenses,
@@ -128,18 +145,31 @@ export async function listExpenseRows(db: Db, tripId: string): Promise<ExpenseRo
   return rows;
 }
 
-/** Every share of every Pool expense of the Trip. */
-export async function listShareRowsOfTrip(db: Db, tripId: string): Promise<ShareRow[]> {
-  const { rows } = await db.listRows<ShareRow>({
-    databaseId: DATABASE_ID,
-    tableId: TABLES.poolExpenseShares,
-    queries: [Query.equal("tripId", tripId), Query.limit(ROW_LIMIT)],
-    total: false,
-  });
-  return rows;
+/**
+ * The Trip's Pool expenses paid from the Pool wallet. SUC-22: Advances are left out whatever their
+ * status: a waiting or rejected one counts nowhere, and an approved one is not money out of the Pool
+ * wallet (advances.ts gives SUC-24 what it adds to Balances).
+ */
+export async function listExpenseRows(db: Db, tripId: string): Promise<ExpenseRow[]> {
+  return (await listAllExpenseRows(db, tripId)).filter((row) => !isAdvanceRow(row));
 }
 
-async function listShareRows(db: Db, expenseId: string): Promise<ShareRow[]> {
+/** Every share of every Pool expense of the Trip. SUC-22: not the shares of Advances, like listExpenseRows. */
+export async function listShareRowsOfTrip(db: Db, tripId: string): Promise<ShareRow[]> {
+  const [{ rows }, expenses] = await Promise.all([
+    db.listRows<ShareRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.poolExpenseShares,
+      queries: [Query.equal("tripId", tripId), Query.limit(ROW_LIMIT)],
+      total: false,
+    }),
+    listAllExpenseRows(db, tripId),
+  ]);
+  const advanceIds = new Set(expenses.filter(isAdvanceRow).map((e) => e.$id));
+  return rows.filter((s) => !advanceIds.has(s.expenseId));
+}
+
+export async function listShareRows(db: Db, expenseId: string): Promise<ShareRow[]> {
   const { rows } = await db.listRows<ShareRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.poolExpenseShares,
@@ -149,7 +179,7 @@ async function listShareRows(db: Db, expenseId: string): Promise<ShareRow[]> {
   return rows;
 }
 
-/** True when the Member has a share of any Pool expense: they then have money recorded. */
+/** True when the Member has a share of any Pool expense or Advance (SUC-22): they then have money recorded. */
 export async function hasExpenseShare(db: Db, tripId: string, memberId: string): Promise<boolean> {
   const { rows } = await db.listRows<ShareRow>({
     databaseId: DATABASE_ID,
@@ -160,11 +190,22 @@ export async function hasExpenseShare(db: Db, tripId: string, memberId: string):
   return rows.length > 0;
 }
 
-/** A Pool expense of this Trip, or null (also for one of another Trip). */
+/** SUC-22: true when the Member paid any Advance (any status): they then have money recorded. */
+export async function hasAdvancePaid(db: Db, tripId: string, memberId: string): Promise<boolean> {
+  const { rows } = await db.listRows<ExpenseRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.poolExpenses,
+    queries: [Query.equal("tripId", tripId), Query.equal("paidByMemberId", memberId), Query.select(["$id"]), Query.limit(1)],
+    total: false,
+  });
+  return rows.length > 0;
+}
+
+/** A Pool expense of this Trip, or null (also for one of another Trip, and for an Advance: SUC-22). */
 async function getExpenseRow(db: Db, tripId: string, expenseId: string): Promise<ExpenseRow | null> {
   try {
     const row = await db.getRow<ExpenseRow>({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: expenseId });
-    return row.tripId === tripId ? row : null;
+    return row.tripId === tripId && !isAdvanceRow(row) ? row : null;
   } catch (error) {
     if ((error as { code?: number }).code === 404) return null;
     throw error;
@@ -191,16 +232,19 @@ export async function listCategories(db: Db, tripId: string): Promise<ExpenseCat
   ];
 }
 
-/** Confirmed money in and Pool expenses out, as the Pool log totals them. */
+/** Confirmed money in; Pool expenses and (SUC-22) Advance repayments out, as the Pool log totals them. */
 async function poolSatangOf(db: Db, tripId: string, expenses: readonly ExpenseRow[]): Promise<Satang> {
-  const { rows: payments } = await db.listRows<Models.Row & { amountSatang: number }>({
-    databaseId: DATABASE_ID,
-    tableId: TABLES.payments,
-    queries: [Query.equal("tripId", tripId), Query.equal("status", "confirmed"), Query.limit(ROW_LIMIT)],
-    total: false,
-  });
+  const [{ rows: payments }, repayments] = await Promise.all([
+    db.listRows<Models.Row & { amountSatang: number }>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.payments,
+      queries: [Query.equal("tripId", tripId), Query.equal("status", "confirmed"), Query.limit(ROW_LIMIT)],
+      total: false,
+    }),
+    listRepaymentRows(db, tripId),
+  ]);
   const inSatang = payments.reduce((sum, p) => sum + p.amountSatang, 0);
-  const outSatang = expenses.reduce((sum, e) => sum + e.amountSatang, 0);
+  const outSatang = expenses.reduce((sum, e) => sum + e.amountSatang, 0) + repaidSatangOf(repayments);
   return poolWalletFigures({ inSatang, outSatang }).walletSatang;
 }
 
@@ -282,12 +326,13 @@ export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: str
   if (!me) return null;
   const row = await getExpenseRow(db, tripId, expenseId);
   if (!row) return null;
-  const [memberRows, shares, categories, isEdited, managerId] = await Promise.all([
+  const [memberRows, shares, categories, isEdited, managerId, canAttachReceipt] = await Promise.all([
     listMemberRows(db, tripId),
     listShareRows(db, expenseId),
     listCategories(db, tripId),
     isEditedExpense(db, tripId, expenseId),
     creatorOrMoneyHolderOfOpenTrip(ctx, tripId),
+    canAttachReceiptFor(ctx, tripId, expenseId),
   ]);
   const members = inTripOrder(memberRows);
   const order = splitMemberIds(shares, members);
@@ -307,7 +352,9 @@ export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: str
     isEdited,
     shares: order.map((memberId) => ({ member: memberRef(memberId, members, me.$id), satang: satangOf.get(memberId)! })),
     chargedToAll,
+    ...receiptViewOf(row, members),
   };
+  const canWaiveReceipt = managerId !== null && expense.receipt === null && expense.receiptWaiver === null;
 
   let form: PoolExpenseView["form"] = null;
   if (managerId !== null) {
@@ -326,7 +373,7 @@ export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: str
       },
     };
   }
-  return { expense, canManage: managerId !== null, form };
+  return { expense, canManage: managerId !== null, canAttachReceipt, canWaiveReceipt, form };
 }
 
 /** True when the actor may record Pool expenses: the Trip creator or Money holder of an open Trip. */
@@ -341,7 +388,7 @@ export async function canRecordPoolExpenseFor(ctx: Ctx, tripId: string): Promise
 export async function getTopUpFor(ctx: Ctx, tripId: string): Promise<{ shortfallSatang: Satang; suggestedPerMemberSatang: Satang } | null> {
   if (!(await creatorOrMoneyHolderOfOpenTrip(ctx, tripId))) return null;
   const { db } = ctx;
-  const [members, expenses, payments] = await Promise.all([
+  const [members, expenses, payments, repayments] = await Promise.all([
     listMemberRows(db, tripId),
     listExpenseRows(db, tripId),
     db.listRows<Models.Row & { amountSatang: number }>({
@@ -350,10 +397,11 @@ export async function getTopUpFor(ctx: Ctx, tripId: string): Promise<{ shortfall
       queries: [Query.equal("tripId", tripId), Query.equal("status", "confirmed"), Query.limit(ROW_LIMIT)],
       total: false,
     }),
+    listRepaymentRows(db, tripId),
   ]);
   const { shortfallSatang } = poolWalletFigures({
     inSatang: payments.rows.reduce((sum, p) => sum + p.amountSatang, 0),
-    outSatang: expenses.reduce((sum, e) => sum + e.amountSatang, 0),
+    outSatang: expenses.reduce((sum, e) => sum + e.amountSatang, 0) + repaidSatangOf(repayments),
   });
   if (shortfallSatang === 0) return null;
   return { shortfallSatang, suggestedPerMemberSatang: topUpPerMember(shortfallSatang, members.length) };
@@ -377,7 +425,8 @@ export const categoryIdField = z.string().transform((text, ctx) => {
   return text;
 });
 
-const expenseFields = {
+// SUC-22: the fields, the split and the writes below are shared with advances.ts (same form, same split).
+export const expenseFields = {
   title: requiredText(80),
   amount: bahtAmount,
   spentOn,
@@ -396,7 +445,7 @@ export const noOneChosen = () => ({ path: ["member"], message: "too_small", para
 const recordInput = z.object({ tripId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
 const updateInput = z.object({ tripId: rowId, expenseId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
 
-type ExpenseInput = z.output<typeof recordInput>;
+export type ExpenseInput = Omit<z.output<typeof recordInput>, "tripId">;
 
 const invalid = (mutation: string, path: string) => new InvalidInputError(mutation, [{ path, code: "invalid" }]);
 
@@ -434,7 +483,7 @@ export async function checkCategory(mutation: string, db: Db, tripId: string, ca
 }
 
 /** The stored record's fields, in the order the Change history shows them. */
-function recordFields(e: { title: string; amountSatang: number; spentOn: string; categoryId: string; note: string | null }, chargedTo: string[]) {
+export function recordFields(e: { title: string; amountSatang: number; spentOn: string; categoryId: string; note: string | null }, chargedTo: string[]) {
   return [
     ["title", e.title],
     ["amountSatang", e.amountSatang],
@@ -512,6 +561,66 @@ export const recordPoolExpense = defineMutation({
   },
 });
 
+type Share = ReturnType<typeof splitEqually>[number];
+
+/**
+ * An edit's new values, its split (computed again, in Trip order) and only the fields that changed, in
+ * the Change history's order. No fields: nothing to save. Shared with advances.ts (SUC-22).
+ */
+export function planExpenseUpdate(mutation: string, input: ExpenseInput, before: ExpenseRow, stored: readonly ShareRow[], members: readonly MemberRow[]) {
+  const storedSplit = splitMemberIds(stored, members);
+  const shares = splitEqually(input.amount, chargedMemberIds(mutation, input, members, storedSplit));
+  const after = { title: input.title, amountSatang: input.amount, spentOn: input.spentOn, categoryId: input.categoryId, note: input.note };
+  const beforeFields = recordFields(before, storedSplit);
+  const fields = recordFields(after, shares.map((s) => s.memberId)).flatMap(([field, value], i): FieldChange[] => {
+    const old = beforeFields[i]![1];
+    const same = Array.isArray(value) ? JSON.stringify(value) === JSON.stringify(old) : value === old;
+    return same ? [] : [{ field, before: old as FieldChange["before"], after: value as FieldChange["after"] }];
+  });
+  return { after, shares, fields };
+}
+
+/** How many share rows stageShares writes: each one created or changed, each one dropped. */
+export function shareWrites(shares: readonly Share[], stored: readonly ShareRow[]): number {
+  const changed = shares.filter((share) => stored.find((s) => s.memberId === share.memberId)?.amountSatang !== share.satang).length;
+  const dropped = stored.filter((s) => !shares.some((share) => share.memberId === s.memberId)).length;
+  return changed + dropped;
+}
+
+/** Stages the share rows that turn `stored` into `shares`: creates, changes and deletes, nothing else. */
+export async function stageShares(
+  db: Db,
+  expense: { tripId: string; expenseId: string },
+  shares: readonly Share[],
+  stored: readonly ShareRow[],
+  transactionId: string,
+): Promise<void> {
+  for (const share of shares) {
+    const existing = stored.find((s) => s.memberId === share.memberId);
+    if (existing && existing.amountSatang === share.satang) continue;
+    if (existing) {
+      await db.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.poolExpenseShares,
+        rowId: existing.$id,
+        data: { amountSatang: share.satang },
+        transactionId,
+      });
+    } else {
+      await db.createRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.poolExpenseShares,
+        rowId: ID.unique(),
+        data: { ...expense, memberId: share.memberId, amountSatang: share.satang },
+        transactionId,
+      });
+    }
+  }
+  for (const old of stored.filter((s) => !shares.some((share) => share.memberId === s.memberId))) {
+    await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenseShares, rowId: old.$id, transactionId });
+  }
+}
+
 /** S11 edit: the Trip creator or Money holder changes a Pool expense. The split is computed again; only changed fields are recorded. */
 export const updatePoolExpense = defineMutation({
   name: "updatePoolExpense",
@@ -527,50 +636,15 @@ export const updatePoolExpense = defineMutation({
       listShareRows(db, input.expenseId),
     ]);
     if (!before) throw new ForbiddenError(updatePoolExpense.name);
-    const members = inTripOrder(memberRows);
     await checkCategory(updatePoolExpense.name, db, input.tripId, input.categoryId);
-    const storedSplit = splitMemberIds(stored, members);
-    const shares = splitEqually(input.amount, chargedMemberIds(updatePoolExpense.name, input, members, storedSplit));
-
-    const after = { title: input.title, amountSatang: input.amount, spentOn: input.spentOn, categoryId: input.categoryId, note: input.note };
-    const beforeFields = recordFields(before, storedSplit);
-    const fields = recordFields(after, shares.map((s) => s.memberId)).flatMap(([field, value], i): FieldChange[] => {
-      const old = beforeFields[i]![1];
-      const same = Array.isArray(value) ? JSON.stringify(value) === JSON.stringify(old) : value === old;
-      return same ? [] : [{ field, before: old as FieldChange["before"], after: value as FieldChange["after"] }];
-    });
+    const { after, shares, fields } = planExpenseUpdate(updatePoolExpense.name, input, before, stored, inTripOrder(memberRows));
     if (fields.length === 0) return;
     // The expense, each share created or changed, each share dropped, and the Change history row.
-    const changedShares = shares.filter((share) => stored.find((s) => s.memberId === share.memberId)?.amountSatang !== share.satang).length;
-    const droppedShares = stored.filter((s) => !shares.some((share) => share.memberId === s.memberId)).length;
-    mustFitOneTransaction(updatePoolExpense.name, 1 + changedShares + droppedShares + 1);
+    mustFitOneTransaction(updatePoolExpense.name, 1 + shareWrites(shares, stored) + 1);
 
     await inTransaction(db, async (transactionId) => {
       await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: input.expenseId, data: after, transactionId });
-      for (const share of shares) {
-        const existing = stored.find((s) => s.memberId === share.memberId);
-        if (existing && existing.amountSatang === share.satang) continue;
-        if (existing) {
-          await db.updateRow({
-            databaseId: DATABASE_ID,
-            tableId: TABLES.poolExpenseShares,
-            rowId: existing.$id,
-            data: { amountSatang: share.satang },
-            transactionId,
-          });
-        } else {
-          await db.createRow({
-            databaseId: DATABASE_ID,
-            tableId: TABLES.poolExpenseShares,
-            rowId: ID.unique(),
-            data: { tripId: input.tripId, expenseId: input.expenseId, memberId: share.memberId, amountSatang: share.satang },
-            transactionId,
-          });
-        }
-      }
-      for (const old of stored.filter((s) => !shares.some((share) => share.memberId === s.memberId))) {
-        await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenseShares, rowId: old.$id, transactionId });
-      }
+      await stageShares(db, { tripId: input.tripId, expenseId: input.expenseId }, shares, stored, transactionId);
       await addChange(
         db,
         { tripId: input.tripId, memberId: me.$id, memberName: me.name, action: "pool_expense_updated", targetId: input.expenseId, fields },
@@ -580,13 +654,16 @@ export const updatePoolExpense = defineMutation({
   },
 });
 
-/** S13 delete: the Trip creator or Money holder deletes a Pool expense. Its money goes back to the Pool wallet. */
+/**
+ * S13 delete: the Trip creator or Money holder deletes a Pool expense. Its money goes back to the Pool wallet.
+ * Returns its Receipt's file (SUC-21), for the caller to remove from the bucket once the delete is saved.
+ */
 export const deletePoolExpense = defineMutation({
   name: "deletePoolExpense",
   input: z.object({ tripId: rowId, expenseId: rowId }),
   authorize: async (ctx, input) =>
     (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null && (await getExpenseRow(ctx.db, input.tripId, input.expenseId)) !== null,
-  run: async (ctx, input) => {
+  run: async (ctx, input): Promise<{ receiptFileId: string | null }> => {
     const { db } = ctx;
     const me = await managerNow(ctx, input.tripId, deletePoolExpense.name);
     const [before, memberRows, stored] = await Promise.all([
@@ -613,6 +690,7 @@ export const deletePoolExpense = defineMutation({
         transactionId,
       );
     });
+    return { receiptFileId: before.receiptFileId ?? null };
   },
 });
 

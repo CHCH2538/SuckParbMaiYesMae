@@ -31,7 +31,9 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
   ]);
   if (!view) notFound();
 
-  const entries = view.entries.map((entry) => ({
+  // TODO(SUC-22 UI): the Pool log row for an Advance repayment (money out) is the designer's. Until it
+  // lands the row is held back here; the totals already count it.
+  const entries = view.entries.filter((entry) => entry.kind !== "advanceRepayment").map((entry) => ({
     ...entry,
     href:
       entry.kind === "poolExpense"

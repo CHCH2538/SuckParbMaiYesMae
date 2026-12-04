@@ -10,7 +10,10 @@ const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn() }) }));
 
 const prepare = vi.fn(async (file: File) => new File([file], "slip.jpg", { type: "image/jpeg" }));
-vi.mock("@/lib/slip-image", () => ({ prepareSlipImage: (file: File) => prepare(file) }));
+vi.mock("@/lib/slip-image", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/slip-image")>()),
+  prepareSlipImage: (file: File) => prepare(file),
+}));
 
 beforeAll(() => {
   URL.createObjectURL ??= () => "blob:preview";

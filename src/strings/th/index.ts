@@ -16,6 +16,8 @@ import { createTrip } from "./create-trip";
 import { errors } from "./errors";
 import { expenses } from "./expenses";
 import { home } from "./home";
+import { leftMember } from "./left-member";
+import { itinerary } from "./itinerary";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
 import { pay } from "./pay";
@@ -39,6 +41,7 @@ export const th = {
   home,
   trip,
   members,
+  leftMember,
   createTrip,
   signIn,
   tp,
@@ -53,6 +56,7 @@ export const th = {
   advances,
   sideExpenses,
   tripHome,
+  itinerary,
   spending,
   tripLifecycle,
   receivingAccount,

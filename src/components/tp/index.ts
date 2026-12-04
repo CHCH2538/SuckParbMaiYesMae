@@ -10,7 +10,14 @@ export { ChatCard, ChatKV, type ChatCardProps } from "./chat-card";
 export { CheckChoices, RadioChoices, type ChoiceOption } from "./choice";
 export { Cover, type CoverProps } from "./cover";
 export { DueBlock, type DueBlockProps } from "./due-block";
-export { Field, TextAreaField, type FieldProps, type TextAreaFieldProps } from "./field";
+export {
+  Field,
+  SelectField,
+  TextAreaField,
+  type FieldProps,
+  type SelectFieldProps,
+  type TextAreaFieldProps,
+} from "./field";
 export { Glass, type GlassProps } from "./glass";
 export { Icon, type IconProps } from "./icon";
 export { IconButton, type IconButtonProps } from "./icon-button";

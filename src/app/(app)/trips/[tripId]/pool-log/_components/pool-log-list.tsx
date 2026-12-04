@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Amount, List, ListRow, RowIcon } from "@/components/tp";
 import { bangkokDay, formatThaiDate } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
+import { ReceiptMarkedTitle } from "../../expenses/_components/receipt-mark";
 import { DayHeading, groupByDay } from "./day-group";
 import { ENTRY_DIRECTION, type PoolLogEntry, type PoolLogMemberRef } from "./types";
 
@@ -32,7 +34,7 @@ export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
   const direction = ENTRY_DIRECTION[entry.kind];
   const day = showDay ? formatThaiDate(bangkokDay(entry.at)) : null;
 
-  let title: string;
+  let title: ReactNode;
   let sub: string;
   switch (entry.kind) {
     case "collectionPayment": {
@@ -46,7 +48,7 @@ export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
     }
     case "poolExpense": {
       // "อาหาร · หาร 6 คน".
-      title = entry.title;
+      title = <ReceiptMarkedTitle missing={Boolean(entry.isIncomplete)}>{entry.title}</ReceiptMarkedTitle>;
       sub = join(day, entry.category.name, format(t.row.split, { count: entry.shareCount }), entry.isEdited && t.row.edited);
       break;
     }
