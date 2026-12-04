@@ -67,6 +67,7 @@ const home = (overrides: Partial<TripHomeView> = {}): TripHomeView => ({
   ],
   myBalance: { satang: -25_000, hasShares: true },
   balance: null,
+  spending: { categories: [], days: [], beforeTripSatang: 0 },
   recentPoolLog: [
     {
       kind: "collectionPayment",
@@ -161,6 +162,31 @@ describe("Trip home page (S06)", () => {
     render(await TripPage(props()));
     expect(document.body.textContent).toContain("ยอดไม่ตรง");
     expect(screen.queryByRole("heading", { name: /รออนุมัติ/ })).toBeNull();
+  });
+
+  it("shows spending by category in the Trip phase, each linked to its Pool log filter", async () => {
+    getTripHomeFor.mockResolvedValueOnce(
+      home({
+        phaseInfo: { phase: "trip", day: 2, days: 5 },
+        pool: { walletSatang: 500_000, collectedSatang: 1_000_000, targetSatang: 3_000_000, spentSatang: 500_000, shortfallSatang: 0 },
+        spending: {
+          categories: [{ categoryId: "food", name: "อาหาร", satang: 500_000 }],
+          days: [{ date: "2027-04-03", satang: 500_000 }, { date: "2027-04-04", satang: 0 }],
+          beforeTripSatang: 0,
+        },
+      }),
+    );
+    render(await TripPage(props()));
+    expect(screen.getByRole("heading", { name: strings.spending.title })).toBeTruthy();
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(
+      expect.arrayContaining(["/trips/t1/pool-log?category=food", "/trips/t1/pool-log?dir=out"]),
+    );
+  });
+
+  it("shows no spending section before the Trip", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    render(await TripPage(props()));
+    expect(screen.queryByRole("heading", { name: strings.spending.title })).toBeNull();
   });
 
   it("confirms a deleted Collection once, only for a real Collection number", async () => {
