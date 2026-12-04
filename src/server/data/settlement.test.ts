@@ -3,13 +3,15 @@ import { fakeTablesDb } from "@/test/fake-tables-db";
 import { advanceVersionOf, approveAdvance, recordAdvance, recordAdvanceRepayment, rejectAdvance, type AdvanceRow } from "./advances";
 import { listBalancesFor } from "./balance";
 import { createCollection } from "./collections";
-import { joinTrip, markMemberLeft } from "./members";
-import type { MutationContext } from "./mutation";
+import { promptPayPayload } from "@/domain/promptpay-qr";
+import { bringBackMember, joinTrip, markMemberLeft } from "./members";
+import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { recordPayment } from "./payments";
 import { recordPoolExpense } from "./pool-expenses";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
-import { getSettlementPreviewFor } from "./settlement";
+import { getSettlementFor, markTransferReceived, startSettlement, type SettlementView } from "./settlement";
 import { recordSideExpense } from "./side-expenses";
+import { archiveTrip } from "./trip-lifecycle";
 import { createTrip } from "./trips";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
@@ -109,7 +111,28 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("getSettlementPreviewFor", () => {
+const ref = (name: string) => ({ memberId: memberIdOf(name), displayName: name });
+
+/**
+ * The database, but in the first `misses` passes of reads the Pool expense shares lose a row: a write
+ * landing between the reads. A pass ends with its one read of settlement_transfers.
+ */
+function racing(misses: number): MutationContext["db"] {
+  let passes = 0;
+  return new Proxy(fake.db, {
+    get(target, prop, receiver) {
+      if (prop !== "listRows") return Reflect.get(target, prop, receiver);
+      return async (args: { tableId: string }) => {
+        if (args.tableId === "settlement_transfers") passes += 1;
+        const lose = args.tableId === "pool_expense_shares" && passes < misses;
+        const result = await (target.listRows as (a: unknown) => Promise<{ rows: unknown[] }>)(args);
+        return lose ? { ...result, rows: result.rows.slice(1) } : result;
+      };
+    },
+  });
+}
+
+describe("getSettlementFor", () => {
   // Worked by hand from everyRecordTrip (satang):
   // ต้น   20,000 in − (30,000 + 10,000 + 10,000) shares                           = −30,000
   // แพร   10,000 for others − (30,000 + 10,000) shares                            = −30,000
@@ -118,23 +141,28 @@ describe("getSettlementPreviewFor", () => {
   // Pool wallet: 170,000 in − (120,000 ราเมน + 10,000 paid back) out              =  40,000
   // แพร holds the ฿400, so her position is −30,000 − 40,000 = −70,000. The greedy: แพร pays Guy
   // ฿700, ต้น pays Guy ฿200, ต้น pays มิ้นท์ ฿100.
-  it("gives the transfers that clear every Balance, with names, for a Trip with every kind of record", async () => {
+  it("before it starts: the transfers that clear every Balance, with names, for a Trip with every kind of record", async () => {
     const { tripId } = await everyRecordTrip();
-    const preview = await getSettlementPreviewFor(guy(), tripId);
-    const ref = (name: string) => ({ memberId: memberIdOf(name), displayName: name });
-    expect(preview).toEqual({
-      transfers: [
+    const view = await getSettlementFor(guy(), tripId);
+    expect(view).toEqual({
+      started: false,
+      startedAt: null,
+      settled: false,
+      settledAt: null,
+      version: expect.stringMatching(/^[0-9a-f]{16}$/),
+      remaining: [
         { from: ref("แพร"), to: ref("Guy"), satang: 70_000 },
         { from: ref("ต้น"), to: ref("Guy"), satang: 20_000 },
         { from: ref("ต้น"), to: ref("มิ้นท์"), satang: 10_000 },
       ],
+      completed: [],
     });
 
     // Paid, the transfers bring every Balance to zero, the Money holder's after paying out the Pool wallet.
     const summary = (await listBalancesFor(guy(), tripId))!;
     const left = new Map([...summary.balances].map(([memberId, b]) => [memberId, b.balanceSatang ?? 0]));
     left.set(memberIdOf("แพร"), left.get(memberIdOf("แพร"))! - (summary.poolSatang - summary.shortfallSatang));
-    for (const { from, to, satang } of preview!.transfers) {
+    for (const { from, to, satang } of (view as SettlementView).remaining) {
       left.set(from.memberId, left.get(from.memberId)! + satang);
       left.set(to.memberId, left.get(to.memberId)! - satang);
     }
@@ -143,19 +171,169 @@ describe("getSettlementPreviewFor", () => {
 
   it("leaves an Advance still waiting for approval out, until it is approved", async () => {
     const { tripId } = await everyRecordTrip();
-    const before = await getSettlementPreviewFor(ton(), tripId);
+    const before = (await getSettlementFor(ton(), tripId)) as SettlementView;
     const waiting = fake.tables("pool_expenses").find((e) => e.title === "รอ")!.$id;
-    expect(before!.transfers.reduce((sum, t) => sum + t.satang, 0)).toBe(100_000);
+    expect(before.remaining.reduce((sum, t) => sum + t.satang, 0)).toBe(100_000);
 
     await approveAdvance.execute(ton(), { tripId, expenseId: waiting, version: versionNow(waiting) });
-    expect(await getSettlementPreviewFor(ton(), tripId)).not.toEqual(before);
+    const after = (await getSettlementFor(ton(), tripId)) as SettlementView;
+    expect(after.remaining).not.toEqual(before.remaining);
+    expect(after.version).not.toBe(before.version);
   });
 
   it("is for the Trip's Members only, a Left member included; null for anyone else", async () => {
     const { tripId } = await everyRecordTrip();
-    expect(await getSettlementPreviewFor(mint(), tripId)).not.toBeNull();
-    expect(await getSettlementPreviewFor(stranger(), tripId)).toBeNull();
-    expect(await getSettlementPreviewFor(as(null), tripId)).toBeNull();
-    expect(await getSettlementPreviewFor(guy(), "not a row id!")).toBeNull();
+    expect(await getSettlementFor(mint(), tripId)).not.toBeNull();
+    expect(await getSettlementFor(stranger(), tripId)).toBeNull();
+    expect(await getSettlementFor(as(null), tripId)).toBeNull();
+    expect(await getSettlementFor(guy(), "not a row id!")).toBeNull();
+  });
+
+  it("reads again once when the records changed between its reads, and logs only the Trip ID", async () => {
+    const { tripId } = await everyRecordTrip();
+    const steady = await getSettlementFor(guy(), tripId);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await getSettlementFor({ actor: guy().actor, db: racing(1) }, tripId)).toEqual(steady);
+    expect(errors.mock.calls).toEqual([[`Settlement reads disagreed: trip=${tripId}`]]);
+    errors.mockRestore();
+  });
+
+  it("asks to try again when the second read disagrees too, logging no amount", async () => {
+    const { tripId } = await everyRecordTrip();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await getSettlementFor({ actor: guy().actor, db: racing(2) }, tripId)).toEqual({ tryAgain: true });
+    expect(errors.mock.calls).toEqual([[`Settlement reads disagreed: trip=${tripId}`], [`Settlement reads disagreed: trip=${tripId}`]]);
+    errors.mockRestore();
   });
 });
+
+/** The day after the Trip ends (12 Jan): the Settling phase. */
+const settling = () => at("2027-01-13T03:00:00Z");
+const rowsOf = (table: string, tripId: string) => fake.tables(table).filter((r) => r.tripId === tripId);
+const actions = (tripId: string) => rowsOf("change_history", tripId).map((r) => r.action as string);
+const viewOf = async (ctx: MutationContext, tripId: string) => (await getSettlementFor(ctx, tripId)) as SettlementView;
+
+describe("startSettlement", () => {
+  it("is refused before the Settling phase, to a plain Member, a Left member or anyone else, and on an archived Trip", async () => {
+    const { tripId } = await everyRecordTrip();
+    await expect(startSettlement.execute(ton(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    settling();
+    for (const ctx of [guy(), mint(), stranger(), as(null)]) {
+      await expect(startSettlement.execute(ctx, { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    await archiveTrip.execute(ton(), { tripId });
+    await expect(startSettlement.execute(ton(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(rowsOf("settlements", tripId)).toEqual([]);
+  });
+
+  it("starts once, by the Trip creator or the Money holder, with a Change history row; starting again does nothing", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    expect(await startSettlement.execute(prae(), { tripId })).toEqual({ alreadyStarted: false });
+    expect(await startSettlement.execute(ton(), { tripId })).toEqual({ alreadyStarted: true });
+    expect(rowsOf("settlements", tripId)).toEqual([
+      expect.objectContaining({ $id: tripId, startedAt: "2027-01-13T03:00:00.000Z", startedByMemberId: memberIdOf("แพร"), settledAt: null }),
+    ]);
+    expect(actions(tripId).filter((a) => a.startsWith("settlement_"))).toEqual(["settlement_started"]);
+    expect(await viewOf(guy(), tripId)).toEqual(expect.objectContaining({ started: true, startedAt: "2027-01-13T03:00:00.000Z", settled: false }));
+  });
+
+  it("two starts at once leave one Settlement", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    const results = await Promise.all([startSettlement.execute(ton(), { tripId }), startSettlement.execute(prae(), { tripId })]);
+    expect(results.map((r) => r.alreadyStarted).toSorted()).toEqual([false, true]);
+    expect(rowsOf("settlements", tripId)).toHaveLength(1);
+    expect(actions(tripId).filter((a) => a === "settlement_started")).toHaveLength(1);
+  });
+
+  it("checks again, just before writing, that the actor still runs the Trip's money", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    // แพร is the Money holder when authorize reads it, and Guy is by the time run reads it.
+    let walletReads = 0;
+    const db = new Proxy(fake.db, {
+      get(target, prop, receiver) {
+        if (prop !== "listRows") return Reflect.get(target, prop, receiver);
+        return async (args: { tableId: string }) => {
+          const result = await (target.listRows as (a: unknown) => Promise<unknown>)(args);
+          if (args.tableId === "pool_wallets" && ++walletReads === 1) fake.tables("pool_wallets")[0]!.moneyHolderMemberId = memberIdOf("Guy");
+          return result;
+        };
+      },
+    });
+    await expect(startSettlement.execute({ actor: prae().actor, db }, { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(rowsOf("settlements", tripId)).toEqual([]);
+  });
+
+  it("is settled at once when nobody owes anything", async () => {
+    at("2027-01-01T03:00:00Z");
+    const { tripId } = await createTrip.execute(ton(), {
+      details: { name: "ญี่ปุ่น", destination: "Tokyo", startDate: "2027-01-10", endDate: "2027-01-12" },
+      look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+      promptPayId: "0812345678",
+    });
+    settling();
+    await startSettlement.execute(ton(), { tripId });
+    expect(rowsOf("settlements", tripId)[0]).toEqual(expect.objectContaining({ settledAt: "2027-01-13T03:00:00.000Z" }));
+    expect(actions(tripId).filter((a) => a.startsWith("settlement_"))).toEqual(["settlement_started", "settlement_settled"]);
+    expect(await viewOf(ton(), tripId)).toEqual(expect.objectContaining({ started: true, settled: true, remaining: [] }));
+  });
+
+  it("asks to try again when its reads disagree twice, and writes nothing", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const error = await startSettlement.execute({ actor: ton().actor, db: racing(2) }, { tripId }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(InvalidInputError);
+    expect((error as InvalidInputError).issues).toEqual([{ path: "settlement", code: "try_again" }]);
+    expect(rowsOf("settlements", tripId)).toEqual([]);
+    vi.mocked(console.error).mockRestore();
+  });
+});
+
+describe("the receiver's PromptPay in the Settlement", () => {
+  /** SUC-38's stored PromptPay IDs stand in here: Guy has one, มิ้นท์ has none. */
+  const promptPayIdOf = async (_db: unknown, _tripId: string, memberId: string) => (memberId === memberIdOf("Guy") ? "0812345678" : null);
+  const GUY_ID = { kind: "phone", value: "0812345678" } as const;
+
+  it("goes only to the payer of a transfer, only once started, and only to a receiver who has one", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    const before = (await getSettlementFor(ton(), tripId, { promptPayIdOf })) as SettlementView;
+    expect(before.remaining.filter((t) => "receiverPromptPay" in t)).toEqual([]);
+
+    await startSettlement.execute(ton(), { tripId });
+    const tons = (await getSettlementFor(ton(), tripId, { promptPayIdOf })) as SettlementView;
+    expect(tons.remaining).toEqual([
+      { from: ref("แพร"), to: ref("Guy"), satang: 70_000 },
+      // The QR carries the transfer's amount, so the bank app fills it in.
+      { from: ref("ต้น"), to: ref("Guy"), satang: 20_000, receiverPromptPay: { kind: "phone", masked: "xxx-xxx-5678", payload: promptPayPayload(GUY_ID, 20_000) } },
+      { from: ref("ต้น"), to: ref("มิ้นท์"), satang: 10_000 },
+    ]);
+    const praes = (await getSettlementFor(prae(), tripId, { promptPayIdOf })) as SettlementView;
+    expect(praes.remaining[0]).toEqual({ from: ref("แพร"), to: ref("Guy"), satang: 70_000, receiverPromptPay: expect.objectContaining({ masked: "xxx-xxx-5678" }) });
+    // The receiver, and anyone else, never sees it.
+    for (const ctx of [guy(), mint()]) {
+      const view = (await getSettlementFor(ctx, tripId, { promptPayIdOf })) as SettlementView;
+      expect(view.remaining.filter((t) => "receiverPromptPay" in t)).toEqual([]);
+    }
+  });
+
+  it("is never given outside the Settling phase", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    await startSettlement.execute(ton(), { tripId });
+    const view = (await getSettlementFor(ton(), tripId, { today: "2027-01-12", promptPayIdOf })) as SettlementView;
+    expect(view.remaining.filter((t) => "receiverPromptPay" in t)).toEqual([]);
+  });
+
+  it("is not given until SUC-38 stores Members' PromptPay IDs (the default hook has none)", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    await startSettlement.execute(ton(), { tripId });
+    const view = await viewOf(ton(), tripId);
+    expect(view.remaining.filter((t) => "receiverPromptPay" in t)).toEqual([]);
+  });
+});
+

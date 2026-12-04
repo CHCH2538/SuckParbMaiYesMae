@@ -37,6 +37,8 @@ export const TABLES = {
   sideExpenseShares: "side_expense_shares",
   deletedTrips: "deleted_trips",
   itineraryItems: "itinerary_items",
+  settlements: "settlements",
+  settlementTransfers: "settlement_transfers",
 } as const;
 
 /**
@@ -263,6 +265,10 @@ export const SCHEMA: TableSpec[] = [
           // SUC-26. targetId: the Member marked as a Left member, or brought back.
           "member_left",
           "member_brought_back",
+          // SUC-27. targetId: the Trip (started, settled) or the settlement_transfers row (received).
+          "settlement_started",
+          "settlement_transfer_received",
+          "settlement_settled",
         ],
       },
       // The Collection, payment, Pool expense or Side expense that changed; the Trip itself for trip_archived/unarchived.
@@ -625,6 +631,38 @@ export const SCHEMA: TableSpec[] = [
       { key: "mapUrl", type: "varchar", size: 2000, required: false },
       // The saved order, across the whole Trip: a new item goes last; a move swaps two items' positions.
       { key: "position", type: "integer", required: true, min: 0, max: 1_000_000_000 },
+    ],
+    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
+  },
+  {
+    // SUC-27: a Trip's Settlement, once the Trip creator or Money holder starts it in the Settling phase.
+    // One per Trip: the row ID is the Trip's ID, so a second start can only collide (409).
+    id: TABLES.settlements,
+    name: "Settlements",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "startedAt", type: "datetime", required: true },
+      { key: "startedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+      // When the last transfer was marked received. A record changed afterwards can open new transfers;
+      // the next last one writes it again.
+      { key: "settledAt", type: "datetime", required: false },
+    ],
+    indexes: [{ key: "trip", type: "unique", columns: ["tripId"] }],
+  },
+  {
+    // SUC-27: a Settlement transfer its receiver marked received. Only completed ones are stored: the
+    // rest are always worked out again from the records (domain/settlement.ts). The row ID is fixed by
+    // the Trip, the two Members and the Settlement version the receiver saw, so a double tap collides.
+    id: TABLES.settlementTransfers,
+    name: "Settlement transfers",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "fromMemberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "toMemberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
+      { key: "receivedAt", type: "datetime", required: true },
+      // Always the receiver (toMemberId): only they may mark it.
+      { key: "receivedByMemberId", type: "varchar", size: ID_SIZE, required: true },
     ],
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },

@@ -39,7 +39,11 @@ export type ChangeAction =
   | "side_expense_deleted"
   /** SUC-26: the Trip creator marks a Member as a Left member, or brings them back. targetId: that Member. No fields. */
   | "member_left"
-  | "member_brought_back";
+  | "member_brought_back"
+  /** SUC-27: the Settlement started or settled (targetId: the Trip), or one transfer marked received (targetId: its row). */
+  | "settlement_started"
+  | "settlement_transfer_received"
+  | "settlement_settled";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.
