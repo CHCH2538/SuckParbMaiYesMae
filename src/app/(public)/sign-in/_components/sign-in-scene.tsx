@@ -190,54 +190,21 @@ export function SignInScene({ error, startUrl }: Props) {
         <p className="mt-3 text-[18px] leading-[1.4]">{s.tagline}</p>
       </header>
 
-      <div aria-hidden="true" className="relative px-[30px] pt-7">
+      <div aria-hidden="true" className="relative px-[30px] pt-7 pb-16">
         <BoardingPass />
       </div>
 
-      <div aria-hidden="true" className="relative h-16 shrink-0">
-        <Plane
-          className={cn(styles.plane, "absolute top-1/2 left-0 -mt-3 size-10")}
-          strokeWidth={1.8}
-        />
-      </div>
-
       <div className="relative flex flex-1 flex-col justify-end px-5 pt-[118px] pb-7">
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-16">
-          <Blob
-            paint="cream"
-            size={52}
-            delay={0.1}
-            motion="peek"
-            className="absolute top-3 left-[46px]"
-          />
-          <Blob
-            paint="tomato"
-            size={60}
-            shape={1}
-            delay={0.5}
-            motion="peek"
-            className="absolute top-0.5 left-[150px]"
-          />
-          <Blob
-            paint="navy"
-            size={50}
-            shape={3}
-            delay={0.9}
-            motion="peek"
-            className="absolute top-3.5 left-[262px]"
-          />
+        {/* The friends ride up with the sun, tucked behind its edge, so they are never seen before they
+            move; once it has landed they peek over it. The row is centred on the sun's centre line. */}
+        <div aria-hidden="true" className={cn(styles.sun, "absolute inset-0")}>
+          <div className="absolute inset-x-0 top-0 flex h-16 items-start justify-center gap-[52px]">
+            <Blob paint="cream" size={52} delay={0.1} motion="peek" className="mt-3" />
+            <Blob paint="tomato" size={60} shape={1} delay={0.5} motion="peek" className="mt-0.5" />
+            <Blob paint="navy" size={50} shape={3} delay={0.9} motion="peek" className="mt-3.5" />
+          </div>
+          <span className="absolute top-[30px] left-1/2 -ml-[310px] size-[620px] rounded-full bg-sun" />
         </div>
-        <span
-          aria-hidden="true"
-          className={cn(
-            styles.sun,
-            "absolute top-[30px] left-1/2 -ml-[310px] size-[620px] rounded-full bg-sun",
-          )}
-        />
-        <span
-          aria-hidden="true"
-          className="absolute top-[54px] left-0 h-10 w-[26px] bg-navy"
-        />
 
         <div className="relative flex flex-col gap-3 text-navy">
           {/* Cancelling was the person's own choice, so it is information, not an error. Both banners sit
