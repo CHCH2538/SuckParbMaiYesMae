@@ -831,8 +831,7 @@ def('S16', {name:'Members', group:'people', surface:'both', flows:[3,8], as:'น
   states:[
   {k:'list', label:'List with Balance and role', n:'Balance shows sign and a word (ได้คืน / ต้องจ่าย). Money holder marked with a filled pill.',
    r:() => scr(`${topbar('สมาชิก (6)')}<p class="small muted" style="margin:0 0 4px">ยอดสุทธิ = จ่ายเข้า − ส่วนที่ต้องหาร · บวกคือได้คืน ลบคือต้องจ่าย</p>
-     ${list(BAL.map(([n,v,r]) => row({lead:av(n), title:n, sub:r ? (r === 'คนถือเงิน' ? pl('คนถือเงิน', '', 'solid') : pl(r, '', 'line')) : '', trail:balTxt(v)})))}
-     <div style="margin-top:16px">${btn('ชวนเพื่อน', 'S04/copy', 's', {icon:'share'})}</div>`, tnav('members', 'S06c/transfers'), true)}
+     ${list(BAL.map(([n,v,r]) => row({lead:av(n), title:n, sub:r ? (r === 'คนถือเงิน' ? pl('คนถือเงิน', '', 'solid') : pl(r, '', 'line')) : '', trail:balTxt(v)})))}`, tnav('members', 'S06c/transfers'), true)}
 ]});
 
 /* ---------- S17 Trip settings ---------- */
