@@ -1,7 +1,7 @@
 // A server component (client leaves only: Avatar). Slots are rendered by the page.
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Clock, Home, List as ListIcon, Lock, Plus, UserRoundCheck, Users, Wallet } from "lucide-react";
+import { Clock, Handshake, Home, List as ListIcon, Lock, Plus, UserRoundCheck, Users, Wallet } from "lucide-react";
 import { Amount, Banner, buttonVariants, Icon, List, ListRow, RowIcon, Section, TabBar } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { format, getStrings } from "@/strings";
@@ -42,6 +42,8 @@ function PoolLogSection({
 
 function ClosedBody({ props, t }: { props: TripHomeProps; t: Strings }) {
   const c = t.closed;
+  const cs = getStrings().closeTrip.closed;
+  const settled = props.closedSettlement;
   const stat = (label: string, satang: number) => (
     <div className="border-t-2 border-ink pt-2 pb-3">
       <p className="m-0 text-small text-ink-muted">{label}</p>
@@ -55,6 +57,19 @@ function ClosedBody({ props, t }: { props: TripHomeProps; t: Strings }) {
         {stat(c.spent, props.pool.spentSatang)}
       </div>
       <List className="mt-2">
+        {settled ? (
+          <ListRow
+            href={settled.href}
+            chevron
+            lead={<RowIcon icon={Handshake} />}
+            title={cs.settlement}
+            sub={
+              settled.received >= settled.total
+                ? format(cs.settlementAll, { total: settled.total })
+                : format(cs.settlementPart, { done: settled.received, total: settled.total })
+            }
+          />
+        ) : null}
         <ListRow
           href={props.hrefs.poolLog}
           chevron
@@ -210,6 +225,7 @@ export function TripHome(props: TripHomeProps) {
         trip={trip}
         phaseInfo={phaseInfo}
         pool={pool}
+        closedUnsettled={props.closedSettlement ? props.closedSettlement.total - props.closedSettlement.received : 0}
         balance={balance}
         isCreator={viewer.isCreator}
         isMoneyHolder={viewer.isMoneyHolder}

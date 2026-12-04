@@ -11,6 +11,7 @@ import { botCelebration } from "./bot-celebration";
 import { botMoney } from "./bot-money";
 import { botReminder } from "./bot-reminder";
 import { botSlip } from "./bot-slip";
+import { closeTrip } from "./close-trip";
 import { collections } from "./collections";
 import { createTrip } from "./create-trip";
 import { errors } from "./errors";
@@ -61,6 +62,7 @@ export const th = {
   itinerary,
   spending,
   tripLifecycle,
+  closeTrip,
   receivingAccount,
   receipts,
   balance,
