@@ -60,7 +60,7 @@ Terms come from GLOSSARY.md. Decisions are in docs/adr/. Ticket order is in docs
 - Use "use client" only where you need state, effects or browser APIs, and keep it at the leaves.
 - Client components never import src/server: `server-only` breaks the build. They never fetch our own data in v1. They receive props or call a Server Action.
 - Route handlers are not an internal API for our own screens. Use them only for third parties.
-- `/api/*` is public in the proxy, because its callers are machines. Every route handler under /api checks its own auth: a webhook signature or the session.
+- `/api/*` is public in the proxy, because its callers are machines. Every route handler under /api checks its own auth: a webhook signature or the session. A new route must be added to the list in `src/server/auth/api-routes.test.ts` with its auth check, or the tests fail.
 - The proxy only redirects when there is no session cookie. Pages and the data layer still check the session.
 
 ## Data layer rule
