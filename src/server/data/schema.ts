@@ -15,6 +15,10 @@ export const TABLES = {
   members: "members",
   poolWallets: "pool_wallets",
   invites: "invites",
+  collections: "collections",
+  collectionAmounts: "collection_amounts",
+  payments: "payments",
+  changeHistory: "change_history",
 } as const;
 
 export type ColumnSpec =
@@ -29,6 +33,12 @@ export type TableSpec = { id: string; name: string; columns: ColumnSpec[]; index
 
 /** Appwrite user IDs are LINE user IDs (33 characters); 36 leaves room for Appwrite's own IDs. */
 const ID_SIZE = 36;
+
+/**
+ * The largest amount any money column holds: ฿10,000,000,000 in satang. Above 2^31, so Appwrite stores
+ * these columns as 64-bit integers, and still far below Number.MAX_SAFE_INTEGER.
+ */
+export const MAX_SATANG = 1_000_000_000_000;
 
 export const SCHEMA: TableSpec[] = [
   {
@@ -92,5 +102,78 @@ export const SCHEMA: TableSpec[] = [
       { key: "trip", type: "unique", columns: ["tripId"] },
       { key: "token", type: "unique", columns: ["token"] },
     ],
+  },
+  {
+    id: TABLES.collections,
+    name: "Collections",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // 1, 2, 3… in the order they were made; never reused. The default name is "เก็บเงินรอบที่ {number}".
+      { key: "number", type: "integer", required: true, min: 1, max: 1000 },
+      // A custom name from S07. Empty means the default name.
+      { key: "name", type: "varchar", size: 60, required: false },
+      // Calendar date, YYYY-MM-DD, no time zone.
+      { key: "dueDate", type: "varchar", size: 10, required: true },
+      // What each Member pays, unless collection_amounts has their own amount.
+      { key: "amountSatang", type: "integer", required: true, min: 0, max: MAX_SATANG },
+    ],
+    indexes: [{ key: "trip_number", type: "unique", columns: ["tripId", "number"] }],
+  },
+  {
+    id: TABLES.collectionAmounts,
+    name: "Collection amounts",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "collectionId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      // This Member's own amount for the Collection, when it differs from the Collection's. 0 = exempt.
+      { key: "amountSatang", type: "integer", required: true, min: 0, max: MAX_SATANG },
+    ],
+    indexes: [{ key: "collection_member", type: "unique", columns: ["collectionId", "memberId"] }],
+  },
+  {
+    id: TABLES.payments,
+    name: "Payments",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "collectionId", type: "varchar", size: ID_SIZE, required: true },
+      // Who paid: any Member, name-only Members included.
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
+      // waiting: a Slip sent, not confirmed yet (SUC-12/13). Only confirmed payments count.
+      { key: "status", type: "enum", required: true, elements: ["waiting", "confirmed"] },
+      // manual: recorded by the Trip creator or Money holder (S08 record). slip: a Slip (SUC-12).
+      { key: "via", type: "enum", required: true, elements: ["manual", "slip"] },
+      { key: "method", type: "enum", required: false, elements: ["transfer", "cash"] },
+      // The Bangkok calendar day the money arrived, YYYY-MM-DD.
+      { key: "receivedDate", type: "varchar", size: 10, required: true },
+      { key: "note", type: "varchar", size: 200, required: false },
+      // The Member who recorded or confirmed it. Every Member of the Trip sees who.
+      { key: "recordedByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      { key: "confirmedAt", type: "datetime", required: false },
+    ],
+    indexes: [
+      { key: "collection", type: "key", columns: ["collectionId"] },
+      { key: "trip_member", type: "key", columns: ["tripId", "memberId"] },
+      { key: "trip_status", type: "key", columns: ["tripId", "status"] },
+    ],
+  },
+  {
+    id: TABLES.changeHistory,
+    name: "Change history",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // The Member who made the change. When: the row's $createdAt.
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      {
+        key: "action",
+        type: "enum",
+        required: true,
+        elements: ["collection_created", "collection_updated", "collection_deleted", "payment_recorded"],
+      },
+      // The Collection or payment that changed.
+      { key: "targetId", type: "varchar", size: ID_SIZE, required: true },
+    ],
+    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },
 ];
