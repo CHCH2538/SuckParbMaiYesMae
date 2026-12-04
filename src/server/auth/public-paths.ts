@@ -4,9 +4,14 @@
 // /stickers/ holds the public Fluent emoji files in public/stickers (the sign-in screen shows one).
 // /cards/ holds static LINE card art in public/cards (SUC-45): LINE's servers fetch it with no cookie.
 // It holds no Trip data, only the same picture for every Trip.
-const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/api/", "/stickers/", "/cards/"];
+// /brand/ holds the brand files in public/brand (the sign-in wordmark, the manifest's icons).
+// /icon.svg, /apple-icon.png and /manifest.webmanifest are the app icon and manifest that browsers
+// and home screens fetch, often with no cookie. None of these holds any Trip or Member data.
+const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/api/", "/stickers/", "/cards/", "/brand/"];
+const PUBLIC_FILES = new Set(["/icon.svg", "/apple-icon.png", "/manifest.webmanifest"]);
 
 /** Paths the proxy lets through without a session cookie. Everything else redirects to sign-in. */
 export function isPublicPath(pathname: string): boolean {
+  if (PUBLIC_FILES.has(pathname)) return true;
   return PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`));
 }
