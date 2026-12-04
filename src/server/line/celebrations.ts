@@ -120,7 +120,9 @@ export async function celebrateConfirmation(deps: CelebrationDeps, input: { trip
         : null;
     if (!share) return "none";
 
-    const card = buildCard(read, deps, share)!;
+    // celebrationFor already wants 2+ Members who owe; this only guards a Trip that vanished meanwhile.
+    const card = buildCard(read, deps, share);
+    if (!card) return "none";
     const pushed = await sendPush({ db, line: deps.line }, { tripId: input.tripId, type: "celebration", messages: [card] });
     const result: CelebrationResult = pushed.sent ? "sent" : pushed.reason;
     for (const id of [allId, collectionId]) if (id) await markCelebration(db, id, result);
