@@ -150,7 +150,7 @@ describe("Collection page (S08)", () => {
       }),
     );
     render(await CollectionPage(props({ recorded: "m2" })));
-    expect(screen.getByText(/กาย/, { selector: "[role=status] *, [role=status]" })).toBeTruthy();
+    expect(await screen.findByText(/กาย/, { selector: "[role=status] *, [role=status]" })).toBeTruthy();
     expect(document.body.textContent).toContain("฿5,000");
   });
 });
