@@ -38,10 +38,12 @@ export type AdvanceFormProps = {
    * approved; `approved` (Trip creator or Money holder) says Balances change at once.
    */
   editing?: { status: "pending" } | { status: "rejected"; decidedByName: string; reason?: string } | { status: "approved" };
-  /** The Trip creator's and the Money holder's names, for "นับเมื่อต้นหรือแพรอนุมัติ". */
+  /**
+   * Who may approve it, for "นับเมื่อต้นหรือแพรอนุมัติ": the Trip creator and the Money holder,
+   * never the payer. Empty when the payer is both: the form says nobody can approve it yet.
+   * Every Advance waits for approval, whoever records it.
+   */
   approverNames: string[];
-  /** The recorder is the Trip creator or the Money holder: it counts on saving (a PM call, see the report). */
-  countsOnSave?: boolean;
   /** Trip creator only: the dashed "เพิ่มหมวด" chip, as S11. */
   addCategory?: AddCategoryAction;
   /**
@@ -66,7 +68,6 @@ export function AdvanceForm({
   payer,
   editing,
   approverNames,
-  countsOnSave,
   poolExpenseHref,
   receiptSlot,
   ...form
@@ -77,13 +78,11 @@ export function AdvanceForm({
   const approvers = approversText(approverNames);
 
   const submit = !isEdit
-    ? countsOnSave
-      ? f.submitSelf
-      : f.submitNew
+    ? f.submitNew
     : editing?.status === "rejected"
       ? f.submitResend
       : f.submitEdit;
-  const footnote = isEdit ? f.footnoteEdit : countsOnSave ? f.footnoteSelf : f.footnoteNew;
+  const footnote = isEdit ? f.footnoteEdit : f.footnoteNew;
 
   const payerBlock = (
     <>
@@ -98,7 +97,7 @@ export function AdvanceForm({
           </p>
         </div>
         {isEdit ? null : (
-          <p className="m-0 text-small text-ink-muted">{countsOnSave ? f.helpSelf : format(f.help, { approvers })}</p>
+          <p className="m-0 text-small text-ink-muted">{approverNames.length === 0 ? f.helpNoApprover : format(f.help, { approvers })}</p>
         )}
       </div>
       {editing?.status === "rejected" ? (

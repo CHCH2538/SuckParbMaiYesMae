@@ -40,17 +40,15 @@ export const advances = {
     titlePlaceholder: "เช่น ค่าน้ำแข็ง",
     /** {approvers}: "ต้นหรือแพร". */
     help: "นับเมื่อ{approvers}อนุมัติ แล้วกองกลางจะติดเงินคุณเท่านี้ คืนให้ตอนเคลียร์เงิน",
-    /** The recorder may approve Advances: it counts on saving. */
-    helpSelf: "คุณอนุมัติสำรองจ่ายได้เอง บันทึกแล้วนับเลย กองกลางจะคืนให้ตอนเคลียร์เงิน",
+    /** Nobody but the payer may approve, and the payer never can: one person is Trip creator and Money holder. */
+    helpNoApprover: "ต้องให้คนอื่นอนุมัติ แต่ทริปนี้ยังไม่มีใครอนุมัติให้คุณได้ จึงยังไม่นับในยอดของใคร",
     /** Editing a rejected Advance sends it back to be approved. */
     editRejected: "แก้ตามเหตุผลแล้วบันทึก จะส่งไปรออนุมัติอีกครั้ง",
     /** The Trip creator or Money holder edits an approved Advance. */
     editApproved: "อนุมัติแล้ว แก้แล้วยอดของ{name}และคนที่หารจะเปลี่ยนทันที",
     footnoteNew: "ทุกคนในทริปเห็นสำรองจ่ายนี้ ยังไม่นับจนกว่าจะอนุมัติ",
-    footnoteSelf: "ทุกคนในทริปเห็นสำรองจ่ายนี้ และการแก้ไขอยู่ในประวัติการแก้ไข",
     footnoteEdit: "การแก้ไขจะอยู่ในประวัติการแก้ไขที่ทุกคนเห็น",
     submitNew: "ส่งให้อนุมัติ",
-    submitSelf: "บันทึกสำรองจ่าย",
     submitEdit: "บันทึกการแก้ไข",
     submitResend: "บันทึกและส่งให้อนุมัติอีกครั้ง",
   },
@@ -69,6 +67,8 @@ export const advances = {
       /** {approvers}: "ต้นหรือแพร". */
       pending: "ยังไม่นับในยอดของใคร รอ{approvers}อนุมัติ",
       pendingMine: "ยังไม่นับ รอ{approvers}อนุมัติ แก้หรือลบได้จนกว่าจะอนุมัติ",
+      /** The payer's own, when nobody else can approve it (they are Trip creator and Money holder). */
+      pendingNoApprover: "ยังไม่นับ ต้องให้คนอื่นอนุมัติ แต่ทริปนี้ยังไม่มีใครอนุมัติให้คุณได้",
       approved: "กองกลางติดเงิน{name} {amount} คืนให้ตอนเคลียร์เงิน",
       partlyPaidBack: "คืนแล้ว {paid} กองกลางยังติดเงิน{name} {left} คืนให้ตอนเคลียร์เงิน",
       paidBack: "คืนเงินให้{name}ครบแล้ว ไม่ต้องคืนตอนเคลียร์เงิน",
@@ -124,7 +124,9 @@ export const advances = {
     who: "{name} · {category}",
     recorded: "บันทึก {time}",
     noReceipt: "ไม่ได้แนบใบเสร็จ",
-    noReceiptHelp: "ถาม{name}ก่อนว่าจ่ายไปเท่าไร หรือให้แนบใบเสร็จแล้วค่อยอนุมัติ",
+    noReceiptHelp: "ขอให้{name}แนบรูปใบเสร็จ หรือยกเว้นใบเสร็จในหน้ารายการนี้",
+    /** No photo, but the Trip creator or Money holder waived it: it can be approved. */
+    waived: "ยกเว้นใบเสร็จแล้ว",
     /** On the Trip home's "รออนุมัติ" block. */
     homeRow: "สำรองจ่ายของ{name}",
   },
@@ -132,6 +134,10 @@ export const advances = {
   approve: {
     submit: "อนุมัติ",
     saving: "กำลังอนุมัติ…",
+    /** In place of the approve button: no Receipt and no waiver yet. Reject still works. */
+    needsReceipt: "อนุมัติได้เมื่อมีรูปใบเสร็จ หรือยกเว้นใบเสร็จแล้ว",
+    /** `receipt` / `receipt-required`: the Receipt was removed or the waiver undone meanwhile. */
+    receiptRequired: "ยังอนุมัติไม่ได้ รายการนี้ไม่มีรูปใบเสร็จและยังไม่ได้ยกเว้น",
   },
 
   reject: {
@@ -216,7 +222,6 @@ export const advances = {
   /** One-time toasts after a Server Action redirects. Names come from the records, never the query. */
   toast: {
     sent: "ส่งให้อนุมัติแล้ว",
-    saved: "บันทึกสำรองจ่ายแล้ว",
     edited: "บันทึกการแก้ไขแล้ว",
     resent: "ส่งให้อนุมัติอีกครั้งแล้ว",
     deleted: "ลบสำรองจ่ายแล้ว",

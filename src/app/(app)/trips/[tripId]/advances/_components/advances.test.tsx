@@ -127,7 +127,7 @@ describe("AdvanceDetail", () => {
     render(<AdvanceDetail tripId="t1" advance={ICE} approverNames={["ต้น", "แพร"]} historyHref="/h" backHref="/b" {...props} />);
 
   it("pending: not counted yet, who approves, and the approver's approve and reject", () => {
-    renderDetail({ decide: { approveAction: ok, rejectHref: "?reject=a1" } });
+    renderDetail({ decide: { approveAction: ok, rejectHref: "?reject=a1", hasReceiptOrWaiver: true } });
     expect(screen.getByText("ยังไม่นับในยอดของใคร รอต้นหรือแพรอนุมัติ")).toBeTruthy();
     expect(screen.getByText("ยังไม่นับ จะหักจากยอดของแต่ละคนเมื่ออนุมัติ")).toBeTruthy();
     expect(screen.getByRole("button", { name: "อนุมัติ" })).toBeTruthy();
@@ -138,6 +138,27 @@ describe("AdvanceDetail", () => {
     renderDetail({ advance: { ...ICE, paidBy: { ...BEAM, isViewer: true } } });
     expect(screen.getByText("ยังไม่นับ รอต้นหรือแพรอนุมัติ แก้หรือลบได้จนกว่าจะอนุมัติ")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "อนุมัติ" })).toBeNull();
+  });
+
+  it("without a Receipt or a waiver, approve gives way to what it needs and reject still works", () => {
+    renderDetail({ decide: { approveAction: ok, rejectHref: "?reject=a1", hasReceiptOrWaiver: false } });
+    expect(screen.queryByRole("button", { name: "อนุมัติ" })).toBeNull();
+    expect(screen.getByText("อนุมัติได้เมื่อมีรูปใบเสร็จ หรือยกเว้นใบเสร็จแล้ว")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "ไม่อนุมัติ" })).toBeTruthy();
+  });
+
+  it("reads out the server's receipt-required refusal", async () => {
+    const action: AdvanceFormAction = async () => ({ ok: false, error: "invalid", issues: [{ path: "receipt", code: "receipt-required" }] });
+    renderDetail({ decide: { approveAction: action, rejectHref: "?reject=a1", hasReceiptOrWaiver: true } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "อนุมัติ" }));
+    });
+    expect(screen.getByRole("alert").textContent).toBe("ยังอนุมัติไม่ได้ รายการนี้ไม่มีรูปใบเสร็จและยังไม่ได้ยกเว้น");
+  });
+
+  it("the payer who is both Trip creator and Money holder is told nobody can approve it yet", () => {
+    renderDetail({ advance: { ...ICE, paidBy: { ...TON, isViewer: true } }, approverNames: [] });
+    expect(screen.getByText("ยังไม่นับ ต้องให้คนอื่นอนุมัติ แต่ทริปนี้ยังไม่มีใครอนุมัติให้คุณได้")).toBeTruthy();
   });
 
   it("approved: the Pool wallet owes the payer, and the Money holder can pay back now", () => {
@@ -180,6 +201,17 @@ describe("AdvanceForm", () => {
     expect(within(dialog).getByText("นับเมื่อต้นหรือแพรอนุมัติ แล้วกองกลางจะติดเงินคุณเท่านี้ คืนให้ตอนเคลียร์เงิน")).toBeTruthy();
     expect(dialog.querySelector<HTMLInputElement>('input[name="tripId"]')?.value).toBe("t1");
     expect(within(dialog).getByRole("button", { name: "ส่งให้อนุมัติ" })).toBeTruthy();
+  });
+
+  it("waits for approval whoever records it: the Trip creator names the Money holder", () => {
+    render(<AdvanceForm {...base} payer={{ ...TON, isViewer: true }} approverNames={["แพร"]} action={ok} />);
+    expect(screen.getByText("นับเมื่อแพรอนุมัติ แล้วกองกลางจะติดเงินคุณเท่านี้ คืนให้ตอนเคลียร์เงิน")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ส่งให้อนุมัติ" })).toBeTruthy();
+  });
+
+  it("says plainly when nobody else can approve it", () => {
+    render(<AdvanceForm {...base} payer={{ ...TON, isViewer: true }} approverNames={[]} action={ok} />);
+    expect(screen.getByText("ต้องให้คนอื่นอนุมัติ แต่ทริปนี้ยังไม่มีใครอนุมัติให้คุณได้ จึงยังไม่นับในยอดของใคร")).toBeTruthy();
   });
 
   it("has no Pool wallet note, however large the amount", () => {
@@ -274,10 +306,19 @@ describe("AdvanceCard (S14)", () => {
     hasReceipt: false,
   };
 
-  it("says in words when no Receipt is attached", () => {
+  it("says in words when no Receipt is attached, and can't be approved until there is one or a waiver", () => {
     render(<AdvanceCard tripId="t1" advance={advance} today="2027-04-05" href="/a1" approveAction={ok} rejectHref="?reject=a1" canDecide />);
     expect(screen.getByText("ไม่ได้แนบใบเสร็จ")).toBeTruthy();
     expect(screen.getByText("บันทึก 09:00 น.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "อนุมัติ" })).toBeNull();
+    expect(screen.getByText("อนุมัติได้เมื่อมีรูปใบเสร็จ หรือยกเว้นใบเสร็จแล้ว")).toBeTruthy();
+  });
+
+  it("a waived Receipt says so and can be approved", () => {
+    render(<AdvanceCard tripId="t1" advance={{ ...advance, receiptWaived: true }} today="2027-04-05" href="/a1" approveAction={ok} rejectHref="?reject=a1" canDecide />);
+    expect(screen.getByText("ยกเว้นใบเสร็จแล้ว")).toBeTruthy();
+    expect(screen.queryByText("ไม่ได้แนบใบเสร็จ")).toBeNull();
+    expect(screen.getByRole("button", { name: "อนุมัติ" })).toBeTruthy();
   });
 
   it("approve posts the trip and the Advance, and a refusal is read out", async () => {
@@ -286,7 +327,7 @@ describe("AdvanceCard (S14)", () => {
       sent = formData;
       return { ok: false, error: "forbidden" };
     };
-    render(<AdvanceCard tripId="t1" advance={advance} today="2027-04-05" href="/a1" approveAction={action} rejectHref="?reject=a1" canDecide />);
+    render(<AdvanceCard tripId="t1" advance={{ ...advance, hasReceipt: true }} today="2027-04-05" href="/a1" approveAction={action} rejectHref="?reject=a1" canDecide />);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "อนุมัติ" }));
     });
