@@ -224,6 +224,8 @@ function pool(
     trip: tripOf(home),
     poolSatang: home.pool.walletSatang,
     collect: collectBlock(home, audience),
+    // SUC-25: top categories by amount; the card folds the rest.
+    spending: home.spending.categories.map((c) => ({ label: c.name, satang: c.satang })),
     today,
     links: { log: deps.links.poolLog(home.trip.tripId) },
   };

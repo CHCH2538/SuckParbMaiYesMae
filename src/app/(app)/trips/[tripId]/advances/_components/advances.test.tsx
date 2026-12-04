@@ -1,0 +1,328 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { splitEqually } from "@/domain/split";
+import { AdvanceCard, type AdvanceToReview } from "../../approvals/_components/advance-card";
+import { PoolLogRow } from "../../pool-log/_components/pool-log-list";
+import type { ExpenseCategory, ExpenseMember } from "../../expenses/_components/types";
+import { AdvanceDetail } from "./advance-detail";
+import { AdvanceForm } from "./advance-form";
+import { advancePaidBack, advanceState, approversText } from "./advance-format";
+import { AdvanceRow, PaidBySwitch } from "./advance-row";
+import { DeleteAdvanceSheet } from "./delete-advance-sheet";
+import { PayBackAdvanceSheet } from "./pay-back-advance-sheet";
+import { RejectAdvanceSheet } from "./reject-advance-sheet";
+import type { Advance, AdvanceFormAction } from "./types";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
+
+beforeAll(() => {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+afterEach(cleanup);
+
+const TON: ExpenseMember = { memberId: "m1", displayName: "ต้น" };
+const BEAM: ExpenseMember = { memberId: "m2", displayName: "บีม" };
+const PRAE: ExpenseMember = { memberId: "m3", displayName: "แพร" };
+const MEMBERS = [TON, BEAM, PRAE];
+const DRINKS: ExpenseCategory = { categoryId: "drinks", name: "เครื่องดื่ม", defaultKey: "drinks" };
+const CATEGORIES: ExpenseCategory[] = [{ categoryId: "food", name: "อาหาร", defaultKey: "food" }, DRINKS];
+
+const ICE: Advance = {
+  advanceId: "a1",
+  title: "ค่าน้ำแข็ง",
+  satang: 80_000,
+  spentOn: "2027-04-04",
+  category: DRINKS,
+  paidBy: BEAM,
+  recordedAt: "2027-04-04T09:12:00Z",
+  isEdited: false,
+  shares: splitEqually(80_000, MEMBERS.map((m) => m.memberId)).map(({ memberId, satang }) => ({
+    member: MEMBERS.find((m) => m.memberId === memberId)!,
+    satang,
+  })),
+  chargedToAll: true,
+  decision: { status: "pending" },
+};
+const approved = (paid: number[] = []): Advance => ({
+  ...ICE,
+  decision: {
+    status: "approved",
+    decidedBy: PRAE,
+    decidedAt: "2027-04-04T12:40:00Z",
+    paybacks: paid.map((satang, i) => ({ paybackId: `p${i}`, satang, paidOn: "2027-04-05", method: "transfer", recordedBy: PRAE })),
+  },
+});
+const rejected: Advance = {
+  ...ICE,
+  decision: { status: "rejected", decidedBy: PRAE, decidedAt: "2027-04-04T12:40:00Z", reason: "ยังไม่เห็นใบเสร็จ" },
+};
+
+const ok: AdvanceFormAction = async () => ({ ok: true, data: undefined });
+const forbidden: AdvanceFormAction = async () => ({ ok: false, error: "forbidden" });
+
+describe("advance state", () => {
+  it("derives paid back from the pay-backs, never from a second flag", () => {
+    expect(advanceState(ICE)).toBe("pending");
+    expect(advanceState(approved())).toBe("approved");
+    expect(advanceState(approved([50_000]))).toBe("partlyPaidBack");
+    expect(advanceState(approved([50_000, 30_000]))).toBe("paidBack");
+    expect(advanceState(rejected)).toBe("rejected");
+    expect(advancePaidBack(approved([50_000]))).toEqual({ paidSatang: 50_000, owedSatang: 30_000 });
+    expect(advancePaidBack(ICE)).toEqual({ paidSatang: 0, owedSatang: 80_000 });
+  });
+
+  it("names each approver once", () => {
+    expect(approversText(["ต้น", "แพร"])).toBe("ต้นหรือแพร");
+    expect(approversText(["แพร", "แพร"])).toBe("แพร");
+  });
+});
+
+describe("AdvanceRow", () => {
+  it.each([
+    ["pending", "รออนุมัติ"],
+    ["approved", "อนุมัติแล้ว"],
+    ["partlyPaidBack", "คืนแล้วบางส่วน"],
+    ["paidBack", "คืนเงินแล้ว"],
+    ["rejected", "ไม่อนุมัติ"],
+  ] as const)("%s says so in words", (state, word) => {
+    render(
+      <ul>
+        <AdvanceRow advance={{ ...ICE, shareCount: 3, state }} href="/a1" />
+      </ul>,
+    );
+    const link = screen.getByRole("link");
+    expect(link.textContent).toContain("ค่าน้ำแข็ง");
+    expect(link.textContent).toContain("สำรองจ่าย · บีม · หาร 3 คน");
+    expect(link.textContent).toContain("฿800");
+    expect(link.textContent).toContain(word);
+  });
+});
+
+describe("PaidBySwitch", () => {
+  it("marks the current choice and links to the other sheet", () => {
+    render(<PaidBySwitch current="pool" otherHref="/advance" />);
+    const group = screen.getByRole("group", { name: "ใครจ่าย" });
+    expect(within(group).getByText("จ่ายจากกองกลาง").closest("[aria-current]")).toBeTruthy();
+    expect(within(group).getByRole("link", { name: "ฉันจ่ายเงินตัวเองไปก่อน" }).getAttribute("href")).toBe("/advance");
+  });
+});
+
+describe("AdvanceDetail", () => {
+  const renderDetail = (props: Partial<Parameters<typeof AdvanceDetail>[0]> = {}) =>
+    render(<AdvanceDetail tripId="t1" advance={ICE} approverNames={["ต้น", "แพร"]} historyHref="/h" backHref="/b" {...props} />);
+
+  it("pending: not counted yet, who approves, and the approver's approve and reject", () => {
+    renderDetail({ decide: { approveAction: ok, rejectHref: "?reject=a1" } });
+    expect(screen.getByText("ยังไม่นับในยอดของใคร รอต้นหรือแพรอนุมัติ")).toBeTruthy();
+    expect(screen.getByText("ยังไม่นับ จะหักจากยอดของแต่ละคนเมื่ออนุมัติ")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "อนุมัติ" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "ไม่อนุมัติ" }).getAttribute("href")).toBe("?reject=a1");
+  });
+
+  it("the payer's pending view says they can still change it, and offers no approve", () => {
+    renderDetail({ advance: { ...ICE, paidBy: { ...BEAM, isViewer: true } } });
+    expect(screen.getByText("ยังไม่นับ รอต้นหรือแพรอนุมัติ แก้หรือลบได้จนกว่าจะอนุมัติ")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "อนุมัติ" })).toBeNull();
+  });
+
+  it("approved: the Pool wallet owes the payer, and the Money holder can pay back now", () => {
+    renderDetail({ advance: approved(), payBackHref: "?payBack=a1" });
+    expect(screen.getByText("กองกลางติดเงินบีม ฿800 คืนให้ตอนเคลียร์เงิน")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "คืนเงินให้บีมตอนนี้" })).toBeTruthy();
+    expect(screen.queryByText("ยังไม่นับ จะหักจากยอดของแต่ละคนเมื่ออนุมัติ")).toBeNull();
+  });
+
+  it("paid back in full: lists the pay-back and hides pay back now", () => {
+    renderDetail({ advance: approved([80_000]), payBackHref: "?payBack=a1" });
+    expect(screen.getByText("คืนเงินให้บีมครบแล้ว ไม่ต้องคืนตอนเคลียร์เงิน")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "คืนเงินก่อนเคลียร์" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "คืนเงินให้บีมตอนนี้" })).toBeNull();
+  });
+
+  it("rejected: the reason in the approver's words", () => {
+    renderDetail({ advance: rejected });
+    expect(screen.getByText("เหตุผลจากแพร")).toBeTruthy();
+    expect(screen.getByText("“ยังไม่เห็นใบเสร็จ”")).toBeTruthy();
+  });
+});
+
+describe("AdvanceForm", () => {
+  const base = {
+    tripId: "t1",
+    payer: { ...BEAM, isViewer: true },
+    members: MEMBERS,
+    categories: CATEGORIES,
+    defaultCategoryId: "drinks",
+    today: "2027-04-05",
+    approverNames: ["ต้น", "แพร"],
+    closeHref: "/close",
+  };
+
+  it("shows the payer first, never as a choice, and sends the hidden tripId", () => {
+    render(<AdvanceForm {...base} action={ok} />);
+    const dialog = screen.getByRole("dialog", { name: "บันทึกสำรองจ่าย" });
+    expect(within(dialog).getByText("บีม (ฉัน)")).toBeTruthy();
+    expect(within(dialog).getByText("นับเมื่อต้นหรือแพรอนุมัติ แล้วกองกลางจะติดเงินคุณเท่านี้ คืนให้ตอนเคลียร์เงิน")).toBeTruthy();
+    expect(dialog.querySelector<HTMLInputElement>('input[name="tripId"]')?.value).toBe("t1");
+    expect(within(dialog).getByRole("button", { name: "ส่งให้อนุมัติ" })).toBeTruthy();
+  });
+
+  it("has no Pool wallet note, however large the amount", () => {
+    render(<AdvanceForm {...base} action={ok} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "จำนวนเงิน" }), { target: { value: "999,999" } });
+    expect(screen.queryByText(/เกินเงินกองกลาง/)).toBeNull();
+  });
+
+  it("editing a rejected one shows the reason and sends it back to be approved", () => {
+    render(
+      <AdvanceForm
+        {...base}
+        initial={{ title: "ค่าน้ำแข็ง", satang: 80_000, spentOn: "2027-04-04", categoryId: "drinks", chargedTo: "all" }}
+        editing={{ status: "rejected", decidedByName: "แพร", reason: "ยังไม่เห็นใบเสร็จ" }}
+        action={ok}
+      />,
+    );
+    expect(screen.getByText("“ยังไม่เห็นใบเสร็จ”")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "บันทึกและส่งให้อนุมัติอีกครั้ง" })).toBeTruthy();
+  });
+
+  it("says why when it was approved meanwhile (forbidden)", async () => {
+    render(<AdvanceForm {...base} action={forbidden} />);
+    await act(async () => {
+      fireEvent.submit(document.querySelector("form")!);
+    });
+    expect(screen.getByRole("alert").textContent).toContain("สำรองจ่ายที่อนุมัติแล้ว แก้ได้เฉพาะคนสร้างทริปหรือคนถือเงิน");
+  });
+});
+
+describe("RejectAdvanceSheet", () => {
+  it("a quick pick fills an editable reason and the preview shows it as the payer will", () => {
+    render(<RejectAdvanceSheet tripId="t1" advance={ICE} deciderName="แพร" action={ok} closeHref="/c" />);
+    fireEvent.click(screen.getByRole("button", { name: "ไม่มีใบเสร็จ" }));
+    const field = screen.getByRole("textbox", { name: "เหตุผล (ต้องใส่)" }) as HTMLTextAreaElement;
+    expect(field.value).toContain("ยังไม่เห็นใบเสร็จ");
+    expect(screen.getByText("บีมจะเห็นแบบนี้")).toBeTruthy();
+    expect(document.querySelector<HTMLInputElement>('input[name="advanceId"]')?.value).toBe("a1");
+  });
+
+  it("a missing reason is said under the field", async () => {
+    const action: AdvanceFormAction = async () => ({ ok: false, error: "invalid", issues: [{ path: "reason", code: "required" }] });
+    render(<RejectAdvanceSheet tripId="t1" advance={ICE} deciderName="แพร" action={action} closeHref="/c" />);
+    await act(async () => {
+      fireEvent.submit(document.querySelector("form")!);
+    });
+    expect(screen.getByText("ใส่เหตุผลก่อน จะได้รู้ว่าต้องแก้อะไร")).toBeTruthy();
+  });
+});
+
+describe("PayBackAdvanceSheet", () => {
+  const renderSheet = (owedSatang = 80_000) =>
+    render(<PayBackAdvanceSheet tripId="t1" advance={ICE} owedSatang={owedSatang} today="2027-04-05" action={ok} closeHref="/c" />);
+
+  it("prefills what is owed and says it clears it", () => {
+    renderSheet();
+    expect((screen.getByRole("textbox", { name: "คืน" }) as HTMLInputElement).value).toBe("800");
+    expect(screen.getByText("คืนครบ ไม่ต้องคืนตอนเคลียร์เงิน")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "บันทึกการคืน ฿800" })).toBeTruthy();
+  });
+
+  it("a smaller amount leaves the rest for the Settlement; a larger one is called out", () => {
+    renderSheet();
+    const amount = screen.getByRole("textbox", { name: "คืน" });
+    fireEvent.change(amount, { target: { value: "500" } });
+    expect(screen.getByText("คืนบางส่วน · ที่เหลือ ฿300 คืนตอนเคลียร์เงิน")).toBeTruthy();
+    fireEvent.change(amount, { target: { value: "900" } });
+    expect(screen.getByText("เกินที่กองกลางติด ฿800 ใส่ไม่เกินนี้")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "บันทึกการคืน" })).toBeTruthy();
+  });
+});
+
+describe("DeleteAdvanceSheet", () => {
+  it("says nothing counted yet for a pending one, and Balances change for an approved one", () => {
+    const { unmount } = render(<DeleteAdvanceSheet tripId="t1" advance={ICE} counted={false} action={ok} closeHref="/c" />);
+    expect(screen.getByText("ยังไม่ได้นับในยอดของใคร ลบแล้วยังดูได้ในประวัติการแก้ไข")).toBeTruthy();
+    unmount();
+    render(<DeleteAdvanceSheet tripId="t1" advance={ICE} counted action={ok} closeHref="/c" />);
+    expect(screen.getByText(/ยอดของบีมจะลด ฿800/)).toBeTruthy();
+  });
+});
+
+describe("AdvanceCard (S14)", () => {
+  const advance: AdvanceToReview = {
+    advanceId: "a1",
+    title: "ค่าน้ำแข็ง",
+    satang: 80_000,
+    categoryName: "เครื่องดื่ม",
+    paidBy: BEAM,
+    recordedAt: "2027-04-05T02:00:00Z",
+    splitText: "หาร 3 คน · คนละ ฿266.66–฿266.67",
+    hasReceipt: false,
+  };
+
+  it("says in words when no Receipt is attached", () => {
+    render(<AdvanceCard tripId="t1" advance={advance} today="2027-04-05" href="/a1" approveAction={ok} rejectHref="?reject=a1" canDecide />);
+    expect(screen.getByText("ไม่ได้แนบใบเสร็จ")).toBeTruthy();
+    expect(screen.getByText("บันทึก 09:00 น.")).toBeTruthy();
+  });
+
+  it("approve posts the trip and the Advance, and a refusal is read out", async () => {
+    let sent: FormData | null = null;
+    const action: AdvanceFormAction = async (_s, formData) => {
+      sent = formData;
+      return { ok: false, error: "forbidden" };
+    };
+    render(<AdvanceCard tripId="t1" advance={advance} today="2027-04-05" href="/a1" approveAction={action} rejectHref="?reject=a1" canDecide />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "อนุมัติ" }));
+    });
+    expect(sent!.get("tripId")).toBe("t1");
+    expect(sent!.get("advanceId")).toBe("a1");
+    expect(screen.getByRole("alert").textContent).toContain("ทำรายการนี้ไม่ได้แล้ว");
+  });
+
+  it("has no actions while a new Money holder is asked", () => {
+    render(<AdvanceCard tripId="t1" advance={advance} today="2027-04-05" href="/a1" approveAction={ok} rejectHref="?reject=a1" canDecide={false} />);
+    expect(screen.queryByRole("button", { name: "อนุมัติ" })).toBeNull();
+  });
+});
+
+describe("Pool log", () => {
+  it("an early pay-back is money out, naming who got it back and what for", () => {
+    render(
+      <ul>
+        <PoolLogRow
+          entry={{
+            kind: "advancePayback",
+            entryId: "pb1",
+            at: "2027-04-05T02:30:00Z",
+            satang: 80_000,
+            advanceId: "a1",
+            member: BEAM,
+            title: "ค่าน้ำแข็ง",
+            method: "transfer",
+          }}
+        />
+      </ul>,
+    );
+    const row = screen.getByRole("listitem");
+    expect(row.textContent).toContain("คืนเงินสำรองจ่ายให้ บีม");
+    expect(row.textContent).toContain("“ค่าน้ำแข็ง” · โอน");
+    expect(row.textContent).toContain("−฿800");
+    expect(row.textContent).toContain("เงินออก");
+  });
+});

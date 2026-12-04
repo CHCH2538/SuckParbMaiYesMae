@@ -118,6 +118,7 @@ describe("Pool log page (S12)", () => {
       shareCount: 6,
       isAdvance: false,
       isEdited: false,
+      isIncomplete: false,
     };
     getPoolLogFor.mockResolvedValueOnce(view({ entries: [expense] }));
     render(await PoolLogPage(props()));

@@ -64,6 +64,9 @@ export const poolLog = {
     edited: "แก้ไขแล้ว",
     /** A Pool expense's second line: "อาหาร · หาร 6 คน". */
     split: "หาร {count} คน",
+    /** SUC-22: an approved Advance paid back before the Settlement. A space: {name} may carry "(ฉัน)". */
+    advancePayback: "คืนเงินสำรองจ่ายให้ {name}",
+    advancePaybackFor: "“{title}”",
     in: "เงินเข้า",
     out: "เงินออก",
   },

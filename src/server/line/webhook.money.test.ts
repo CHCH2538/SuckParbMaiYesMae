@@ -6,6 +6,7 @@ import { createGroupLinkCode, linkGroup } from "../data/group-links";
 import { joinTrip } from "../data/members";
 import type { Actor, MutationContext } from "../data/mutation";
 import { recordPayment } from "../data/payments";
+import { recordPoolExpense } from "../data/pool-expenses";
 import { createTrip } from "../data/trips";
 import type { LineMessage } from "./client";
 import { appLinks } from "./links";
@@ -372,6 +373,20 @@ describe("in a 1:1 chat", () => {
     expect(altText()).toContain("ยอดของกาย ทริป “โตเกียว 5 วัน”: จ่ายเข้ากองกลางแล้ว ฿345");
     expect(altText()).toContain("ต้องจ่าย ฿2,000");
     expect(json()).toContain(`${LIFF}/trips/${tripId}/collections/${collectionId}/pay`);
+  });
+
+  it("pool fills its spending bars from the Pool expenses, biggest category first (SUC-25)", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await pay(tripId, collectionId, "กาย", "1,000");
+    const expense = { tripId, note: "", chargedTo: "all", spentOn: "2027-01-02" };
+    await recordPoolExpense.execute(as(TON), { ...expense, title: "ราเมน", amount: "300", categoryId: "food" });
+    await recordPoolExpense.execute(as(TON), { ...expense, title: "แท็กซี่", amount: "450", categoryId: "transport" });
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(json()).toContain("อาหาร");
+    expect(json()).toContain("฿450");
+    expect(json().indexOf("฿450")).toBeLessThan(json().indexOf("฿300"));
   });
 
   it("pool shows each Pool log row's amount", async () => {

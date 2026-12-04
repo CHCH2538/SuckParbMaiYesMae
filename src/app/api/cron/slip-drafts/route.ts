@@ -1,5 +1,6 @@
 import { isCronRequest } from "@/server/cron-auth";
 import { tablesDb } from "@/server/data/db";
+import { appwriteReceiptImages } from "@/server/data/receipt-images";
 import { appwriteSlipImages } from "@/server/data/slip-images";
 import { deleteExpiredSignIns } from "@/server/data/sign-ins";
 import { deleteExpiredSlipPicks } from "@/server/data/slip-picks";
@@ -20,6 +21,6 @@ export async function GET(request: Request) {
   const db = tablesDb();
   const images = appwriteSlipImages();
   const deleted =
-    (await deleteExpiredSlipDrafts(db, images)) + (await deleteExpiredSlipPicks(db, images)) + (await deleteExpiredSignIns(db)) + (await finishPendingTripDeletions(db, images));
+    (await deleteExpiredSlipDrafts(db, images)) + (await deleteExpiredSlipPicks(db, images)) + (await deleteExpiredSignIns(db)) + (await finishPendingTripDeletions(db, { slips: images, receipts: appwriteReceiptImages() }));
   return Response.json({ deleted }, { headers: { "Cache-Control": "no-store" } });
 }

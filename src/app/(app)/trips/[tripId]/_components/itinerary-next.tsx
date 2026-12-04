@@ -1,22 +1,36 @@
-import { List, ListRow, Section } from "@/components/tp";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { Icon, List, ListRow, Section, buttonVariants } from "@/components/tp";
 import { formatThaiDate } from "@/domain/thai-date";
+import { cn } from "@/lib/utils";
 import { getStrings } from "@/strings";
 import type { ItineraryItem } from "./types";
 
 export type ItineraryNextProps = {
-  /** Up to 3, chosen by the server. Empty shows "ยังไม่มีแผนเที่ยว". */
+  /** Up to 3, chosen by the server. Empty shows "ยังไม่มีกำหนดการ". */
   items: ItineraryItem[];
   /** The full Itinerary. Without it there is no "ดูทั้งหมด". */
   href?: string;
+  /** Trip creator only: the Itinerary's add sheet (`…/itinerary?item=new`), offered while nothing is planned. */
+  addHref?: string;
 };
 
 /** The next few Itinerary items: day ("วันนี้" or "3 เม.ย."), time, title and note. */
-export function ItineraryNext({ items, href }: ItineraryNextProps) {
+export function ItineraryNext({ items, href, addHref }: ItineraryNextProps) {
   const t = getStrings().tripHome.itinerary;
+  const empty = items.length === 0;
   return (
-    <Section title={t.title} link={href ? { href, label: t.all } : undefined}>
-      {items.length === 0 ? (
-        <p className="m-0 mt-3 text-[15px] leading-[1.5] text-ink-muted">{t.empty}</p>
+    <Section title={t.title} link={href && !(empty && addHref) ? { href, label: t.all } : undefined}>
+      {empty ? (
+        <>
+          <p className="m-0 mt-3 text-[15px] leading-[1.5] text-ink-muted">{addHref ? t.emptyCreator : t.empty}</p>
+          {addHref ? (
+            <Link href={addHref} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "mt-3")}>
+              <Icon icon={Plus} size={18} />
+              {t.add}
+            </Link>
+          ) : null}
+        </>
       ) : (
         <List>
           {items.slice(0, 3).map((item) => (

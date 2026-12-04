@@ -3,6 +3,7 @@ import { collectionTotals, isPayingEarly, type PaymentStatus } from "@/domain/co
 import type { Satang } from "@/domain/money";
 import { poolWalletFigures } from "@/domain/pool-wallet";
 import { bangkokDay } from "@/domain/thai-date";
+import { spendingTotals, type SpendingTotals } from "@/domain/spending";
 import { bangkokToday, tripPhaseInfo, type TripPhaseInfo } from "@/domain/trip-phase";
 import type { BalanceFigures } from "@/server/line/cards/money";
 import { balancesFromRows } from "./balance";
@@ -92,6 +93,8 @@ export type TripHomeView = {
   balance: BalanceFigures | null;
   /** The latest Pool log entries, newest first. */
   recentPoolLog: PoolLogEntry[];
+  /** SUC-25: Pool expenses by category and by Trip day; adds up to `pool.spentSatang`. */
+  spending: SpendingTotals;
 };
 
 const latestBy = (rows: readonly PaymentRow[], when: (p: PaymentRow) => string) =>
@@ -214,6 +217,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
     },
     collections: collections.toSorted((a, b) => a.dueDate.localeCompare(b.dueDate) || a.collectionNumber - b.collectionNumber),
     myBalance: { satang: mine.balanceSatang, hasShares: mine.hasShares },
+    spending: spendingTotals(expenses, categories, trip, "other"),
     balance:
       expenses.length > 0
         ? {

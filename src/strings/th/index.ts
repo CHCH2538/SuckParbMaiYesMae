@@ -2,6 +2,7 @@
 // English (SUC-30) adds en/ with the same shape.
 // Content rules: docs/design/system/README.md (casual Thai, no ครับ/ค่ะ, glossary terms).
 // `{name}` placeholders are filled with format() from "@/strings".
+import { advances } from "./advances";
 import { app } from "./app";
 import { approvals } from "./approvals";
 import { balance } from "./balance";
@@ -15,6 +16,7 @@ import { createTrip } from "./create-trip";
 import { errors } from "./errors";
 import { expenses } from "./expenses";
 import { home } from "./home";
+import { itinerary } from "./itinerary";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
 import { pay } from "./pay";
@@ -49,8 +51,10 @@ export const th = {
   approvals,
   poolLog,
   expenses,
+  advances,
   sideExpenses,
   tripHome,
+  itinerary,
   spending,
   tripLifecycle,
   receivingAccount,

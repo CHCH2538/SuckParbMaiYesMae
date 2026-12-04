@@ -37,6 +37,7 @@ import { STICKER_CATEGORIES } from "@/domain/stickers";
 import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
 import { format, getStrings } from "@/strings";
 import { InvitePanel } from "@/app/(app)/trips/[tripId]/invite/_components/invite-panel";
+import { AdvancesDemos } from "./advances-demos";
 import { ApprovalsDemos } from "./approvals-demos";
 import { BalanceDemos } from "./balance-demos";
 import { CollectionsDemos } from "./collections-demos";
@@ -52,6 +53,7 @@ import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
 import { TripLifecycleDemos } from "./trip-lifecycle-demos";
+import { ItineraryDemos } from "./itinerary-demos";
 import { ReceivingAccountDemos } from "./receiving-account-demos";
 import { ReceiptsDemos } from "./receipts-demos";
 import { LinkTripPicker } from "@/app/(app)/link-trip/_components/link-trip-picker";
@@ -139,9 +141,11 @@ const BLOCKS = [
   ["approvals", "Approvals (SUC-13, S14)"],
   ["poollog", "Pool log + change history (SUC-14)"],
   ["expenses", "Pool expenses (SUC-20)"],
+  ["advances", "Advances (SUC-22)"],
   ["receipts", "Receipts (SUC-21)"],
   ["side-expenses", "Side expenses (SUC-23)"],
   ["triphome", "Trip home (SUC-15)"],
+  ["itinerary", "Itinerary (SUC-19)"],
   ["spending", "Spending charts (SUC-25)"],
   ["create-trip", "Create trip (SUC-8)"],
   ["themes", "Trip themes"],
@@ -597,6 +601,10 @@ export default function PreviewPage() {
         <ExpensesDemos />
       </Block>
 
+      <Block id="advances" name="Advances (SUC-22)">
+        <AdvancesDemos />
+      </Block>
+
       <Block id="receipts" name="Receipts (SUC-21)">
         <ReceiptsDemos />
       </Block>
@@ -607,6 +615,10 @@ export default function PreviewPage() {
 
       <Block id="triphome" name="Trip home (SUC-15)">
         <TripHomeDemos />
+      </Block>
+
+      <Block id="itinerary" name="Itinerary (SUC-19)">
+        <ItineraryDemos />
       </Block>
 
       <Block id="lifecycle" name="Archive and delete a Trip (SUC-46)">

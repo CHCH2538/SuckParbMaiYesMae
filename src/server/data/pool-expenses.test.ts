@@ -352,7 +352,7 @@ describe("a split too big for one transaction", () => {
     expect(fake.tables("pool_expense_shares").filter((r) => r.expenseId === expenseId)).toHaveLength(MAX_SPLIT_MEMBERS);
     // Changing it to everyone would stage 99 share writes: refused the same way.
     expect(await issuesOf(updatePoolExpense.execute(prae(), { ...expense(tripId), expenseId }))).toEqual([{ path: "member", code: "too_big" }]);
-    await expect(deletePoolExpense.execute(prae(), { tripId, expenseId })).resolves.toBeUndefined();
+    await expect(deletePoolExpense.execute(prae(), { tripId, expenseId })).resolves.toEqual({ receiptFileId: null });
   });
 
   it("tells the person the same limit the server uses", () => {

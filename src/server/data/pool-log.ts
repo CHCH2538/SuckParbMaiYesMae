@@ -3,6 +3,7 @@ import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import type { Satang } from "@/domain/money";
 import { poolWalletFigures } from "@/domain/pool-wallet";
+import { isPoolExpenseComplete } from "@/domain/receipts";
 import { bangkokDay } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
@@ -87,6 +88,8 @@ export type PoolExpenseEntry = {
   /** Advances are SUC-22. */
   isAdvance: false;
   isEdited: boolean;
+  /** SUC-21: neither a Receipt nor a waiver. Still counted in every total for now. */
+  isIncomplete: boolean;
 };
 
 /**
@@ -265,6 +268,7 @@ export function toPoolExpenseEntries(
         shareCount: shares.filter((s) => s.expenseId === e.$id).length,
         isAdvance: false,
         isEdited: edited.has(e.$id),
+        isIncomplete: !isPoolExpenseComplete(e),
       }),
     )
     .sort(newestFirst);

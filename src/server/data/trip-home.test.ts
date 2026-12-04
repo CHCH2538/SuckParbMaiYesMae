@@ -4,6 +4,7 @@ import { createCollection } from "./collections";
 import { addNameOnlyMember, joinTrip } from "./members";
 import type { MutationContext } from "./mutation";
 import { recordPayment } from "./payments";
+import { recordPoolExpense } from "./pool-expenses";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { getTripHomeFor } from "./trip-home";
 import { createTrip } from "./trips";
@@ -139,6 +140,24 @@ describe("getTripHomeFor", () => {
       spentSatang: 0,
       shortfallSatang: 0,
     });
+  });
+
+  it("adds up spending by category and Trip day, to the same total as spent (SUC-25)", async () => {
+    const { tripId, c1 } = await newTrip();
+    await pay(tripId, "2027-01-02T02:00:00Z", c1, "ต้น", "10,000");
+    at("2027-04-04T05:00:00Z");
+    const expense = { tripId, note: "", chargedTo: "all" };
+    await recordPoolExpense.execute(prae(), { ...expense, title: "โรงแรม", amount: "3,000", spentOn: "2027-02-01", categoryId: "stay" });
+    await recordPoolExpense.execute(prae(), { ...expense, title: "ราเมน", amount: "1,200", spentOn: "2027-04-03", categoryId: "food" });
+    await recordPoolExpense.execute(prae(), { ...expense, title: "ซูชิ", amount: "800", spentOn: "2027-04-04", categoryId: "food" });
+    const home = (await getTripHomeFor(guy(), tripId, "2027-04-04"))!;
+    expect(home.spending.categories).toEqual([
+      { categoryId: "food", name: "อาหาร", satang: 200_000 },
+      { categoryId: "stay", name: expect.any(String), satang: 300_000 },
+    ]);
+    expect(home.spending.days.map((d) => d.satang)).toEqual([120_000, 80_000, 0, 0, 0]);
+    expect(home.spending.beforeTripSatang).toBe(300_000);
+    expect(home.spending.categories.reduce((sum, c) => sum + c.satang, 0)).toBe(home.pool.spentSatang);
   });
 
   it("lists the Collections by due date with the viewer's standing and who has paid, exempt Members left out", async () => {

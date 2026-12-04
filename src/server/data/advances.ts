@@ -68,10 +68,7 @@ export type AdvanceRow = ExpenseRow & {
   decidedByName?: string | null;
   decidedAt?: string | null;
   rejectReason?: string | null;
-  // SUC-21's Receipt columns on pool_expenses (#126): the Receipt photo's file ID, and when it was
-  // waived. Read here only by hasReceiptOrWaiver.
-  receiptFileId?: string | null;
-  receiptWaivedAt?: string | null;
+  // SUC-21's Receipt columns (receiptFileId, receiptWaivedAt) come with ExpenseRow.
 };
 
 /** PM decision (SUC-22): an Advance is approved, and so ever counts, only with a Receipt or a waiver. */

@@ -11,6 +11,7 @@ import { themeKey } from "../_components/look-draft";
 import { ApprovalsBlock } from "./approvals/_components/approvals-block";
 import { SavedToast } from "./collections/[collectionId]/_components/saved-toast";
 import { PoolLogList } from "./pool-log/_components/pool-log-list";
+import { SpendingSection } from "./_components/spending/spending-section";
 import { TripHome } from "./_components/trip-home";
 
 /** `?deleted=<number>` from deleteCollectionAction: a Collection number (1–1000), nothing else. */
@@ -45,6 +46,11 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         : collectionPath(entry.collection.collectionId),
   }));
   const waiting = queue?.slips ?? [];
+  // SUC-25: shown in the Trip phase only (TripHome places it there).
+  const spending = {
+    ...home.spending,
+    categories: home.spending.categories.map((c) => ({ ...c, href: `${tripPath}/pool-log?category=${encodeURIComponent(c.categoryId)}` })),
+  };
 
   return (
     <main className="flex flex-1 flex-col">
@@ -67,6 +73,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         })}
         balance={home.myBalance}
         recentPoolLog={recent.length > 0 ? <PoolLogList entries={recent} grouping="none" /> : null}
+        spendingSlot={<SpendingSection {...spending} today={today} poolLogHref={`${tripPath}/pool-log?dir=out`} />}
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
         }

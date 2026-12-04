@@ -40,8 +40,13 @@ const view = (manage: boolean): PoolExpenseView => ({
       { member: { memberId: "m2", displayName: "แพร" }, satang: 5_000 },
     ],
     chargedToAll: true,
+    receipt: null,
+    receiptWaiver: null,
+    isIncomplete: true,
   },
   canManage: manage,
+  canAttachReceipt: manage,
+  canWaiveReceipt: manage,
   form: manage
     ? {
         members: [
