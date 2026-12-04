@@ -116,30 +116,6 @@ export async function listSideExpenseShareRowsOfTrip(db: Ctx["db"], tripId: stri
   return rows;
 }
 
-// ---------------------------------------------------------------- Balance effect
-
-/**
- * What Side expenses do to each Member's Balance (for SUC-24 to add in): what they paid minus their
- * shares, in satang, keyed by memberId. Only the Members involved appear. The values add up to zero,
- * because the shares of each Side expense add up to its amount.
- */
-export function sideExpenseNets(
-  expenses: readonly Pick<SideExpenseRow, "paidByMemberId" | "amountSatang">[],
-  shares: readonly Pick<SideExpenseShareRow, "memberId" | "amountSatang">[],
-): Map<string, Satang> {
-  const nets = new Map<string, Satang>();
-  const add = (memberId: string, satang: Satang) => nets.set(memberId, (nets.get(memberId) ?? 0) + satang);
-  for (const e of expenses) add(e.paidByMemberId, e.amountSatang);
-  for (const s of shares) add(s.memberId, -s.amountSatang);
-  return nets;
-}
-
-/** sideExpenseNets for one Trip, read from its records. */
-export async function sideExpenseNetsFor(db: Ctx["db"], tripId: string): Promise<Map<string, Satang>> {
-  const [expenses, shares] = await Promise.all([listSideExpenseRows(db, tripId), listSideExpenseShareRowsOfTrip(db, tripId)]);
-  return sideExpenseNets(expenses, shares);
-}
-
 // ---------------------------------------------------------------- reads
 
 /** What one Side expense means for the viewer: what the others owe them back, their own share, or neither. */

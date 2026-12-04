@@ -13,7 +13,6 @@ import {
   getSideExpenseFor,
   listSideExpensesFor,
   recordSideExpense,
-  sideExpenseNetsFor,
   updateSideExpense,
 } from "./side-expenses";
 import { createTrip } from "./trips";
@@ -455,22 +454,6 @@ describe("reads", () => {
     expect(await getNewSideExpenseFor(stranger(), tripId)).toBeNull();
     fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
     expect(await getNewSideExpenseFor(guy(), tripId)).toBeNull();
-  });
-});
-
-describe("sideExpenseNets", () => {
-  it("is each Member's paid minus share, so the Members involved always add up to zero", async () => {
-    const { tripId } = await newTrip();
-    await recordSideExpense.execute(guy(), sideExpense(tripId, { amount: "0.05", chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("น้อง")] }));
-    await recordSideExpense.execute(prae(), sideExpense(tripId, { amount: "30", chargedTo: "some", member: [memberIdOf("Guy")] }));
-    const nets = await sideExpenseNetsFor(fake.db, tripId);
-    // Guy: paid 5, shares 3 + 3,000. น้อง: share 2. แพร: paid 3,000 for Guy alone.
-    expect(Object.fromEntries([...nets].map(([id, satang]) => [fake.tables("members").find((m) => m.$id === id)!.name, satang]))).toEqual({
-      Guy: 5 - 3 - 3000,
-      น้อง: -2,
-      แพร: 3000,
-    });
-    expect([...nets.values()].reduce((a, b) => a + b, 0)).toBe(0);
   });
 });
 
