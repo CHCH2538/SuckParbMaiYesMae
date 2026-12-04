@@ -9,14 +9,19 @@ import type { LineClient, LineMessage } from "./client";
 /**
  * The only way the bot sends a push message. Everything else is a reply, which is free.
  * Pushes count toward LINE's free plan: 300 a month, and a push to a group counts once per person
- * in it. Decided 4 Dec 2026: only Collection reminders (SUC-37) are pushed.
+ * in it. Decided 4 Dec 2026: only Collection reminders (SUC-37) are pushed. Changed 5 Dec 2026: the
+ * celebration cards (SUC-45) are the second kind.
  */
 
 export const MONTHLY_PUSH_QUOTA = 300;
 
-/** Owner decision (4 Dec 2026): reminders are on; Slip confirmed (C4) and Slip rejected (C8) are off. */
+/**
+ * Owner decisions: reminders are on (4 Dec 2026), celebrations are on (5 Dec 2026); Slip confirmed (C4)
+ * and Slip rejected (C8) are off.
+ */
 const PUSH_TYPE_ON: Record<PushType, boolean> = {
   reminder: true,
+  celebration: true,
   "slip-confirmed": false,
   "slip-rejected": false,
 };

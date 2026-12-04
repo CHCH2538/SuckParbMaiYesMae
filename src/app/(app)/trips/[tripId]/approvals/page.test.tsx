@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOAST_ANNOUNCE_DELAY } from "@/components/tp/toast";
 import type { ActionResult } from "@/lib/action-result";
 import type { SlipDecision, SlipToReview } from "@/server/data/slip-review";
+import type { CelebrationToShareView } from "../_components/load-celebration-share";
 
 class Redirect extends Error {}
 vi.mock("next/navigation", () => ({
@@ -24,6 +25,9 @@ vi.mock("@/server/data/slip-review", () => ({
 const confirmSlipAction = vi.fn<(...args: unknown[]) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
 const rejectSlipAction = vi.fn<(...args: unknown[]) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
 vi.mock("./actions", () => ({ confirmSlipAction, rejectSlipAction }));
+const loadCelebrationShare = vi.fn<(...args: unknown[]) => Promise<CelebrationToShareView | null>>(async () => null);
+vi.mock("../_components/load-celebration-share", () => ({ loadCelebrationShare: (...args: unknown[]) => loadCelebrationShare(...args) }));
+vi.mock("@/lib/liff", () => ({ canShareToLine: async () => false, shareToLine: vi.fn() }));
 
 // The bank tick is a Radix checkbox, which measures itself.
 globalThis.ResizeObserver ??= class {
@@ -221,6 +225,20 @@ describe("Approvals page (S14)", () => {
         expect(await toast()).toBe(line);
         cleanup();
       }
+    });
+
+    it("after confirm: offers the celebration card to share when the bot couldn't push it (SUC-45)", async () => {
+      listSlipsToReviewFor.mockResolvedValueOnce(queue([])).mockResolvedValueOnce(queue([]));
+      getSlipDecisionFor.mockResolvedValueOnce(confirmed()).mockResolvedValueOnce(confirmed());
+      render(await ApprovalsPage(props({ confirmed: "s1", payment: "p1" })));
+      expect(loadCelebrationShare).toHaveBeenCalledWith({}, "t1", "p1");
+      expect(screen.queryByRole("link", { name: "แชร์ในกลุ่ม" })).toBeNull();
+      cleanup();
+
+      loadCelebrationShare.mockResolvedValueOnce({ messages: [{ type: "text", text: "ครบแล้ว" }], fallbackUrl: "https://line.me/R/share?text=x" });
+      render(await ApprovalsPage(props({ confirmed: "s1", payment: "p1" })));
+      expect(screen.getByRole("heading", { name: "เก็บเงินครบแล้ว" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "แชร์ในกลุ่ม" }).getAttribute("href")).toBe("https://line.me/R/share?text=x");
     });
 
     it("after reject: names the Member only", async () => {

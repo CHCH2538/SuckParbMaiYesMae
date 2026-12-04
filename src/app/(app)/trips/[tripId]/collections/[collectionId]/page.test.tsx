@@ -3,6 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CollectionMemberView, CollectionView } from "@/server/data/collections";
 import { getStrings } from "@/strings";
+import type { CelebrationToShareView } from "../../_components/load-celebration-share";
 
 class NotFound extends Error {}
 vi.mock("next/navigation", () => ({
@@ -16,6 +17,8 @@ vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
 vi.mock("@/server/app-url", () => ({ appUrl: (path: string) => `https://app.test${path}` }));
 vi.mock("../actions", () => ({ recordPaymentAction: vi.fn(), updateCollectionAction: vi.fn(), deleteCollectionAction: vi.fn() }));
 vi.mock("@/lib/liff", () => ({ canShareToLine: async () => false, shareToLine: vi.fn() }));
+const loadCelebrationShare = vi.fn<(...args: unknown[]) => Promise<CelebrationToShareView | null>>(async () => null);
+vi.mock("../../_components/load-celebration-share", () => ({ loadCelebrationShare: (...args: unknown[]) => loadCelebrationShare(...args) }));
 const getCollectionFor = vi.fn(async (): Promise<CollectionView | null> => null);
 vi.mock("@/server/data/collections", () => ({ getCollectionFor: () => getCollectionFor() }));
 vi.mock("@/server/data/trips", () => ({
@@ -186,5 +189,21 @@ describe("Collection page (S08)", () => {
     render(await CollectionPage(props({ recorded: "m2" })));
     expect(await screen.findByText(/กาย/, { selector: "[role=status] *, [role=status]" })).toBeTruthy();
     expect(document.body.textContent).toContain("฿5,000");
+  });
+
+  it("after recording, offers the celebration card to share when the bot couldn't push it (SUC-45)", async () => {
+    const recordedView = () =>
+      view({ members: [row({ memberId: "m2", displayName: "กาย", status: "paid", paidSatang: 1000000, latestPaidSatang: 1000000 })] });
+    getCollectionFor.mockResolvedValueOnce(recordedView());
+    render(await CollectionPage(props({ recorded: "m2", payment: "p1" })));
+    expect(loadCelebrationShare).toHaveBeenLastCalledWith({}, "t1", "p1");
+    expect(screen.queryByRole("heading", { name: "เก็บเงินครบแล้ว" })).toBeNull();
+    cleanup();
+
+    getCollectionFor.mockResolvedValueOnce(recordedView());
+    loadCelebrationShare.mockResolvedValueOnce({ messages: [{ type: "text", text: "ครบแล้ว" }], fallbackUrl: "https://line.me/R/share?text=x" });
+    render(await CollectionPage(props({ recorded: "m2", payment: "p1" })));
+    expect(screen.getByRole("heading", { name: "เก็บเงินครบแล้ว" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "แชร์ในกลุ่ม" }).map((a) => a.getAttribute("href"))).toContain("https://line.me/R/share?text=x");
   });
 });

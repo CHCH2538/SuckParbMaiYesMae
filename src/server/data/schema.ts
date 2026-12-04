@@ -25,6 +25,7 @@ export const TABLES = {
   slips: "slips",
   unlinkedNotices: "unlinked_notices",
   remindersSent: "reminders_sent",
+  celebrationsSent: "celebrations_sent",
   slipPicks: "slip_picks",
   loginRequests: "login_requests",
   pendingSignIns: "pending_sign_ins",
@@ -260,7 +261,7 @@ export const SCHEMA: TableSpec[] = [
       { key: "month", type: "varchar", size: 7, required: true },
       // How many people the push reached: LINE counts a push to a group once per person in it.
       { key: "recipientCount", type: "integer", required: true, min: 1, max: 100000 },
-      { key: "messageType", type: "enum", required: true, elements: ["reminder", "slip-confirmed", "slip-rejected"] },
+      { key: "messageType", type: "enum", required: true, elements: ["reminder", "slip-confirmed", "slip-rejected", "celebration"] },
     ],
     indexes: [{ key: "month", type: "key", columns: ["month"] }],
   },
@@ -355,6 +356,24 @@ export const SCHEMA: TableSpec[] = [
       { key: "result", type: "enum", required: false, elements: ["sent", "quota", "no-group", "failed", "type-off"] },
     ],
     indexes: [{ key: "collection_kind_date", type: "unique", columns: ["collectionId", "kind", "date"] }],
+  },
+  {
+    // SUC-45: every celebration card, written BEFORE the push. The row ID is fixed ("<collectionId>-paid",
+    // "<tripId>-all-paid"), so a second write is a 409: at most one card per Collection and one all-paid
+    // card per Trip, even for two confirmations at once.
+    id: TABLES.celebrationsSent,
+    name: "Celebrations sent",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // Empty for the all-paid card.
+      { key: "collectionId", type: "varchar", size: ID_SIZE, required: false },
+      { key: "kind", type: "enum", required: true, elements: ["collection", "all"] },
+      // The confirmed payment that earned it: its confirmation screen offers the share when the push didn't go.
+      { key: "paymentId", type: "varchar", size: ID_SIZE, required: true },
+      // Empty while the push is under way.
+      { key: "result", type: "enum", required: false, elements: ["sent", "quota", "no-group", "failed", "type-off"] },
+    ],
+    indexes: [{ key: "payment", type: "key", columns: ["paymentId"] }],
   },
   {
     // SUC-17: a Slip image sent to the bot while the sender owes more than one open Collection, kept

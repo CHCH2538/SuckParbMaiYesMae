@@ -8,6 +8,8 @@ import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getSlipDecisionFor, listSlipsToReviewFor } from "@/server/data/slip-review";
 import { format, getStrings } from "@/strings";
+import { CelebrationShare } from "../_components/celebration-share";
+import { loadCelebrationShare } from "../_components/load-celebration-share";
 import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { ConfirmSlipSheet } from "./_components/confirm-slip-sheet";
 import { decisionToastText } from "./_components/decision-toast";
@@ -18,6 +20,7 @@ import { confirmSlipAction, rejectSlipAction } from "./actions";
 // S14 Approvals: the Money holder's queue of waiting Slips, oldest first. Anyone else goes to the
 // Trip home. `?confirm=<slipId>` opens the amount sheet, `?reject=<slipId>` the reject sheet, and
 // `?confirmed=<slipId>` / `?rejected=<slipId>` show the toast once after deciding. The bot links here (SUC-17).
+// After a confirm, `&payment=<paymentId>` offers the celebration card to share when the bot couldn't push it (SUC-45).
 export default async function ApprovalsPage({ params, searchParams }: PageProps<"/trips/[tripId]/approvals">) {
   const { tripId } = await params;
   const query = await searchParams;
@@ -38,12 +41,16 @@ export default async function ApprovalsPage({ params, searchParams }: PageProps<
   const confirming = pick("confirm");
   const rejecting = pick("reject");
   const href = (key: string, slipId: string) => `${path}?${key}=${encodeURIComponent(slipId)}`;
-  const toast = await decisionToast(ctx, tripId, query.confirmed, query.rejected);
+  const [toast, celebration] = await Promise.all([
+    decisionToast(ctx, tripId, query.confirmed, query.rejected),
+    typeof query.confirmed === "string" ? loadCelebrationShare(ctx, tripId, query.payment) : null,
+  ]);
 
   return (
     <main className="flex flex-1 flex-col pb-8">
       <TopBar title={t.title} backHref={tripPath} />
       {queue.isHolderChanging ? <Banner variant="info" title={t.holderChangingTitle} body={t.holderChangingBody} className="mt-2 mb-4" /> : null}
+      {celebration ? <CelebrationShare share={celebration} /> : null}
       {queue.slips.length === 0 ? (
         <ResultState
           icon={Check}

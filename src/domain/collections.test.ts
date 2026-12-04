@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectionTotals, isPayingEarly, memberStanding, nextCollectionNumber } from "./collections";
+import { celebrationFor, collectionTotals, isFullyPaid, isPayingEarly, memberStanding, nextCollectionNumber } from "./collections";
 
 describe("memberStanding", () => {
   it("is unpaid with the whole amount left when nothing is confirmed", () => {
@@ -112,5 +112,68 @@ describe("isPayingEarly", () => {
     expect(isPayingEarly({ dueDate: "2027-03-01", otherDueDates: [], today })).toBe(false);
     expect(isPayingEarly({ dueDate: "2027-01-01", otherDueDates: ["2026-12-01"], today })).toBe(false);
     expect(isPayingEarly({ dueDate: "2027-03-01", otherDueDates: ["2027-03-01"], today })).toBe(false);
+  });
+});
+
+describe("isFullyPaid", () => {
+  it("is true when every Member who owes more than ฿0 has paid in full, overpaying included", () => {
+    expect(isFullyPaid([{ owedSatang: 100000, paidSatang: 100000 }, { owedSatang: 50000, paidSatang: 80000 }])).toBe(true);
+  });
+
+  it("leaves exempt (฿0) Members out", () => {
+    expect(isFullyPaid([{ owedSatang: 100000, paidSatang: 100000 }, { owedSatang: 0, paidSatang: 0 }])).toBe(true);
+  });
+
+  it("is false while anyone who owes is short, by even 1 satang", () => {
+    expect(isFullyPaid([{ owedSatang: 100000, paidSatang: 100000 }, { owedSatang: 100000, paidSatang: 99999 }])).toBe(false);
+  });
+});
+
+describe("celebrationFor", () => {
+  const owes = (memberId: string, owedSatang: number, paidSatang: number) => ({ memberId, owedSatang, paidSatang });
+  const confirmed = { memberId: "c", satang: 100000 };
+
+  it("celebrates the Collection when this confirmation makes it fully paid, counting only Members who owe", () => {
+    const collection = [owes("a", 100000, 100000), owes("b", 100000, 100000), owes("c", 100000, 100000), owes("x", 0, 0)];
+    const unpaidOther = [owes("a", 50000, 0), owes("b", 50000, 50000)];
+    expect(celebrationFor({ collection, confirmed, others: [unpaidOther] })).toEqual({ collection: { memberCount: 3 }, all: null });
+  });
+
+  it("adds the all-paid card when every other Collection is fully paid too, counting Members who owe on any", () => {
+    const collection = [owes("a", 100000, 100000), owes("c", 100000, 100000), owes("x", 0, 0)];
+    const other = [owes("a", 50000, 50000), owes("x", 50000, 60000), owes("c", 0, 0)];
+    expect(celebrationFor({ collection, confirmed, others: [other] })).toEqual({
+      collection: { memberCount: 2 },
+      all: { collectionCount: 2, memberCount: 3 },
+    });
+  });
+
+  it("is all paid for a Trip's only Collection", () => {
+    const collection = [owes("a", 100000, 100000), owes("c", 100000, 100000)];
+    expect(celebrationFor({ collection, confirmed, others: [] })?.all).toEqual({ collectionCount: 1, memberCount: 2 });
+  });
+
+  it("is null while the Collection is still short", () => {
+    const collection = [owes("a", 100000, 0), owes("c", 100000, 100000)];
+    expect(celebrationFor({ collection, confirmed, others: [] })).toBeNull();
+  });
+
+  it("is null when the Collection was already fully paid before this confirmation (an extra payment)", () => {
+    const collection = [owes("a", 100000, 100000), owes("c", 100000, 200000)];
+    expect(celebrationFor({ collection, confirmed, others: [] })).toBeNull();
+  });
+
+  it("sends nothing for a Collection or a Trip with one Member who owes", () => {
+    const collection = [owes("c", 100000, 100000), owes("x", 0, 0)];
+    expect(celebrationFor({ collection, confirmed, others: [] })).toEqual({ collection: null, all: null });
+  });
+
+  it("still offers the all-paid card when the Collection had one Member but the Trip's Collections had more", () => {
+    const collection = [owes("c", 100000, 100000), owes("a", 0, 0)];
+    const other = [owes("a", 50000, 50000), owes("c", 50000, 50000)];
+    expect(celebrationFor({ collection, confirmed, others: [other] })).toEqual({
+      collection: null,
+      all: { collectionCount: 2, memberCount: 2 },
+    });
   });
 });

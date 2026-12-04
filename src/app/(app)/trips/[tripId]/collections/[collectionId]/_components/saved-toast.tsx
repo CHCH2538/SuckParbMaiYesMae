@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Toast } from "@/components/tp";
 
-/** The queries that ask for a one-time toast: `?recorded=<memberId>` (S08), `?deleted=<number>` (Trip home). */
-const TOAST_PARAMS = ["recorded", "deleted"] as const;
+/**
+ * The queries that ask for a one-time toast: `?recorded=<memberId>` (S08), `?deleted=<number>` (Trip
+ * home), and `&payment=<paymentId>` (S08's one-time celebration share, SUC-45).
+ */
+const TOAST_PARAMS = ["recorded", "deleted", "payment"] as const;
 
 export type SavedToastProps = {
   /** The one line: "บันทึกแล้ว กายจ่าย ฿5,000", "ลบเก็บเงินรอบที่ 2 แล้ว". */
   message: string;
-  /** The same screen without the toast query. Defaults to the current URL minus `recorded` and `deleted`. */
+  /** The same screen without the toast query. Defaults to the current URL minus TOAST_PARAMS. */
   clearHref?: string;
   /** On a screen with the Trip's TabBar (Trip home): sit clear above it. Otherwise 24px off the bottom. */
   aboveTabBar?: boolean;

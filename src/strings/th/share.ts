@@ -28,4 +28,14 @@ export const share = {
     totalValue: "{amount} จาก {count} คน",
     pay: "จ่ายเลย",
   },
+
+  /**
+   * SUC-45: after a confirmation that made a Collection fully paid, when the celebration card couldn't
+   * go to the group by itself (no linked group, or the month's messages are used up).
+   */
+  celebration: {
+    title: "เก็บเงินครบแล้ว",
+    body: "แชร์การ์ดนี้ในกลุ่ม LINE ให้ทุกคนรู้ ข้อความจะส่งในชื่อคุณ",
+    button: "แชร์ในกลุ่ม",
+  },
 } as const;
