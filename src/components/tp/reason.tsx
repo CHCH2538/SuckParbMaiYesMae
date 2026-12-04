@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, type AvatarHead } from "./avatar";
 
 export type ReasonProps = Omit<ComponentProps<"div">, "children"> & {
-  /** The Money holder who wrote it. */
+  /** The Money holder who wrote it. Blank when nobody is known: then no avatar is drawn. */
   name: string;
   head?: AvatarHead;
   /** Their words, shown as written. */
@@ -15,15 +15,18 @@ export type ReasonProps = Omit<ComponentProps<"div">, "children"> & {
 
 /** Why a Slip or expense was rejected, in the Money holder's own words. */
 export function Reason({ name, head, text, heading, className, ...props }: ReasonProps) {
+  // A blank name would draw a faceless avatar for nobody; leave the space to the words instead.
+  const hasName = name.trim() !== "";
   return (
     <div
       className={cn(
-        "mt-[18px] grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 border-2 border-ink bg-surface-raised p-3.5 text-left",
+        "mt-[18px] grid items-start gap-x-3 gap-y-1 border-2 border-ink bg-surface-raised p-3.5 text-left",
+        hasName ? "grid-cols-[auto_1fr]" : "grid-cols-1",
         className,
       )}
       {...props}
     >
-      <Avatar name={name} head={head} size="sm" className="row-span-2" />
+      {hasName ? <Avatar name={name} head={head} size="sm" className="row-span-2" /> : null}
       <p className="m-0 text-[14px] leading-[1.4] font-bold">
         {heading ?? format(getStrings().tp.reasonFrom, { name })}
       </p>
