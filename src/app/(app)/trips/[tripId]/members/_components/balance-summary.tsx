@@ -24,6 +24,11 @@ export type BalanceSummaryRow = {
   isLeft?: boolean;
   /** null: nothing recorded for this Member yet ("ยังไม่มีรายการเงิน" instead of a figure). */
   balanceSatang: Satang | null;
+  /**
+   * As HomeBalance.hasShares: false until any Pool expense is shared to this Member. Until then a
+   * Balance is only what they paid in, shown with no sign and no word, so it never reads as "ได้คืน".
+   */
+  hasShares: boolean;
   /** Their Balance breakdown: /trips/[tripId]/balance/[memberId]. */
   href: string;
 };
@@ -75,10 +80,18 @@ function Roles({ row }: { row: BalanceSummaryRow }) {
   return <span className="mt-1 flex flex-wrap gap-1.5 text-ink">{pills}</span>;
 }
 
-/** The end of a row: the signed Balance and its word, or "ยังไม่มีรายการเงิน" when nothing is recorded. */
-function BalanceEnd({ satang }: { satang: Satang | null }) {
+/** Paid in, nothing shared yet: the amount alone, as the home row shows it. */
+const isPaidOnly = (row: BalanceSummaryRow) => row.balanceSatang !== null && !row.hasShares && row.balanceSatang >= 0;
+
+/**
+ * The end of a row: the signed Balance and its word; the plain amount when nothing is shared yet; or
+ * "ยังไม่มีรายการเงิน" when nothing is recorded.
+ */
+function BalanceEnd({ row }: { row: BalanceSummaryRow }) {
   const t = getStrings().balance;
+  const satang = row.balanceSatang;
   if (satang === null) return <span className="max-w-[9em] text-small text-ink-muted">{t.summary.nothingRecorded}</span>;
+  if (isPaidOnly(row)) return <Amount satang={satang} size="sm" />;
   return (
     <>
       <Amount satang={satang} size="sm" plus />
@@ -88,8 +101,19 @@ function BalanceEnd({ satang }: { satang: Satang | null }) {
 }
 
 /**
+ * The help line. Before any expense is shared to anyone, every figure is money paid in, so it says
+ * that instead of the formula. When some rows have shares and some don't, it adds what an amount
+ * with no sign means.
+ */
+function helpLine(rows: BalanceSummaryRow[], s: ReturnType<typeof getStrings>["balance"]["summary"]): string {
+  const recorded = rows.filter((row) => row.balanceSatang !== null);
+  if (recorded.length > 0 && recorded.every(isPaidOnly)) return s.helpNoShares;
+  return recorded.some(isPaidOnly) ? `${s.help} ${s.helpPaidOnly}` : s.help;
+}
+
+/**
  * S16 with Balances: every Member sees every Member's Balance, in Trip order. A sign plus a word on
- * each row (never colour alone); roles are pills, the Money holder's filled. The Pool line under the
+ * each row (never colour alone), except money paid in before anything is shared; roles are pills, the Money holder's filled. The Pool line under the
  * list closes the sum: every Balance added up equals what the Pool wallet holds (or minus what it is
  * short). Balances stay in the app: no share button here.
  */
@@ -99,7 +123,7 @@ export function BalanceSummary({ rows, poolSatang, shortfallSatang, rowAction }:
   const short = shortfallSatang > 0;
   return (
     <div>
-      <p className="m-0 mb-1.5 text-small text-ink-muted">{s.help}</p>
+      <p className="m-0 mb-1.5 text-small text-ink-muted">{helpLine(rows, s)}</p>
       <List>
         {rows.map((row) => (
           <ListRow
@@ -109,7 +133,7 @@ export function BalanceSummary({ rows, poolSatang, shortfallSatang, rowAction }:
             lead={<Avatar name={row.displayName} still />}
             title={row.isViewer ? format(t.members.list.me, { name: row.displayName }) : row.displayName}
             sub={hasRole(row) ? <Roles row={row} /> : undefined}
-            end={<BalanceEnd satang={row.balanceSatang} />}
+            end={<BalanceEnd row={row} />}
           />
         ))}
       </List>

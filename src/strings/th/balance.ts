@@ -60,6 +60,10 @@ export const balance = {
   // S16 with Balances.
   summary: {
     help: "ยอดสุทธิ = จ่ายเข้า − ส่วนที่ต้องหาร · บวกคือได้คืน ลบคือต้องจ่าย",
+    /** Nobody has a share yet: every figure is money paid in. */
+    helpNoShares: "ยังไม่มีรายจ่ายให้หาร ยอดตอนนี้คือเงินที่แต่ละคนจ่ายเข้า",
+    /** Added to `help` when some rows have no share yet. */
+    helpPaidOnly: "ยอดที่ไม่มี + หรือ − คือเงินที่จ่ายเข้า ยังไม่มีรายจ่ายที่หารกับคนนั้น",
     nothingRecorded: "ยังไม่มีรายการเงิน",
     left: "ออกจากทริปแล้ว",
     pool: "เงินในกองกลาง",
