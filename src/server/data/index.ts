@@ -1,0 +1,34 @@
+import "server-only";
+import { Query, TablesDB } from "node-appwrite";
+import { createAdminClient } from "../appwrite";
+import type { Mutation, MutationContext } from "./mutation";
+
+export { defineMutation, ForbiddenError, InvalidInputError } from "./mutation";
+export type { Actor, Mutation, MutationContext } from "./mutation";
+
+/** The signed-in person for this request. SUC-7 replaces this with the LINE session. */
+async function getMutationContext(): Promise<MutationContext> {
+  return { actor: null };
+}
+
+/**
+ * Entry point for every data change (Server Actions and route handlers call this).
+ * Permission rules live in each mutation's `authorize`, nowhere else.
+ */
+export async function runMutation<Result>(mutation: Mutation<Result>, rawInput: unknown): Promise<Result> {
+  return mutation.execute(await getMutationContext(), rawInput);
+}
+
+/**
+ * True when the server can reach the Appwrite project AND its API key is accepted.
+ * (`client.ping()` does not check the key, so this lists at most one database: needs `databases.read`.)
+ */
+export async function canReachAppwrite(): Promise<boolean> {
+  try {
+    await new TablesDB(createAdminClient()).list({ queries: [Query.limit(1)], total: false });
+    return true;
+  } catch (error) {
+    console.error("Appwrite ping failed:", error instanceof Error ? error.name : "unknown error");
+    return false;
+  }
+}
