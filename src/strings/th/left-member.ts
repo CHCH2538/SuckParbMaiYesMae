@@ -68,6 +68,16 @@ export const leftMember = {
     nothingRecorded: "ยังไม่มีรายการเงิน",
   },
 
+  // What a Left member owes is paid to the Money holder by hand, who records it: they send no Slip.
+  /** In place of the pay action, on a Collection (home row and detail) where they still owe. {name}: the Money holder. */
+  payNote: "จ่ายให้{name}โดยตรง แล้ว{name}จะบันทึกให้",
+
+  // The bot, 1:1 only (a group hears nothing). No Trip or Member names: the reply comes from a Slip image.
+  bot: {
+    /** A Left member sends a Slip image, or taps a Collection pick from before they left. */
+    noSlip: "คุณออกจากทริปนี้แล้ว จึงส่งสลิปในแชตนี้ไม่ได้ ถ้ายังต้องจ่าย จ่ายให้คนถือเงินโดยตรง แล้วคนถือเงินจะบันทึกให้",
+  },
+
   /** Names in one line: "บอม, นุ่น". */
   nameJoin: ", ",
 };
