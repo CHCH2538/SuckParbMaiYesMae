@@ -104,7 +104,7 @@ describe("HomePage (my Trips)", () => {
 
     expect(tile(/โตเกียว/).textContent).toContain("ต้องจ่าย ฿10,000");
     expect(tile(/โตเกียว/).getAttribute("aria-label")).toContain("ต้องจ่าย ฿10,000");
-    expect(tile(/โซล/).textContent).toContain("จ่ายแล้ว");
+    expect(tile(/โซล/).textContent).toContain("จ่ายครบแล้ว");
     // Nothing asked of the viewer: no pill at all.
     expect(tile(/น่าน/).textContent).not.toMatch(/ต้องจ่าย|จ่ายแล้ว/);
   });

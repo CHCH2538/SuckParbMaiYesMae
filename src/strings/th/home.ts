@@ -9,7 +9,7 @@ export const home = {
   members: "{count} คน",
   /** The tile pill: what the viewer still owes across the Trip's Collections, or that it is all paid. */
   owes: "ต้องจ่าย {amount}",
-  paid: "จ่ายแล้ว",
+  paid: "จ่ายครบแล้ว",
   signOut: "ออกจากระบบ",
   loading: "กำลังโหลดทริป…",
 };
