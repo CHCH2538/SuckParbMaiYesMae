@@ -49,6 +49,7 @@ import { SlipDemos } from "./slip-demos";
 import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
+import { TripsCascadeDemo } from "./trips-cascade-demo";
 import {
   ButtonDemo,
   CelebrationDemo,
@@ -110,6 +111,7 @@ const BLOCKS = [
   ["poolhero", "PoolHero"],
   ["due", "DueBlock"],
   ["tile", "TripTile"],
+  ["cascade", "My Trips cascade (SUC-15)"],
   ["cover", "Cover"],
   ["sticker", "Sticker"],
   ["avatar", "Avatar"],
@@ -381,6 +383,14 @@ export default function PreviewPage() {
           />
           <TripTile href="#tile" theme="sun" code="NNT" sticker="snow-capped_mountain" name="น่าน" meta="ธ.ค. · 4 คน" />
         </TripTiles>
+      </Block>
+
+      <Block id="cascade" name="My Trips cascade (SUC-15)">
+        <p className="m-0 mt-1 text-small text-ink-muted" lang="en">
+          Tapping the Trip switcher (top left of Trip home) flips its chevron and opens My Trips, where the cards deal
+          in 40ms apart; from the sixth card on they arrive together. Nothing moves under reduced motion.
+        </p>
+        <TripsCascadeDemo />
       </Block>
 
       <Block id="cover" name="Cover">

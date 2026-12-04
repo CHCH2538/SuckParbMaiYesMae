@@ -26,7 +26,7 @@ export async function recordPoolExpenseAction(tripId: string, _state: ExpenseAct
   const result = await runAction(recordPoolExpense, poolExpenseInput(tripId, formData));
   if (!result.ok) return withClosed(tripId, result);
   revalidatePath("/trips/[tripId]", "layout");
-  redirect(`${tripPath(tripId)}/pool-log`);
+  redirect(`${tripPath(tripId)}/pool-log?added=1`);
 }
 
 /** S11 edit: save the changes, then back to the expense. */
@@ -39,7 +39,7 @@ export async function updatePoolExpenseAction(
   const result = await runAction(updatePoolExpense, { ...poolExpenseInput(tripId, formData), expenseId });
   if (!result.ok) return withClosed(tripId, result);
   revalidatePath("/trips/[tripId]", "layout");
-  redirect(expensePath(tripId, expenseId));
+  redirect(`${expensePath(tripId, expenseId)}?edited=1`);
 }
 
 /** S13 delete: bound to (tripId, expenseId), so the form sends nothing. Then the Pool log. */
@@ -47,7 +47,7 @@ export async function deletePoolExpenseAction(tripId: string, expenseId: string)
   const result = await runAction(deletePoolExpense, { tripId, expenseId });
   if (!result.ok) return withClosed(tripId, result);
   revalidatePath("/trips/[tripId]", "layout");
-  redirect(`${tripPath(tripId)}/pool-log`);
+  redirect(`${tripPath(tripId)}/pool-log?deletedExpense=1`);
 }
 
 /** S11 "เพิ่มหมวด": called directly by the form. A name the Trip already has comes back as `duplicate`. */

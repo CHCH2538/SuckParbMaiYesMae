@@ -16,7 +16,7 @@ vi.mock("@/server/data/pool-expenses", () => ({
   isClosedTripFor: () => isClosedTripFor(),
 }));
 
-const { addExpenseCategoryAction, deletePoolExpenseAction, recordPoolExpenseAction } = await import("./actions");
+const { addExpenseCategoryAction, deletePoolExpenseAction, recordPoolExpenseAction, updatePoolExpenseAction } = await import("./actions");
 
 const form = (entries: Array<[string, string]>) => {
   const data = new FormData();
@@ -60,9 +60,12 @@ describe("Pool expense actions", () => {
     expect(await deletePoolExpenseAction("t1", "x1")).toEqual({ ok: false, error: "closed" });
   });
 
-  it("goes back to the Pool log once recorded", async () => {
+  it("goes back with a one-time toast: recorded and deleted to the Pool log, edited to the expense", async () => {
     runAction.mockResolvedValue({ ok: true, data: { expenseId: "x1" } });
-    await expect(recordPoolExpenseAction("t1", null, form([]))).rejects.toThrow("redirect /trips/t1/pool-log");
+    await expect(recordPoolExpenseAction("t1", null, form([]))).rejects.toThrow(/^redirect \/trips\/t1\/pool-log\?added=1$/);
+    await expect(updatePoolExpenseAction("t1", "x1", null, form([]))).rejects.toThrow(/^redirect \/trips\/t1\/expenses\/x1\?edited=1$/);
+    runAction.mockResolvedValue({ ok: true, data: undefined });
+    await expect(deletePoolExpenseAction("t1", "x1")).rejects.toThrow(/^redirect \/trips\/t1\/pool-log\?deletedExpense=1$/);
   });
 
   it("turns a name the Trip already has into `duplicate` with its id", async () => {

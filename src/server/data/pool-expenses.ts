@@ -293,7 +293,7 @@ export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: str
   const order = splitMemberIds(shares, members);
   const satangOf = new Map(shares.map((s) => [s.memberId, s.amountSatang]));
   const chargedToAll = isChargedToAll(shares, members);
-  const category = categories.find((c) => c.categoryId === row.categoryId) ?? { categoryId: row.categoryId, name: "" };
+  const category = categories.find((c) => c.categoryId === row.categoryId) ?? { categoryId: row.categoryId, name: getStrings().expenses.categories.other };
 
   const expense: PoolExpenseView["expense"] = {
     expenseId: row.$id,

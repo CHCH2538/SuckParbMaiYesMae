@@ -38,7 +38,10 @@ function State({
 }
 
 /** Owes: the same payments, a bigger last night out. */
-const OWES_ITEMS: BalanceItem[] = [
+/** Newest first, as the server sorts them. */
+const newestFirst = (items: BalanceItem[]) => items.toSorted((a, b) => b.at.localeCompare(a.at));
+
+const OWES_ITEMS: BalanceItem[] = newestFirst([
   share("e5", "2027-04-07T11:00:00Z", "ยากินิกุมื้อเย็น", 4_200_000, 6, "อาหาร"),
   share(
     "e4",
@@ -50,7 +53,7 @@ const OWES_ITEMS: BalanceItem[] = [
   ),
   share("e6", "2027-04-05T09:00:00Z", "ค่าโรงแรมคืนที่ 3", 3_600_000, 6, "ที่พัก"),
   ...ITEMS,
-];
+]);
 
 /** Even: paid in exactly the shares. */
 const EVEN_ITEMS: BalanceItem[] = [

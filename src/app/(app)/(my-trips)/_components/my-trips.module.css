@@ -1,0 +1,29 @@
+/*
+ * My Trips deals its Trip cards in (SUC-15): each tile rises 14px and fades in, overshoots by 2px and
+ * settles, one after another like cards dealt onto a table. Transform and opacity only, on the list
+ * item, so the grid never moves and the tile's own hover lift (on the link inside) is untouched.
+ *
+ * --i is the tile's place in the deal, already capped in deal.ts: 40ms apart, and from the sixth tile on
+ * they arrive together, so the stagger spans 200ms and the last tile settles at 480ms.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .dealt {
+    animation: tp-deal 280ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+}
+
+@keyframes tp-deal {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.005);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

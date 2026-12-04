@@ -94,6 +94,21 @@ describe("HomePage (my Trips)", () => {
     );
   });
 
+  it("deals the tiles in reading order across sections, Create trip included, with the stagger capped", async () => {
+    listMyTrips.mockResolvedValueOnce([
+      card({ id: "now", name: "น่าน", phase: "trip" }),
+      ...["a", "b", "c", "d", "e", "f"].map((id) => card({ id, name: `ทริป ${id}` })),
+      card({ id: "old", name: "เชียงใหม่", closed: true }),
+    ]);
+    const { container } = render(await HomePage());
+    const items = [...container.querySelectorAll("section li")] as HTMLElement[];
+    // Trip phase (1), Pre-trip (6 + Create trip), Closed (1): 9 tiles, --i 0 to 5 then held at 5.
+    expect(items.map((li) => li.style.getPropertyValue("--i"))).toEqual(["0", "1", "2", "3", "4", "5", "5", "5", "5"]);
+    for (const li of items) expect(li.className).toMatch(/dealt/);
+    // The motion is on the list item; the tile's link keeps its own hover lift.
+    expect(within(items[0]!).getByRole("link").getAttribute("style") ?? "").not.toContain("--i");
+  });
+
   it("says on each tile what the viewer still owes, or that they have paid", async () => {
     listMyTrips.mockResolvedValueOnce([
       card({ id: "owes", name: "โตเกียว", viewerRemainingSatang: 1_000_000 }),

@@ -157,4 +157,23 @@ describe("Pool log page (S12)", () => {
     canRecord.mockResolvedValue(false);
     getPoolLogFor.mockReset();
   });
+
+  it("keeps the search and filters on the เพิ่มรายจ่าย link", async () => {
+    canRecord.mockResolvedValue(true);
+    getPoolLogFor.mockResolvedValueOnce(view({ filters: { q: "ราเมน", dir: "out" } }));
+    render(await PoolLogPage(props({ q: "ราเมน", dir: "out" })));
+    expect(screen.getByRole("link", { name: "เพิ่มรายจ่าย" }).getAttribute("href")).toBe(
+      `/trips/t1/pool-log?${new URLSearchParams({ q: "ราเมน", dir: "out" })}&expense=new`,
+    );
+    canRecord.mockResolvedValue(false);
+  });
+
+  it.each([
+    [{ added: "1" }, "บันทึกรายจ่ายแล้ว"],
+    [{ deletedExpense: "1" }, "ลบรายจ่ายแล้ว"],
+  ])("shows the one-time toast for %o", async (query, message) => {
+    getPoolLogFor.mockResolvedValueOnce(view());
+    render(await PoolLogPage(props(query)));
+    expect(await screen.findByText(message)).toBeTruthy();
+  });
 });

@@ -7,9 +7,10 @@ import { getDataContext } from "@/server/data";
 import { canRecordPoolExpenseFor, getNewPoolExpenseFor } from "@/server/data/pool-expenses";
 import { getPoolLogFor } from "@/server/data/pool-log";
 import { getStrings } from "@/strings";
+import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { addExpenseCategoryAction, recordPoolExpenseAction } from "../expenses/actions";
 import { PoolExpenseForm } from "../expenses/_components/pool-expense-form";
-import { POOL_LOG_LIMIT, poolLogMoreHref, readPoolLogFilters } from "./_components/pool-log-href";
+import { POOL_LOG_LIMIT, poolLogHref, poolLogMoreHref, readPoolLogFilters } from "./_components/pool-log-href";
 import { PoolLogScreen } from "./_components/pool-log-screen";
 
 // S12 Pool log: every Member of the Trip sees the same list; anyone else gets "not found". Search,
@@ -39,6 +40,10 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
   }));
   const canShowMore = view.hasMore && (view.filters.limit ?? POOL_LOG_LIMIT.start) < POOL_LOG_LIMIT.max;
   const t = getStrings();
+  // The search and filters stay on while S11 is open and after it closes.
+  const here = poolLogHref(basePath, view.filters);
+  const addHref = `${here}${here.includes("?") ? "&" : "?"}expense=new`;
+  const toast = query.added === "1" ? t.expenses.toast.added : query.deletedExpense === "1" ? t.expenses.toast.deleted : null;
 
   return (
     <main className="flex flex-1 flex-col pb-8">
@@ -47,7 +52,7 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
           the full-width primary (no offset block to collide with the totals). Its own row, clear of both. */}
       {canRecord ? (
         <p className="m-0 mt-space-2 mb-space-4">
-          <Link href={`${basePath}?expense=new`} scroll={false} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          <Link href={addHref} scroll={false} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             <Icon icon={Plus} />
             <span>{t.expenses.form.titleNew}</span>
           </Link>
@@ -73,9 +78,10 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
           poolSatang={form.poolSatang}
           moneyHolderName={form.moneyHolderName}
           action={recordPoolExpenseAction.bind(null, tripId)}
-          closeHref={basePath}
+          closeHref={here}
         />
       ) : null}
+      {toast ? <SavedToast message={toast} clearHref={here} /> : null}
     </main>
   );
 }
