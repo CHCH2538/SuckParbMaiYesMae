@@ -1,0 +1,272 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  as,
+  bucket,
+  fake,
+  guy,
+  issuesOf,
+  memberIdOf,
+  mint,
+  prae,
+  resetSlipTrip,
+  send,
+  setup,
+  slipImage,
+  stranger,
+  ton,
+  GUY,
+} from "@/test/slip-trip";
+import { createCollection } from "./collections";
+import { createGroupLinkCode, linkGroup } from "./group-links";
+import { createInviteLink } from "./invites";
+import { addNameOnlyMember, joinTrip } from "./members";
+import { ForbiddenError } from "./mutation";
+import { recordPayment } from "./payments";
+import { addExpenseCategory, recordPoolExpense } from "./pool-expenses";
+import { SCHEMA, TABLES } from "./schema";
+import { createTrip, getTripFor, listTripsFor } from "./trips";
+import {
+  archiveTrip,
+  creatorLogId,
+  deleteTripMutation,
+  finishPendingTripDeletions,
+  DELETE_SETTLE_MS,
+  finishTripDeletion,
+  TRIP_TABLES as JOB_TABLES,
+  unarchiveTrip,
+  wasTripDeleted,
+} from "./trip-lifecycle";
+
+// SUC-46: the Trip creator archives, brings back or deletes a Trip. Obviously fake IDs.
+const GROUP = "C00000000000000000000000000000000";
+const TRIP_NAME = "ญี่ปุ่น";
+const deleteTrip = () => deleteTripMutation(bucket.images);
+
+/** Every table a Trip's rows live in, from schema.ts: the trips table and each table with a tripId. */
+const TRIP_TABLES = [TABLES.trips, ...SCHEMA.filter((t) => t.columns.some((c) => c.key === "tripId")).map((t) => t.id)];
+/** The daily cron, once the Trip row may go (DELETE_SETTLE_MS after the mark). */
+async function settleAndRunCron() {
+  vi.setSystemTime(Date.now() + DELETE_SETTLE_MS);
+  return finishPendingTripDeletions(fake.db, bucket.images);
+}
+
+const rowsOf = (tripId: string) =>
+  TRIP_TABLES.flatMap((table) => fake.tables(table).filter((row) => row.tripId === tripId || (table === "trips" && row.$id === tripId)));
+
+/** The Slip trip with a bit of everything: a payment, a Slip with its image, a Pool expense, a group. */
+async function fullTrip() {
+  const { tripId, collectionId } = await setup();
+  await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("มิ้นท์"), amount: "10,000", receivedDate: "2026-12-03", method: "cash" });
+  await send(guy(), { tripId, collectionId, image: await slipImage("REF0001") });
+  await addExpenseCategory.execute(prae(), { tripId, name: "ของฝาก" });
+  await recordPoolExpense.execute(prae(), { tripId, title: "ราเมน", amount: "1,000", spentOn: "2026-12-03", categoryId: "food", note: "", chargedTo: "all" });
+  await createCollection.execute(ton(), { tripId, amount: "500", dueDate: "2027-02-15", amounts: { [memberIdOf("น้อง")]: "0" } });
+  const { code } = await createGroupLinkCode.execute(ton(), { tripId });
+  await linkGroup.execute(ton(), { code, groupId: GROUP });
+  // Bot bookkeeping the mutations here don't write: a waiting Collection pick (with its image) and markers.
+  fake.tables("slip_picks").push({ $id: "pick1", tripId, memberId: memberIdOf("กาย") });
+  await bucket.images.put("pick1", new Uint8Array([1]));
+  fake.tables("reminders_sent").push({ $id: "rem1", tripId, collectionId, kind: "3-days", date: "2027-01-12", result: "sent" });
+  fake.tables("celebrations_sent").push({ $id: `${collectionId}-paid`, tripId, collectionId, kind: "collection", paymentId: "p", result: "sent" });
+  return { tripId, collectionId };
+}
+
+/** กาย's own Trip, which ต้น's delete must not touch. */
+async function othersTrip() {
+  const { tripId } = await createTrip.execute(guy(), {
+    details: { name: "เชียงใหม่", destination: "Chiang Mai", startDate: "2027-06-01", endDate: "2027-06-03" },
+    look: { code: "CNX", theme: { kind: "preset", id: "tomato" }, sticker: "luggage" },
+    promptPayId: "0812345678",
+  });
+  await addNameOnlyMember.execute(guy(), { tripId, name: "ป้า" });
+  await createCollection.execute(guy(), { tripId, amount: "300", dueDate: "2027-05-01" });
+  return tripId;
+}
+
+beforeEach(() => {
+  resetSlipTrip();
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("only the Trip creator, checked on the server", () => {
+  it("refuses archive, un-archive and delete to the Money holder, a Member and a stranger", async () => {
+    const { tripId } = await setup();
+    for (const ctx of [prae(), guy(), stranger(), as(null)]) {
+      await expect(archiveTrip.execute(ctx, { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(deleteTrip().execute(ctx, { tripId, name: TRIP_NAME })).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    await archiveTrip.execute(ton(), { tripId });
+    for (const ctx of [prae(), guy(), stranger(), as(null)]) {
+      await expect(unarchiveTrip.execute(ctx, { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    expect(fake.tables("trips")[0]!.archivedAt).not.toBeNull();
+    expect(fake.tables("trips")[0]!.deletingAt).toBeFalsy();
+  });
+
+  it("a non-creator's delete with the right name still removes nothing", async () => {
+    const { tripId } = await fullTrip();
+    const before = rowsOf(tripId).length;
+    await expect(deleteTrip().execute(prae(), { tripId, name: TRIP_NAME })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(rowsOf(tripId)).toHaveLength(before);
+    expect(await wasTripDeleted(fake.db, tripId)).toBe(false);
+  });
+});
+
+describe("archive", () => {
+  it("makes the Trip read-only for everyone: every write is refused", async () => {
+    const { tripId, collectionId } = await setup();
+    await archiveTrip.execute(ton(), { tripId });
+    const image = await slipImage("REF0002");
+    const refused = [
+      () => createCollection.execute(ton(), { tripId, amount: "500", dueDate: "2027-02-15" }),
+      () => recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("กาย"), amount: "1,000", receivedDate: "2026-12-03", method: "cash" }),
+      () => send(guy(), { tripId, collectionId, image: image }),
+      () => recordPoolExpense.execute(prae(), { tripId, title: "ราเมน", amount: "1,000", spentOn: "2026-12-03", categoryId: "food", note: "", chargedTo: "all" }),
+      () => addExpenseCategory.execute(prae(), { tripId, name: "ของฝาก" }),
+      () => addNameOnlyMember.execute(ton(), { tripId, name: "ป้า" }),
+      () => createInviteLink.execute(ton(), { tripId }),
+      () => createGroupLinkCode.execute(ton(), { tripId }),
+    ];
+    for (const write of refused) await expect(write()).rejects.toBeInstanceOf(ForbiddenError);
+    expect(fake.tables("payments")).toHaveLength(0);
+    expect(fake.tables("slips")).toHaveLength(0);
+    expect(fake.tables("collections")).toHaveLength(1);
+  });
+
+  it("the invite link stops working for someone new", async () => {
+    const { tripId } = await setup();
+    const token = fake.tables("invites")[0]!.token as string;
+    await archiveTrip.execute(ton(), { tripId });
+    await expect(joinTrip.execute(as({ userId: "U44444444444444444444444444444444", name: "ใหม่" }), { token })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("stays readable, writes a Change history entry each way, and comes back exactly as it was", async () => {
+    const { tripId, collectionId } = await setup();
+    await archiveTrip.execute(ton(), { tripId });
+    expect(await getTripFor(guy(), tripId)).toMatchObject({ archived: true, closed: false, phase: "pre-trip" });
+    expect((await listTripsFor(mint())).find((t) => t.id === tripId)).toMatchObject({ archived: true });
+    // Not twice.
+    await expect(archiveTrip.execute(ton(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+
+    await unarchiveTrip.execute(ton(), { tripId });
+    expect(await getTripFor(guy(), tripId)).toMatchObject({ archived: false, phase: "pre-trip" });
+    await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("กาย"), amount: "1,000", receivedDate: "2026-12-03", method: "cash" });
+    expect(fake.tables("change_history").filter((c) => c.targetId === tripId && String(c.action).startsWith("trip_")).map((c) => c.action)).toEqual(["trip_archived", "trip_unarchived"]);
+  });
+
+  it("a Closed Trip can be archived and brought back too", async () => {
+    const { tripId } = await setup();
+    fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
+    await archiveTrip.execute(ton(), { tripId });
+    await unarchiveTrip.execute(ton(), { tripId });
+    expect(await getTripFor(ton(), tripId)).toMatchObject({ closed: true, archived: false });
+  });
+});
+
+describe("delete", () => {
+  it("empties every table that holds a Trip's rows (PDPA): a new table with a tripId fails here until the job covers it", () => {
+    expect(new Set(JOB_TABLES.map((t) => t.tableId))).toEqual(new Set(TRIP_TABLES.filter((t) => t !== TABLES.trips)));
+    // The tables without a tripId hold no Member's data from a Trip: accounts and sign-in, bot quota
+    // counts, a group's once-a-day notice, and the tombstone (the Trip ID and a time only).
+    const rest = SCHEMA.map((t) => t.id).filter((id) => !TRIP_TABLES.includes(id));
+    expect(rest.sort()).toEqual([TABLES.deletedTrips, TABLES.loginRequests, TABLES.pendingSignIns, TABLES.pushLog, TABLES.unlinkedNotices].sort());
+    expect(SCHEMA.find((t) => t.id === TABLES.deletedTrips)!.columns.map((c) => c.key)).toEqual(["deletedAt"]);
+  });
+
+  it("needs the Trip's name typed: a mismatch removes nothing", async () => {
+    const { tripId } = await fullTrip();
+    const before = rowsOf(tripId).length;
+    for (const name of ["", "ญี่ปุ่น!", "Japan"]) {
+      expect(await issuesOf(deleteTrip().execute(ton(), { tripId, name }))).toEqual([{ path: "name", code: "mismatch" }]);
+    }
+    expect(rowsOf(tripId)).toHaveLength(before);
+  });
+
+  it("removes the Trip and every row and Slip file under it; other Trips are untouched", async () => {
+    const { tripId } = await fullTrip();
+    const other = await othersTrip();
+    const othersRows = rowsOf(other).length;
+    const files = [...bucket.files.keys()];
+    expect(files.length).toBeGreaterThanOrEqual(2);
+
+    // Trimmed and NFC, as the confirm sheet compares.
+    await deleteTrip().execute(ton(), { tripId, name: `  ${TRIP_NAME.normalize("NFD")} ` });
+
+    // Everything but the marked Trip row, which nobody sees, is gone at once.
+    expect(rowsOf(tripId).map((row) => row.$id)).toEqual([tripId]);
+    // A write authorised just before the mark lands after the sweep: the cron's second sweep removes it.
+    fake.tables("payments").push({ $id: "late", tripId, memberId: "m", collectionId: "c", amountSatang: 1, status: "confirmed" });
+    expect(await finishPendingTripDeletions(fake.db, bucket.images)).toBe(1);
+    expect(rowsOf(tripId).map((row) => row.$id)).toEqual([tripId]);
+    expect(await settleAndRunCron()).toBe(1);
+    expect(rowsOf(tripId)).toEqual([]);
+    for (const file of files) expect(bucket.files.has(file)).toBe(false);
+    expect(rowsOf(other)).toHaveLength(othersRows);
+    expect(await getTripFor(guy(), other)).not.toBeNull();
+    // An old link says "deleted", not "not found".
+    expect(await wasTripDeleted(fake.db, tripId)).toBe(true);
+    expect(await wasTripDeleted(fake.db, other)).toBe(false);
+    expect(await getTripFor(ton(), tripId)).toBeNull();
+    // The log names IDs only.
+    // Never the LINE user ID: a short hash of it (SUC-50).
+    expect(console.info).toHaveBeenCalledWith(`Trip deleted: trip=${tripId} creator=${creatorLogId("U0123456789abcdef0123456789abcdef")}`);
+    expect(JSON.stringify(vi.mocked(console.info).mock.calls)).not.toContain("U0123456789abcdef0123456789abcdef");
+    expect(creatorLogId("U0123456789abcdef0123456789abcdef")).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it("works in any state: archived, Closed, with money recorded", async () => {
+    const { tripId } = await fullTrip();
+    fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
+    await archiveTrip.execute(ton(), { tripId });
+    await deleteTrip().execute(ton(), { tripId, name: TRIP_NAME });
+    await settleAndRunCron();
+    expect(rowsOf(tripId)).toEqual([]);
+  });
+
+  it("cut off part-way: gone for everyone at once, then finished by the daily job", async () => {
+    const { tripId } = await fullTrip();
+    const deleteRow = fake.db.deleteRow.bind(fake.db);
+    vi.spyOn(fake.db, "deleteRow").mockImplementation(async (params) => {
+      if ((params as unknown as { tableId: string }).tableId === "collections") throw Object.assign(new Error("timeout"), { code: 500 });
+      return deleteRow(params as never);
+    });
+    // The creator's delete still succeeds: the Trip is gone for everyone, the rest is left for the cron.
+    await deleteTrip().execute(ton(), { tripId, name: TRIP_NAME });
+    expect(console.error).toHaveBeenCalledWith(`Trip delete unfinished, left for the cron: trip=${tripId}`, "Error");
+
+    // Marked: nobody sees it, the bot's group is free, nothing more can be written.
+    expect(await getTripFor(ton(), tripId)).toBeNull();
+    expect((await listTripsFor(ton())).map((t) => t.id)).not.toContain(tripId);
+    expect(fake.tables("group_links")).toHaveLength(0);
+    expect(await wasTripDeleted(fake.db, tripId)).toBe(true);
+    await expect(archiveTrip.execute(ton(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+
+    vi.mocked(fake.db.deleteRow).mockRestore();
+    expect(await settleAndRunCron()).toBe(1);
+    expect(rowsOf(tripId)).toEqual([]);
+    expect(bucket.files.size).toBe(0);
+    // Safe to run again.
+    expect(await finishPendingTripDeletions(fake.db, bucket.images)).toBe(0);
+    await finishTripDeletion(fake.db, bucket.images, tripId);
+  });
+
+  it("the job never empties a Trip that was not marked for deleting", async () => {
+    const { tripId } = await fullTrip();
+    const before = rowsOf(tripId).length;
+    await expect(finishTripDeletion(fake.db, bucket.images, tripId)).rejects.toThrow("not being deleted");
+    expect(await finishPendingTripDeletions(fake.db, bucket.images)).toBe(0);
+    expect(rowsOf(tripId)).toHaveLength(before);
+  });
+
+  it("a Member of a deleted Trip keeps their other Trips", async () => {
+    const { tripId } = await setup();
+    const other = await othersTrip();
+    await deleteTrip().execute(ton(), { tripId, name: TRIP_NAME });
+    expect((await listTripsFor(as({ userId: GUY, name: "กาย" }))).map((t) => t.id)).toEqual([other]);
+  });
+});

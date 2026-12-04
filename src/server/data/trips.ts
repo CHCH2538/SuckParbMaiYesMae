@@ -3,7 +3,6 @@ import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { standingOf } from "@/domain/collections";
 import type { Satang } from "@/domain/money";
-import { parsePromptPayId } from "@/domain/promptpay-id";
 import { STICKERS } from "@/domain/stickers";
 import { bangkokDay } from "@/domain/thai-date";
 import { isTripCode } from "@/domain/trip-code";
@@ -13,6 +12,7 @@ import { addChange } from "./change-history";
 import { bahtAmount, dueDate } from "./fields";
 import { newInviteToken } from "./invite-token";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
+import { maskedAccountOf, receivingAccountFields, receivingAccountOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 
 /**
@@ -56,19 +56,18 @@ export const MAX_PLANNED_COLLECTIONS = 12;
  * Everything the Create trip steps collect. The Money holder is the creator: the only Member yet.
  * `collections` are Collections planned up front (amount per person, due date), saved as "เก็บเงินรอบที่ N".
  */
-export const createTripInput = z.object({
-  collections: z.array(z.object({ amount: bahtAmount, dueDate })).max(MAX_PLANNED_COLLECTIONS).default([]),
-  details: tripDetailsInput,
-  look: tripLookInput,
-  promptPayId: z.string().transform((value, ctx) => {
-    const parsed = parsePromptPayId(value);
-    if (!parsed) {
-      ctx.addIssue({ code: "custom", message: "not a PromptPay ID" });
-      return z.NEVER;
-    }
-    return parsed.value;
-  }),
-});
+export const createTripInput = z
+  .object({
+    collections: z.array(z.object({ amount: bahtAmount, dueDate })).max(MAX_PLANNED_COLLECTIONS).default([]),
+    details: tripDetailsInput,
+    look: tripLookInput,
+    // Typed, or the text of the Money holder's own bank QR (SUC-48): the server reads the ID itself.
+    ...receivingAccountFields,
+  })
+  .transform((sent, ctx) => {
+    const { collections, details, look } = sent;
+    return { collections, details, look, promptPayId: receivingAccountOf(sent, ctx) };
+  });
 
 export type CreateTripInput = z.output<typeof createTripInput>;
 
@@ -86,6 +85,9 @@ type TripRow = Models.Row & {
   sticker: string;
   creatorUserId: string;
   closedAt: string | null;
+  /** SUC-46. Absent on rows written before the column existed. */
+  archivedAt?: string | null;
+  deletingAt?: string | null;
 };
 
 type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
@@ -102,7 +104,22 @@ export type TripRecord = {
   look: TripLook;
   creatorUserId: string;
   closedAt: string | null;
+  /** SUC-46: put away by the Trip creator (read-only, bot silent) until they bring it back. */
+  archivedAt: string | null;
 };
+
+/**
+ * A Trip whose records may change: not Closed and not archived (SUC-46). Every write and every bot
+ * push checks this one rule, so an archived Trip refuses them all.
+ */
+export function acceptsChanges(trip: Pick<TripRecord, "closedAt" | "archivedAt">): boolean {
+  return trip.closedAt === null && trip.archivedAt === null;
+}
+
+/** A Trip row the delete job is removing (SUC-46): gone for everyone from the moment it is marked. */
+const isBeingDeleted = (row: TripRow) => Boolean(row.deletingAt);
+
+const toRecordFlags = (row: Pick<TripRow, "closedAt" | "archivedAt">) => ({ closedAt: row.closedAt, archivedAt: row.archivedAt ?? null });
 
 function lookColumns(look: TripLook) {
   return {
@@ -129,12 +146,15 @@ function toRecord(row: TripRow): TripRecord {
     look: { code: row.code, theme, sticker: stickerId.catch("luggage").parse(row.sticker) },
     creatorUserId: row.creatorUserId,
     closedAt: row.closedAt,
+    archivedAt: row.archivedAt ?? null,
   };
 }
 
+/** The Trip, or null when there is none or it is being deleted (SUC-46). */
 export async function getTripRecord(db: Ctx["db"], tripId: string): Promise<TripRecord | null> {
   try {
-    return toRecord(await db.getRow<TripRow>({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: tripId }));
+    const row = await db.getRow<TripRow>({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: tripId });
+    return isBeingDeleted(row) ? null : toRecord(row);
   } catch (error) {
     if ((error as { code?: number }).code === 404) return null;
     throw error;
@@ -161,14 +181,21 @@ export async function tripNameFor(ctx: Ctx, tripId: string): Promise<string | nu
   return trip && member ? trip.name : null;
 }
 
-/** The Trip, when the actor is its Trip creator and it is not Closed (SUC-9 authorize rules). */
+/** The Trip, when the actor is its Trip creator and it accepts changes (SUC-9 authorize rules, SUC-46). */
 export async function creatorOfOpenTrip(ctx: Ctx, tripId: string): Promise<TripRecord | null> {
   if (!ctx.actor) return null;
   const trip = await getTripRecord(ctx.db, tripId);
-  return trip && trip.creatorUserId === ctx.actor.userId && trip.closedAt === null ? trip : null;
+  return trip && trip.creatorUserId === ctx.actor.userId && acceptsChanges(trip) ? trip : null;
 }
 
-/** A person can be a Member of at most this many Trips that are not Closed. */
+/** The Trip, when the actor is its Trip creator, in any phase, Closed or archived (SUC-46). */
+export async function creatorOfTrip(ctx: Ctx, tripId: string): Promise<TripRecord | null> {
+  if (!ctx.actor) return null;
+  const trip = await getTripRecord(ctx.db, tripId);
+  return trip && trip.creatorUserId === ctx.actor.userId ? trip : null;
+}
+
+/** A person can be a Member of at most this many Trips that are not Closed or archived. */
 export const MAX_OPEN_TRIPS = 20;
 
 export async function countOpenTrips(db: Ctx["db"], userId: string): Promise<number> {
@@ -183,10 +210,17 @@ export async function countOpenTrips(db: Ctx["db"], userId: string): Promise<num
   const { rows: trips } = await db.listRows<TripRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.trips,
-    queries: [Query.equal("$id", tripIds), Query.isNull("closedAt"), Query.select(["$id", "closedAt"]), Query.limit(MAX_OPEN_TRIPS)],
+    queries: [
+      Query.equal("$id", tripIds),
+      Query.isNull("closedAt"),
+      Query.isNull("archivedAt"),
+      Query.isNull("deletingAt"),
+      Query.select(["$id", "closedAt", "archivedAt", "deletingAt"]),
+      Query.limit(MAX_OPEN_TRIPS),
+    ],
     total: false,
   });
-  return trips.filter((t) => t.closedAt === null).length;
+  return trips.filter((t) => !isBeingDeleted(t) && acceptsChanges(toRecordFlags(t))).length;
 }
 
 // ---------------------------------------------------------------- reads
@@ -205,6 +239,8 @@ export type TripView = {
   phase: TripPhase;
   group: TripGroup;
   closed: boolean;
+  /** SUC-46: an Archived Trip (read-only for every Member, in its own group on My Trips). */
+  archived: boolean;
   /** A Closed Trip: the Bangkok day it closed (YYYY-MM-DD). */
   closedOn?: string;
   isCreator: boolean;
@@ -232,6 +268,7 @@ function toView(trip: TripRecord, viewerUserId: string, today: string): TripView
     phase: tripPhase(trip, today),
     group: tripGroup(trip, today),
     closed: trip.closedAt !== null,
+    archived: trip.archivedAt !== null,
     ...(trip.closedAt !== null && { closedOn: bangkokDay(trip.closedAt) }),
     isCreator: trip.creatorUserId === viewerUserId,
   };
@@ -305,6 +342,7 @@ export async function listTripsFor(ctx: Ctx, today: string = bangkokToday()): Pr
 
   const userId = ctx.actor.userId;
   return trips
+    .filter((row) => !isBeingDeleted(row))
     .map((row) => ({
       ...toView(toRecord(row), userId, today),
       memberCount: counts.get(row.$id) ?? 0,
@@ -367,7 +405,7 @@ export const createTrip = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.trips,
         rowId: tripId,
-        data: { ...input.details, ...lookColumns(input.look), creatorUserId: creator.userId, closedAt: null },
+        data: { ...input.details, ...lookColumns(input.look), creatorUserId: creator.userId, closedAt: null, archivedAt: null, deletingAt: null },
         transactionId,
       });
       await db.createRow({
@@ -384,6 +422,19 @@ export const createTrip = defineMutation({
         data: { tripId, moneyHolderMemberId: memberId, promptPayId: input.promptPayId, holderSince: new Date().toISOString() },
         transactionId,
       });
+      // Every set and change of the receiving account is in the Change history, masked (SUC-48).
+      await addChange(
+        db,
+        {
+          tripId,
+          memberId,
+          memberName: creator.name,
+          action: "promptpay_set",
+          targetId: tripId,
+          fields: [{ field: "promptPayId", after: maskedAccountOf(input.promptPayId) }],
+        },
+        transactionId,
+      );
       // The first Invite link, so S04 "just created" can offer it straight away (SUC-9).
       await db.createRow({
         databaseId: DATABASE_ID,
@@ -433,7 +484,7 @@ export const updateTripLook = defineMutation({
   authorize: async ({ actor, db }, input) => {
     if (!actor) return false;
     const trip = await getTripRecord(db, input.tripId);
-    return trip !== null && trip.creatorUserId === actor.userId && trip.closedAt === null;
+    return trip !== null && trip.creatorUserId === actor.userId && acceptsChanges(trip);
   },
   run: async ({ db }, input) => {
     await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: input.tripId, data: lookColumns(input.look) });

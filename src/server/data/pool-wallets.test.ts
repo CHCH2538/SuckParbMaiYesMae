@@ -3,6 +3,8 @@ import { fakeTablesDb } from "@/test/fake-tables-db";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import * as poolWallets from "./pool-wallets";
 import { createTrip } from "./trips";
+import { parsePromptPayId } from "@/domain/promptpay-id";
+import { promptPayPayload } from "@/domain/promptpay-qr";
 
 const {
   acceptMoneyHolder,
@@ -188,5 +190,94 @@ describe("hasConfirmedPayment", () => {
     expect(await poolWallets.moneyHolderLock.hasConfirmedPayment(fake.db, tripId)).toBe(false);
     fake.tables("payments").push({ $id: "p2", tripId, memberId: "m-guy", status: "confirmed" });
     expect(await poolWallets.moneyHolderLock.hasConfirmedPayment(fake.db, tripId)).toBe(true);
+  });
+});
+
+describe("changeReceivingAccount (SUC-48)", () => {
+  const { changeReceivingAccount, getReceivingAccountFor, getAccountChangedNotice, ACCOUNT_CHANGED_NOTICE_MS } = poolWallets;
+  const qrOf = (digits: string) => promptPayPayload(parsePromptPayId(digits)!);
+  const changes = () => fake.tables("change_history").filter((c) => c.action === "promptpay_changed");
+
+  it("lets the Money holder change it, typed or from their own QR, and keeps only masked values in history", async () => {
+    const { tripId } = await trip();
+    await changeReceivingAccount.execute(ton(), { tripId, promptPayId: "0898765432" });
+    expect(wallet().promptPayId).toBe("0898765432");
+    await changeReceivingAccount.execute(ton(), { tripId, promptPayQr: qrOf("1101700230708") });
+    expect(wallet().promptPayId).toBe("1101700230708");
+    const history = JSON.stringify(changes());
+    expect(changes()).toHaveLength(2);
+    for (const full of ["0812345678", "0898765432", "1101700230708"]) expect(history).not.toContain(full);
+    expect(fake.openTransactions()).toBe(0);
+  });
+
+  it("works after payments are confirmed (the holder stays locked, the account may change)", async () => {
+    const { tripId } = await trip();
+    lock();
+    await changeReceivingAccount.execute(ton(), { tripId, promptPayId: "0898765432" });
+    expect(wallet().promptPayId).toBe("0898765432");
+  });
+
+  it("refuses anyone but the current Money holder, and a Closed Trip", async () => {
+    const { tripId } = await trip();
+    await expect(changeReceivingAccount.execute(prae(), { tripId, promptPayId: "0898765432" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(changeReceivingAccount.execute(as(null), { tripId, promptPayId: "0898765432" })).rejects.toBeInstanceOf(ForbiddenError);
+    wallet().moneyHolderMemberId = "m-prae";
+    // The creator can't change the new holder's account.
+    await expect(changeReceivingAccount.execute(ton(), { tripId, promptPayId: "0898765432" })).rejects.toBeInstanceOf(ForbiddenError);
+    await changeReceivingAccount.execute(prae(), { tripId, promptPayId: "0898765432" });
+    fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
+    await expect(changeReceivingAccount.execute(prae(), { tripId, promptPayId: "0811111111" })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(wallet().promptPayId).toBe("0898765432");
+  });
+
+  it("refuses both fields, the same account, a bad number and a QR that isn't a PromptPay receive code", async () => {
+    const { tripId } = await trip();
+    const codeOf = async (input: object) => {
+      const error = await changeReceivingAccount.execute(ton(), { tripId, ...input }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(InvalidInputError);
+      return (error as InvalidInputError).issues.map((i) => i.code);
+    };
+    expect(await codeOf({ promptPayId: "0898765432", promptPayQr: qrOf("0898765432") })).toEqual(["both"]);
+    expect(await codeOf({ promptPayId: "081-234-5678" })).toEqual(["same"]);
+    expect(await codeOf({ promptPayQr: qrOf("0812345678") })).toEqual(["same"]);
+    expect(await codeOf({ promptPayId: "12345" })).toEqual(["invalid"]);
+    expect(await codeOf({})).toEqual(["required"]);
+    expect(await codeOf({ promptPayQr: "https://example.com" })).toEqual(["qr-not-payment"]);
+    expect(await codeOf({ promptPayQr: `${qrOf("0898765432").slice(0, -4)}0000` })).toEqual(["qr-damaged"]);
+    expect(await codeOf({ promptPayQr: "0".repeat(513) })).toHaveLength(1);
+    expect(wallet().promptPayId).toBe("0812345678");
+    expect(changes()).toHaveLength(0);
+  });
+
+  it("shows the account masked to its holder only", async () => {
+    const { tripId } = await trip();
+    expect(await getReceivingAccountFor(ton(), tripId)).toEqual({ kind: "phone", masked: "xxx-xxx-5678", last4: "5678" });
+    expect(await getReceivingAccountFor(prae(), tripId)).toBeNull();
+    expect(await getReceivingAccountFor(ton(), "bad id!")).toBeNull();
+  });
+
+  it("tells Members it changed for 7 days, with no ID", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2027-04-01T03:00:00.000Z"));
+      const { tripId } = await trip();
+      expect(await getAccountChangedNotice(fake.db, tripId)).toBeNull();
+      await changeReceivingAccount.execute(ton(), { tripId, promptPayId: "0898765432" });
+      const notice = await getAccountChangedNotice(fake.db, tripId);
+      expect(notice).toEqual({ holderName: "ต้น", changedOn: "2027-04-01" });
+      const later = Date.parse("2027-04-01T03:00:00.000Z") + ACCOUNT_CHANGED_NOTICE_MS;
+      expect(await getAccountChangedNotice(fake.db, tripId, later - 1)).not.toBeNull();
+      expect(await getAccountChangedNotice(fake.db, tripId, later)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses an archived Trip, and shows the change screen to nobody there (SUC-46)", async () => {
+    const { tripId } = await trip();
+    fake.tables("trips")[0]!.archivedAt = "2027-05-01T00:00:00.000Z";
+    await expect(changeReceivingAccount.execute(ton(), { tripId, promptPayId: "0898765432" })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await getReceivingAccountFor(ton(), tripId)).toBeNull();
+    expect(wallet().promptPayId).toBe("0812345678");
   });
 });

@@ -8,9 +8,11 @@ import { appUrl } from "@/server/app-url";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getCollectionFor } from "@/server/data/collections";
+import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { getTripFor } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
 import { themeKey } from "../../../_components/look-draft";
+import { AccountChangedNotice } from "../../../_components/receiving-account";
 import { CelebrationShare } from "../../_components/celebration-share";
 import { loadCelebrationShare } from "../../_components/load-celebration-share";
 import { ShareToGroupButton } from "../../_components/share-to-group-button";
@@ -99,12 +101,17 @@ export default async function CollectionPage({ params, searchParams }: PageProps
     );
   }
 
+  // SUC-48: someone who still has to pay learns the Money holder changed the account lately (Members
+  // only: getCollectionFor checked).
+  const accountChanged = payAction ? await getAccountChangedNotice(ctx.db, tripId) : null;
+
   return (
     <main className={payAction ? "flex flex-1 flex-col" : "flex flex-1 flex-col pb-8"}>
       <TopBar title={name} backHref={tripPath} />
       {view.canManage && view.isHolderChangePending ? (
         <Banner variant="info" title={t.detail.holderPendingTitle} body={t.detail.holderPendingBody} className="mt-2 mb-4" />
       ) : null}
+      {accountChanged ? <AccountChangedNotice {...accountChanged} className="mt-2 mb-4" /> : null}
       {celebration ? <CelebrationShare share={celebration} /> : null}
       <CollectionDetail
         theme={themeKey(trip.look.theme)}

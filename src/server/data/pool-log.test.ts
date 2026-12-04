@@ -291,7 +291,7 @@ describe("getChangeHistoryFor", () => {
 
   it("carries the actor's reason, and never a LINE user ID", async () => {
     const { tripId, p1 } = await newTrip();
-    fake.tables("change_history")[0]!.reason = "ใส่ยอดผิด";
+    fake.tables("change_history").filter((c) => !String(c.action).startsWith("promptpay_"))[0]!.reason = "ใส่ยอดผิด";
     const { changes } = (await getChangeHistoryFor(guy(), tripId))!;
     expect(changes.filter((c) => c.reason === "ใส่ยอดผิด")).toHaveLength(1);
     expect(changes.find((c) => c.subject.recordId === p1)).not.toHaveProperty("reason");

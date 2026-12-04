@@ -6,8 +6,10 @@ import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { listBalancesFor } from "@/server/data/balance";
 import { listMembersFor } from "@/server/data/members";
-import { getMoneyHolderRequestFor } from "@/server/data/pool-wallets";
+import { getMoneyHolderRequestFor, getReceivingAccountFor } from "@/server/data/pool-wallets";
 import { format, getStrings } from "@/strings";
+import { ReceivingAccountRow } from "../../_components/receiving-account";
+import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { AddMemberSheet } from "./_components/add-member-sheet";
 import { BalanceSummary, type BalanceSummaryRow } from "./_components/balance-summary";
 import { HolderRequest } from "./_components/holder-request";
@@ -17,7 +19,7 @@ import { PendingClaims } from "./_components/pending-claims";
 // S16 Members. Everyone sees every Member's Balance and opens its breakdown; the Trip creator also adds
 // name-only Members, manages the invite link, approves waiting claims, and opens each Member's sheet
 // (?member=<id>, with &step=remove or &step=holder). A Member the Trip creator asked to be Money holder
-// answers here.
+// answers here. The current Money holder changes the receiving account from here (SUC-48).
 export default async function MembersPage({ params, searchParams }: PageProps<"/trips/[tripId]/members">) {
   const { tripId } = await params;
   const query = await searchParams;
@@ -25,10 +27,12 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
   const base = `${tripPath}/members`;
   await requireActor(base);
   const ctx = await getDataContext();
-  const [page, balances, holderRequest] = await Promise.all([
+  const [page, balances, holderRequest, account] = await Promise.all([
     listMembersFor(ctx, tripId),
     listBalancesFor(ctx, tripId),
     getMoneyHolderRequestFor(ctx, tripId),
+    // The current Money holder's way in to change where money goes (SUC-48). Null for anyone else.
+    getReceivingAccountFor(ctx, tripId),
   ]);
   if (!page || !balances) notFound();
 
@@ -55,6 +59,11 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
     <main className="flex flex-1 flex-col pb-8">
       <TopBar title={format(t.list.title, { count: page.members.length })} backHref={tripPath} />
       <HolderRequest tripId={tripId} request={holderRequest} />
+      {account ? (
+        <div className="mb-space-4">
+          <ReceivingAccountRow kind={account.kind} masked={account.masked} href={`${tripPath}/promptpay`} />
+        </div>
+      ) : null}
       {canManage ? <PendingClaims tripId={tripId} claims={page.pendingClaims} /> : null}
       {canManage ? (
         <div className="mb-space-4 grid grid-cols-2 gap-3">
@@ -81,6 +90,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
           isMoneyHolderLocked={page.isMoneyHolderLocked}
         />
       ) : null}
+      {query.accountChanged === "1" ? <SavedToast message={getStrings().receivingAccount.change.toast} clearHref={base} /> : null}
     </main>
   );
 }

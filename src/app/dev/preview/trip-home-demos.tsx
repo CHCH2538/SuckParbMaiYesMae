@@ -9,6 +9,8 @@ import { PoolLogList } from "@/app/(app)/trips/[tripId]/pool-log/_components/poo
 import { collection, homeProps, whoPaid } from "@/app/(app)/trips/[tripId]/_components/home-fixtures";
 import type { HomePool, TripHomeProps } from "@/app/(app)/trips/[tripId]/_components/types";
 import { POOL_ENTRIES } from "./pool-log-fixtures";
+import { SpendingSection } from "@/app/(app)/trips/[tripId]/_components/spending/spending-section";
+import { CATEGORIES_D3, CATEGORIES_LONG, SPENDING_POOL_LOG_HREF, tripDays } from "@/app/(app)/trips/[tripId]/_components/spending/spending-fixtures";
 
 function State({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
@@ -32,13 +34,27 @@ const RECENT_OUT = (
     <ListRow lead={<RowIcon icon={ArrowUpRight} />} title="ยากินิกุมื้อเย็น" sub="อาหาร · หาร 6 คน · แพร" end={<Amount satang={-420_000} size="sm" />} />
   </List>
 );
-/** Stands in for SUC-25's spending section. */
-const SPENDING = (
-  <Section title="ใช้ไปกับอะไร">
-    <p className="m-0 mt-3 text-small text-ink-muted" lang="en">
-      SUC-25 spendingSlot (Stage 2)
-    </p>
-  </Section>
+/** SUC-25's spending section as the page passes it: day 2 (฿41,580) and day 4 (฿63,240, 7 categories). */
+const SPENDING_D2 = (
+  <SpendingSection
+    categories={CATEGORIES_D3.filter((c) => ["stay", "transport", "food"].includes(c.categoryId)).map((c) => ({
+      ...c,
+      satang: { stay: 2_400_000, transport: 1_164_000, food: 594_000 }[c.categoryId as "stay" | "transport" | "food"],
+    }))}
+    days={tripDays(3, 5, [3_180_000, 978_000])}
+    today="2027-04-04"
+    poolLogHref={SPENDING_POOL_LOG_HREF}
+    remember={false}
+  />
+);
+const SPENDING_D4 = (
+  <SpendingSection
+    categories={CATEGORIES_LONG}
+    days={tripDays(3, 5, [3_180_000, 978_000, 1_530_000, 636_000])}
+    today="2027-04-06"
+    poolLogHref={SPENDING_POOL_LOG_HREF}
+    remember={false}
+  />
 );
 /** Stands in for SUC-27's Settlement transfers. */
 const SETTLEMENT = (
@@ -157,7 +173,7 @@ export function TripHomeDemos() {
           pool: { ...FULL, walletSatang: 1_842_000, spentSatang: 4_158_000 },
           balance: { satang: 275_000, hasShares: true },
           collections: [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 }), collection(2, {}, { isEarly: false, paidCount: 5, members: whoPaid(["ต้น", "กาย", "มิ้นท์", "บอม", "แพร"]) })],
-          spendingSlot: SPENDING,
+          spendingSlot: SPENDING_D2,
           recentPoolLog: RECENT_OUT,
           itinerary: ITINERARY_TODAY,
           hrefs: { ...homeProps().hrefs, itinerary: "#" },
@@ -178,7 +194,7 @@ export function TripHomeDemos() {
           pool: { walletSatang: 0, collectedSatang: 6_000_000, targetSatang: 6_000_000, spentSatang: 6_324_000, shortfallSatang: 324_000 },
           balance: { satang: -86_000, hasShares: true },
           collections: [],
-          spendingSlot: SPENDING,
+          spendingSlot: SPENDING_D4,
           recentPoolLog: RECENT_OUT,
         })}
       </State>
@@ -189,7 +205,7 @@ export function TripHomeDemos() {
           pool: { walletSatang: 0, collectedSatang: 6_000_000, targetSatang: 6_000_000, spentSatang: 6_324_000, shortfallSatang: 324_000 },
           balance: { satang: 54_000, hasShares: true },
           collections: [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 })],
-          spendingSlot: SPENDING,
+          spendingSlot: SPENDING_D4,
           recentPoolLog: RECENT_OUT,
         })}
       </State>
