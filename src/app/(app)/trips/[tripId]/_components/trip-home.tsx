@@ -143,7 +143,9 @@ export function TripHome(props: TripHomeProps) {
   );
   const balanceRow = balance ? <BalanceRow balance={balance} displayName={viewer.displayName} href={hrefs.balance} /> : null;
   const poolLog = <PoolLogSection slot={props.recentPoolLog} href={hrefs.poolLog} phase={phase} t={t} />;
-  const itineraryNext = itinerary ? <ItineraryNext items={itinerary} href={hrefs.itinerary} /> : null;
+  const itineraryNext = itinerary ? (
+    <ItineraryNext items={itinerary} href={hrefs.itinerary} addHref={viewer.isCreator ? hrefs.newItinerary : undefined} />
+  ) : null;
   // During the Trip, only Collections someone still owes stay on the home.
   const stillOwed = collections.filter((c) => c.paidCount < c.memberCount);
   // The Trip creator and the Money holder always keep a way into a new Collection (the section head

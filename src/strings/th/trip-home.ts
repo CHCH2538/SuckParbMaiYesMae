@@ -120,6 +120,9 @@ export const tripHome = {
     title: "กำหนดการ",
     all: "ดูทั้งหมด",
     empty: "ยังไม่มีกำหนดการ",
+    /** The Trip creator, nothing planned yet (SUC-19). */
+    emptyCreator: "ยังไม่มีกำหนดการ ใส่แผนแต่ละวันไว้ให้ทุกคนดู",
+    add: "เพิ่มกำหนดการ",
     today: "วันนี้",
   },
 

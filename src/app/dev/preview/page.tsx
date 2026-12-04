@@ -50,6 +50,7 @@ import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
 import { TripLifecycleDemos } from "./trip-lifecycle-demos";
+import { ItineraryDemos } from "./itinerary-demos";
 import { ReceivingAccountDemos } from "./receiving-account-demos";
 import { LinkTripPicker } from "@/app/(app)/link-trip/_components/link-trip-picker";
 import { TripsCascadeDemo } from "./trips-cascade-demo";
@@ -137,6 +138,7 @@ const BLOCKS = [
   ["poollog", "Pool log + change history (SUC-14)"],
   ["expenses", "Pool expenses (SUC-20)"],
   ["triphome", "Trip home (SUC-15)"],
+  ["itinerary", "Itinerary (SUC-19)"],
   ["create-trip", "Create trip (SUC-8)"],
   ["themes", "Trip themes"],
 ] as const;
@@ -593,6 +595,10 @@ export default function PreviewPage() {
 
       <Block id="triphome" name="Trip home (SUC-15)">
         <TripHomeDemos />
+      </Block>
+
+      <Block id="itinerary" name="Itinerary (SUC-19)">
+        <ItineraryDemos />
       </Block>
 
       <Block id="lifecycle" name="Archive and delete a Trip (SUC-46)">

@@ -15,6 +15,7 @@ import { createTrip } from "./create-trip";
 import { errors } from "./errors";
 import { expenses } from "./expenses";
 import { home } from "./home";
+import { itinerary } from "./itinerary";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
 import { pay } from "./pay";
@@ -47,6 +48,7 @@ export const th = {
   poolLog,
   expenses,
   tripHome,
+  itinerary,
   tripLifecycle,
   receivingAccount,
   balance,

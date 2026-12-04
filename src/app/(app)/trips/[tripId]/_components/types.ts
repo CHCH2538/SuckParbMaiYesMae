@@ -143,6 +143,8 @@ export type TripHomeHrefs = {
   newExpense?: string;
   /** With `itinerary` only. */
   itinerary?: string;
+  /** SUC-19, Trip creator only: the Itinerary's add sheet (`itinerary?item=new`), shown while nothing is planned. */
+  newItinerary?: string;
 };
 
 export type TripHomeProps = {
