@@ -86,7 +86,7 @@ export function PoolLogScreen({ totals, entries, filters, filterOptions, match, 
             <ResultBlock
               icon={SearchX}
               title={
-                filters.q && !filters.member && !filters.collection && !filters.date
+                filters.q && !isFiltered({ ...filters, q: undefined })
                   ? format(t.noMatch.titleSearch, { q: filters.q })
                   : t.noMatch.title
               }

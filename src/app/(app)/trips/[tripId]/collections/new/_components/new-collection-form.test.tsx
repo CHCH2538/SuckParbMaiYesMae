@@ -103,4 +103,29 @@ describe("NewCollectionForm", () => {
     await submit();
     expect((screen.getByLabelText("จำนวนต่อคน") as HTMLInputElement).value).toBe("1,000");
   });
+
+  it("top-up: prefills the suggested amount and says it covers the Shortfall", async () => {
+    const action = vi.fn(ok);
+    render(
+      <NewCollectionForm
+        members={members}
+        collectionNumber={3}
+        topUp={{ shortfallSatang: 324_000, suggestedPerMemberSatang: 108_000 }}
+        action={action}
+      />,
+    );
+    expect(screen.getByText("เก็บเพิ่มเพื่อปิดยอดที่ขาด ฿3,240")).toBeTruthy();
+    expect((screen.getByLabelText("จำนวนต่อคน") as HTMLInputElement).value).toBe("1,080");
+    expect(screen.getByText("รวม ฿3,240 จาก 3 คน")).toBeTruthy();
+    // The default name stays "เก็บเงินรอบที่ N".
+    expect(screen.getByLabelText("ชื่อรอบ (ไม่ใส่ก็ได้)").getAttribute("placeholder")).toBe("เก็บเงินรอบที่ 3");
+    await submit();
+    expect(action.mock.calls[0]![1].get("amount")).toBe("1,080");
+  });
+
+  it("without a top-up, the amount starts empty and there is no Shortfall line", () => {
+    renderForm();
+    expect((screen.getByLabelText("จำนวนต่อคน") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByText(/ปิดยอดที่ขาด/)).toBeNull();
+  });
 });

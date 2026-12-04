@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Wallet } from "lucide-react";
 import { Avatar, Banner, Button, Field, Icon } from "@/components/tp";
-import { formatBaht, parseBaht, type Satang } from "@/domain/money";
+import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { formErrors } from "../../_components/issues";
@@ -18,6 +18,12 @@ export type NewCollectionFormProps = {
   collectionNumber: number;
   /** "YYYY-MM-DD". */
   defaultDueDate?: string;
+  /**
+   * Shortfall prompt (`?topUp=1`, Trip creator or Money holder): collect again to cover the
+   * Shortfall. The server computes both: the Shortfall, and it divided by every Member, rounded up
+   * to whole baht. Prefills the amount and says why.
+   */
+  topUp?: { shortfallSatang: Satang; suggestedPerMemberSatang: Satang };
   /**
    * The Server Action. FormData: `name` (may be empty), `amount` (baht text for everyone),
    * `dueDate` ("YYYY-MM-DD") and `amount.<memberId>` only for Members whose amount was changed.
@@ -47,11 +53,12 @@ function previewTotal(members: NewCollectionMember[], amount: string, overrides:
 }
 
 /** S07: start a Collection. Same amount for everyone, with an optional per-Member override list. */
-export function NewCollectionForm({ members, collectionNumber, defaultDueDate, action }: NewCollectionFormProps) {
+export function NewCollectionForm({ members, collectionNumber, defaultDueDate, topUp, action }: NewCollectionFormProps) {
   const t = getStrings().collections;
   const [state, formAction, isPending] = useActionState(action, null);
   // Controlled fields: React resets uncontrolled ones after every submit, and an error must keep them.
-  const [amount, setAmount] = useState("");
+  // A top-up starts at the suggested amount, as the person would type it ("540").
+  const [amount, setAmount] = useState(topUp ? bahtParts(topUp.suggestedPerMemberSatang).digits : "");
   const [dueDate, setDueDate] = useState(defaultDueDate ?? "");
   const [name, setName] = useState("");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
@@ -90,6 +97,13 @@ export function NewCollectionForm({ members, collectionNumber, defaultDueDate, a
         <Banner live="alert" title={format(t.new.errorSummary, { count: errors.fields.size })} className="mb-1" />
       ) : errors.form ? (
         <Banner live="alert" title={errors.form} className="mb-1" />
+      ) : null}
+
+      {topUp ? (
+        <p className="m-0 mt-2 flex items-start gap-2 border-2 border-ink bg-surface-raised p-3 text-[14px] leading-[1.5] font-semibold">
+          <Icon icon={Wallet} size={18} className="mt-0.5" />
+          <span>{format(t.new.topUp, { amount: formatBaht(topUp.shortfallSatang) })}</span>
+        </p>
       ) : null}
 
       <Field

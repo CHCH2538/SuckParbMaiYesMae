@@ -9,6 +9,7 @@ import { botReminder } from "./bot-reminder";
 import { botSlip } from "./bot-slip";
 import { collections } from "./collections";
 import { createTrip } from "./create-trip";
+import { expenses } from "./expenses";
 import { home } from "./home";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
@@ -37,6 +38,7 @@ export const th = {
   pay,
   slip,
   poolLog,
+  expenses,
   tripHome,
   bot,
   botMoney,

@@ -70,6 +70,54 @@ describe("PoolLogFilterBar", () => {
   });
 });
 
+describe("PoolLogFilterBar, Stage 2", () => {
+  const stage2: PoolLogFilterOptions = {
+    ...options,
+    directions: ["in", "out"],
+    categories: [
+      { categoryId: "food", name: "อาหาร" },
+      { categoryId: "stay", name: "ที่พัก" },
+    ],
+  };
+  const dirLinks = () =>
+    within(screen.getByRole("group", { name: "เงินเข้าหรือออก" }))
+      .getAllByRole("link")
+      .map((l) => [l.textContent, l.getAttribute("href"), l.getAttribute("aria-current")]);
+
+  it("shows ทั้งหมด, เงินเข้า and เงินออก only when there is money both ways", () => {
+    render(<PoolLogFilterBar basePath={BASE} filters={{}} options={{ ...stage2, directions: ["in"] }} />);
+    expect(screen.queryByRole("group", { name: "เงินเข้าหรือออก" })).toBeNull();
+    cleanup();
+    render(<PoolLogFilterBar basePath={BASE} filters={{ member: "m1", limit: 60 }} options={stage2} />);
+    expect(dirLinks()).toEqual([
+      ["ทั้งหมด", `${BASE}?member=m1`, "true"],
+      ["เงินเข้า", `${BASE}?dir=in&member=m1`, null],
+      ["เงินออก", `${BASE}?dir=out&member=m1`, null],
+    ]);
+  });
+
+  it("a category means money out: เงินออก is on, and เงินเข้า or ทั้งหมด clear it", () => {
+    render(<PoolLogFilterBar basePath={BASE} filters={{ category: "food" }} options={stage2} />);
+    expect(dirLinks()).toEqual([
+      ["ทั้งหมด", BASE, null],
+      ["เงินเข้า", `${BASE}?dir=in`, null],
+      ["เงินออก", `${BASE}?dir=out&category=food`, "true"],
+    ]);
+    expect(screen.getByRole("button", { name: "หมวด: อาหาร เปลี่ยนตัวกรอง" })).toBeTruthy();
+  });
+
+  it("choosing a category drops a เงินเข้า filter that could never match", () => {
+    render(<PoolLogFilterBar basePath={BASE} filters={{ dir: "in" }} options={stage2} />);
+    fireEvent.click(screen.getByRole("button", { name: "หมวด" }));
+    const sheet = screen.getByRole("dialog", { name: "กรองตามหมวด" });
+    expect(within(sheet).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["ทุกหมวด", `${BASE}?dir=in`],
+      ["อาหาร", `${BASE}?category=food`],
+      ["ที่พัก", `${BASE}?category=stay`],
+    ]);
+  });
+});
+
 describe("PoolLogSearch", () => {
   it("is a GET form to the Pool log that carries the other filters", () => {
     render(<PoolLogSearch basePath={BASE} filters={{ member: "m1", date: "2027-01-03", limit: 60 }} />);

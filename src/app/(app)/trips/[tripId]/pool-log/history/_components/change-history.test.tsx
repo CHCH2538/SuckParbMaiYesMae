@@ -53,6 +53,37 @@ const deleted: ChangeEntry = {
   reason: "เปิดซ้ำกับรอบที่ 2",
 };
 
+const expenseEdited: ChangeEntry = {
+  changeId: "x2",
+  at: "2027-04-04T09:30:00Z",
+  actor: TON,
+  action: "edit",
+  subject: { kind: "poolExpense", recordId: "x3", title: "แท็กซี่ไปชิบูย่า" },
+  fields: [
+    { field: "title", before: "แท็กซี่", after: "แท็กซี่ไปชิบูย่า" },
+    { field: "category", before: "อื่นๆ", after: "เดินทาง" },
+    { field: "chargedTo", before: "all", after: ["นุ่น", "บอม", "กาย"] },
+    { field: "spentOn", before: "2027-04-03", after: "2027-04-04" },
+  ],
+};
+const expenseCreated: ChangeEntry = {
+  changeId: "x1",
+  at: "2027-04-04T05:40:00Z",
+  actor: GUY,
+  action: "create",
+  subject: { kind: "poolExpense", recordId: "x4", title: "ราเมนอิจิรัน" },
+  fields: [
+    { field: "amount", after: 594_000 },
+    { field: "chargedTo", after: "all" },
+  ],
+};
+const expenseDeleted: ChangeEntry = {
+  ...expenseCreated,
+  changeId: "x0",
+  action: "delete",
+  fields: [{ field: "amount", before: 594_000 }],
+};
+
 const items = () => screen.getAllByRole("listitem").filter((li) => li.querySelector("p"));
 
 describe("ChangeHistory", () => {
@@ -112,6 +143,31 @@ describe("ChangeHistory", () => {
     expect(screen.getByText("เฉพาะ: การจ่ายของกาย · เก็บเงินรอบที่ 1")).toBeTruthy();
     expect(screen.getByRole("link", { name: "ดูทั้งหมด" }).getAttribute("href")).toBe("/trips/t1/pool-log/history");
     expect(screen.getByRole("link", { name: "ดูเพิ่ม" })).toBeTruthy();
+  });
+
+  it("Pool expenses: who added, edited or deleted which expense, by its title", () => {
+    render(<ChangeHistory changes={[expenseEdited, expenseCreated, expenseDeleted]} />);
+    expect(items().map((li) => li.querySelector("p")?.textContent)).toEqual([
+      "ต้น (ฉัน) แก้ไขรายจ่าย “แท็กซี่ไปชิบูย่า”",
+      "กาย เพิ่มรายจ่าย “ราเมนอิจิรัน”",
+      "กาย ลบรายจ่าย “ราเมนอิจิรัน”",
+    ]);
+    // No Collection name on an expense: the second line is the time alone.
+    expect(items()[1]?.querySelectorAll("p")[1]?.textContent).toBe("12:40 น.");
+  });
+
+  it("reads a Pool expense's fields: title, category, หารกับ (ทุกคน or names) and the date", () => {
+    render(<ChangeHistory changes={[expenseEdited, expenseCreated]} />);
+    expect(screen.getByText("รายการ จาก แท็กซี่ เป็น แท็กซี่ไปชิบูย่า")).toBeTruthy();
+    expect(screen.getByText("หมวด จาก อื่นๆ เป็น เดินทาง")).toBeTruthy();
+    expect(screen.getByText("หารกับ จาก ทุกคน เป็น นุ่น, บอม, กาย")).toBeTruthy();
+    expect(screen.getByText("วันที่จ่าย จาก 3 เม.ย. เป็น 4 เม.ย.")).toBeTruthy();
+    expect(screen.getByText("หารกับ ทุกคน")).toBeTruthy();
+  });
+
+  it("one expense's history names it", () => {
+    render(<ChangeHistory changes={[expenseEdited]} recordFilter={{ subject: expenseEdited.subject, clearHref: "/h" }} />);
+    expect(screen.getByText("เฉพาะ: รายจ่าย “แท็กซี่ไปชิบูย่า”")).toBeTruthy();
   });
 
   it("empty: says what will appear", () => {

@@ -1,0 +1,500 @@
+"use client";
+
+import { useActionState, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { RadioGroup } from "radix-ui";
+import { Check, History, Plus, TriangleAlert, Wallet, X } from "lucide-react";
+import { Banner, Button, CheckChoices, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
+import { formatBaht, parseBaht, type Satang } from "@/domain/money";
+import { splitEqually } from "@/domain/split";
+import type { ActionResult } from "@/lib/action-result";
+import { cn } from "@/lib/utils";
+import { format, getStrings } from "@/strings";
+import { formErrors, type FormErrors } from "../../collections/_components/issues";
+import { bahtText, categoryKey, memberLabel, splitLine } from "./expense-format";
+import type { AddCategoryAction, ExpenseActionResult, ExpenseCategory, ExpenseFormAction, ExpenseMember } from "./types";
+
+const TITLE_MAX = 80;
+const NOTE_MAX = 200;
+const CATEGORY_MAX = 40;
+
+export type PoolExpenseFormProps = {
+  /** Every Member who can be charged: Trip order, Name-only Members included, Left members out. */
+  members: ExpenseMember[];
+  /** Trip order: the six defaults, then the ones the Trip creator added. */
+  categories: ExpenseCategory[];
+  /** Create: the viewer's last-used category in this Trip, else food. Edit: the expense's own. */
+  defaultCategoryId: string;
+  /** "YYYY-MM-DD" (Bangkok), from the server: the default and latest spending date. */
+  today: string;
+  /** Edit only. */
+  initial?: {
+    title: string;
+    satang: Satang;
+    /** "YYYY-MM-DD". */
+    spentOn: string;
+    categoryId: string;
+    note?: string;
+    /** "all": every Member now (the label reads "ทุกคน (N)"). Otherwise the chosen memberIds. */
+    chargedTo: "all" | string[];
+  };
+  /** Trip creator only: shows the dashed "เพิ่มหมวด" chip. A Server Action called directly. */
+  addCategory?: AddCategoryAction;
+  /**
+   * The Pool wallet now. Edit: as if this expense were not recorded. When the amount is over it,
+   * a note under the amount says the Money holder covers the rest for now (allowed, not an error).
+   */
+  poolSatang: Satang;
+  moneyHolderName: string;
+  /**
+   * The Server Action. FormData: `title`, `amount` (baht text), `spentOn` ("YYYY-MM-DD"),
+   * `categoryId`, `note`, `chargedTo` ("all" or "some") and, only for "some", one `member` per
+   * chosen memberId in Trip order. The server parses and splits everything again.
+   */
+  action: ExpenseFormAction;
+  /** Where closing the sheet goes. */
+  closeHref: string;
+  /** Reserved for SUC-22: the "who paid" switch (Advance), first in the form because it changes what saving does. */
+  paidBySlot?: ReactNode;
+  /** Reserved for SUC-21: the Receipt photo. */
+  receiptSlot?: ReactNode;
+};
+
+type Strings = ReturnType<typeof getStrings>["expenses"];
+
+/** Field messages by path; `closed` gets its own line instead of the generic one. */
+function expenseErrors(state: ExpenseActionResult | null, t: Strings): FormErrors {
+  if (state && !state.ok && state.error === "closed") return { fields: new Map(), form: t.closed };
+  return formErrors(state as ActionResult | null, t.form.issues, t.failed);
+}
+
+/** The first field to fix, or the first control inside a group marked invalid. */
+function focusFirstInvalid(root: HTMLElement | null) {
+  const invalid = root?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
+  if (!invalid) return;
+  const target = invalid.matches("input, textarea, button")
+    ? invalid
+    : invalid.querySelector<HTMLElement>('[role="radio"][tabindex="0"], button, input');
+  target?.focus();
+}
+
+/**
+ * React resets a form after every action, even one that returned errors, and a Radix radio group
+ * answers a reset by jumping back to its first value. True for the moment of a reset, so the
+ * radio handlers can keep the person's choice (category, ทุกคน or เลือกคน).
+ */
+function useFormResetting(form: HTMLFormElement | null) {
+  const resetting = useRef(false);
+  useEffect(() => {
+    if (!form) return;
+    // The document's capture phase runs before Radix's listener on the form itself.
+    const onReset = (event: Event) => {
+      if (event.target !== form) return;
+      resetting.current = true;
+      queueMicrotask(() => (resetting.current = false));
+    };
+    const doc = form.ownerDocument;
+    doc.addEventListener("reset", onReset, { capture: true });
+    return () => doc.removeEventListener("reset", onReset, { capture: true });
+  }, [form]);
+  return resetting;
+}
+
+const errorLineClass =
+  "m-0 flex items-center gap-1.5 bg-tomato px-2.5 py-1.5 text-[13px] leading-[1.4] font-semibold text-on-tomato";
+
+function ErrorLine({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p id={id} className={errorLineClass}>
+      <Icon icon={TriangleAlert} size={16} />
+      {children}
+    </p>
+  );
+}
+
+// Round chips: the chosen one fills ink and gains a tick, so it is never colour alone.
+const chipClass = cn(
+  "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-2 border-ink bg-transparent px-4",
+  "text-[14px] leading-[1.2] font-semibold text-ink",
+  "data-[state=checked]:bg-ink data-[state=checked]:text-surface",
+);
+
+type Notice = { text: string; tone: "help" | "done" };
+
+/** S11: record a Pool expense, or edit one. A sheet over the screen it came from. */
+export function PoolExpenseForm({
+  members,
+  categories,
+  defaultCategoryId,
+  today,
+  initial,
+  addCategory,
+  poolSatang,
+  moneyHolderName,
+  action,
+  closeHref,
+  paidBySlot,
+  receiptSlot,
+}: PoolExpenseFormProps) {
+  const t = getStrings().expenses;
+  const router = useRouter();
+  const [state, formAction, isPending] = useActionState(action, null);
+  const isEdit = initial !== undefined;
+
+  // Controlled fields: React resets uncontrolled ones after every submit, and an error must keep them.
+  const [amount, setAmount] = useState(initial ? bahtText(initial.satang) : "");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [spentOn, setSpentOn] = useState(initial?.spentOn ?? today);
+  const [note, setNote] = useState(initial?.note ?? "");
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? defaultCategoryId);
+  const [mode, setMode] = useState<"all" | "some">(initial && initial.chargedTo !== "all" ? "some" : "all");
+  // Switching to เลือกคน starts with everyone ticked: untick whoever isn't in.
+  const [chosen, setChosen] = useState<string[]>(
+    initial && initial.chargedTo !== "all" ? initial.chargedTo : members.map((m) => m.memberId),
+  );
+
+  // Categories the Trip creator added here, until the page's own list catches up.
+  const [added, setAdded] = useState<ExpenseCategory[]>([]);
+  const allCategories = [...categories, ...added.filter((a) => !categories.some((c) => c.categoryId === a.categoryId))];
+  const [notice, setNotice] = useState<Notice | null>(isEdit ? null : { text: t.form.categoryRemembered, tone: "help" });
+
+  // After adding or matching a category, focus follows the choice (the adder that had it closes).
+  const categoryGroupRef = useRef<HTMLDivElement>(null);
+  const [focusChosen, setFocusChosen] = useState(0);
+  useEffect(() => {
+    if (focusChosen === 0) return;
+    categoryGroupRef.current?.querySelector<HTMLElement>('[role="radio"][data-state="checked"]')?.focus();
+  }, [focusChosen]);
+
+  const errors = expenseErrors(state, t);
+  // A state as well as a ref: the sheet mounts the form after this component's first effects run.
+  const formRef = useRef<HTMLFormElement>(null);
+  const [formElement, setFormElement] = useState<HTMLFormElement | null>(null);
+  const setForm = useCallback((element: HTMLFormElement | null) => {
+    formRef.current = element;
+    setFormElement(element);
+  }, []);
+  const resetting = useFormResetting(formElement);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!state || state.ok || !touched.current) return;
+    focusFirstInvalid(formRef.current);
+  }, [state]);
+
+  const formId = useId();
+  const categoryLabelId = useId();
+  const categoryErrorId = useId();
+  const splitLabelId = useId();
+  const pickLabelId = useId();
+
+  // Members in Trip order, so the preview gives the leftover satang to the same people the server does.
+  const chargedIds = mode === "all" ? members.map((m) => m.memberId) : members.filter((m) => chosen.includes(m.memberId)).map((m) => m.memberId);
+  const satang = amount.trim() ? parseBaht(amount) : null;
+  const shares = satang && satang > 0 && chargedIds.length > 0 ? splitEqually(satang, chargedIds) : null;
+  const overSatang = satang !== null && satang > poolSatang ? satang - poolSatang : 0;
+
+  const amountHelp = (
+    <>
+      {/* The share is what people check: ink and semibold once there is one, muted help before. */}
+      <span className={cn("block", shares && "text-[14px] leading-[1.45] font-semibold text-ink")}>
+        {shares ? splitLine(shares) : t.form.amountHelp}
+      </span>
+      {overSatang > 0 ? (
+        <span className="mt-1.5 flex items-start gap-1.5 border-l-4 border-sun pl-2 text-[14px] leading-[1.45] font-semibold text-ink">
+          <Icon icon={Wallet} size={16} className="mt-0.5" />
+          {format(t.form.overPool, { amount: formatBaht(overSatang), holder: moneyHolderName })}
+        </span>
+      ) : null}
+    </>
+  );
+
+  const categoryError = errors.fields.get("categoryId");
+  const memberError = errors.fields.get("member");
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) router.push(closeHref);
+      }}
+      title={isEdit ? t.form.titleEdit : t.form.titleNew}
+      footer={
+        <>
+          <Button type="submit" form={formId} block busy={isPending} busyLabel={t.form.saving}>
+            {isEdit ? t.form.submitEdit : t.form.submitNew}
+          </Button>
+          <p className="m-0 flex items-start gap-2 text-small text-ink-muted">
+            <Icon icon={History} size={16} className="mt-0.5" />
+            {isEdit ? t.form.footnoteEdit : t.form.footnoteNew}
+          </p>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        ref={setForm}
+        action={formAction}
+        noValidate
+        onPointerDown={() => (touched.current = true)}
+        onKeyDown={() => (touched.current = true)}
+      >
+        {errors.fields.size > 0 ? (
+          <Banner live="alert" title={format(t.form.errorSummary, { count: errors.fields.size })} className="mt-2" />
+        ) : errors.form ? (
+          <Banner live="alert" title={errors.form} className="mt-2" />
+        ) : null}
+
+        {paidBySlot}
+
+        <Field
+          label={t.form.amountLabel}
+          name="amount"
+          prefix="฿"
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="0"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          error={errors.fields.get("amount")}
+          help={amountHelp}
+        />
+
+        <Field
+          label={t.form.titleLabel}
+          name="title"
+          autoComplete="off"
+          maxLength={TITLE_MAX}
+          placeholder={t.form.titlePlaceholder}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          error={errors.fields.get("title")}
+        />
+
+        <div className="mt-4 grid gap-1.5">
+          <p id={categoryLabelId} className="m-0 text-label">
+            {t.form.categoryLabel}
+          </p>
+          <input type="hidden" name="categoryId" value={categoryId} />
+          <RadioGroup.Root
+            ref={categoryGroupRef}
+            aria-labelledby={categoryLabelId}
+            aria-invalid={categoryError ? true : undefined}
+            aria-describedby={categoryError ? categoryErrorId : undefined}
+            value={categoryId}
+            onValueChange={(value) => {
+              if (resetting.current) return;
+              setCategoryId(value);
+              setNotice(null);
+            }}
+            className="flex flex-wrap gap-2"
+          >
+            {allCategories.map((category) => (
+              <RadioGroup.Item key={category.categoryId} value={category.categoryId} className={chipClass}>
+                {category.categoryId === categoryId ? <Icon icon={Check} size={16} strokeWidth={3} /> : null}
+                {category.name}
+              </RadioGroup.Item>
+            ))}
+          </RadioGroup.Root>
+          {categoryError ? <ErrorLine id={categoryErrorId}>{categoryError}</ErrorLine> : null}
+          <p aria-live="polite" className={cn("m-0 text-small", notice?.tone === "done" ? "font-semibold text-ink" : "text-ink-muted")}>
+            {notice?.text}
+          </p>
+          {addCategory ? (
+            <CategoryAdder
+              addCategory={addCategory}
+              categories={allCategories}
+              onChosen={(category, text) => {
+                setAdded((list) => (list.some((c) => c.categoryId === category.categoryId) ? list : [...list, category]));
+                setCategoryId(category.categoryId);
+                setNotice({ text, tone: "done" });
+                setFocusChosen((n) => n + 1);
+              }}
+              onExisting={(categoryIdFound, text) => {
+                setCategoryId(categoryIdFound);
+                setNotice({ text, tone: "done" });
+                setFocusChosen((n) => n + 1);
+                // Someone else added it meanwhile: fetch the page's list again so the chip shows.
+                if (!allCategories.some((c) => c.categoryId === categoryIdFound)) router.refresh();
+              }}
+              t={t.form}
+            />
+          ) : null}
+        </div>
+
+        <div className="mt-4 grid gap-1.5">
+          <p id={splitLabelId} className="m-0 text-label">
+            {t.form.splitLabel}
+          </p>
+          <RadioChoices
+            labelledBy={splitLabelId}
+            name="chargedTo"
+            value={mode}
+            onValueChange={(value) => {
+              if (!resetting.current) setMode(value === "some" ? "some" : "all");
+            }}
+            options={[
+              { value: "all", label: format(t.form.splitAll, { count: members.length }) },
+              { value: "some", label: t.form.splitSome },
+            ]}
+          />
+          {mode === "some" ? (
+            <div className="mt-1 grid gap-1.5" data-invalid={memberError ? "" : undefined}>
+              <p id={pickLabelId} className="sr-only">
+                {t.form.pickMembers}
+              </p>
+              <CheckChoices
+                labelledBy={pickLabelId}
+                value={chosen}
+                onValueChange={setChosen}
+                options={members.map((m) => ({ value: m.memberId, label: memberLabel(m) }))}
+              />
+              {chargedIds.map((memberId) => (
+                <input key={memberId} type="hidden" name="member" value={memberId} />
+              ))}
+              {memberError ? (
+                <ErrorLine>{memberError}</ErrorLine>
+              ) : (
+                <p className="m-0 text-small text-ink-muted">
+                  {format(t.form.picked, { count: chargedIds.length, total: members.length })}
+                </p>
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        <Field
+          label={t.form.dateLabel}
+          name="spentOn"
+          type="date"
+          max={today}
+          value={spentOn}
+          onChange={(event) => setSpentOn(event.target.value)}
+          error={errors.fields.get("spentOn")}
+        />
+
+        <TextAreaField
+          label={t.form.noteLabel}
+          name="note"
+          rows={2}
+          maxLength={NOTE_MAX}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          error={errors.fields.get("note")}
+        />
+
+        {receiptSlot}
+      </form>
+    </Sheet>
+  );
+}
+
+type CategoryAdderProps = {
+  addCategory: AddCategoryAction;
+  /** Every category shown, to catch a name the Trip already has without a round trip. */
+  categories: ExpenseCategory[];
+  /** A new category: add it to the row, choose it. */
+  onChosen: (category: ExpenseCategory, notice: string) => void;
+  /** The name was taken: choose the existing one instead. */
+  onExisting: (categoryId: string, notice: string) => void;
+  t: Strings["form"];
+};
+
+/**
+ * The Trip creator's dashed "เพิ่มหมวด" chip. It opens a name field in place (no second sheet).
+ * Enter or "เพิ่ม" adds it; it never submits the expense form.
+ */
+function CategoryAdder({ addCategory, categories, onChosen, onExisting, t }: CategoryAdderProps) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const panelId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+  }, [open]);
+
+  const finish = () => {
+    setOpen(false);
+    setName("");
+    setError(null);
+  };
+
+  const submit = async () => {
+    if (busy) return;
+    const trimmed = name.normalize("NFC").trim();
+    if (!trimmed) return setError(t.categoryIssues.required);
+    if (Array.from(trimmed).length > CATEGORY_MAX) return setError(t.categoryIssues.too_long);
+    const existing = categories.find((c) => categoryKey(c.name) === categoryKey(trimmed));
+    if (existing) {
+      onExisting(existing.categoryId, format(t.categoryDuplicate, { name: existing.name }));
+      return finish();
+    }
+
+    setBusy(true);
+    setError(null);
+    const result = await addCategory(trimmed).catch(() => ({ ok: false, error: "failed" }) as const);
+    setBusy(false);
+    if (result.ok) {
+      onChosen(result.data, format(t.categoryAdded, { name: result.data.name }));
+      return finish();
+    }
+    switch (result.error) {
+      case "duplicate": {
+        const found = categories.find((c) => c.categoryId === result.existingId);
+        onExisting(result.existingId, found ? format(t.categoryDuplicate, { name: found.name }) : t.categoryIssues.duplicate);
+        return finish();
+      }
+      case "invalid": {
+        const code = result.issues[0]?.code;
+        return setError(code === "required" || code === "too_long" ? t.categoryIssues[code] : t.categoryIssues.other);
+      }
+      case "failed":
+      case "forbidden":
+        return setError(t.categoryIssues.failed);
+    }
+  };
+
+  return (
+    <>
+      <div>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => {
+            setOpen(!open);
+            setError(null);
+          }}
+          className={cn(chipClass, "border-dashed")}
+        >
+          <Icon icon={open ? X : Plus} size={16} strokeWidth={3} />
+          {t.addCategory}
+        </button>
+      </div>
+      <div id={panelId} hidden={!open} className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+        <Field
+          ref={inputRef}
+          className="mt-0"
+          label={t.newCategoryLabel}
+          autoComplete="off"
+          enterKeyHint="done"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            // Enter adds the category; it must not submit the expense.
+            event.preventDefault();
+            void submit();
+          }}
+          error={error ?? undefined}
+          help={t.newCategoryHelp}
+        />
+        <Button variant="secondary" busy={busy} busyLabel={t.newCategoryAdding} className="mt-[26px] px-4" onClick={() => void submit()}>
+          {t.newCategorySubmit}
+        </Button>
+      </div>
+    </>
+  );
+}

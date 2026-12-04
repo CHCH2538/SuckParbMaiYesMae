@@ -26,6 +26,9 @@ export const poolLog = {
     member: { chip: "สมาชิก", title: "กรองตามสมาชิกที่จ่าย", all: "ทุกคน" },
     collection: { chip: "รอบเก็บเงิน", title: "กรองตามรอบเก็บเงิน", all: "ทุกรอบ" },
     date: { chip: "วันที่", title: "กรองตามวันที่", all: "ทุกวัน" },
+    /** Stage 2: a row of three link chips; the one that is on is filled and ticked. */
+    dir: { label: "เงินเข้าหรือออก", all: "ทั้งหมด", in: "เงินเข้า", out: "เงินออก" },
+    category: { chip: "หมวด", title: "กรองตามหมวด", all: "ทุกหมวด" },
   },
 
   match: {
@@ -53,6 +56,8 @@ export const poolLog = {
     slip: "{name}ยืนยันสลิป",
     manual: "{name}บันทึกเอง",
     edited: "แก้ไขแล้ว",
+    /** A Pool expense's second line: "อาหาร · หาร 6 คน". */
+    split: "หาร {count} คน",
     in: "เงินเข้า",
     out: "เงินออก",
   },
@@ -80,6 +85,12 @@ export const poolLog = {
       delete: "{actor} ลบการจ่ายของ{member}",
       subject: "การจ่ายของ{member} · {collection}",
     },
+    expense: {
+      create: "{actor} เพิ่มรายจ่าย “{title}”",
+      edit: "{actor} แก้ไขรายจ่าย “{title}”",
+      delete: "{actor} ลบรายจ่าย “{title}”",
+      subject: "รายจ่าย “{title}”",
+    },
     collectionChange: {
       create: "{actor} เริ่ม{collection}",
       edit: "{actor} แก้ไข{collection}",
@@ -94,7 +105,14 @@ export const poolLog = {
       method: "จ่ายโดย",
       name: "ชื่อรอบ",
       note: "หมายเหตุ",
+      title: "รายการ",
+      spentOn: "วันที่จ่าย",
+      category: "หมวด",
+      chargedTo: "หารกับ",
     },
+    /** A chargedTo side that is every Member, and the separator between names: "หารกับ: ทุกคน → นุ่น, บอม, กาย". */
+    chargedAll: "ทุกคน",
+    nameSeparator: ", ",
     blank: "ว่าง",
     /** Screen reader sentences: the strike-through and the arrow are hidden from them. */
     sr: {

@@ -24,6 +24,19 @@ describe("readPoolLogFilters", () => {
     expect(readPoolLogFilters({ member: "<script>", collection: "" })).toEqual({});
   });
 
+  it("keeps dir as in or out, and a category id", () => {
+    expect(readPoolLogFilters({ dir: "out", category: "food" })).toEqual({ dir: "out", category: "food" });
+    expect(readPoolLogFilters({ dir: "sideways", category: "a b" })).toEqual({});
+  });
+
+  it("counts dir and category as filters, in a stable order", () => {
+    expect(isFiltered({ dir: "in" })).toBe(true);
+    expect(isFiltered({ category: "food" })).toBe(true);
+    expect(poolLogHref(BASE, { date: "2027-04-04", category: "food", dir: "out", q: "ราเมน" })).toBe(
+      `${BASE}?q=%E0%B8%A3%E0%B8%B2%E0%B9%80%E0%B8%A1%E0%B8%99&dir=out&category=food&date=2027-04-04`,
+    );
+  });
+
   it("keeps a real calendar day only", () => {
     expect(readPoolLogFilters({ date: "2027-01-15" })).toEqual({ date: "2027-01-15" });
     expect(readPoolLogFilters({ date: "2027-02-30" })).toEqual({});

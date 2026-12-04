@@ -7,7 +7,17 @@ import { PoolLogScreen } from "@/app/(app)/trips/[tripId]/pool-log/_components/p
 import { poolLogMoreHref } from "@/app/(app)/trips/[tripId]/pool-log/_components/pool-log-href";
 import type { PoolLogFilters } from "@/app/(app)/trips/[tripId]/pool-log/_components/types";
 import { ChangeHistory } from "@/app/(app)/trips/[tripId]/pool-log/history/_components/change-history";
-import { CHANGES, POOL_ENTRIES, POOL_OPTIONS, POOL_TOTALS, filterPoolLog } from "./pool-log-fixtures";
+import {
+  CHANGES,
+  EXPENSE_CHANGES,
+  POOL_ENTRIES,
+  POOL_OPTIONS,
+  POOL_TOTALS,
+  STAGE2_ENTRIES,
+  STAGE2_OPTIONS,
+  STAGE2_TOTALS,
+  filterPoolLog,
+} from "./pool-log-fixtures";
 
 const BASE = "/dev/preview/pool-log";
 const HISTORY = `${BASE}/history`;
@@ -32,15 +42,15 @@ function Screen({ title, back, children }: { title: string; back: string; childr
   );
 }
 
-function Log({ filters = {}, more }: { filters?: PoolLogFilters; more?: boolean }) {
-  const { entries, match } = filterPoolLog(filters);
+function Log({ filters = {}, more, stage2 }: { filters?: PoolLogFilters; more?: boolean; stage2?: boolean }) {
+  const { entries, match } = filterPoolLog(filters, stage2 ? STAGE2_ENTRIES : POOL_ENTRIES);
   return (
     <Screen title="บันทึกกองกลาง" back="#poollog">
       <PoolLogScreen
-        totals={POOL_TOTALS}
+        totals={stage2 ? STAGE2_TOTALS : POOL_TOTALS}
         entries={more ? entries.slice(0, 4) : entries}
         filters={filters}
-        filterOptions={POOL_OPTIONS}
+        filterOptions={stage2 ? STAGE2_OPTIONS : POOL_OPTIONS}
         match={match}
         basePath={BASE}
         historyHref={HISTORY}
@@ -92,6 +102,39 @@ export function PoolLogDemos() {
             filterOptions={POOL_OPTIONS}
             basePath={BASE}
             historyHref={HISTORY}
+          />
+        </Screen>
+      </State>
+
+      <State label="SUC-20 Pool expenses in the log: square out tiles, “อาหาร · หาร 6 คน”, เงินเข้า / เงินออก and หมวด filters (first 6)">
+        <Screen title="บันทึกกองกลาง" back="#poollog">
+          <PoolLogScreen
+            totals={STAGE2_TOTALS}
+            entries={STAGE2_ENTRIES.slice(0, 6)}
+            filters={{}}
+            filterOptions={STAGE2_OPTIONS}
+            basePath={BASE}
+            historyHref={HISTORY}
+            moreHref={poolLogMoreHref(BASE, {})}
+          />
+        </Screen>
+      </State>
+      <State label="SUC-20 filtered to money out (?dir=out)">
+        <Log stage2 filters={{ dir: "out" }} />
+      </State>
+      <State label="SUC-20 filtered by category (?category=transport): เงินออก shows as on">
+        <Log stage2 filters={{ category: "transport" }} />
+      </State>
+      <State label="SUC-20 change history: Pool expense created, edited (amount, title, category, หารกับ, date, note), deleted with reason">
+        <Screen title="ประวัติการแก้ไข" back="#poollog">
+          <ChangeHistory changes={EXPENSE_CHANGES} />
+        </Screen>
+      </State>
+      <State label="SUC-20 change history: one expense (?record=x3)">
+        <Screen title="ประวัติการแก้ไข" back="#poollog">
+          <ChangeHistory
+            changes={EXPENSE_CHANGES.filter((c) => c.subject.recordId === "x3")}
+            recordFilter={{ subject: EXPENSE_CHANGES[1]!.subject, clearHref: HISTORY }}
           />
         </Screen>
       </State>

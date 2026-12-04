@@ -39,6 +39,7 @@ import { format, getStrings } from "@/strings";
 import { InvitePanel } from "@/app/(app)/trips/[tripId]/invite/_components/invite-panel";
 import { CollectionsDemos } from "./collections-demos";
 import { CreateTripDemos } from "./create-trip-demos";
+import { ExpensesDemos } from "./expenses-demos";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
@@ -124,6 +125,7 @@ const BLOCKS = [
   ["collections", "Collections (SUC-10)"],
   ["slip", "Slip (SUC-12)"],
   ["poollog", "Pool log + change history (SUC-14)"],
+  ["expenses", "Pool expenses (SUC-20)"],
   ["triphome", "Trip home (SUC-15)"],
   ["create-trip", "Create trip (SUC-8)"],
   ["themes", "Trip themes"],
@@ -549,6 +551,10 @@ export default function PreviewPage() {
 
       <Block id="poollog" name="Pool log + change history (SUC-14)">
         <PoolLogDemos />
+      </Block>
+
+      <Block id="expenses" name="Pool expenses (SUC-20)">
+        <ExpensesDemos />
       </Block>
 
       <Block id="triphome" name="Trip home (SUC-15)">

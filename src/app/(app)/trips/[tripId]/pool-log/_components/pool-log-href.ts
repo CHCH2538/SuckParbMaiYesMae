@@ -22,8 +22,8 @@ function isCalendarDay(value: string): boolean {
 
 /**
  * Shape-checks raw searchParams. Trims `q` (drops it when empty, cuts it at 50 characters), keeps
- * ids that look like ids, a real `date`, and a whole `limit` clamped to 30–300. Whether an id exists
- * in the Trip is the page's job.
+ * ids that look like ids, a real `date`, `dir` as "in" or "out", and a whole `limit` clamped to
+ * 30–300. Whether an id exists in the Trip is the page's job.
  */
 export function readPoolLogFilters(params: RawParams): PoolLogFilters {
   const filters: PoolLogFilters = {};
@@ -35,6 +35,10 @@ export function readPoolLogFilters(params: RawParams): PoolLogFilters {
   if (collection && ID.test(collection)) filters.collection = collection;
   const date = first(params.date);
   if (date && isCalendarDay(date)) filters.date = date;
+  const dir = first(params.dir);
+  if (dir === "in" || dir === "out") filters.dir = dir;
+  const category = first(params.category);
+  if (category && ID.test(category)) filters.category = category;
   const limit = first(params.limit);
   if (limit && /^\d{1,4}$/.test(limit)) {
     const n = Math.min(Math.max(Number(limit), POOL_LOG_LIMIT.start), POOL_LOG_LIMIT.max);
@@ -45,10 +49,10 @@ export function readPoolLogFilters(params: RawParams): PoolLogFilters {
 
 /** True when a search or filter is on (paging alone is not a filter). */
 export function isFiltered(filters: PoolLogFilters): boolean {
-  return Boolean(filters.q || filters.member || filters.collection || filters.date);
+  return Boolean(filters.q || filters.member || filters.collection || filters.date || filters.dir || filters.category);
 }
 
-const ORDER = ["q", "member", "collection", "date", "limit"] as const;
+const ORDER = ["q", "dir", "member", "collection", "category", "date", "limit"] as const;
 
 /**
  * `basePath` with the filters as search params, always in the same order. `patch` sets keys, or

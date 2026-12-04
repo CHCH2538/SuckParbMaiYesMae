@@ -8,7 +8,7 @@ import { formatThaiDate } from "@/domain/thai-date";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { poolLogHref } from "./pool-log-href";
-import type { PoolLogFilterOptions, PoolLogFilters } from "./types";
+import type { PoolLogDirection, PoolLogFilterOptions, PoolLogFilters } from "./types";
 
 export type PoolLogFilterBarProps = {
   /** "/trips/<tripId>/pool-log". */
@@ -19,7 +19,7 @@ export type PoolLogFilterBarProps = {
   className?: string;
 };
 
-type Key = "member" | "collection" | "date";
+type Key = "member" | "collection" | "category" | "date";
 type Option = { value: string; label: string };
 
 const chipClass =
@@ -85,13 +85,48 @@ function FilterChip({
 }
 
 /**
- * The S12 filter row: สมาชิก, รอบเก็บเงิน, วันที่. A chip that is on is filled ink with a tick and
- * names its value. Each opens a sheet of links; the server filters and the browser never does.
- * A filter with fewer than two choices is left out.
+ * Stage 2: ทั้งหมด, เงินเข้า, เงินออก as three link chips. A category filter means money out, so
+ * เงินออก shows as on while one is set; เงินเข้า and ทั้งหมด clear it.
+ */
+function DirectionChips({ basePath, filters }: { basePath: string; filters: PoolLogFilters }) {
+  const t = getStrings().poolLog.filters.dir;
+  const current: PoolLogDirection | undefined = filters.dir ?? (filters.category ? "out" : undefined);
+  const chips: Array<{ key: string; label: string; on: boolean; href: string }> = [
+    { key: "all", label: t.all, on: !current, href: poolLogHref(basePath, filters, { dir: undefined, category: undefined, limit: undefined }) },
+    { key: "in", label: t.in, on: current === "in", href: poolLogHref(basePath, filters, { dir: "in", category: undefined, limit: undefined }) },
+    { key: "out", label: t.out, on: current === "out", href: poolLogHref(basePath, filters, { dir: "out", limit: undefined }) },
+  ];
+  return (
+    <div role="group" aria-label={t.label} className="flex flex-wrap gap-2">
+      {chips.map((chip) => (
+        <Link
+          key={chip.key}
+          href={chip.href}
+          aria-current={chip.on ? "true" : undefined}
+          className={cn(chipClass, "no-underline", chip.on ? "bg-ink text-surface" : "bg-transparent text-ink")}
+        >
+          {chip.on ? <Icon icon={Check} size={16} strokeWidth={3} /> : null}
+          {chip.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The S12 filter row: สมาชิก, รอบเก็บเงิน, หมวด, วันที่ (Stage 2 puts เงินเข้า / เงินออก above them).
+ * A chip that is on is filled ink with a tick and names its value. Each opens a sheet of links; the
+ * server filters and the browser never does. A filter with fewer than two choices is left out.
  */
 export function PoolLogFilterBar({ basePath, filters, options, className }: PoolLogFilterBarProps) {
   const t = getStrings().poolLog;
-  const href = (key: Key) => (value: string | undefined) => poolLogHref(basePath, filters, { [key]: value, limit: undefined });
+  const href = (key: Key) => (value: string | undefined) =>
+    poolLogHref(basePath, filters, {
+      [key]: value,
+      limit: undefined,
+      // A category means money out: drop a เงินเข้า filter that could never match.
+      ...(key === "category" && value && filters.dir === "in" ? { dir: undefined } : {}),
+    });
 
   const chips: Array<{ key: Key; options: Option[]; strings: { chip: string; title: string; all: string } }> = [
     {
@@ -108,27 +143,39 @@ export function PoolLogFilterBar({ basePath, filters, options, className }: Pool
       options: options.collections.map((c) => ({ value: c.collectionId, label: c.name })),
     },
     {
+      key: "category",
+      strings: t.filters.category,
+      options: (options.categories ?? []).map((c) => ({ value: c.categoryId, label: c.name })),
+    },
+    {
       key: "date",
       strings: t.filters.date,
       options: options.days.map((day) => ({ value: day, label: formatThaiDate(day) })),
     },
   ];
   const shown = chips.filter((c) => c.options.length >= 2 || filters[c.key]);
-  if (shown.length === 0) return null;
+  const directions = options.directions ?? [];
+  const showDirection = (directions.includes("in") && directions.includes("out")) || Boolean(filters.dir);
+  if (shown.length === 0 && !showDirection) return null;
 
   return (
-    <div role="group" aria-label={t.filters.label} className={cn("flex flex-wrap gap-2", className)}>
-      {shown.map((c) => (
-        <FilterChip
-          key={c.key}
-          name={c.strings.chip}
-          title={c.strings.title}
-          allLabel={c.strings.all}
-          current={filters[c.key]}
-          options={c.options}
-          hrefFor={href(c.key)}
-        />
-      ))}
+    <div role="group" aria-label={t.filters.label} className={cn("grid gap-2", className)}>
+      {showDirection ? <DirectionChips basePath={basePath} filters={filters} /> : null}
+      {shown.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {shown.map((c) => (
+            <FilterChip
+              key={c.key}
+              name={c.strings.chip}
+              title={c.strings.title}
+              allLabel={c.strings.all}
+              current={filters[c.key]}
+              options={c.options}
+              hrefFor={href(c.key)}
+            />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
