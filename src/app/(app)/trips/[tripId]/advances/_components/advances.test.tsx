@@ -14,7 +14,9 @@ import { PayBackAdvanceSheet } from "./pay-back-advance-sheet";
 import { RejectAdvanceSheet } from "./reject-advance-sheet";
 import type { Advance, AdvanceFormAction } from "./types";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
+const refresh = vi.fn();
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace, refresh }) }));
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -74,6 +76,7 @@ const rejected: Advance = {
 
 const ok: AdvanceFormAction = async () => ({ ok: true, data: undefined });
 const forbidden: AdvanceFormAction = async () => ({ ok: false, error: "forbidden" });
+const changed: AdvanceFormAction = async () => ({ ok: false, error: "invalid", issues: [{ path: "version", code: "changed" }] });
 
 describe("advance state", () => {
   it("derives paid back from the pay-backs, never from a second flag", () => {
@@ -156,6 +159,23 @@ describe("AdvanceDetail", () => {
     expect(screen.getByRole("alert").textContent).toBe("ยังอนุมัติไม่ได้ รายการนี้ไม่มีรูปใบเสร็จและยังไม่ได้ยกเว้น");
   });
 
+  it("changed meanwhile: says nothing was saved, and offers the latest instead of a retry", async () => {
+    renderDetail({ decide: { approveAction: changed, rejectHref: "?reject=a1", hasReceiptOrWaiver: true } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "อนุมัติ" }));
+    });
+    expect(screen.getByRole("alert").textContent).toContain("รายการนี้เพิ่งเปลี่ยน");
+    expect(screen.queryByRole("button", { name: "อนุมัติ" })).toBeNull();
+    const reload = screen.getByRole("button", { name: "ดูรายการล่าสุด" });
+    expect(document.activeElement).toBe(reload);
+    await act(async () => {
+      fireEvent.click(reload);
+    });
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByText("รายการนี้เพิ่งเปลี่ยน")).toBeNull();
+    expect(screen.getByRole("button", { name: "อนุมัติ" })).toBeTruthy();
+  });
+
   it("the payer who is both Trip creator and Money holder is told nobody can approve it yet", () => {
     renderDetail({ advance: { ...ICE, paidBy: { ...TON, isViewer: true } }, approverNames: [] });
     expect(screen.getByText("ยังไม่นับ ต้องให้คนอื่นอนุมัติ แต่ทริปนี้ยังไม่มีใครอนุมัติให้คุณได้")).toBeTruthy();
@@ -233,6 +253,24 @@ describe("AdvanceForm", () => {
     expect(screen.getByRole("button", { name: "บันทึกและส่งให้อนุมัติอีกครั้ง" })).toBeTruthy();
   });
 
+  it("an edit that lost a race shows the changed notice, not field errors, and closes onto the latest", async () => {
+    render(
+      <AdvanceForm
+        {...base}
+        initial={{ title: "ค่าน้ำแข็ง", satang: 80_000, spentOn: "2027-04-04", categoryId: "drinks", chargedTo: "all" }}
+        editing={{ status: "pending" }}
+        action={changed}
+      />,
+    );
+    await act(async () => {
+      fireEvent.submit(document.querySelector("form")!);
+    });
+    expect(screen.getByRole("alert").textContent).toContain("ยังไม่ได้บันทึกอะไร");
+    expect(screen.queryByText(/แก้ .* ช่องก่อนบันทึก/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "ดูรายการล่าสุด" }));
+    expect(replace).toHaveBeenCalledWith("/close", { scroll: false });
+  });
+
   it("says why when it was approved meanwhile (forbidden)", async () => {
     render(<AdvanceForm {...base} action={forbidden} />);
     await act(async () => {
@@ -250,6 +288,15 @@ describe("RejectAdvanceSheet", () => {
     expect(field.value).toContain("ยังไม่เห็นใบเสร็จ");
     expect(screen.getByText("บีมจะเห็นแบบนี้")).toBeTruthy();
     expect(document.querySelector<HTMLInputElement>('input[name="advanceId"]')?.value).toBe("a1");
+  });
+
+  it("changed meanwhile: the notice instead of a field error", async () => {
+    render(<RejectAdvanceSheet tripId="t1" advance={ICE} deciderName="แพร" action={changed} closeHref="/c" />);
+    await act(async () => {
+      fireEvent.submit(document.querySelector("form")!);
+    });
+    expect(screen.getByText("รายการนี้เพิ่งเปลี่ยน")).toBeTruthy();
+    expect(screen.queryByText("เช็กช่องนี้อีกครั้ง")).toBeNull();
   });
 
   it("a missing reason is said under the field", async () => {
@@ -291,6 +338,18 @@ describe("DeleteAdvanceSheet", () => {
     unmount();
     render(<DeleteAdvanceSheet tripId="t1" advance={ICE} counted action={ok} closeHref="/c" />);
     expect(screen.getByText(/ยอดของบีมจะลด ฿800/)).toBeTruthy();
+  });
+});
+
+describe("DeleteAdvanceSheet, changed meanwhile", () => {
+  it("drops the confirm and leads to the latest", async () => {
+    render(<DeleteAdvanceSheet tripId="t1" advance={ICE} counted={false} action={changed} closeHref="/c" />);
+    await act(async () => {
+      fireEvent.submit(document.querySelector("form")!);
+    });
+    expect(screen.getByText("รายการนี้เพิ่งเปลี่ยน")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "ลบสำรองจ่ายนี้" })).toBeNull();
+    expect(screen.getByRole("link", { name: "ดูรายการล่าสุด" }).getAttribute("href")).toBe("/c");
   });
 });
 
