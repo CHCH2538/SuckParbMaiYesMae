@@ -177,6 +177,9 @@ export const SCHEMA: TableSpec[] = [
       { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
       // The Member who made the change. When: the row's $createdAt.
       { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      // Their name when they made it, so the change still names them once they are removed. Null on
+      // rows written before this column existed.
+      { key: "memberName", type: "varchar", size: 80, required: false },
       {
         key: "action",
         type: "enum",

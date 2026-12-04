@@ -1,5 +1,5 @@
 import "server-only";
-import { ID } from "node-appwrite";
+import { ID, type Models } from "node-appwrite";
 import type { MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 
@@ -22,12 +22,28 @@ export type FieldChange = { field: string; before?: string | number | null; afte
 /** The `fields` column's size (about 50 Members' own amounts). */
 const FIELDS_MAX = 4000;
 
+/** The `memberName` column's size: a Member's name. */
+const NAME_MAX = 80;
+
+/**
+ * `memberName` is the actor's name as it is now, kept so the change still names them after they are
+ * removed from the Trip (Members are deleted). Read from their row when the caller doesn't pass it.
+ */
 export async function addChange(
   db: MutationContext["db"],
-  change: { tripId: string; memberId: string; action: ChangeAction; targetId: string; fields?: FieldChange[]; reason?: string },
+  change: {
+    tripId: string;
+    memberId: string;
+    memberName?: string;
+    action: ChangeAction;
+    targetId: string;
+    fields?: FieldChange[];
+    reason?: string;
+  },
   transactionId: string,
 ): Promise<void> {
-  const { fields = [], reason, ...rest } = change;
+  const { fields = [], reason, memberName, ...rest } = change;
+  const name = memberName ?? (await memberNameOf(db, change.memberId));
   let kept = fields;
   let json = JSON.stringify(kept);
   // A Collection with many Members' own amounts: keep what fits and say the rest was cut.
@@ -39,7 +55,18 @@ export async function addChange(
     databaseId: DATABASE_ID,
     tableId: TABLES.changeHistory,
     rowId: ID.unique(),
-    data: { ...rest, fields: fields.length > 0 ? json : null, reason: reason ?? null },
+    data: { ...rest, memberName: name ? name.slice(0, NAME_MAX) : null, fields: fields.length > 0 ? json : null, reason: reason ?? null },
     transactionId,
   });
+}
+
+async function memberNameOf(db: MutationContext["db"], memberId: string): Promise<string | null> {
+  try {
+    const row = await db.getRow<Models.Row & { name: string }>({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: memberId });
+    return row.name;
+  } catch (error) {
+    // The name is only for after they leave; the change itself must still be written.
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
 }
