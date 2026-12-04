@@ -177,7 +177,14 @@ function toUiAdvance({ advance }: AdvanceView): Advance {
           status: "approved",
           decidedBy,
           decidedAt,
-          paybacks: advance.repayments.map((r) => ({ paybackId: r.repaymentId, satang: r.satang, paidOn: r.paidOn, recordedBy: r.recordedBy })),
+          paybacks: advance.repayments.map((r) => ({
+            paybackId: r.repaymentId,
+            satang: r.satang,
+            paidOn: r.paidOn,
+            recordedBy: r.recordedBy,
+            ...(r.method && { method: r.method }),
+            ...(r.note && { note: r.note }),
+          })),
         }
       : advance.status === "rejected"
         ? { status: "rejected", decidedBy, decidedAt, ...(advance.decision?.reason ? { reason: advance.decision.reason } : {}) }

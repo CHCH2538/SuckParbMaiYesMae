@@ -14,7 +14,7 @@ export type AdvancePayback = {
   satang: Satang;
   /** "YYYY-MM-DD". */
   paidOn: string;
-  /** Not stored yet (advance_repayments has no column for it): left out until it is. */
+  /** Missing on a pay-back recorded before it was stored. */
   method?: "transfer" | "cash";
   /** The Money holder who recorded it. */
   recordedBy: ExpenseMember;
