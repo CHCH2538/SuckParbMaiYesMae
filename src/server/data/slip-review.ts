@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Satang } from "@/domain/money";
 import { bangkokToday } from "@/domain/trip-phase";
 import { addChange } from "./change-history";
-import { actorMemberRow, getCollectionFor, listMemberRows } from "./collections";
+import { actorMemberRow, getCollectionFor, listMemberRows, writerMemberRow } from "./collections";
 import { bahtAmount } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
@@ -29,7 +29,7 @@ async function decision(ctx: Ctx, tripId: string, slipId: string) {
   if (!ctx.actor) return null;
   const [trip, me, wallet, slip] = await Promise.all([
     getTripRecord(ctx.db, tripId),
-    actorMemberRow(ctx, tripId),
+    writerMemberRow(ctx, tripId),
     getWalletRow(ctx.db, tripId),
     getSlipRow(ctx.db, slipId),
   ]);

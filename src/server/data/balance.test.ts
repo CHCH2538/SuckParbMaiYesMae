@@ -100,7 +100,7 @@ describe("getBalanceFor (S16 breakdown)", () => {
     const view = (await getBalanceFor(ton(), tripId, guyId, "2027-01-04"))!;
     expect(view).toEqual(
       expect.objectContaining({
-        member: { memberId: guyId, displayName: "Guy" },
+        member: { memberId: guyId, displayName: "Guy", isLeft: false },
         isViewer: false,
         // ฿1,000 in − (฿250 + 2 satang) = ฿749.98
         balanceSatang: 74_998,

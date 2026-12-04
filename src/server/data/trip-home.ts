@@ -7,7 +7,7 @@ import { spendingTotals, type SpendingTotals } from "@/domain/spending";
 import { bangkokToday, tripPhaseInfo, type TripPhaseInfo } from "@/domain/trip-phase";
 import type { BalanceFigures } from "@/server/line/cards/money";
 import { balancesFromRows } from "./balance";
-import { actorMemberRow, listAmountRows, listCollectionRows, listMemberRows, poolWalletRoles, standingOf } from "./collections";
+import { actorMemberRow, isLeftMember, listAmountRows, listCollectionRows, listMemberRows, poolWalletRoles, standingOf } from "./collections";
 import type { MutationContext } from "./mutation";
 import { listRepaymentRows, repaidSatangOf } from "./advance-repayments";
 import { isAdvanceRow, listAllExpenseRows, listCategories, listShareRowsOfTrip } from "./pool-expenses";
@@ -82,7 +82,15 @@ export type TripHomeView = {
     archived: boolean;
   };
   phaseInfo: TripPhaseInfo;
-  viewer: { memberId: string; displayName: string; isCreator: boolean; isMoneyHolder: boolean; canCreateCollection: boolean };
+  viewer: {
+    memberId: string;
+    displayName: string;
+    isCreator: boolean;
+    isMoneyHolder: boolean;
+    canCreateCollection: boolean;
+    /** SUC-26: the viewer is a Left member. The Trip is view-only for them. Always set by getTripHomeFor. */
+    isLeft?: boolean;
+  };
   moneyHolderName: string;
   pool: { walletSatang: Satang; collectedSatang: Satang; targetSatang: Satang; spentSatang: Satang; shortfallSatang: Satang };
   /** By due date, then number. */
@@ -206,7 +214,14 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
       archived: trip.archivedAt !== null,
     },
     phaseInfo: tripPhaseInfo(trip, today),
-    viewer: { memberId: me.$id, displayName: me.name, isCreator, isMoneyHolder, canCreateCollection: acceptsChanges(trip) && (isCreator || isMoneyHolder) },
+    viewer: {
+      memberId: me.$id,
+      displayName: me.name,
+      isCreator,
+      isMoneyHolder,
+      canCreateCollection: acceptsChanges(trip) && (isCreator || isMoneyHolder),
+      isLeft: isLeftMember(me),
+    },
     moneyHolderName: nameOf(holderId) ?? "",
     pool: {
       walletSatang,

@@ -17,7 +17,7 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { getStrings } from "@/strings";
 import { listRepaymentRows, repaidSatangOf } from "./advance-repayments";
 import { addChange, type FieldChange } from "./change-history";
-import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWalletRoles } from "./collections";
+import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, isLeftMember, listMemberRows, poolWalletRoles } from "./collections";
 import { bahtAmount, choice, optionalName, requiredText, spentOn } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { canAttachReceiptFor, receiptViewOf, type ReceiptView } from "./receipts";
@@ -36,7 +36,7 @@ import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
 type Db = Ctx["db"];
-export type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
+export type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string; leftAt?: string | null };
 
 export type ExpenseRow = Models.Row & {
   tripId: string;
@@ -273,17 +273,25 @@ export function splitMemberIds(shares: readonly Pick<ShareRow, "memberId">[], me
   return [...current, ...left];
 }
 
-/** True while the stored split is exactly the Trip's Members now. */
-export function isChargedToAll(shares: readonly Pick<ShareRow, "memberId">[], members: readonly Pick<MemberRow, "$id">[]): boolean {
-  return shares.length === members.length && members.every((m) => shares.some((s) => s.memberId === m.$id));
+/** The Members "everyone" means (SUC-26): every Member now who hasn't left, in the order given. */
+export const everyoneOf = <T extends { leftAt?: string | null }>(members: readonly T[]): T[] => members.filter((m) => !isLeftMember(m));
+
+/** True while the stored split is exactly "everyone": the Trip's Members now who haven't left. */
+export function isChargedToAll(
+  shares: readonly Pick<ShareRow, "memberId">[],
+  members: readonly (Pick<MemberRow, "$id"> & { leftAt?: string | null })[],
+): boolean {
+  const everyone = everyoneOf(members);
+  return shares.length === everyone.length && everyone.every((m) => shares.some((s) => s.memberId === m.$id));
 }
 
 // ---------------------------------------------------------------- reads
 
+/** A Member as the expense screens name them: a Left member (still a row, or removed) is flagged `isLeft`. */
 export function memberRef(memberId: string, members: readonly MemberRow[], viewerId: string): ExpenseMember {
   const row = members.find((m) => m.$id === memberId);
   if (!row) return { memberId, displayName: getStrings().poolLog.history.formerMember, isLeft: true };
-  return { memberId, displayName: row.name, ...(memberId === viewerId && { isViewer: true }) };
+  return { memberId, displayName: row.name, ...(memberId === viewerId && { isViewer: true }), ...(isLeftMember(row) && { isLeft: true }) };
 }
 
 /** The form's props that don't depend on one expense. */
@@ -404,7 +412,8 @@ export async function getTopUpFor(ctx: Ctx, tripId: string): Promise<{ shortfall
     outSatang: expenses.reduce((sum, e) => sum + e.amountSatang, 0) + repaidSatangOf(repayments),
   });
   if (shortfallSatang === 0) return null;
-  return { shortfallSatang, suggestedPerMemberSatang: topUpPerMember(shortfallSatang, members.length) };
+  // Divided among the Members a new Collection asks: Left members aren't asked (SUC-26).
+  return { shortfallSatang, suggestedPerMemberSatang: topUpPerMember(shortfallSatang, everyoneOf(members).length) };
 }
 
 /** True when the actor is a Member of the Trip and it is Closed: the forms say so instead of the generic line. */
@@ -463,11 +472,12 @@ export function mustFitOneTransaction(mutation: string, operations: number): voi
 }
 
 /**
- * Who the expense is split with, in Trip order. "all": every Member now. "some": the chosen ones, each a
- * Member of this Trip, or (when editing) already in the stored split after they Left. Never twice.
+ * Who the expense is split with, in Trip order. "all": every Member now who hasn't left (SUC-26).
+ * "some": the chosen ones, each a Member of this Trip (a Left member too, chosen by hand), or (when
+ * editing) already in the stored split after they were removed. Never twice.
  */
 export function chargedMemberIds(mutation: string, input: Pick<ExpenseInput, "chargedTo" | "member">, members: readonly MemberRow[], storedSplit: readonly string[] = []): string[] {
-  if (input.chargedTo === "all") return members.map((m) => m.$id);
+  if (input.chargedTo === "all") return everyoneOf(members).map((m) => m.$id);
   const chosen = new Set(input.member);
   if (chosen.size !== input.member.length) throw invalid(mutation, "member");
   const current = members.map((m) => m.$id);

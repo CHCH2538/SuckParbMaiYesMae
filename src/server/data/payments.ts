@@ -11,6 +11,7 @@ import {
   actorMemberRow,
   creatorOrMoneyHolderOfOpenTrip,
   getCollectionRow,
+  isLeftMember,
   listMemberRows,
   owedSatangOf,
   poolWalletRoles,
@@ -99,7 +100,9 @@ export type PayView =
   /** A Slip waits for the Money holder: the Member is not asked to pay again (SUC-13). */
   | { state: "slip_waiting" }
   /** A new Money holder is asked and hasn't answered: whose account the QR should pay is unknown, so no QR. */
-  | { state: "holder_changing" };
+  | { state: "holder_changing" }
+  /** SUC-26: a Left member sends no Slip, so gets no QR: the Money holder records what they pay. */
+  | { state: "view_only" };
 
 /**
  * S09: the viewer's own amount still owed for a Collection, and the QR to pay it. Members only (null
@@ -113,6 +116,7 @@ export async function getPayFor(ctx: Ctx, tripId: string, collectionId: string, 
   if (!me) return null;
   const collection = await getCollectionRow(db, tripId, collectionId);
   if (!collection) return null;
+  if (isLeftMember(me)) return { state: "view_only" };
 
   const [owedSatang, { rows: mine }] = await Promise.all([
     owedSatangOf(db, collection, me.$id),

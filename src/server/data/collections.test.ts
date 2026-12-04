@@ -223,6 +223,7 @@ describe("listCollectionsFor and getNewCollectionFor", () => {
     expect(await getNewCollectionFor(prae(), tripId)).toEqual({
       collectionNumber: 2,
       members: ["ต้น", "แพร", "กาย", "น้อง"].map((name) => ({ memberId: memberIdOf(name), displayName: name })),
+      leftMembers: [],
     });
     expect(await getNewCollectionFor(guy(), tripId)).toBeNull();
     expect(await getNewCollectionFor(stranger(), tripId)).toBeNull();

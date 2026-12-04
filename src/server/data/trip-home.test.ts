@@ -100,6 +100,7 @@ describe("getTripHomeFor", () => {
       isCreator: false,
       isMoneyHolder: false,
       canCreateCollection: false,
+      isLeft: false,
     });
     expect(home.moneyHolderName).toBe("แพร");
     expect(home.balance).toBeNull();

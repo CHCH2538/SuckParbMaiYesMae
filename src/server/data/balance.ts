@@ -5,7 +5,7 @@ import type { Satang } from "@/domain/money";
 import { poolWalletFigures } from "@/domain/pool-wallet";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo, type TripPhaseInfo } from "@/domain/trip-phase";
-import { actorMemberRow, listCollectionRows, listMemberRows, poolWalletRoles } from "./collections";
+import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows, poolWalletRoles } from "./collections";
 import type { MutationContext } from "./mutation";
 import { expenseAt, listCategories, listExpenseRows, listShareRowsOfTrip, type ShareRow } from "./pool-expenses";
 import { collectionRef, listPaymentRowsOfTrip, type PaymentRow, type PoolLogCollectionRef } from "./pool-log";
@@ -62,7 +62,8 @@ export type BalanceItemView =
 
 /** S16 breakdown. hrefs are the page's job. */
 export type BalanceView = {
-  member: { memberId: string; displayName: string };
+  /** `isLeft` (SUC-26): a Left member, whose Balance still counts in the Settlement. Always set by getBalanceFor. */
+  member: { memberId: string; displayName: string; isLeft?: boolean };
   isViewer: boolean;
   balanceSatang: Satang;
   totals: { paidInSatang: Satang; sharesSatang: Satang };
@@ -154,7 +155,7 @@ export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, 
   const pendingSatang = mine.filter((p) => p.status === "waiting").reduce((sum, p) => sum + p.amountSatang, 0);
 
   return {
-    member: { memberId: member.$id, displayName: member.name },
+    member: { memberId: member.$id, displayName: member.name, isLeft: isLeftMember(member) },
     isViewer: member.$id === me.$id,
     balanceSatang: figures.balanceSatang,
     totals: { paidInSatang: figures.paidInSatang, sharesSatang: figures.sharesSatang },
@@ -200,4 +201,20 @@ export async function listBalancesFor(ctx: Ctx, tripId: string): Promise<Balance
     outSatang: expenses.reduce((sum, e) => sum + e.amountSatang, 0),
   });
   return { balances, poolSatang: walletSatang, shortfallSatang };
+}
+
+/**
+ * SUC-26: the viewer's own Balance for the Left member banner on every Trip screen, as the Members list
+ * shows it (null while nothing is recorded). Null unless the viewer is a Left member of the Trip.
+ */
+export async function getLeftViewerFor(
+  ctx: Ctx,
+  tripId: string,
+): Promise<{ memberId: string; balanceSatang: Satang | null; hasShares: boolean } | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
+  const me = await actorMemberRow(ctx, tripId);
+  if (!me || !isLeftMember(me)) return null;
+  const [payments, shares] = await Promise.all([listPaymentRowsOfTrip(ctx.db, tripId, "confirmed"), listShareRowsOfTrip(ctx.db, tripId)]);
+  const mine = balancesFromRows([me.$id], payments, shares).get(me.$id)!;
+  return { memberId: me.$id, balanceSatang: mine.hasRecords ? mine.balanceSatang : null, hasShares: mine.hasShares };
 }

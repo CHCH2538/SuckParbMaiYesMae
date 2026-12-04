@@ -85,15 +85,18 @@ export default async function CollectionPage({ params, searchParams }: PageProps
     );
   }
 
-  // The viewer's one action, pinned to the bottom: pay what is left, or see the Slip that waits.
+  // The viewer's one action, pinned to the bottom: pay what is left, or see the Slip that waits. None
+  // for a Left member (SUC-26): they send no Slip, and the Money holder records what they pay.
   let payAction;
-  if (me && me.remainingSatang > 0 && me.status !== "waiting") {
+  if (!me || me.isLeft) {
+    payAction = undefined;
+  } else if (me.remainingSatang > 0 && me.status !== "waiting") {
     payAction = (
       <Link href={`${path}/pay`} className={buttonVariants({ block: true })}>
         {format(t.detail.pay, { amount: formatBaht(me.remainingSatang) })}
       </Link>
     );
-  } else if (me?.status === "waiting") {
+  } else if (me.status === "waiting") {
     payAction = (
       <Link href={`${path}/slip`} className={buttonVariants({ variant: "secondary", block: true })}>
         {t.detail.viewSlip}

@@ -17,7 +17,13 @@ import { acceptsChanges, getTripRecord, isMember, rowId, type TripRecord } from 
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
-type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
+type MemberRow = Models.Row & {
+  tripId: string;
+  userId: string | null;
+  name: string;
+  /** SUC-26: set while the Member is a Left member. Absent on rows written before the column existed. */
+  leftAt?: string | null;
+};
 type CollectionRow = Models.Row & { tripId: string; number: number; name: string | null; dueDate: string; amountSatang: number };
 type AmountRow = Models.Row & { tripId: string; collectionId: string; memberId: string; amountSatang: number };
 type PaymentRow = Models.Row & {
@@ -113,7 +119,13 @@ export { standingOf };
 
 // ---------------------------------------------------------------- who may change money
 
-/** The actor's own Member row in a Trip, or null. */
+/** A Left member (SUC-26): their money stays in the Trip, but they no longer change its records. */
+export const isLeftMember = (row: { leftAt?: string | null }): boolean => Boolean(row.leftAt);
+
+/**
+ * The actor's own Member row in a Trip, or null. For reads: a Left member still opens the Trip. Every
+ * write gate uses `writerMemberRow` instead.
+ */
 export async function actorMemberRow(ctx: Ctx, tripId: string): Promise<MemberRow | null> {
   if (!ctx.actor) return null;
   const { rows } = await ctx.db.listRows<MemberRow>({
@@ -123,6 +135,15 @@ export async function actorMemberRow(ctx: Ctx, tripId: string): Promise<MemberRo
     total: false,
   });
   return rows[0] ?? null;
+}
+
+/**
+ * The actor's own Member row when they may change the Trip's records: null for a Left member, who is
+ * read-only on the server (SUC-26), as for anyone who isn't a Member.
+ */
+export async function writerMemberRow(ctx: Ctx, tripId: string): Promise<MemberRow | null> {
+  const me = await actorMemberRow(ctx, tripId);
+  return me && !isLeftMember(me) ? me : null;
 }
 
 type WalletRoles = { holderId: string | null; pendingHolderId: string | null };
@@ -153,7 +174,7 @@ export async function creatorOrMoneyHolderOfOpenTrip(ctx: Ctx, tripId: string): 
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const [trip, me, holderId] = await Promise.all([
     getTripRecord(ctx.db, tripId),
-    actorMemberRow(ctx, tripId),
+    writerMemberRow(ctx, tripId),
     moneyHolderMemberId(ctx.db, tripId),
   ]);
   if (!trip || !acceptsChanges(trip) || !me) return null;
@@ -178,15 +199,22 @@ export async function listCollectionsFor(
   };
 }
 
-/** S07: what the New Collection form needs. Only for the Trip creator or Money holder of an open Trip. */
+type NewCollectionMember = { memberId: string; displayName: string };
+
+/**
+ * S07: what the New Collection form needs. Only for the Trip creator or Money holder of an open Trip.
+ * `members`: who is asked to pay; Left members (SUC-26) are apart in `leftMembers`, never asked.
+ */
 export async function getNewCollectionFor(
   ctx: Ctx,
   tripId: string,
-): Promise<{ members: Array<{ memberId: string; displayName: string }>; collectionNumber: number } | null> {
+): Promise<{ members: NewCollectionMember[]; leftMembers: NewCollectionMember[]; collectionNumber: number } | null> {
   if (!(await creatorOrMoneyHolderOfOpenTrip(ctx, tripId))) return null;
   const [members, collections] = await Promise.all([listMemberRows(ctx.db, tripId), listCollectionRows(ctx.db, tripId)]);
+  const toView = (m: MemberRow): NewCollectionMember => ({ memberId: m.$id, displayName: m.name });
   return {
-    members: members.map((m) => ({ memberId: m.$id, displayName: m.name })),
+    members: members.filter((m) => !isLeftMember(m)).map(toView),
+    leftMembers: members.filter(isLeftMember).map(toView),
     collectionNumber: nextCollectionNumber(collections.map((c) => c.number)),
   };
 }
@@ -207,6 +235,8 @@ export type CollectionMemberView = {
   confirmedAt?: string;
   isViewer: boolean;
   isMoneyHolder: boolean;
+  /** SUC-26: a Left member. Their row stays as it was. Always set by getCollectionFor. */
+  isLeft?: boolean;
 };
 
 export type CollectionView = {
@@ -272,6 +302,7 @@ export async function getCollectionFor(
       }),
       isViewer: member.$id === me.$id,
       isMoneyHolder: member.$id === holderId,
+      isLeft: isLeftMember(member),
     };
   });
 
@@ -302,7 +333,8 @@ const collectionFields = {
 
 /**
  * S07: the Trip creator or Money holder asks every Member for an amount by a due date. Members can
- * each have their own amount (0 = exempt). Numbered after the Trip's last Collection.
+ * each have their own amount (0 = exempt). Numbered after the Trip's last Collection. A Left member
+ * (SUC-26) is exempt, whatever was sent for them.
  */
 export const createCollection = defineMutation({
   name: "createCollection",
@@ -337,7 +369,11 @@ export const createCollection = defineMutation({
         },
         transactionId,
       });
-      const ownAmounts = Object.entries(input.amounts).filter(([, amountSatang]) => amountSatang !== input.amount);
+      const leftIds = members.filter(isLeftMember).map((m) => m.$id);
+      const ownAmounts: Array<[string, number]> = [
+        ...Object.entries(input.amounts).filter(([memberId, amountSatang]) => !leftIds.includes(memberId) && amountSatang !== input.amount),
+        ...leftIds.map((memberId): [string, number] => [memberId, 0]),
+      ];
       for (const [memberId, amountSatang] of ownAmounts) {
         await db.createRow({
           databaseId: DATABASE_ID,

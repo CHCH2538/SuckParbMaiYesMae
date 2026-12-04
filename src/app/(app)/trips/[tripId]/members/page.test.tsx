@@ -18,6 +18,8 @@ vi.mock("./actions", () => ({
   declineMoneyHolderRequestAction: vi.fn(),
   approveClaimAction: vi.fn(),
   rejectClaimAction: vi.fn(),
+  markMemberLeftAction: vi.fn(),
+  bringBackMemberAction: vi.fn(),
 }));
 const listMembers = vi.fn(async (): Promise<MembersData | null> => null);
 vi.mock("@/server/data/members", () => ({ listMembersFor: () => listMembers() }));
@@ -196,5 +198,39 @@ describe("Members page (S16)", () => {
     listMembers.mockResolvedValueOnce(data(false));
     render(await MembersPage({ ...props, searchParams: Promise.resolve({ accountChanged: "1" }) }));
     expect(await screen.findByText(getStrings().receivingAccount.change.toast)).toBeTruthy();
+  });
+
+  describe("Left member (SUC-26)", () => {
+    const l = getStrings().leftMember;
+    const withMoney = (extra: Partial<MemberView> = {}) => {
+      const page = data(true);
+      page.members[2] = member({ id: "m4", name: "บีม", hasMoneyRecorded: true, ...extra });
+      return page;
+    };
+
+    it("offers to record that a Member with money recorded left, as its own step", async () => {
+      listMembers.mockResolvedValueOnce(withMoney());
+      render(await MembersPage({ ...props, searchParams: Promise.resolve({ member: "m4" }) }));
+      const sheet = await screen.findByRole("dialog");
+      expect(within(sheet).getByRole("link", { name: /บันทึกว่าบีมออกจากทริป/ })).toHaveProperty("href", expect.stringMatching(/member=m4&step=leave$/));
+    });
+
+    it("opens the leave step from the URL", async () => {
+      listMembers.mockResolvedValueOnce(withMoney());
+      render(await MembersPage({ ...props, searchParams: Promise.resolve({ member: "m4", step: "leave" }) }));
+      const sheet = await screen.findByRole("dialog");
+      expect(within(sheet).getByRole("button", { name: l.confirm.submit })).toBeTruthy();
+    });
+
+    it("marks a Left member on their row and offers to bring them back", async () => {
+      listMembers.mockResolvedValueOnce(withMoney({ isLeft: true }));
+      render(await MembersPage(props));
+      expect(within(screen.getAllByRole("listitem")[2]!).getByText(l.pill)).toBeTruthy();
+      cleanup();
+      listMembers.mockResolvedValueOnce(withMoney({ isLeft: true }));
+      render(await MembersPage({ ...props, searchParams: Promise.resolve({ member: "m4" }) }));
+      const sheet = await screen.findByRole("dialog");
+      expect(within(sheet).getByRole("button", { name: "เอาบีมกลับเข้าทริป" })).toBeTruthy();
+    });
   });
 });

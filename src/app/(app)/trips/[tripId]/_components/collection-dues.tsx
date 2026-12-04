@@ -25,6 +25,11 @@ export type CollectionDuesProps = {
    * over one muted line. Only for a viewer who can create a Collection.
    */
   empty?: "start" | "allPaid";
+  /**
+   * SUC-26: the viewer is a Left member. Their statuses stay, with no pay or new-Slip action: the
+   * server refuses their Slips, and the Money holder records what they pay.
+   */
+  viewOnly?: boolean;
 };
 
 type Strings = ReturnType<typeof getStrings>["tripHome"];
@@ -46,7 +51,7 @@ const noteRow = (icon: typeof Check, text: ReactNode) => (
   </span>
 );
 
-function Due({ c, primary, holder, t }: { c: HomeCollection; primary: boolean; holder: string; t: Strings }) {
+function Due({ c, primary, viewOnly, holder, t }: { c: HomeCollection; primary: boolean; viewOnly: boolean; holder: string; t: Strings }) {
   const s = t.collections;
   const v = c.viewer;
   const due = format(s.due, { date: formatThaiDate(c.dueDate) });
@@ -155,7 +160,7 @@ function Due({ c, primary, holder, t }: { c: HomeCollection; primary: boolean; h
         role="group"
       />
       {after}
-      {action ? (
+      {action && !viewOnly ? (
         <Link
           href={action.href}
           className={cn(
@@ -258,6 +263,7 @@ export function CollectionDues({
   newCollectionHref,
   inviteHref,
   empty = "start",
+  viewOnly = false,
 }: CollectionDuesProps) {
   const t = getStrings().tripHome;
   const newLink = canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus, named: true } : undefined;
@@ -273,14 +279,14 @@ export function CollectionDues({
   }
   // One primary per screen: the first Collection the viewer can act on that is due now. Paying a later
   // Collection early stays secondary, even when nothing else is left to do (decision 6).
-  const primaryId = collections.find((c) => hasAction(c) && !c.isEarly)?.collectionId;
+  const primaryId = viewOnly ? undefined : collections.find((c) => hasAction(c) && !c.isEarly)?.collectionId;
   const focus = focusCollection(collections);
   return (
     <>
       <Section title={t.collections.title} link={newLink}>
         <ul className="m-0 list-none p-0">
           {collections.map((c) => (
-            <Due key={c.collectionId} c={c} primary={c.collectionId === primaryId} holder={moneyHolderName} t={t} />
+            <Due key={c.collectionId} c={c} primary={c.collectionId === primaryId} viewOnly={viewOnly} holder={moneyHolderName} t={t} />
           ))}
         </ul>
       </Section>

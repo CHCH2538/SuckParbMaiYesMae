@@ -40,6 +40,8 @@ export type HomeViewer = {
   isMoneyHolder: boolean;
   /** Trip creator or Money holder: "เริ่มเก็บเงิน" in the no-Collection state. */
   canCreateCollection: boolean;
+  /** SUC-26: a Left member. The Trip is view-only for them: no pay or new-Slip actions. */
+  isLeft?: boolean;
 };
 
 /** Pool wallet figures. Every Member gets the same numbers. */

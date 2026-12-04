@@ -10,6 +10,10 @@ vi.mock("@/server/data/trips", () => ({ getTripFor: () => getTrip(), tripNameFor
 const deleted = vi.fn(async () => false);
 vi.mock("@/server/data/trip-lifecycle", () => ({ wasTripDeleted: () => deleted() }));
 vi.mock("./settings/actions", () => ({ unarchiveTripAction: vi.fn() }));
+const leftViewer = vi.fn(async (): Promise<{ memberId: string; balanceSatang: number | null; hasShares: boolean } | null> => null);
+vi.mock("@/server/data/balance", () => ({ getLeftViewerFor: () => leftViewer() }));
+const pathname = vi.fn(() => "/trips/t1");
+vi.mock("next/navigation", () => ({ usePathname: () => pathname() }));
 
 const { default: TripLayout } = await import("./layout");
 const t = getStrings().tripLifecycle;
@@ -66,5 +70,41 @@ describe("Trip layout (SUC-46)", () => {
     await open();
     expect(screen.getByText("the screen")).toBeTruthy();
     expect(screen.queryByText(t.deleted.title)).toBeNull();
+  });
+});
+
+describe("Trip layout: Left member (SUC-26)", () => {
+  const b = getStrings().leftMember.banner;
+
+  it("tells a Left member the Trip is view-only, with their own Balance one tap away", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    leftViewer.mockResolvedValueOnce({ memberId: "m4", balanceSatang: -20_000, hasShares: true });
+    await open();
+    expect(screen.getByText(b.title)).toBeTruthy();
+    expect(screen.getByText("the screen")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /ยอดของฉัน/ }).getAttribute("href")).toBe("/trips/t1/balance/m4");
+  });
+
+  it("leaves their own Balance screen to show the banner itself", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    leftViewer.mockResolvedValueOnce({ memberId: "m4", balanceSatang: null, hasShares: false });
+    pathname.mockReturnValueOnce("/trips/t1/balance/m4");
+    await open();
+    expect(screen.queryByText(b.title)).toBeNull();
+    expect(screen.getByText("the screen")).toBeTruthy();
+  });
+
+  it("shows nothing extra to a Member who hasn't left", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    await open();
+    expect(screen.queryByText(b.title)).toBeNull();
+  });
+
+  it("stacks under the Archived banner on an archived Trip", async () => {
+    getTrip.mockResolvedValueOnce({ ...trip, archived: true });
+    leftViewer.mockResolvedValueOnce({ memberId: "m4", balanceSatang: 0, hasShares: true });
+    await open();
+    expect(screen.getByText(t.archived.title)).toBeTruthy();
+    expect(screen.getByText(b.title)).toBeTruthy();
   });
 });
