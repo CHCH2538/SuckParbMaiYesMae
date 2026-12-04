@@ -71,7 +71,7 @@ export function CreateTripDemos() {
       <State label="S03 step 2, look: big code field, tone pills, back in the top bar">
         <CreateTripDemo step={1} />
       </State>
-      <State label="S03 step 3, money (back returns to the look step)">
+      <State label="S03 step 3, money (the top-bar back and the browser back both return to the look step)">
         <CreateTripDemo step={2} />
       </State>
     </>
