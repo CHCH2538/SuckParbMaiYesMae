@@ -4,6 +4,7 @@
 // `{name}` placeholders are filled with format() from "@/strings".
 import { app } from "./app";
 import { bot } from "./bot";
+import { botReminder } from "./bot-reminder";
 import { collections } from "./collections";
 import { createTrip } from "./create-trip";
 import { home } from "./home";
@@ -36,6 +37,7 @@ export const th = {
   poolLog,
   tripHome,
   bot,
+  botReminder,
   lineGroup,
   share,
 } as const;

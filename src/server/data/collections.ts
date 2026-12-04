@@ -193,6 +193,7 @@ export type CollectionMemberView = {
   remainingSatang: Satang;
   /** From the latest confirmed payment. */
   paidVia?: "slip" | "manual";
+  latestPaidSatang?: Satang;
   method?: "transfer" | "cash";
   recordedByName?: string;
   confirmedAt?: string;
@@ -256,6 +257,7 @@ export async function getCollectionFor(
       remainingSatang,
       ...(latest && {
         paidVia: latest.via,
+        latestPaidSatang: latest.amountSatang,
         method: latest.method ?? undefined,
         recordedByName: latest.via === "manual" && latest.recordedByMemberId ? nameOf.get(latest.recordedByMemberId) : undefined,
         confirmedAt: latest.confirmedAt ?? undefined,
