@@ -22,13 +22,17 @@ export type PoolHeroProps = Omit<ComponentProps<"section">, "children"> & {
   progress?: { value: number; label: string };
   /** "เก็บแล้ว 4 จาก 6 คน" */
   sub?: ReactNode;
+  /** Shows a + on a positive amount (a Member's Balance: "+฿1,080"). */
+  plus?: boolean;
+  /** Replaces the big amount with words ("ทุกคนเหลือ ฿0"). `satang` is then unused. */
+  value?: ReactNode;
 };
 
 /**
  * The Pool wallet's one big number, on the Trip's own colour. One per screen.
  * Decor: an accent disc rising from the bottom-right and one outlined square (curve and straight).
  */
-export function PoolHero({ theme, label, satang, progress, sub, className, style, ...props }: PoolHeroProps) {
+export function PoolHero({ theme, label, satang, progress, sub, plus, value, className, style, ...props }: PoolHeroProps) {
   return (
     <section
       className={cn("relative isolate overflow-hidden bg-trip px-5 pt-[18px] pb-5 text-on-trip", className)}
@@ -39,7 +43,11 @@ export function PoolHero({ theme, label, satang, progress, sub, className, style
       <span aria-hidden="true" className="absolute top-9 -right-3 -z-10 rotate-12 size-[34px] border-2 border-current opacity-55" />
       <p className="m-0 text-label">{label}</p>
       <p className="m-0 mt-2">
-        <Amount satang={satang} size="lg" />
+        {value !== undefined ? (
+          <span className="text-[30px] leading-[1.2] font-bold [&_.tp-amt]:text-[1.15em]">{value}</span>
+        ) : (
+          <Amount satang={satang} size="lg" plus={plus} />
+        )}
       </p>
       {progress ? (
         <ProgressBar

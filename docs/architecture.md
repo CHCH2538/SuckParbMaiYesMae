@@ -76,10 +76,11 @@ Writes:
 - Every write is `defineMutation({ name, input, authorize, run })`. It lives in `server/data/<entity>.ts` and is called through `runMutation` or `runAction`.
 - The order is fixed: validate, then authorize, then run.
 - Every permission rule lives in `authorize`, nowhere else.
+- One exception: the push log (`server/data/push-log.ts`) is bot bookkeeping with no actor, so it is plain functions that only `sendPush` calls.
 
 Context:
 - Mutations and reads get a context `{ actor, db }` (`DataContext`).
-- `actor` comes from the session cookie, never from the request body.
+- `actor` comes from the session cookie, never from the request body. The LINE webhook is the one other source: the sender of a signature-checked event, matched to their account by LINE user ID (`findBotActor`).
 - `db` is the TablesDB from the data layer. Nothing builds its own Appwrite client.
 - Tests pass a fake `db`.
 

@@ -34,6 +34,28 @@ function fillDetails(destination = "Tokyo") {
   type(t.details.endDate, "2027-04-07");
 }
 
+/** History moves arrive as popstate events, a moment later: wait for them. */
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+}
+
+async function pressBack() {
+  press(back);
+  await settle();
+}
+
+async function systemBack() {
+  window.history.back();
+  await settle();
+}
+
+async function systemForward() {
+  window.history.forward();
+  await settle();
+}
+
 async function submit() {
   await act(async () => press(t.submit));
 }
@@ -52,7 +74,7 @@ describe("CreateTripForm", () => {
     expect(screen.queryByLabelText(t.look.code)).toBeNull();
   });
 
-  it("suggests the code from the destination until the creator types one, then offers it back", () => {
+  it("suggests the code from the destination until the creator types one, then offers it back", async () => {
     render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
     fillDetails("มุมไบ");
     press(t.next);
@@ -60,7 +82,7 @@ describe("CreateTripForm", () => {
 
     type(t.look.code, "pua!");
     expect(field(t.look.code).value).toBe("PUA");
-    press(back);
+    await pressBack();
     type(t.details.destination, "Tokyo");
     press(t.next);
     expect(field(t.look.code).value).toBe("PUA");
@@ -69,7 +91,7 @@ describe("CreateTripForm", () => {
     expect(field(t.look.code).value).toBe("HND");
   });
 
-  it("steps back with the top bar's back button; the first step's back leaves for My Trips", () => {
+  it("steps back with the top bar's back button; the first step's back leaves for My Trips", async () => {
     render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
     expect(screen.getByRole("link", { name: back }).getAttribute("href")).toBe("/");
     fillDetails();
@@ -78,11 +100,49 @@ describe("CreateTripForm", () => {
     expect(screen.getByLabelText(t.money.promptPay)).toBeTruthy();
     // One back, in the top bar: no second back button under the form.
     expect(screen.getAllByRole("button", { name: back })).toHaveLength(1);
-    press(back);
+    await pressBack();
     expect(field(t.look.code).value).toBe("HND");
-    press(back);
+    await pressBack();
     expect(field(t.details.name).value).toBe("โตเกียว 5 วัน");
     expect(screen.getByRole("link", { name: back })).toBeTruthy();
+  });
+
+  it("goes back one step with the phone's or browser's back, keeping what was typed", async () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    type(t.look.code, "kix");
+    press(t.next);
+    type(t.money.promptPay, "0812345678");
+
+    await systemBack();
+    expect(field(t.look.code).value).toBe("KIX");
+    await systemBack();
+    expect(field(t.details.name).value).toBe("โตเกียว 5 วัน");
+    expect(field(t.details.endDate).value).toBe("2027-04-07");
+
+    // Forward again lands on the step it left, still filled in.
+    await systemForward();
+    expect(field(t.look.code).value).toBe("KIX");
+    await systemForward();
+    expect(field(t.money.promptPay).value).toBe("xxx-xxx-5678");
+  });
+
+  it("won't let browser forward skip a step that is no longer right", async () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    press(t.next);
+    await systemBack();
+    await systemBack();
+    type(t.details.name, "");
+
+    window.history.go(2);
+    await settle();
+    await settle();
+    await settle();
+    expect(field(t.details.name)).toBeTruthy();
+    expect(screen.getByText(t.errors.name)).toBeTruthy();
   });
 
   it("picks a colour and a sticker, and shuffles to something new", () => {
@@ -135,6 +195,7 @@ describe("CreateTripForm", () => {
       look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "airplane" },
       promptPayId: "0812345678",
     });
+    await settle();
     expect(field(t.details.name)).toBeTruthy();
     expect(screen.getByText(t.errors.name)).toBeTruthy();
   });

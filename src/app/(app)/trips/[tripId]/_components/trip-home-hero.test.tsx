@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { POOL_PRE, homeProps } from "./home-fixtures";
+import { TripHomeHero, type TripHomeHeroProps } from "./trip-home-hero";
+
+afterEach(cleanup);
+
+const base = homeProps();
+
+function renderHero(props: Partial<TripHomeHeroProps> = {}) {
+  return render(
+    <TripHomeHero
+      trip={base.trip}
+      phaseInfo={base.phaseInfo}
+      pool={POOL_PRE}
+      balance={null}
+      isCreator={false}
+      isMoneyHolder={false}
+      tripsHref="/"
+      settingsHref="/trips/t1/settings"
+      {...props}
+    />,
+  );
+}
+
+const bar = () => screen.queryByRole("progressbar");
+
+describe("TripHomeHero", () => {
+  it("names the Trip in the h1, as a switcher back to My Trips", () => {
+    renderHero();
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1.textContent).toBe("โตเกียว 5 วัน");
+    expect(screen.getByRole("link", { name: "สลับทริป ตอนนี้: โตเกียว 5 วัน" }).getAttribute("href")).toBe("/");
+    expect(screen.getByText("โตเกียว · 3–7 เม.ย. · 6 คน")).toBeTruthy();
+  });
+
+  it("pre-trip: the Pool wallet with collected against the target", () => {
+    renderHero();
+    expect(screen.getByText("ก่อนเดินทาง · อีก 120 วัน")).toBeTruthy();
+    expect(screen.getByText("กองกลาง")).toBeTruthy();
+    expect(screen.getByText("เก็บแล้ว ฿40,000 จากเป้า ฿60,000")).toBeTruthy();
+    expect(bar()?.getAttribute("aria-valuenow")).toBe("67");
+    expect(bar()?.getAttribute("aria-label")).toBe("เก็บแล้ว ฿40,000 จากเป้า ฿60,000");
+  });
+
+  it("pre-trip with no Collection: no bar, says no money yet", () => {
+    renderHero({ pool: { ...POOL_PRE, walletSatang: 0, collectedSatang: 0, targetSatang: 0 } });
+    expect(bar()).toBeNull();
+    expect(screen.getByText("ยังไม่มีเงินเข้า")).toBeTruthy();
+  });
+
+  it("clamps an overpaid target to a full bar", () => {
+    renderHero({ pool: { ...POOL_PRE, collectedSatang: 6_500_000, walletSatang: 6_500_000 } });
+    expect(bar()?.getAttribute("aria-valuenow")).toBe("100");
+  });
+
+  it("trip: what is left, spent of collected, and the Shortfall in words", () => {
+    renderHero({
+      phaseInfo: { phase: "trip", day: 4, days: 5 },
+      pool: { walletSatang: 0, collectedSatang: 6_000_000, targetSatang: 6_000_000, spentSatang: 6_324_000, shortfallSatang: 324_000 },
+    });
+    expect(screen.getByText("ระหว่างทริป · วันที่ 4 จาก 5")).toBeTruthy();
+    expect(screen.getByText("กองกลางเหลือ")).toBeTruthy();
+    expect(screen.getByText("ใช้ไป ฿63,240 จาก ฿60,000 · ขาด ฿3,240")).toBeTruthy();
+    expect(bar()?.getAttribute("aria-valuenow")).toBe("100");
+  });
+
+  it("settling: my Balance with a sign and a word", () => {
+    renderHero({ phaseInfo: { phase: "settling" }, balance: { satang: -77_000, hasShares: true } });
+    expect(screen.getByText("ยอดของฉัน")).toBeTruthy();
+    expect(screen.getByText("ต้องจ่าย")).toBeTruthy();
+    renderHero({ phaseInfo: { phase: "settling" }, balance: { satang: 108_000, hasShares: true } });
+    expect(screen.getByText("ได้คืน")).toBeTruthy();
+    expect(document.body.textContent).toContain("+฿1,080");
+  });
+
+  it("settling without a Balance falls back to the Pool wallet", () => {
+    renderHero({ phaseInfo: { phase: "settling" }, pool: { ...POOL_PRE, collectedSatang: 6_000_000 } });
+    expect(screen.getByText("ช่วงเคลียร์เงิน")).toBeTruthy();
+    expect(screen.getByText("กองกลางเหลือ")).toBeTruthy();
+  });
+
+  it("closed: the date and everyone at ฿0, no gear", () => {
+    renderHero({ phaseInfo: { phase: "closed", closedOn: "2027-04-12" }, isCreator: true });
+    expect(screen.getByText("ปิดทริปแล้ว 12 เม.ย.")).toBeTruthy();
+    expect(screen.getByText("ทุกคนเหลือ ฿0")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "ตั้งค่าทริป" })).toBeNull();
+  });
+
+  it("shows the gear to the Trip creator and the badge to the Money holder", () => {
+    renderHero({ isCreator: true, isMoneyHolder: true });
+    expect(screen.getByRole("link", { name: "ตั้งค่าทริป" }).getAttribute("href")).toBe("/trips/t1/settings");
+    expect(screen.getByText("คนถือเงิน")).toBeTruthy();
+  });
+
+  it("says tomorrow instead of 1 day", () => {
+    renderHero({ phaseInfo: { phase: "pre-trip", daysToStart: 1 } });
+    expect(screen.getByText("ก่อนเดินทาง · พรุ่งนี้")).toBeTruthy();
+  });
+});

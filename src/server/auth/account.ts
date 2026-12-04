@@ -1,5 +1,6 @@
 import "server-only";
 import { AppwriteException } from "node-appwrite";
+import type { Actor } from "../data/mutation";
 import type { LineProfile } from "./line";
 
 /** The account fields this module reads. */
@@ -82,6 +83,24 @@ async function findOrCreateAccount(users: AccountUsersApi, userId: string, name:
     }
   }
   return { ...created, labels };
+}
+
+/** A LINE user ID: "U" and 32 hex characters. */
+const LINE_USER_ID = /^U[0-9a-f]{32}$/;
+
+/**
+ * The bot's account match: the person behind a LINE user ID from a signature-checked webhook event,
+ * or null when they never signed in (or the account wasn't made by our LINE sign-in).
+ */
+export async function findLineActor(users: Pick<AccountUsersApi, "get">, lineUserId: string): Promise<Actor | null> {
+  if (!LINE_USER_ID.test(lineUserId)) return null;
+  try {
+    const account = await users.get({ userId: lineUserId });
+    return isLineOnlyAccount(account) ? { userId: account.$id, name: account.name } : null;
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
 }
 
 /**

@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { CollectionDues, focusCollection, type CollectionDuesProps } from "./collection-dues";
+import { collection } from "./home-fixtures";
+
+afterEach(cleanup);
+
+function renderDues(props: Partial<CollectionDuesProps> = {}) {
+  return render(
+    <CollectionDues
+      collections={[]}
+      moneyHolderName="แพร"
+      canCreateCollection={false}
+      newCollectionHref="/trips/t1/collections/new"
+      inviteHref="/trips/t1/invite"
+      {...props}
+    />,
+  );
+}
+
+describe("CollectionDues", () => {
+  it("gives the first Collection I owe the primary pay button and a later one a pay-early button", () => {
+    renderDues({ collections: [collection(1), collection(2, { owedSatang: 500_000, remainingSatang: 500_000 })] });
+    const pay = screen.getByRole("link", { name: "จ่าย ฿10,000" });
+    expect(pay.getAttribute("href")).toBe("/trips/t1/collections/c1/pay");
+    expect(pay.className).toContain("shadow-offset");
+    const early = screen.getByRole("link", { name: "จ่ายรอบที่ 2 ก่อน ฿5,000" });
+    expect(early.className).toContain("rounded-full");
+  });
+
+  it("says each of my statuses in words", () => {
+    renderDues({
+      collections: [
+        collection(1, { status: "waiting", slipSentOn: "2027-01-03" }),
+        collection(2, { status: "partial", paidSatang: 300_000, remainingSatang: 200_000, owedSatang: 500_000 }),
+        collection(3, { status: "paid", paidSatang: 1_200_000, remainingSatang: 0, paidVia: "manual", confirmedByName: "แพร", confirmedOn: "2027-01-16" }),
+        collection(4, { status: "exempt", owedSatang: 0, remainingSatang: 0 }),
+      ],
+    });
+    expect(screen.getByText("รอคนถือเงินตรวจ")).toBeTruthy();
+    expect(screen.getByText("ส่งสลิปแล้ว 3 ม.ค. · แพรเป็นคนตรวจ")).toBeTruthy();
+    expect(screen.getByText("เหลือ ฿2,000")).toBeTruthy();
+    expect(screen.getByText("จ่ายแล้ว ฿3,000")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "จ่ายที่เหลือ ฿2,000" })).toBeTruthy();
+    expect(screen.getByText("แพรบันทึกเอง 16 ม.ค.")).toBeTruthy();
+    expect(screen.getByText("เกินมา ฿2,000 เก็บไว้ในยอด")).toBeTruthy();
+    expect(screen.getByText("ไม่ต้องจ่ายรอบนี้")).toBeTruthy();
+    // No pay button for a waiting Slip.
+    expect(screen.queryByRole("link", { name: "จ่าย ฿10,000" })).toBeNull();
+  });
+
+  it("shows a rejected Slip with the Money holder's reason and a new-Slip action", () => {
+    renderDues({ collections: [collection(1, { rejection: { byName: "แพร", reason: "ชื่อบัญชีไม่ใช่แพร" } })] });
+    expect(screen.getByText("สลิปไม่ผ่าน")).toBeTruthy();
+    expect(screen.getByText("“ชื่อบัญชีไม่ใช่แพร”")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "ส่งสลิปใหม่" }).getAttribute("href")).toBe("/trips/t1/collections/c1/slip");
+  });
+
+  it("keeps paying early secondary while the due Collection waits for the Money holder", () => {
+    renderDues({ collections: [collection(1, { status: "waiting" }), collection(2, { owedSatang: 500_000, remainingSatang: 500_000 })] });
+    expect(screen.getByRole("link", { name: "จ่ายรอบที่ 2 ก่อน ฿5,000" }).className).toContain("rounded-full");
+  });
+
+  it("marks an overdue Collection with words and an icon", () => {
+    renderDues({ collections: [collection(1, {}, { isOverdue: true })] });
+    expect(screen.getByText("เลยกำหนด")).toBeTruthy();
+  });
+
+  it("links who has paid under every Collection, naming it for screen readers", () => {
+    renderDues({ collections: [collection(1), collection(2, {}, { paidCount: 2 })] });
+    const counts = screen.getAllByRole("link", { name: /จ่ายแล้ว \d จาก 6 คน/ });
+    expect(counts.map((a) => a.textContent)).toEqual(["จ่ายแล้ว 4 จาก 6 คน · เก็บเงินรอบที่ 1", "จ่ายแล้ว 2 จาก 6 คน · เก็บเงินรอบที่ 2"]);
+  });
+
+  it("follows the first Collection with Members still to pay in the who-paid grid, status in text", () => {
+    const paidUp = collection(1, {}, { paidCount: 6 });
+    renderDues({ collections: [paidUp, collection(2)] });
+    const grid = screen.getByRole("heading", { name: "ใครจ่ายแล้ว · เก็บเงินรอบที่ 2" }).closest("section")!;
+    const items = within(grid).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toContain("ต้น จ่ายแล้ว");
+    expect(items).toContain("กาย ยังไม่จ่าย");
+    expect(items).toContain("นุ่น (ฉัน) ยังไม่จ่าย");
+  });
+
+  it("picks the last Collection when everyone has paid", () => {
+    const a = collection(1, {}, { paidCount: 6 });
+    const b = collection(2, {}, { paidCount: 6 });
+    expect(focusCollection([a, b])).toBe(b);
+    expect(focusCollection([])).toBeUndefined();
+  });
+
+  it("offers the Trip creator or Money holder to start a Collection when there is none", () => {
+    renderDues({ canCreateCollection: true });
+    expect(screen.getByRole("heading", { name: "ยังไม่มีรอบเก็บเงิน" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "เริ่มเก็บเงิน" }).getAttribute("href")).toBe("/trips/t1/collections/new");
+    expect(screen.getByRole("link", { name: "ชวนเพื่อน" }).getAttribute("href")).toBe("/trips/t1/invite");
+  });
+
+  it("tells a Member to wait when there is no Collection, with no buttons", () => {
+    renderDues({ canCreateCollection: false });
+    expect(screen.getByText(/รอคนสร้างทริปหรือคนถือเงินเริ่มเก็บเงิน/)).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+});

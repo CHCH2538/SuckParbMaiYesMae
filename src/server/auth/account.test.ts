@@ -1,6 +1,6 @@
 import { AppwriteException } from "node-appwrite";
 import { describe, expect, it, vi, type Mock } from "vitest";
-import { LineAccountConflictError, signInLineProfile, type AccountUsersApi, type AppwriteAccount } from "./account";
+import { findLineActor, LineAccountConflictError, signInLineProfile, type AccountUsersApi, type AppwriteAccount } from "./account";
 
 const profile = { lineUserId: "U0123456789abcdef0123456789abcdef", displayName: "แพร", pictureUrl: "https://profile.line-scdn.net/p" };
 
@@ -120,5 +120,23 @@ describe("signInLineProfile", () => {
     users.get.mockRejectedValueOnce(new AppwriteException("boom", 500, "general_unknown"));
     await expect(signInLineProfile(profile, users)).rejects.toThrow("boom");
     expect(users.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("findLineActor", () => {
+  it("matches a LINE user ID to the account our LINE sign-in made", async () => {
+    expect(await findLineActor(fakeUsers(account()), profile.lineUserId)).toEqual({ userId: profile.lineUserId, name: "แพร" });
+  });
+
+  it("is null for someone who never signed in, and for an account made another way", async () => {
+    expect(await findLineActor(fakeUsers(null), profile.lineUserId)).toBeNull();
+    expect(await findLineActor(fakeUsers(account({ email: "x@example.com" })), profile.lineUserId)).toBeNull();
+    expect(await findLineActor(fakeUsers(account({ labels: [] })), profile.lineUserId)).toBeNull();
+  });
+
+  it("never looks up something that isn't a LINE user ID", async () => {
+    const users = fakeUsers(account());
+    expect(await findLineActor(users, "../users")).toBeNull();
+    expect(users.get).not.toHaveBeenCalled();
   });
 });
