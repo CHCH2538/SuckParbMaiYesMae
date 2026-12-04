@@ -4,16 +4,20 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getNewCollectionFor } from "@/server/data/collections";
+import { getTopUpFor } from "@/server/data/pool-expenses";
 import { getStrings } from "@/strings";
 import { createCollectionAction } from "../actions";
 import { NewCollectionForm } from "./_components/new-collection-form";
 
 // S07 New Collection: the Trip creator or Money holder only. Anyone else gets "not found".
-export default async function NewCollectionPage({ params }: PageProps<"/trips/[tripId]/collections/new">) {
+// `?topUp=1` (the Shortfall prompt) prefills each Member's share of the Shortfall, while there is one.
+export default async function NewCollectionPage({ params, searchParams }: PageProps<"/trips/[tripId]/collections/new">) {
   const { tripId } = await params;
+  const { topUp: wantsTopUp } = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
   await requireActor(`${tripPath}/collections/new`);
-  const form = await getNewCollectionFor(await getDataContext(), tripId);
+  const ctx = await getDataContext();
+  const [form, topUp] = await Promise.all([getNewCollectionFor(ctx, tripId), wantsTopUp === "1" ? getTopUpFor(ctx, tripId) : null]);
   if (!form) notFound();
 
   return (
@@ -22,6 +26,7 @@ export default async function NewCollectionPage({ params }: PageProps<"/trips/[t
       <NewCollectionForm
         members={form.members}
         collectionNumber={form.collectionNumber}
+        topUp={topUp ?? undefined}
         today={bangkokToday()}
         action={createCollectionAction.bind(null, tripId)}
       />
