@@ -115,6 +115,9 @@ describe("getTripHomeFor", () => {
       isMoneyHolder: true,
       canCreateCollection: true,
     });
+    fake.tables("trips")[0]!.closedAt = "2027-04-20T18:30:00.000Z";
+    expect((await getTripHomeFor(ton(), tripId, "2027-04-21"))!.viewer.canCreateCollection).toBe(false);
+    expect((await getTripHomeFor(prae(), tripId, "2027-04-21"))!.viewer.canCreateCollection).toBe(false);
   });
 
   it("totals the Pool wallet: collected against every Collection's total, never negative", async () => {
