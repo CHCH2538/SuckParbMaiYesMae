@@ -1,0 +1,1166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip Puan bot replies v1 (SUC-36)</title>
+<meta name="description" content="Design for the Trip Puan LINE bot's replies and the pool card: every message as real LINE Flex Message JSON, drawn by a small renderer so the preview and the JSON cannot drift.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Unbounded:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* ===== Page chrome (docs only; uses the design system's light tokens) ===== */
+:root{
+  --surface:#F4EFE6;--surface-raised:#FFFFFF;--ink:#0A0F2C;--ink-muted:#4A4F66;--line:#D9D2C4;
+  --cobalt:#1F4BFF;--sun:#FFD84D;--tomato:#FF5A3C;--focus:#1F4BFF;--chat:#8CABD9;
+  --font-text:Anuphan,system-ui,sans-serif;--font-display:Unbounded,Anuphan,system-ui,sans-serif;
+  --font-line:-apple-system,BlinkMacSystemFont,"Helvetica Neue","Sukhumvit Set",Thonburi,"Noto Sans Thai","Noto Sans Thai UI",Roboto,"Segoe UI",Tahoma,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --pad:24px;
+}
+*{box-sizing:border-box}
+html{color-scheme:light}
+body{margin:0;background:var(--surface);color:var(--ink);font:400 16px/1.6 var(--font-text);-webkit-font-smoothing:antialiased}
+a{color:var(--cobalt);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+code,kbd{font-family:var(--font-mono);font-size:.88em;background:rgba(10,15,44,.06);padding:.05em .35em;border-radius:4px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:#fff;padding:8px 14px;z-index:10}
+.skip:focus{left:8px}
+
+.top{position:relative;overflow:hidden;background:var(--ink);color:#fff;padding:40px var(--pad) 36px}
+.top::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:var(--sun)}
+.top__in{position:relative;z-index:1;max-width:1280px;margin:0 auto}
+.top p{margin:0;font:600 14px/1.4 var(--font-text);color:#fff}
+.top h1{margin:6px 0 8px;font:800 clamp(26px,4vw,40px)/1.1 var(--font-display);letter-spacing:-.02em;max-width:18ch}
+.top .lede{max-width:62ch;font:400 16px/1.6 var(--font-text)}
+
+main{max-width:1280px;margin:0 auto;padding:8px var(--pad) 64px}
+.sec{border-top:2px solid var(--ink);margin-top:40px;padding-top:16px}
+.sec h2{margin:0 0 8px;font:700 24px/1.3 var(--font-text)}
+.sec h3,.msgsec h3{margin:24px 0 6px;font:700 18px/1.35 var(--font-text)}
+.sec p,.sec li{max-width:78ch}
+.muted{color:var(--ink-muted)}
+.small{font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:8px 32px}
+ul.tight{padding-left:20px;margin:8px 0}
+ul.tight li{margin:4px 0}
+
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.45}
+.tablewrap{overflow-x:auto;margin:8px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td code{white-space:nowrap}
+.tag{display:inline-block;padding:1px 9px;border-radius:999px;border:1.5px solid var(--ink);font:700 12.5px/1.6 var(--font-text);white-space:nowrap}
+.tag--reply{background:#fff}
+.pass{font-weight:700}
+.fail{font-weight:700;background:var(--tomato);padding:0 6px}
+
+.check{display:flex;gap:10px;align-items:flex-start;background:#fff;border:2px solid var(--ink);padding:12px 14px;margin:16px 0;max-width:78ch}
+.check b{white-space:nowrap}
+
+/* message sections */
+.msgsec{border-top:2px solid var(--ink);margin-top:56px;padding-top:16px}
+.msghead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.msghead .id{font:800 34px/1 var(--font-display);letter-spacing:-.03em}
+.msghead h2{margin:0;font:700 24px/1.3 var(--font-text)}
+.meta{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:14px 0;font-size:15px;max-width:100ch}
+.meta dt{font-weight:700}
+.meta dd{margin:0}
+.notes{margin:8px 0 0;padding-left:20px;max-width:90ch}
+.notes li{margin:4px 0}
+.fields{font-family:var(--font-mono);font-size:13px;line-height:1.55;background:#fff;border:1px solid var(--line);padding:10px 12px;margin:6px 0;white-space:pre-wrap;overflow-x:auto;max-width:100ch}
+
+.states{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,375px),1fr));gap:32px 24px;margin-top:20px}
+.state{margin:0;min-width:0}
+.state figcaption{margin:0 0 8px}
+.state figcaption b{display:block;font:700 16px/1.35 var(--font-text)}
+.state figcaption span{display:block;font-size:14px;line-height:1.5;color:var(--ink-muted)}
+.alt{margin:10px 0 0;font-size:14px;line-height:1.5}
+.alt b{font-weight:700}
+.alt .th{display:block;background:#fff;border:1px solid var(--line);padding:6px 10px;margin-top:4px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 14px/1 var(--font-text);cursor:pointer}
+.btn:hover{background:#FBF8F2}
+.btn:active{transform:scale(.97)}
+.size{font-size:13px;color:var(--ink-muted)}
+details.json{margin-top:8px}
+details.json summary{cursor:pointer;font-weight:700;font-size:14px;min-height:32px;display:flex;align-items:center}
+details.json pre{margin:6px 0 0;max-height:420px;overflow:auto;background:#0A0F2C;color:#F4EFE6;font:12.5px/1.5 var(--font-mono);padding:12px;white-space:pre}
+details.json pre code{background:none;padding:0;font-size:inherit}
+
+/* in-app context mock (S04 / S17), design-system styled */
+.ctx{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:24px;align-items:start;margin-top:32px}
+.liff{width:375px;max-width:100%;background:var(--surface);border:1px solid rgba(10,15,44,.2);border-radius:24px;overflow:hidden}
+.liff__bar{display:flex;align-items:center;gap:10px;height:52px;padding:0 16px;border-bottom:1px solid var(--line);font:700 17px/1 var(--font-text)}
+.liff__bar .back{font-size:22px;font-weight:400}
+.liff__body{padding:16px}
+.liff__lead{margin:0 0 16px;font-size:15px;line-height:1.55}
+.liff ol{list-style:none;padding:0;margin:0;counter-reset:s}
+.liff li{counter-increment:s;border-top:2px solid var(--ink);padding:12px 0 18px}
+.liff li::before{content:counter(s);display:inline-grid;place-items:center;width:26px;height:26px;margin-right:8px;background:var(--ink);color:#fff;border-radius:50%;font:700 14px/1 var(--font-text)}
+.liff li>b{font:700 16px/1.4 var(--font-text)}
+.liff li>p{margin:6px 0 10px;font-size:14px;line-height:1.5;color:var(--ink-muted)}
+.codebox{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:2px solid var(--ink);padding:12px 12px 12px 14px;margin:8px 0}
+.codebox__t{font:700 18px/1.2 var(--font-text)}
+.codebox__t .d{font:800 30px/1 var(--font-display);letter-spacing:.04em;vertical-align:-3px;margin-left:8px}
+.pillbtn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:999px;background:transparent;font:700 14px/1 var(--font-text);color:var(--ink)}
+.linebtn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#06C755;color:#fff;font:700 15px/1 var(--font-text)}
+.primary{display:flex;width:100%;align-items:center;justify-content:center;min-height:52px;border:0;background:var(--ink);color:var(--surface);box-shadow:6px 6px 0 var(--sun);font:700 16px/1 var(--font-text);margin-top:12px}
+.timer{font-size:14px;color:var(--ink-muted);margin:0}
+.timer u{color:var(--cobalt)}
+.linkstate{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border-top:1px solid var(--line);padding:14px 16px;font-size:15px}
+.linkstate .tp-pill{display:inline-flex;align-items:center;height:28px;padding:0 11px;border:1.5px dashed var(--ink);border-radius:999px;font:600 13px/1 var(--font-text)}
+
+/* ===== LINE chat frame ===== */
+.phone{width:375px;max-width:100%;background:var(--chat);border-radius:24px;overflow:hidden;border:1px solid rgba(10,15,44,.18);display:flex;flex-direction:column;font-family:var(--font-line)}
+.phone__bar{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;background:rgba(255,255,255,.35);color:#0A0F2C;font:700 15px/1 var(--font-line)}
+.phone__bar .back{font-size:22px;font-weight:400;line-height:1}
+.phone__bar .where{margin-left:auto;font:600 12px/1 var(--font-line);padding:4px 8px;border-radius:999px;background:rgba(10,15,44,.1);white-space:nowrap}
+.phone__chat{padding:10px 10px 16px;flex:1}
+.day{text-align:center;margin:2px 0 10px}
+.day span,.sys span{display:inline-block;background:rgba(10,15,44,.28);color:#fff;border-radius:999px;padding:2px 12px;font:600 12.5px/1.6 var(--font-line)}
+.sys{text-align:center;margin:10px 16px}
+.sys span{background:rgba(255,255,255,.75);color:#0A0F2C}
+.cm{display:flex;gap:8px;align-items:flex-start;margin:12px 0}
+.cm--me{justify-content:flex-end}
+.cm .nm{margin:0 0 3px;font:600 12.5px/1.3 var(--font-line);color:#0A0F2C}
+.cm .mb{background:#A6E88B;color:#0A0F2C;border-radius:18px 4px 18px 18px;padding:8px 12px;max-width:240px;font:400 15px/1.45 var(--font-line)}
+.botav{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;flex:none}
+.botav svg{width:24px;height:24px}
+.botcol{min-width:0;flex:1}
+.slipimg{display:block;width:120px;height:190px;border-radius:12px;box-shadow:0 1px 2px rgba(10,15,44,.2)}
+.slipimg--blur{filter:blur(2.6px) saturate(.6)}
+.qrs{display:flex;gap:8px;overflow-x:auto;padding:10px;background:rgba(255,255,255,.55)}
+.qr{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid rgba(10,15,44,.3);font:600 14px/1 var(--font-line);color:#0A0F2C;cursor:pointer}
+.qr svg{width:18px;height:18px;fill:none;stroke:#0A0F2C;stroke-width:2}
+.inbar{display:flex;align-items:center;gap:10px;background:#fff;padding:8px 12px;color:#4A4F66;font:400 15px/1 var(--font-line)}
+.inbar span{flex:1;min-height:36px;display:flex;align-items:center;padding:0 14px;border-radius:999px;background:#EEF0F4}
+
+/* ===== Flex renderer output (system font, like LINE) ===== */
+.fx{font-family:var(--font-line);color:#111;-webkit-font-smoothing:antialiased}
+.fx *{box-sizing:border-box}
+.fx-bubble{background:#fff;border-radius:4px 18px 18px 18px;overflow:hidden;display:flex;flex-direction:column;flex:none;box-shadow:0 1px 2px rgba(10,15,44,.12)}
+.fx-block{display:flex;flex-direction:column}
+.fx-body{flex:1 1 auto}
+.fx-car{display:flex;gap:8px;overflow-x:auto;align-items:stretch;padding-bottom:6px;scroll-snap-type:x mandatory}
+.fx-car>.fx-bubble{scroll-snap-align:start}
+.fx-btn{display:flex;align-items:center;justify-content:center;width:100%;border:0;border-radius:8px;font:700 15px/1.2 var(--font-line);padding:0 12px;cursor:pointer}
+.fx-act{cursor:pointer}
+.fx-btn:focus-visible,.fx-act:focus-visible{outline:3px solid #1F4BFF;outline-offset:2px}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(92vw,560px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font:600 14px/1.4 var(--font-text);box-shadow:0 10px 24px -12px rgba(10,15,44,.6);opacity:0;pointer-events:none;transition:opacity .2s ease;overflow-wrap:anywhere}
+.toast.on{opacity:1}
+
+@media (max-width:440px){
+  :root{--pad:16px}
+  .states .phone,.ctx .liff{margin-inline:calc(-1 * var(--pad));width:calc(100% + 2 * var(--pad));max-width:none;border-radius:0;border-left:0;border-right:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top__in">
+    <p>Trip Puan · ทริปป่วน · SUC-36 · design only</p>
+    <h1>Bot replies and the pool card</h1>
+    <p class="lede">Every reply the LINE bot sends in Stage 1, written once as real Flex Message JSON and drawn from that JSON in a 375px LINE chat, so the preview and the JSON can't drift. Serves SUC-16 (webhook, group link), SUC-17 (bot accepts Slips) and SUC-18 (bot "pool" card).</p>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="sec" aria-labelledby="h-intro">
+  <h2 id="h-intro">How to read this page</h2>
+  <div class="cols">
+    <div>
+      <p><b>Every message in this file is a reply</b> (free: it answers a message or event with that event's reply token). <b>Pushes: only SUC-37 reminders, max 2 per Collection (decided 4 Dec 2026).</b> There is no "slip confirmed" post and no "slip rejected" notice: payment news lives in the app and in the status reply (B).</p>
+      <p>Each message below has its id, ticket, trigger, where it's sent, its <code>altText</code>, the data fields the dev needs, quick replies and design notes. <b>Copy JSON</b> copies the full Messaging API message object (<code>{type:"flex", altText, contents, quickReply}</code>), ready for the <a href="https://developers.line.biz/flex-simulator/">Flex Message Simulator</a>.</p>
+      <p>Tap any button inside a preview to see its action (URI, postback or message). Placeholders the dev fills in: <code>{LIFF_ID}</code>, <code>{tripId}</code>, <code>{collectionId}</code>, <code>{slipId}</code>, <code>{memberId}</code>, <code>{APP_HOST}</code>.</p>
+      <div class="check" id="schema-check" role="status"><b>Schema check:</b> <span>running…</span></div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Rules every message follows</h3>
+      <ul class="tight">
+        <li><b>System font.</b> Flex can't load Anuphan or Unbounded, so every preview uses LINE's system font stack. Sizes are in px, and nothing is smaller than 13px.</li>
+        <li><b>Fixed light colours.</b> LINE draws Flex on white in dark mode too, so cards use fixed hex, never theme tokens: navy <code>#0A0F2C</code>, muted <code>#4A4F66</code>, rule <code>#E6E1D6</code>, plus the Trip's theme colour in the head.</li>
+        <li><b>Never colour alone.</b> Status is always a word: จ่ายแล้ว / ยังไม่จ่าย / รอแพรตรวจ, เข้า / ออก, ได้คืน / ต้องจ่าย / เคลียร์แล้ว. Amounts carry <code>+</code> or a true minus <code>−</code>.</li>
+        <li><b>Group etiquette.</b> In a group the bot replies only to an exact keyword (the whole message, trimmed, English case-insensitive) or a Slip image. It stays silent on everything else. The "unknown message" reply exists in 1:1 only.</li>
+        <li><b>Replies only.</b> Pushes: only SUC-37 reminders, max 2 per Collection (decided 4 Dec 2026). A Member learns that a Slip was confirmed or rejected in the app (S06a, S10) or by typing "สถานะ" (B).</li>
+        <li><b>Buttons</b> use the Flex <code>button</code> component (native press state, 52px tall), so LINE draws its own rounded-rectangle shape, not the pill in the ui-v1 mocks. Don't fake a pill with a box: it loses the press state.</li>
+        <li><b>Images</b> must be PNG or JPEG over HTTPS. The stickers in <code>docs/design/assets/trip-hop/</code> are WebP, so <b>the dev exports PNG versions</b> to <code>https://{APP_HOST}/stickers/&lt;name&gt;.png</code>. The preview shows the WebP.</li>
+        <li><b>Limits:</b> 30 KB per bubble, 12 bubbles and 50 KB per carousel, <code>altText</code> ≤ 400 characters, button labels ≤ 40, quick reply labels ≤ 20, at most 13 quick replies.</li>
+        <li><b>The disc</b> is an absolute box with negative offsets (<code>offsetTop/End: -24px</code>) so it bleeds off the corner. Check it once in the Flex Simulator; if a client clamps negative offsets, use a corner-disc PNG in its place.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Contrast (WCAG 2.2 AA, computed on load)</h3>
+  <div class="tablewrap"><table id="contrast"><thead><tr><th scope="col">Pair</th><th scope="col">Used for</th><th scope="col">Ratio</th><th scope="col">Needs</th><th scope="col">Result</th></tr></thead><tbody></tbody></table></div>
+  <p class="small muted">Other Trip themes: the head always uses the theme's own <code>fg</code> token (navy on tomato and sun, white on cobalt, cream on navy), and each of those pairs passes 4.5:1 in <code>tokens.json</code>. Tomato is never text on white (3.1:1), only a fill with navy text.</p>
+
+  <h3>LIFF links used by the buttons (proposal; the dev owns the routes)</h3>
+  <div class="tablewrap"><table><thead><tr><th scope="col">Path after <code>https://liff.line.me/{LIFF_ID}</code></th><th scope="col">Screen</th></tr></thead><tbody>
+    <tr><td><code>/t/{tripId}</code></td><td>S06 Trip home</td></tr>
+    <tr><td><code>/t/{tripId}/log</code></td><td>S12 Pool log</td></tr>
+    <tr><td><code>/t/{tripId}/c/{collectionId}</code></td><td>S08 Collection detail</td></tr>
+    <tr><td><code>/t/{tripId}/slips/{slipId}</code></td><td>S10 Slip check (sent, confirmed or rejected with the reason)</td></tr>
+    <tr><td><code>/t/{tripId}/pay/{collectionId}</code></td><td>S09 Pay (sheet)</td></tr>
+    <tr><td><code>/t/{tripId}/members/{memberId}</code></td><td>S16 Members, one Member's Balance</td></tr>
+    <tr><td><code>/t/{tripId}/link</code></td><td>Link a LINE group panel (in S04 / S17, see E)</td></tr>
+    <tr><td><code>/trips</code></td><td>S02 All trips</td></tr>
+    <tr><td><code>/signin?next=…</code></td><td>LIFF opens, signs in with LINE, links the LINE user id, then goes to <code>next</code></td></tr>
+  </tbody></table></div>
+</section>
+
+<section class="sec" aria-labelledby="h-sum">
+  <h2 id="h-sum">All messages</h2>
+  <p>Every message here is a reply (free). Pushes: only SUC-37 reminders, max 2 per Collection (decided 4 Dec 2026).</p>
+  <div class="tablewrap"><table id="summary"><thead><tr><th scope="col">Id</th><th scope="col">Message</th><th scope="col">Ticket</th><th scope="col">Trigger</th><th scope="col">Where</th><th scope="col">Send</th><th scope="col">States</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<div id="messages"></div>
+
+<section class="sec" aria-labelledby="h-pm">
+  <h2 id="h-pm">Open questions for PM</h2>
+  <ol class="notes">
+    <li><b>Group privacy for "ใครจ่ายแล้ว" (B) and "ยอดของฉัน" (C).</b> A LINE group can include people who never joined the Trip, and a reply is visible to all of them. B lists names by paid state, including "สลิปไม่ผ่าน ส่งใหม่ได้" (never the reason), and C shows one person's Balance. Both follow the v1 rule "every Member can see every Member's Balance", and C3 already names unpaid Members in the group. Options: (a) keep as designed; (b) in groups, B shows counts only and C replies "ดูยอดในแชทส่วนตัวกับบอท" (the person asks again 1:1). Recommend (a) for trips among friends.</li>
+    <li><b>The ui-v1 chat cards C2, C4, C6 and C7 are bot-initiated group posts, so under the 4 Dec decision they would be pushes.</b> This file drops the Slip confirmed (C4) and Slip rejected (C8) messages. C2 (Collection started), C6 (Settlement started) and C7 (Settlement progress / Trip closed) still need a call: drop them, fold them into the replies here (C7 news into "สถานะ"), or count them as pushes. ui-v1 is being edited in another session and wasn't touched here.</li>
+    <li><b>Which Collection does a Slip pay?</b> The Slip's QR carries no amount, so when a Member owes more than one open Collection the bot can't tell. Proposal: match the one with the earliest due date, show it in D ("รอบ"), and let the Money holder move it in S14.</li>
+    <li><b>Keyword replies in 1:1 when the person is in several active Trips.</b> Proposal: answer for the Trip in its Trip phase, else the soonest Pre-trip one, and add a quick reply for each other Trip. Needs a yes or no.</li>
+    <li><b>Unlinking and re-linking a group (E).</b> "Already linked" tells the creator to unlink in the app first, but unlinking isn't in the v1 screens. Also undecided: can one Trip link to two groups, and does a new link replace the old one?</li>
+    <li><b>Balance in the Pre-trip phase (C, Pre-trip state).</b> By the glossary formula, a Member who paid ฿10,000 and has no share yet has a Balance of +฿10,000, which would read as "ได้คืน". The design shows "จ่ายเข้ากองกลางแล้ว ฿10,000" instead and starts using ได้คืน / ต้องจ่าย once Pool expenses exist. Confirm.</li>
+  </ol>
+</section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ============================================================
+     1. FLEX: every bot message, defined once. No DOM in this script.
+     Small "part" helpers return plain Flex objects; FLEX holds the
+     finished Messaging API message objects with sample data.
+     ============================================================ -->
+<script id="flex-data">
+const C = {navy:'#0A0F2C', muted:'#4A4F66', rule:'#E6E1D6', white:'#FFFFFF', tomato:'#FF5A3C', sun:'#FFD84D', cobalt:'#1F4BFF', paper:'#F4EFE6'};
+/* Sample Trip. bg/fg/ac/mg come from the Trip's theme tokens (tp-trip--tomato). */
+const TRIP = {name:'โตเกียว 5 วัน', code:'HND', dates:'3–7 เม.ย.', bg:C.tomato, fg:C.navy, ac:C.sun, mg:C.navy, sticker:'tokyo_tower', holder:'แพร'};
+const LIFF = p => 'https://liff.line.me/{LIFF_ID}' + p;
+const STICKER = n => `https://{APP_HOST}/stickers/${n}.png`;
+const num = n => Math.abs(n).toLocaleString('en-US');
+const baht = n => (n < 0 ? '−' : '') + '฿' + num(n);
+const sbaht = n => (n < 0 ? '−' : '+') + '฿' + num(n);
+
+/* ---- parts ---- */
+const filler = () => ({type:'filler'});
+const T = (text, o = {}) => ({type:'text', text, size:'14px', color:C.navy, wrap:true, ...o});
+const TS = (contents, o = {}) => ({type:'text', contents, size:'14px', color:C.navy, ...o});
+const S = (text, o = {}) => ({type:'span', text, ...o});
+const V = (contents, o = {}) => ({type:'box', layout:'vertical', contents, ...o});
+const H = (contents, o = {}) => ({type:'box', layout:'horizontal', contents, ...o});
+const sep = (margin = '8px') => ({type:'separator', margin, color:C.rule});
+const opt = (k, v) => v == null ? {} : {[k]: v};
+
+/* the one cut-off disc */
+const disc = (d, off, color) => V([filler()], {position:'absolute', width:`${d}px`, height:`${d}px`, cornerRadius:`${d / 2}px`, backgroundColor:color, offsetTop:`${off}px`, offsetEnd:`${off}px`});
+
+/* head in the Trip's colour: kicker, title, optional extra rows */
+function head(title, extra = [], o = {}) {
+  const bg = o.bg || TRIP.bg, fg = o.fg || TRIP.fg, ac = o.ac || TRIP.ac;
+  return V([
+    disc(84, -24, ac),
+    T(o.kicker || `ทริปป่วน · ${TRIP.name}`, {size:'13px', color:fg, wrap:false}),
+    o.titleBox || T(title, {size:'17px', weight:'bold', color:fg, margin:'2px'}),
+    ...extra
+  ], {backgroundColor:bg, paddingAll:'16px'});
+}
+const BRAND = {bg:C.navy, fg:C.white, ac:C.sun, kicker:'ทริปป่วน'};
+
+/* big amount: ฿ smaller, as a span; sign is a true minus or a plus */
+const bigAmt = (n, o = {}) => {
+  const big = o.big || '44px', cur = o.cur || '24px';
+  return TS([
+    ...(n < 0 ? [S('−', {size:big})] : o.plus && n > 0 ? [S('+', {size:big})] : []),
+    S('฿', {size:cur}), S(num(n), {size:big})
+  ], {size:big, weight:'bold', color:o.color || C.navy, wrap:false, ...opt('margin', o.margin), ...opt('flex', o.flex), ...opt('gravity', o.gravity)});
+};
+
+/* section: 2px navy rule on top, heading left, value right */
+const rule2 = margin => V([filler()], {height:'2px', backgroundColor:C.navy, ...opt('margin', margin)});
+const sec = (left, right, first) => [
+  rule2(first ? undefined : '20px'),
+  H([T(left, {weight:'bold', flex:0, wrap:false}), right ? T(right, {size:'13px', color:C.muted, align:'end', gravity:'center', wrap:false}) : filler()], {margin:'8px'})
+];
+/* bar: navy on a #E6E1D6 track */
+const bar = (pct, margin = '10px') => V(pct > 0
+  ? [V([filler()], {width:`${Math.max(2, Math.min(100, Math.round(pct)))}%`, height:'10px', backgroundColor:C.navy, cornerRadius:'5px'})]
+  : [filler()], {height:'10px', backgroundColor:C.rule, cornerRadius:'5px', margin});
+
+/* status pill: always a word; colour only supports it */
+const CHIP = {
+  unpaid:{bg:C.tomato, fg:C.navy, bc:C.tomato},
+  wait:{bg:C.white, fg:C.navy, bc:C.navy},
+  paid:{bg:C.navy, fg:C.white, bc:C.navy},
+  owed:{bg:C.sun, fg:C.navy, bc:C.sun}
+};
+const chip = (text, kind) => H([T(text, {size:'13px', weight:'bold', color:CHIP[kind].fg, wrap:false, flex:0})],
+  {flex:0, backgroundColor:CHIP[kind].bg, borderWidth:'1px', borderColor:CHIP[kind].bc, cornerRadius:'14px', paddingStart:'10px', paddingEnd:'10px', paddingTop:'3px', paddingBottom:'3px'});
+const chipRow = (text, kind, margin) => H([chip(text, kind), filler()], opt('margin', margin));
+
+/* square badge with a glyph (never an emoji) */
+const mark = (glyph, bg = C.navy, fg = C.white) => V([T(glyph, {size:'14px', weight:'bold', color:fg, align:'center', wrap:false})],
+  {width:'24px', height:'24px', flex:0, backgroundColor:bg, justifyContent:'center'});
+
+/* key / value row, value bold on the right */
+const kv = (k, v, o = {}) => H([
+  T(k, {color:C.muted, flex:0, wrap:false}),
+  typeof v === 'string' ? T(v, {weight:'bold', align:'end', ...o.v}) : v
+], {spacing:'md', ...opt('margin', o.margin === undefined ? '8px' : o.margin)});
+const kvList = rows => rows.flatMap((r, i) => i ? [sep('8px'), kv(r[0], r[1], {margin:'8px', v:r[2]})] : [kv(r[0], r[1], {margin:null, v:r[2]})]);
+const firstMargin = (list, margin) => list.map((x, i) => i ? x : {...x, margin});
+
+/* Pool log row: square word tag, title + date, signed amount */
+const logRow = ([dir, title, date, amount]) => H([
+  V([T(dir === 'in' ? 'เข้า' : 'ออก', {size:'13px', weight:'bold', align:'center', wrap:false})],
+    {width:'40px', flex:0, paddingTop:'2px', paddingBottom:'2px', backgroundColor:dir === 'in' ? C.sun : C.white, borderWidth:'1px', borderColor:dir === 'in' ? C.sun : C.navy}),
+  V([T(title, {wrap:false}), T(date, {size:'13px', color:C.muted, wrap:false})], {flex:1, paddingStart:'10px'}),
+  T(sbaht(dir === 'in' ? amount : -amount), {weight:'bold', align:'end', flex:0, wrap:false, gravity:'center'})
+], {margin:'12px', alignItems:'center'});
+
+/* spending (matches ui-v1 C9, SUC-25): top 3 categories, then the rest folded into one row
+   "อีก n หมวด" (never "อื่นๆ", which is a real category) with an outlined bar.
+   Each row = name + amount + % of spent; bars are an 8px #E6E1D6 track with an ink child whose
+   width is the share of the largest row. */
+function spendRows(cats, total) {
+  const sorted = [...cats].sort((a, b) => b[1] - a[1]);
+  const rows = sorted.slice(0, 3).map(([n, amt]) => ({n, amt}));
+  const rest = sorted.slice(3);
+  if (rest.length) rows.push({n:`อีก ${rest.length} หมวด`, amt:rest.reduce((s, c) => s + c[1], 0), sub:rest.map(c => c[0]).join(', '), fold:true});
+  const max = Math.max(...rows.map(r => r.amt));
+  return rows.map(r => V([
+    H([V([T(r.n, {wrap:false}), ...(r.sub ? [T(r.sub, {size:'13px', color:C.muted, wrap:false})] : [])], {flex:1}),
+       TS([S(baht(r.amt), {weight:'bold'}), S(`  ${Math.round(r.amt / total * 100)}%`, {color:C.muted})], {align:'end', flex:0, wrap:false})]),
+    V([V([filler()], {width:`${Math.max(2, Math.round(r.amt / max * 100))}%`, height:'8px',
+        ...(r.fold ? {borderWidth:'2px', borderColor:C.navy} : {backgroundColor:C.navy})})],
+      {height:'8px', backgroundColor:C.rule, margin:'4px'})
+  ], {margin:'10px'}));
+}
+
+const btn = (label, uri) => ({type:'button', style:'primary', color:C.navy, height:'md', action:{type:'uri', label, uri}});
+const linkBtn = (label, action) => ({type:'button', style:'link', color:C.navy, height:'sm', action:{...action, label}});
+const foot = (...contents) => V(contents, {paddingAll:'16px', paddingTop:'4px'});
+const body = (contents, footer) => V(contents, {paddingAll:'16px', ...(footer ? {paddingBottom:'8px'} : {})});
+const bubble = (size, parts) => ({type:'bubble', size, ...parts});
+const msg = (altText, contents, quick) => ({type:'flex', altText, contents, ...(quick ? {quickReply:{items:quick}} : {})});
+const qMsg = w => ({type:'action', action:{type:'message', label:w, text:w}});
+const CMDS = ['กองกลาง', 'ใครจ่ายแล้ว', 'ยอดของฉัน', 'แอป'].map(qMsg);
+
+/* compact card: no head, for errors and one-line answers */
+const compact = (title, lines, o = {}) => bubble(o.size || 'kilo', {
+  body: body([
+    H([...(o.mark ? [mark(o.mark)] : []), T(title, {size:'16px', weight:'bold', gravity:'center'})], {spacing:'md', alignItems:'center'}),
+    ...lines.map((l, i) => T(l, {size:i ? '13px' : '14px', color:i ? C.muted : C.navy, margin:i ? '4px' : '10px'}))
+  ], !!o.footer),
+  ...(o.footer ? {footer: foot(o.footer)} : {})
+});
+
+/* ===================== A. Pool card ===================== */
+function pool({label, balance, flag, collect, spend, log, alt}) {
+  return msg(alt, bubble('mega', {
+    header: head('กองกลาง', [
+      T(label, {size:'14px', color:TRIP.fg, margin:'12px'}),
+      bigAmt(balance, {color:TRIP.fg})
+    ]),
+    body: body([
+      ...(flag ? [H([mark('!'), V([
+          T(flag[0], {size:'15px', weight:'bold'}),
+          T(flag[1], {size:'13px', margin:'2px'})
+        ], {paddingStart:'10px'})], {backgroundColor:C.tomato, paddingAll:'12px', alignItems:'flex-start'})] : []),
+      ...sec('เก็บเงิน', collect.right, !flag),
+      H([T(collect.name, {flex:1, wrap:false}), T(collect.due, {size:'13px', color:C.muted, align:'end', flex:0, wrap:false, gravity:'center'})], {margin:'10px'}),
+      bar(collect.got / collect.target * 100),
+      H([T(collect.count, {weight:'bold', flex:0, wrap:false}),
+         TS([S(baht(collect.got), {weight:'bold'}), S(` จาก ${baht(collect.target)}`, {color:C.muted})], {size:'13px', align:'end', gravity:'center', wrap:false})], {margin:'6px'}),
+      ...sec('ใช้ไปแล้ว', spend ? baht(spend.total) : null),
+      ...(spend ? spendRows(spend.cats, spend.total) : [T('ยังไม่มีรายจ่าย', {color:C.muted, margin:'8px'})]),
+      ...sec('ล่าสุดในกองกลาง', `${log.length} รายการ`),
+      ...log.map(logRow)
+    ], true),
+    footer: foot(btn('เปิดในแอป', LIFF('/t/{tripId}/log')))
+  }));
+}
+
+const FLEX = {};
+
+FLEX.A_pre = pool({
+  label:'มีอยู่ตอนนี้', balance:50000,
+  collect:{name:'เก็บเงินรอบที่ 1', due:'ภายใน 15 ม.ค.', right:'รอบที่เปิดอยู่', got:50000, target:60000, count:'จ่ายแล้ว 5 จาก 6 คน'},
+  log:[['in','นุ่น จ่ายรอบที่ 1','14 ม.ค.',10000],['in','มิ้นท์ จ่ายรอบที่ 1','12 ม.ค.',10000],['in','บอม จ่ายรอบที่ 1','10 ม.ค.',10000],['in','ต้น จ่ายรอบที่ 1','9 ม.ค.',10000],['in','แพร จ่ายรอบที่ 1','8 ม.ค.',10000]],
+  alt:'กองกลางทริปโตเกียว 5 วัน มีอยู่ ฿50,000 · เก็บเงินรอบที่ 1 จ่ายแล้ว 5 จาก 6 คน (฿50,000 จาก ฿60,000) · ยังไม่มีรายจ่าย'
+});
+
+FLEX.A_trip = pool({
+  label:'กองกลางเหลือ', balance:3120,
+  collect:{name:'เก็บเงินทุกรอบ', due:'ครบแล้ว', right:'฿60,000', got:60000, target:60000, count:'จ่ายครบ 6 จาก 6 คน'},
+  spend:{total:56880, cats:[['ที่พัก',24000],['เดินทาง',13440],['อาหาร',10260],['กิจกรรม',5700],['เครื่องดื่ม',3480]]},
+  log:[['out','ตั๋วสกายทรี','5 เม.ย.',2400],['out','ราเมนอิจิรัน','5 เม.ย.',1560],['out','ยากินิกุ','4 เม.ย.',4380],['out','รถไฟไปฟูจิ','4 เม.ย.',9600],['out','บัตร Suica 6 ใบ','3 เม.ย.',2040]],
+  alt:'กองกลางเหลือ ฿3,120 · ใช้ไป ฿56,880: ที่พัก ฿24,000 42%, เดินทาง ฿13,440 24%, อาหาร ฿10,260 18%, อีก 2 หมวด ฿9,180 16%'
+});
+
+FLEX.A_short = pool({
+  label:'กองกลางตอนนี้', balance:-3240,
+  flag:['เงินกองกลางขาด ฿3,240', 'แพรออกเงินตัวเองไปก่อน คิดรวมตอนเคลียร์เงิน'],
+  collect:{name:'เก็บเงินทุกรอบ', due:'ครบแล้ว', right:'฿60,000', got:60000, target:60000, count:'จ่ายครบ 6 จาก 6 คน'},
+  spend:{total:63240, cats:[['ที่พัก',24000],['อาหาร',14460],['เดินทาง',13440],['กิจกรรม',5700],['เครื่องดื่ม',3480],['ช้อปปิ้ง',2160]]},
+  log:[['out','ข้าวเย็นอิซากายะ','6 เม.ย.',4200],['out','ร่มกับเสื้อกันฝน 6 ชุด','6 เม.ย.',2160],['out','ตั๋วสกายทรี','5 เม.ย.',2400],['out','ราเมนอิจิรัน','5 เม.ย.',1560],['out','ยากินิกุ','4 เม.ย.',4380]],
+  alt:'เงินกองกลางขาด ฿3,240 (แพรออกไปก่อน) · เก็บแล้ว ฿60,000 · ใช้ไป ฿63,240: ที่พัก ฿24,000 38%, อาหาร ฿14,460 23%, เดินทาง ฿13,440 21%, อีก 3 หมวด ฿11,340 18%'
+});
+
+/* ===================== B. Status (where payment news lives: no pushes) ===================== */
+/* four groups; "rejected" counts as unpaid and never shows the reason in a group */
+const GROUP_KIND = {unpaid:['ยังไม่จ่าย', 'unpaid'], rejected:['สลิปไม่ผ่าน ส่งใหม่ได้', 'unpaid'], wait:['รอแพรตรวจ', 'wait'], paid:['จ่ายแล้ว', 'paid']};
+function statusBubble({round, per, due, groups, of, latest}) {
+  const paid = (groups.paid || []).length;
+  const order = ['unpaid', 'rejected', 'wait', 'paid'].filter(k => (groups[k] || []).length);
+  return bubble('mega', {
+    header: head('ใครจ่ายแล้ว'),
+    body: body([
+      H([T(round, {size:'15px', weight:'bold', flex:1}), T(per, {size:'13px', color:C.muted, align:'end', flex:0, wrap:false, gravity:'center'})]),
+      T(due, {size:'13px', color:C.muted, margin:'2px'}),
+      bar(paid / of * 100),
+      T(paid === of ? `จ่ายครบ ${paid} จาก ${of} คน` : `จ่ายแล้ว ${paid} จาก ${of} คน`, {weight:'bold', margin:'6px'}),
+      ...(latest ? [T(`ล่าสุด: แพรยืนยันของ${latest[0]} ${latest[1]}`, {size:'13px', color:C.muted, margin:'2px'})] : []),
+      ...order.flatMap(k => [
+        sep('14px'),
+        chipRow(`${GROUP_KIND[k][0]} · ${groups[k].length} คน`, GROUP_KIND[k][1], '12px'),
+        T(groups[k].join(', '), {size:'15px', margin:'6px'})
+      ])
+    ], true),
+    footer: foot(btn('เปิดในแอป', LIFF('/t/{tripId}/c/{collectionId}')))
+  });
+}
+
+FLEX.B_one = msg('ใครจ่ายแล้ว · เก็บเงินรอบที่ 1 (คนละ ฿10,000 ภายใน 15 ม.ค.): จ่ายแล้ว 3 จาก 6 คน · ล่าสุด แพรยืนยันของบอม 14:32 · ยังไม่จ่าย กาย · สลิปไม่ผ่าน ส่งใหม่ได้ นุ่น · รอแพรตรวจ มิ้นท์ · จ่ายแล้ว แพร, ต้น, บอม',
+  statusBubble({round:'เก็บเงินรอบที่ 1', per:'คนละ ฿10,000', due:'ภายใน 15 ม.ค.', of:6, latest:['บอม', '14:32'],
+    groups:{unpaid:['กาย'], rejected:['นุ่น'], wait:['มิ้นท์'], paid:['แพร','ต้น','บอม']}}));
+
+FLEX.B_two = msg('ใครจ่ายแล้ว 2 รอบที่เปิดอยู่ · รอบที่ 1: จ่ายแล้ว 5 จาก 6 คน ยังไม่จ่าย กาย · รอบที่ 2: จ่ายแล้ว 2 จาก 6 คน รอแพรตรวจ มิ้นท์ ยังไม่จ่าย กาย, นุ่น, บอม',
+  {type:'carousel', contents:[
+    statusBubble({round:'เก็บเงินรอบที่ 1', per:'คนละ ฿10,000', due:'ครบกำหนด 15 ม.ค.', of:6, latest:['นุ่น', '14 ม.ค. 20:15'],
+      groups:{unpaid:['กาย'], paid:['แพร','ต้น','บอม','มิ้นท์','นุ่น']}}),
+    statusBubble({round:'เก็บเงินรอบที่ 2', per:'คนละ ฿5,000', due:'ภายใน 1 มี.ค.', of:6, latest:['ต้น', '09:10'],
+      groups:{unpaid:['กาย','นุ่น','บอม'], wait:['มิ้นท์'], paid:['แพร','ต้น']}})
+  ]});
+
+FLEX.B_all = msg('ใครจ่ายแล้ว · เก็บเงินรอบที่ 1: จ่ายครบ 6 จาก 6 คน เก็บได้ ฿60,000 · ล่าสุด แพรยืนยันของกาย 18:05',
+  statusBubble({round:'เก็บเงินรอบที่ 1', per:'คนละ ฿10,000', due:'เก็บได้ ฿60,000', of:6, latest:['กาย', '18:05'],
+    groups:{paid:['แพร','ต้น','บอม','มิ้นท์','นุ่น','กาย']}}));
+
+FLEX.B_none = msg('ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่ · รอบล่าสุด เก็บเงินรอบที่ 2 จ่ายครบ 6 คน',
+  bubble('kilo', {
+    header: head('ใครจ่ายแล้ว'),
+    body: body([
+      T('ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่', {size:'15px', weight:'bold'}),
+      ...firstMargin(kvList([['รอบล่าสุด','เก็บเงินรอบที่ 2'],['จ่ายครบ','6 จาก 6 คน']]), '12px')
+    ], true),
+    footer: foot(btn('เปิดในแอป', LIFF('/t/{tripId}')))
+  }));
+
+/* ===================== C. Balance ===================== */
+function balance({name, n, word, kind, sub, rows, total, button}) {
+  return bubble('kilo', {
+    header: head(`ยอดของ${name}`),
+    body: body([
+      H([bigAmt(n, {big:'36px', cur:'20px', plus:true, flex:0}), V([chip(word, kind)], {flex:0, justifyContent:'center', paddingStart:'10px'}), filler()], {alignItems:'center'}),
+      T(sub, {size:'13px', color:C.muted, margin:'4px'}),
+      rule2('14px'),
+      ...firstMargin(kvList(rows), '10px'),
+      sep('8px'), kv(total[0], total[1], {v:{size:'15px'}})
+    ], true),
+    footer: foot(button)
+  });
+}
+
+FLEX.C_owe = msg('ยอดของนุ่น ทริปโตเกียว 5 วัน: −฿770 ต้องจ่าย · จ่ายเข้ากองกลาง ฿15,000 · สำรองจ่าย ฿1,200 · ส่วนของนุ่น ฿16,970',
+  balance({name:'นุ่น', n:-770, word:'ต้องจ่าย', kind:'unpaid', sub:'ณ 5 เม.ย. ยังเปลี่ยนได้จนจบทริป',
+    rows:[['จ่ายเข้ากองกลาง', sbaht(15000)], ['สำรองจ่าย', sbaht(1200)], ['ส่วนของนุ่น', sbaht(-16970)]],
+    total:['ยอด', baht(-770)], button:btn('เปิดในแอป', LIFF('/t/{tripId}/members/{memberId}'))}));
+
+FLEX.C_owed = msg('ยอดของบอม ทริปโตเกียว 5 วัน: +฿1,080 ได้คืน · จ่ายเข้ากองกลาง ฿15,000 · สำรองจ่าย ฿3,840 · ส่วนของบอม ฿17,760',
+  balance({name:'บอม', n:1080, word:'ได้คืน', kind:'owed', sub:'ณ 5 เม.ย. ยังเปลี่ยนได้จนจบทริป',
+    rows:[['จ่ายเข้ากองกลาง', sbaht(15000)], ['สำรองจ่าย', sbaht(3840)], ['ส่วนของบอม', sbaht(-17760)]],
+    total:['ยอด', sbaht(1080)], button:btn('เปิดในแอป', LIFF('/t/{tripId}/members/{memberId}'))}));
+
+FLEX.C_clear = msg('ยอดของมิ้นท์ ทริปโตเกียว 5 วัน: ฿0 เคลียร์แล้ว (เคลียร์เงินครบ 9 เม.ย.)',
+  balance({name:'มิ้นท์', n:0, word:'✓ เคลียร์แล้ว', kind:'paid', sub:'เคลียร์เงินครบเมื่อ 9 เม.ย.',
+    rows:[['จ่ายเข้ากองกลาง', sbaht(15000)], ['ส่วนของมิ้นท์', sbaht(-15310)], ['โอนตอนเคลียร์เงิน', sbaht(310)]],
+    total:['ยอด', '฿0'], button:btn('เปิดในแอป', LIFF('/t/{tripId}/members/{memberId}'))}));
+
+FLEX.C_pre = msg('ยอดของนุ่น ทริปโตเกียว 5 วัน: จ่ายเข้ากองกลางแล้ว ฿10,000 · ยังไม่มีรายจ่าย · เก็บเงินรอบที่ 2 ต้องจ่าย ฿5,000 ภายใน 1 มี.ค.',
+  bubble('kilo', {
+    header: head('ยอดของนุ่น'),
+    body: body([
+      T('จ่ายเข้ากองกลางแล้ว', {size:'13px', color:C.muted}),
+      bigAmt(10000, {big:'36px', cur:'20px'}),
+      T('ยังไม่มีรายจ่าย ยอดได้คืนหรือต้องจ่ายจะเริ่มคิดเมื่อมีรายจ่าย', {size:'13px', color:C.muted, margin:'4px'}),
+      rule2('14px'),
+      H([T('เก็บเงินรอบที่ 1', {flex:1}), chip('จ่ายแล้ว', 'paid')], {margin:'10px', alignItems:'center'}),
+      sep('8px'),
+      H([V([T('เก็บเงินรอบที่ 2'), T('ภายใน 1 มี.ค.', {size:'13px', color:C.muted})], {flex:1}), chip('ต้องจ่าย ฿5,000', 'unpaid')], {margin:'8px', alignItems:'center'})
+    ], true),
+    footer: foot(btn('จ่ายรอบที่ 2', LIFF('/t/{tripId}/pay/{collectionId}')))
+  }));
+
+/* ===================== D. Slip replies ===================== */
+FLEX.D_sent = msg('ส่งสลิปให้แพรแล้ว · เก็บเงินรอบที่ 1 ฿10,000 · รอแพรตรวจ ดูผลได้ในแอป หรือพิมพ์ “สถานะ” ไม่ต้องส่งซ้ำ',
+  bubble('kilo', {
+    header: head('ส่งสลิปให้แพรแล้ว'),
+    body: body([
+      chipRow('รอแพรตรวจ', 'wait'),
+      ...firstMargin(kvList([['รอบ','เก็บเงินรอบที่ 1'],['ยอดที่ต้องจ่าย','฿10,000']]), '12px'),
+      T('แพรจะเช็กยอดในแอปธนาคารแล้วยืนยัน ดูผลได้ในแอป หรือพิมพ์ “สถานะ”', {size:'15px', margin:'14px'}),
+      T('ไม่ต้องส่งซ้ำ', {size:'15px', weight:'bold', margin:'4px'})
+    ], true),
+    footer: foot(btn('ดูในแอป', LIFF('/t/{tripId}/slips/{slipId}')))
+  }), [qMsg('สถานะ')]);
+
+FLEX.D_sent_group = msg('ส่งสลิปของนุ่นให้แพรแล้ว · รอบที่ 1 ฿10,000 · รอแพรตรวจ ดูผลได้ในแอป หรือพิมพ์ “สถานะ”',
+  bubble('kilo', {
+    header: head('ส่งสลิปของนุ่นให้แพรแล้ว'),
+    body: body([
+      H([chip('รอแพรตรวจ', 'wait'), T('รอบที่ 1 · ฿10,000', {weight:'bold', align:'end', gravity:'center', wrap:false})], {alignItems:'center'}),
+      T('ไม่ต้องส่งซ้ำ ดูผลได้ในแอป หรือพิมพ์ “สถานะ”', {size:'13px', color:C.muted, margin:'10px'})
+    ])
+  }), [qMsg('สถานะ')]);
+
+FLEX.D_used = msg('สลิปนี้ส่งไปแล้วเมื่อ 14 ม.ค. (เก็บเงินรอบที่ 1) ไม่ต้องส่งซ้ำ',
+  bubble('kilo', {
+    header: head('สลิปนี้ส่งไปแล้ว'),
+    body: body([
+      ...kvList([['ส่งเมื่อ','14 ม.ค.'],['ใช้กับ','เก็บเงินรอบที่ 1']]),
+      T('ไม่ต้องส่งซ้ำ ถ้าโอนเพิ่มอีกครั้ง ส่งสลิปของการโอนครั้งนั้นได้เลย', {margin:'14px'})
+    ])
+  }));
+
+const POST_UNCHECKED = {type:'postback', data:'a=slip_send_unchecked&slip={slipId}', displayText:'ส่งให้แพรดูเอง'};
+FLEX.D_unread = msg('อ่าน QR ในสลิปไม่ได้ · ส่งรูปสลิปใหม่ให้เห็น QR ชัดๆ หรือส่งให้แพรดูเอง',
+  compact('อ่าน QR ในสลิปไม่ได้', [
+    'ลองส่งรูปสลิปใหม่ ให้เห็น QR ชัดๆ ทั้งอัน',
+    'หรือส่งให้แพรดูเองก็ได้ แต่บอทจะเช็กไม่ได้ว่าสลิปนี้เคยใช้แล้วหรือยัง'
+  ], {mark:'!', footer:linkBtn('ส่งให้แพรดูเอง', POST_UNCHECKED)}),
+  [{type:'action', action:{type:'cameraRoll', label:'เลือกรูปใหม่'}},
+   {type:'action', action:{type:'camera', label:'ถ่ายใหม่'}},
+   {type:'action', action:{...POST_UNCHECKED, label:'ส่งให้แพรดูเอง'}}]);
+
+FLEX.D_unknown = msg('ได้สลิปแล้ว ส่งให้แพรดูแล้ว · บอทยังไม่รู้ว่าเป็นของใคร เข้าสู่ระบบครั้งเดียว ใบต่อไปบอทจะรู้เอง',
+  bubble('kilo', {
+    header: head('ได้สลิปแล้ว ส่งให้แพรดูแล้ว'),
+    body: body([
+      chipRow('ไม่รู้ว่าเป็นของใคร', 'wait'),
+      T('บอทยังไม่รู้จักคนส่ง แพรจะดูเองว่าเป็นของใคร', {margin:'12px'}),
+      T('เข้าสู่ระบบครั้งเดียว ใบต่อไปบอทจะรู้เอง', {size:'13px', color:C.muted, margin:'4px'})
+    ], true),
+    footer: foot(btn('เข้าสู่ระบบ', LIFF('/signin?next=/t/{tripId}')))
+  }));
+
+/* ===================== E. Group link ===================== */
+const step = (n, text) => H([
+  V([T(String(n), {size:'13px', weight:'bold', color:C.white, align:'center', wrap:false})], {width:'24px', height:'24px', flex:0, backgroundColor:C.navy, cornerRadius:'12px', justifyContent:'center'}),
+  T(text, {flex:1})
+], {spacing:'md', margin:'12px'});
+
+FLEX.E_join = msg('ทริปป่วนเข้ากลุ่มแล้ว · ให้คนสร้างทริปเปิดแอป กดผูกกลุ่ม LINE แล้วพิมพ์รหัสในกลุ่มนี้',
+  bubble('kilo', {
+    header: head('ทริปป่วนเข้ากลุ่มแล้ว', [], BRAND),
+    body: body([
+      T('ผูกกลุ่มนี้กับทริปก่อน บอทถึงจะช่วยได้', {size:'15px', weight:'bold'}),
+      step(1, 'คนสร้างทริปเปิดแอป กด ผูกกลุ่ม LINE'),
+      step(2, 'พิมพ์รหัสที่ได้ในกลุ่มนี้ เช่น ผูกทริป 7302'),
+      step(3, 'เสร็จ บอทจะเตือนก่อนครบกำหนด รับสลิป และตอบเรื่องกองกลางในกลุ่มนี้')
+    ], true),
+    footer: foot(btn('เปิดแอป', LIFF('/trips')))
+  }));
+
+const kwChip = w => V([T(w, {weight:'bold', align:'center', wrap:false})],
+  {flex:1, height:'40px', justifyContent:'center', borderWidth:'2px', borderColor:C.navy, cornerRadius:'20px', action:{type:'message', label:w, text:w}});
+const bullet = text => H([V([filler()], {width:'8px', height:'8px', flex:0, backgroundColor:C.navy, offsetTop:'7px'}), T(text, {flex:1})], {spacing:'md', margin:'8px'});
+
+FLEX.E_linked = msg('ผูกกลุ่มนี้กับทริปโตเกียว 5 วันแล้ว · บอทจะเตือนก่อนครบกำหนด รับสลิป และตอบเมื่อพิมพ์ถาม · พิมพ์ถามได้: กองกลาง, ใครจ่ายแล้ว, ยอดของฉัน, แอป',
+  bubble('mega', {
+    header: V([
+      disc(110, -30, TRIP.ac),
+      T(TRIP.code, {size:'76px', weight:'bold', color:TRIP.mg, wrap:false, position:'absolute', offsetStart:'12px', offsetBottom:'-16px'}),
+      {type:'image', url:STICKER(TRIP.sticker), size:'58px', aspectRatio:'1:1', aspectMode:'fit', position:'absolute', offsetEnd:'14px', offsetTop:'34px'},
+      T(`ทริปป่วน · ${TRIP.name}`, {size:'13px', color:TRIP.fg, wrap:false}),
+      T(`ผูกกลุ่มนี้กับทริป ${TRIP.name.replace(/ /g, '\u00A0')}แล้ว`, {size:'17px', weight:'bold', color:TRIP.fg, margin:'2px'})
+    ], {backgroundColor:TRIP.bg, paddingAll:'16px', paddingEnd:'84px', height:'156px'}),
+    body: body([
+      T('ในกลุ่มนี้ บอทจะ', {weight:'bold'}),
+      bullet('เตือนก่อนครบกำหนด (ไม่เกิน 2 ครั้ง)'),
+      bullet('รับสลิปที่ส่งในกลุ่ม แล้วส่งให้แพรตรวจ'),
+      bullet('ตอบเมื่อพิมพ์ถาม เช่น ใครจ่ายแล้ว'),
+      ...sec('พิมพ์ถามได้', 'กดได้เลย'),
+      H([kwChip('กองกลาง'), kwChip('ใครจ่ายแล้ว')], {spacing:'md', margin:'10px'}),
+      H([kwChip('ยอดของฉัน'), kwChip('แอป')], {spacing:'md', margin:'8px'})
+    ], true),
+    footer: foot(btn('เปิดทริป', LIFF('/t/{tripId}')))
+  }));
+
+FLEX.E_badcode = msg('รหัสนี้ใช้ไม่ได้ อาจพิมพ์ผิดหรือหมดอายุแล้ว ขอรหัสใหม่ในแอป',
+  compact('รหัสนี้ใช้ไม่ได้', [
+    'อาจพิมพ์ผิด หรือหมดอายุแล้ว (รหัสใช้ได้ 10 นาที)',
+    'ขอรหัสใหม่ในแอป ที่ ตั้งค่าทริป > ผูกกลุ่ม LINE'
+  ], {mark:'!'}));
+
+FLEX.E_taken = msg('กลุ่มนี้ผูกกับทริปเขาใหญ่ 2 วันอยู่แล้ว กลุ่มหนึ่งผูกได้ทริปเดียว',
+  compact('กลุ่มนี้ผูกกับทริปอื่นอยู่แล้ว', [
+    'ตอนนี้ผูกกับทริปเขาใหญ่ 2 วัน กลุ่มหนึ่งผูกได้ทริปเดียว',
+    'ถ้าจะเปลี่ยน ให้คนสร้างทริปเขาใหญ่ 2 วัน เลิกผูกในแอปก่อน'
+  ], {mark:'!'}));
+
+FLEX.E_notcreator = msg('เฉพาะคนสร้างทริปผูกกลุ่มได้ ให้คนสร้างทริปโตเกียว 5 วันพิมพ์รหัสนี้เอง',
+  compact('เฉพาะคนสร้างทริปผูกกลุ่มได้', [
+    'ให้คนสร้างทริปโตเกียว 5 วัน พิมพ์รหัสนี้ในกลุ่มเอง',
+    'รหัสยังใช้ได้อีก 8 นาที'
+  ], {mark:'!'}));
+
+/* ===================== F. Sign-in ===================== */
+FLEX.F_signin = msg('ฟ้า เข้าสู่ระบบครั้งเดียว แล้วบอทจะรู้ว่าเป็นใคร',
+  compact('เข้าสู่ระบบครั้งเดียว', [
+    'ฟ้า เข้าสู่ระบบครั้งเดียว แล้วบอทจะรู้ว่าเป็นใคร',
+    'ครั้งหน้าพิมพ์ถามได้เลย'
+  ], {footer:btn('เข้าสู่ระบบ', LIFF('/signin?next=/t/{tripId}'))}));
+
+/* ===================== G. App / unknown ===================== */
+FLEX.G_app = msg('เปิดทริปโตเกียว 5 วันในแอป (3–7 เม.ย. · 6 คน)',
+  bubble('kilo', {
+    header: head('เปิดทริปในแอป'),
+    body: body(kvList([['วันที่', TRIP.dates], ['สมาชิก', '6 คน'], ['คนถือเงิน', 'แพร']]), true),
+    footer: foot(btn('เปิดทริป', LIFF('/t/{tripId}')))
+  }), CMDS);
+
+const tripRow = (name, sub, color, path) => H([
+  V([filler()], {width:'28px', height:'28px', flex:0, backgroundColor:color}),
+  V([T(name, {size:'15px', weight:'bold', wrap:false}), T(sub, {size:'13px', color:C.muted, wrap:false})], {flex:1, paddingStart:'12px'})
+], {alignItems:'center', paddingTop:'8px', paddingBottom:'8px', action:{type:'uri', label:name, uri:LIFF(path)}});
+
+FLEX.G_trips = msg('ทริปของคุณ 3 ทริป: โตเกียว 5 วัน, เขาใหญ่ 2 วัน, เชียงใหม่ 3 วัน',
+  bubble('kilo', {
+    header: head('ทริปของคุณ', [], BRAND),
+    body: body([
+      tripRow('โตเกียว 5 วัน', '3–7 เม.ย. · ก่อนเริ่มทริป', C.tomato, '/t/{tripId}'),
+      sep('4px'),
+      tripRow('เขาใหญ่ 2 วัน', '14–15 ก.พ. · ก่อนเริ่มทริป', C.cobalt, '/t/{tripId}'),
+      sep('4px'),
+      tripRow('เชียงใหม่ 3 วัน', 'ปิดทริปแล้ว', C.sun, '/t/{tripId}')
+    ], true),
+    footer: foot(btn('ดูทริปทั้งหมด', LIFF('/trips')))
+  }), CMDS);
+
+const cmdRow = (w, d) => H([T(w, {size:'15px', weight:'bold', flex:0, wrap:false}), T(d, {size:'13px', color:C.muted, align:'end', gravity:'center'})],
+  {spacing:'md', paddingTop:'10px', paddingBottom:'10px', action:{type:'message', label:w, text:w}});
+
+FLEX.G_unknown = msg('บอทตอบได้แค่คำเหล่านี้: กองกลาง, ใครจ่ายแล้ว, ยอดของฉัน, แอป · ส่งรูปสลิปมาได้เลย',
+  bubble('mega', {
+    body: body([
+      T('พิมพ์คำเหล่านี้ได้เลย', {size:'16px', weight:'bold'}),
+      T('บอทตอบได้แค่นี้ กดคำที่ต้องการได้เลย', {size:'13px', color:C.muted, margin:'2px'}),
+      rule2('12px'),
+      cmdRow('กองกลาง', 'เงินกองกลางและรายการล่าสุด'), sep('0px'),
+      cmdRow('ใครจ่ายแล้ว', 'ใครจ่ายแล้วในรอบที่เปิดอยู่'), sep('0px'),
+      cmdRow('ยอดของฉัน', 'ยอดของคุณในทริป'), sep('0px'),
+      cmdRow('แอป', 'เปิดทริปในแอป'),
+      rule2('4px'),
+      T('ส่งรูปสลิปมาในแชทนี้ได้เลย บอทจะส่งให้คนถือเงินตรวจ', {size:'13px', color:C.muted, margin:'10px'})
+    ], true),
+    footer: foot(btn('เปิดแอป', LIFF('/trips')))
+  }), CMDS);
+
+/* drop undefined keys so every entry is plain JSON */
+for (const k of Object.keys(FLEX)) FLEX[k] = JSON.parse(JSON.stringify(FLEX[k]));
+
+/* ============ Validator: only real Flex / Messaging API properties ============ */
+function validateFlex(all) {
+  const POS = ['position', 'offsetTop', 'offsetBottom', 'offsetStart', 'offsetEnd'];
+  const P = {
+    bubble:['type','size','direction','header','hero','body','footer','styles','action'],
+    carousel:['type','contents'],
+    box:['type','layout','contents','backgroundColor','borderColor','borderWidth','cornerRadius','width','maxWidth','height','maxHeight','flex','spacing','margin','paddingAll','paddingTop','paddingBottom','paddingStart','paddingEnd','action','justifyContent','alignItems','background',...POS],
+    text:['type','text','contents','adjustMode','flex','margin','size','scaling','align','gravity','wrap','lineSpacing','maxLines','weight','color','action','style','decoration',...POS],
+    span:['type','text','size','color','weight','style','decoration'],
+    button:['type','action','flex','margin','height','style','color','gravity','adjustMode','scaling',...POS],
+    image:['type','url','flex','margin','align','gravity','size','aspectRatio','aspectMode','backgroundColor','action','animated',...POS],
+    icon:['type','url','margin','size','aspectRatio','scaling',...POS],
+    separator:['type','margin','color'],
+    filler:['type','flex']
+  };
+  const A = {
+    uri:['type','label','uri','altUri'], message:['type','label','text'],
+    postback:['type','label','data','displayText','text','inputOption','fillInText'],
+    camera:['type','label'], cameraRoll:['type','label'], location:['type','label'],
+    datetimepicker:['type','label','data','mode','initial','max','min'], clipboard:['type','label','clipboardText']
+  };
+  const SP = ['none','xs','sm','md','lg','xl','xxl'], TX = ['xxs','xs','sm','md','lg','xl','xxl','3xl','4xl','5xl'];
+  const px = v => /^-?\d+(\.\d+)?px$/.test(v), pct = v => /^-?\d+(\.\d+)?%$/.test(v), col = v => /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v);
+  const issues = [];
+  const bad = (path, m) => issues.push(`${path}: ${m}`);
+  const oneOf = (path, k, v, list) => { if (v != null && !list.includes(v)) bad(path, `${k} "${v}" not one of ${list.join('|')}`); };
+  const len = (path, k, v, kws, allowPct = true) => { if (v != null && !(kws.includes(v) || px(v) || (allowPct && pct(v)))) bad(path, `${k} "${v}" is not a keyword, px${allowPct ? ' or %' : ''}`); };
+  function action(a, path, max = 40, needLabel = true) {
+    if (!a || !A[a.type]) return bad(path, `unknown action type ${a && a.type}`);
+    for (const k of Object.keys(a)) if (!A[a.type].includes(k)) bad(path, `action.${k} not allowed on ${a.type}`);
+    if (needLabel && !a.label) bad(path, 'action needs a label');
+    if (a.label && [...a.label].length > max) bad(path, `label longer than ${max}`);
+    if (a.type === 'uri' && !/^(https:|line:|tel:)/.test(a.uri || '')) bad(path, 'uri must be https, line or tel');
+    if (a.type === 'message' && !(a.text && a.text.length <= 300)) bad(path, 'message text 1–300 chars');
+    if (a.type === 'postback' && !(a.data && a.data.length <= 300)) bad(path, 'postback data 1–300 chars');
+  }
+  function comp(n, path) {
+    if (!n || !P[n.type]) return bad(path, `unknown component ${n && n.type}`);
+    for (const k of Object.keys(n)) if (!P[n.type].includes(k)) bad(path, `"${k}" is not a ${n.type} property`);
+    oneOf(path, 'position', n.position, ['relative', 'absolute']);
+    for (const k of ['offsetTop','offsetBottom','offsetStart','offsetEnd']) len(path, k, n[k], SP);
+    if ('margin' in n) len(path, 'margin', n.margin, SP, false);
+    if (n.flex != null && !(Number.isInteger(n.flex) && n.flex >= 0)) bad(path, 'flex must be an integer ≥ 0');
+    for (const k of ['color','backgroundColor','borderColor']) if (n[k] != null && !col(n[k])) bad(path, `${k} "${n[k]}" is not #RRGGBB`);
+    if (n.action) action(n.action, path + '.action');
+    switch (n.type) {
+      case 'box':
+        oneOf(path, 'layout', n.layout, ['horizontal','vertical','baseline']);
+        if (!Array.isArray(n.contents)) bad(path, 'box needs contents[]');
+        len(path, 'spacing', n.spacing, SP, false);
+        for (const k of ['paddingAll','paddingTop','paddingBottom','paddingStart','paddingEnd']) len(path, k, n[k], SP);
+        for (const k of ['width','maxWidth','height','maxHeight']) len(path, k, n[k], []);
+        len(path, 'cornerRadius', n.cornerRadius, SP, false);
+        len(path, 'borderWidth', n.borderWidth, ['none','light','normal','medium','semi-bold','bold'], false);
+        oneOf(path, 'justifyContent', n.justifyContent, ['center','flex-start','flex-end','space-between','space-around','space-evenly']);
+        oneOf(path, 'alignItems', n.alignItems, ['center','flex-start','flex-end']);
+        (n.contents || []).forEach((c, i) => {
+          if (c.type === 'icon' && n.layout !== 'baseline') bad(`${path}[${i}]`, 'icon only in baseline boxes');
+          if (c.type === 'span') bad(`${path}[${i}]`, 'span only inside text');
+          comp(c, `${path}[${i}]`);
+        });
+        break;
+      case 'text':
+        if (!n.text && !(Array.isArray(n.contents) && n.contents.length)) bad(path, 'text needs text or contents');
+        len(path, 'size', n.size, TX, false);
+        oneOf(path, 'weight', n.weight, ['regular','bold']); oneOf(path, 'align', n.align, ['start','end','center']);
+        oneOf(path, 'gravity', n.gravity, ['top','bottom','center']); oneOf(path, 'style', n.style, ['normal','italic']);
+        oneOf(path, 'decoration', n.decoration, ['none','underline','line-through']);
+        if (n.wrap != null && typeof n.wrap !== 'boolean') bad(path, 'wrap must be boolean');
+        (n.contents || []).forEach((s, i) => {
+          const sp = `${path}.contents[${i}]`;
+          if (s.type !== 'span') return bad(sp, 'text contents must be spans');
+          for (const k of Object.keys(s)) if (!P.span.includes(k)) bad(sp, `"${k}" is not a span property`);
+          if (!s.text) bad(sp, 'span needs text');
+          len(sp, 'size', s.size, TX, false); oneOf(sp, 'weight', s.weight, ['regular','bold']);
+          if (s.color != null && !col(s.color)) bad(sp, 'span color');
+        });
+        break;
+      case 'button':
+        if (!n.action) bad(path, 'button needs an action');
+        oneOf(path, 'style', n.style, ['primary','secondary','link']); oneOf(path, 'height', n.height, ['sm','md']);
+        break;
+      case 'image':
+        if (!/^https:\/\//.test(n.url || '')) bad(path, 'image url must be https (PNG or JPEG)');
+        len(path, 'size', n.size, [...TX, 'full']);
+        if (n.aspectRatio && !/^\d+(\.\d+)?:\d+(\.\d+)?$/.test(n.aspectRatio)) bad(path, 'aspectRatio w:h');
+        oneOf(path, 'aspectMode', n.aspectMode, ['fit','cover']);
+        break;
+    }
+  }
+  function bub(b, path) {
+    for (const k of Object.keys(b)) if (!P.bubble.includes(k)) bad(path, `"${k}" is not a bubble property`);
+    oneOf(path, 'size', b.size, ['nano','micro','deca','hecto','kilo','mega','giga']);
+    for (const blk of ['header','body','footer']) if (b[blk]) { if (b[blk].type !== 'box') bad(`${path}.${blk}`, 'block must be a box'); comp(b[blk], `${path}.${blk}`); }
+    if (b.hero) comp(b.hero, `${path}.hero`);
+    const bytes = new TextEncoder().encode(JSON.stringify(b)).length;
+    if (bytes > 30000) bad(path, `bubble is ${bytes} bytes (limit 30 KB)`);
+  }
+  const sizes = {};
+  for (const [key, m] of Object.entries(all)) {
+    for (const k of Object.keys(m)) if (!['type','altText','contents','quickReply','sender'].includes(k)) bad(key, `"${k}" is not a message property`);
+    if (m.type !== 'flex') bad(key, 'type must be flex');
+    if (!m.altText || [...m.altText].length > 400) bad(key, 'altText 1–400 chars');
+    const c = m.contents;
+    if (c.type === 'bubble') bub(c, key + '.contents');
+    else if (c.type === 'carousel') {
+      for (const k of Object.keys(c)) if (!P.carousel.includes(k)) bad(key, `"${k}" is not a carousel property`);
+      if (!c.contents.length || c.contents.length > 12) bad(key, 'carousel holds 1–12 bubbles');
+      c.contents.forEach((b, i) => bub(b, `${key}.contents[${i}]`));
+      const bytes = new TextEncoder().encode(JSON.stringify(c)).length;
+      if (bytes > 50000) bad(key, `carousel is ${bytes} bytes (limit 50 KB)`);
+    } else bad(key, 'contents must be bubble or carousel');
+    if (m.quickReply) {
+      const it = m.quickReply.items || [];
+      if (!it.length || it.length > 13) bad(key, 'quickReply holds 1–13 items');
+      it.forEach((q, i) => {
+        const qp = `${key}.quickReply[${i}]`;
+        if (q.type !== 'action') bad(qp, 'item type must be action');
+        for (const k of Object.keys(q)) if (!['type','action','imageUrl'].includes(k)) bad(qp, `"${k}" not allowed`);
+        if (!['message','postback','camera','cameraRoll','location','datetimepicker','clipboard','uri'].includes(q.action.type)) bad(qp, 'action not allowed in quick reply');
+        action(q.action, qp, 20);
+      });
+    }
+    sizes[key] = new TextEncoder().encode(JSON.stringify(m)).length;
+  }
+  return {issues, sizes};
+}
+</script>
+
+<!-- ============================================================
+     2. Page: meta for each message, the Flex renderer, chat frames
+     ============================================================ -->
+<script id="page">
+const GROUP = 'แก๊งญี่ปุ่น 2570 (6)', DM = 'ทริปป่วน';
+const MSGS = [
+  {id:'A', name:'Pool card', ticket:'SUC-18', trigger:'<code>pool</code> / <code>กองกลาง</code>', where:'group (linked Trip) or 1:1', send:'reply',
+   fields:`trip: { name, theme: { bg, fg, ac } }          // head colour from the Trip's theme tokens
+pool: { balance }                                 // collected − spent; < 0 means Shortfall
+collect: { label, dueOrState, collected, target, paidCount, memberCount }
+         // Pre-trip: the open Collection with the earliest due date; once all are paid: every Collection added up
+spending: null | { total, categories: [{ label, amount }] }   // null in Stage 1 → "ยังไม่มีรายจ่าย"
+         // SUC-20 categories; top 3 by amount, then the rest folded into one row "อีก n หมวด" with their names
+log: [{ direction: "in" | "out", title, date, amount }] × 5 newest
+links.log = LIFF /t/{tripId}/log`,
+   notes:[
+     'The hero card. The Pool wallet amount is the biggest thing on the card (44px bold, ฿ as a smaller span) on a flat field of the Trip\'s colour, with one sun disc cut off the corner.',
+     'Sections are split by a 2px navy rule, like <code>tp-sec</code> in the app. The collected bar is navy on a <code>#E6E1D6</code> track, with the count in words ("จ่ายแล้ว 5 จาก 6 คน") and the amounts beside it.',
+     'Spending matches ui-v1 C9 (SUC-25, PR #19). It uses the SUC-20 categories (อาหาร, เครื่องดื่ม, ที่พัก, เดินทาง, กิจกรรม, อื่นๆ, plus any the Trip creator adds) and shows the top 3 by amount. When there are more, the rest fold into one row <b>"อีก n หมวด"</b> with their names listed under it and an <b>outlined</b> bar, so it doesn\'t read as one category. Never label that row "อื่นๆ": that is a real default category. Each row shows the name, the amount and the % of spent (percents add up to 100, also during a Shortfall). Bars are an 8px <code>#E6E1D6</code> track holding an ink child whose width is the share of the largest row: ink on white is 18.8:1, the muted % text 8.1:1. Counts approved Pool expenses only.',
+     'Confirmed payments show up in the Pool log as <b>เข้า</b> rows ("นุ่น จ่ายรอบที่ 1 +฿10,000"), so with no confirmation push the pool card is one of the places a group sees who paid.',
+     'Stage 1 has no Pool expenses, so the spending section is always the calm empty line "ยังไม่มีรายจ่าย".',
+     'Pool log rows: a square word tag (<b>เข้า</b> solid sun, <b>ออก</b> navy outline), the title and Thai short date, then the amount with + or −. The word carries the meaning; the solid vs outline shape only supports it.',
+     'Shortfall: the head amount turns negative (true minus), and a tomato banner with a "!" badge says "เงินกองกลางขาด ฿3,240" and who is covering it. The banner is straight-edged, per the shape rules.',
+     'Size: mega bubble (300px). Long titles truncate on one line with an ellipsis, so 5 rows always fit.'
+   ],
+   states:[
+     {key:'A_pre', label:'Pre-trip, collecting', note:'One open Collection, no spending yet. Stage 1 always looks like this.', chat:{title:GROUP, where:'group', me:'กองกลาง'}},
+     {key:'A_trip', label:'Trip, with spending', note:'Stage 2, day 3 (5 เม.ย.), the same numbers as ui-v1 C9. Five categories: the top 3, then "อีก 2 หมวด" folds กิจกรรม and เครื่องดื่ม.', chat:{title:GROUP, where:'group', me:'pool'}},
+     {key:'A_short', label:'Shortfall', note:'Day 4: spent ฿63,240 (the C6 total) against ฿60,000 collected. Six categories, so "อีก 3 หมวด".', chat:{title:DM, where:'1:1', me:'กองกลาง'}}
+   ]},
+  {id:'B', name:'Status: who has paid', ticket:'SUC-18', trigger:'<code>status</code> / <code>ใครจ่ายแล้ว</code> / <code>สถานะ</code>', where:'group (linked Trip) or 1:1', send:'reply',
+   fields:`per open Collection (one bubble each, earliest due first; a carousel when > 1, max 12):
+  { label, amountPerPerson, due, memberCount,
+    members: [{ displayName, state: "unpaid" | "rejected" | "waiting" | "paid" }],   // rejected = latest Slip rejected
+    latestConfirmation: null | { displayName, confirmedAt } }   // time only if today, else "14 ม.ค. 20:15"
+holder.displayName                               // "รอแพรตรวจ", "แพรยืนยันของ…" use the Money holder's name
+lastCollection: { label, paidCount }             // for the "none open" state
+links.collection = LIFF /t/{tripId}/c/{collectionId}`,
+   notes:[
+     '<b>Payment news lives here.</b> The bot pushes nothing when a Slip is confirmed or rejected (decided 4 Dec 2026), so anyone who types "สถานะ" sees the current state, plus one line "ล่าสุด: แพรยืนยันของบอม 14:32" for the latest confirmation in that Collection.',
+     'Four groups in a fixed order: <b>ยังไม่จ่าย</b>, <b>สลิปไม่ผ่าน ส่งใหม่ได้</b> (counts as unpaid; never the reason in a group, the reason stays in the app), <b>รอแพรตรวจ</b> (Slip sent, waiting for the Money holder), then <b>จ่ายแล้ว</b> (confirmed). Each group heading is a pill with the words and the count; names wrap as plain text. Empty groups are left out.',
+     'Pill colours follow the app: unpaid and Slip-not-accepted tomato fill, waiting navy outline, paid navy fill. The words are always there.',
+     'The due date reads "ภายใน 15 ม.ค." while open and "ครบกำหนด 15 ม.ค." once passed. No "overdue" shaming in the group.',
+     'Two open Collections make a carousel, one bubble per Collection. LINE equalises bubble heights in a carousel, so the button stays at the bottom.',
+     'v1 Collections have one amount for everyone. If per-Member amounts arrive later (listed as Later in v1-scope), replace "คนละ ฿10,000" with "ยอดต่อคนไม่เท่ากัน".'
+   ],
+   states:[
+     {key:'B_one', label:'One open Collection', note:'All four groups. 10 ม.ค.: บอม just confirmed, มิ้นท์ waiting, นุ่น\'s Slip was not accepted.', chat:{title:GROUP, where:'group', me:'ใครจ่ายแล้ว'}},
+     {key:'B_two', label:'Two open Collections', note:'A carousel; swipe inside the frame to see round 2.', chat:{title:GROUP, where:'group', me:'status'}},
+     {key:'B_all', label:'Everyone paid', note:'Full bar, one paid group, the last confirmation.', chat:{title:DM, where:'1:1', me:'สถานะ'}},
+     {key:'B_none', label:'No open Collection', note:'Small card that points to the last round.', chat:{title:GROUP, where:'group', me:'ใครจ่ายแล้ว'}}
+   ]},
+  {id:'C', name:'Balance: ยอดของฉัน', ticket:'SUC-18 (numbers from SUC-24)', trigger:'<code>balance</code> / <code>ยอดของฉัน</code>', where:'group (linked Trip) or 1:1', send:'reply',
+   fields:`member: { displayName }                        // the sender; the title says whose it is
+balance                                          // paid in + paid on others' behalf − share
+breakdown: { paidIn, advances, share, settlementTransfers }
+asOf (date), phase
+preTrip: [{ collectionLabel, due, state: "paid" | "unpaid", amount }]   // Pre-trip state only
+links.member = LIFF /t/{tripId}/members/{memberId}   links.pay = LIFF /t/{tripId}/pay/{collectionId}`,
+   notes:[
+     'The title always names the person ("ยอดของนุ่น") because the answer may land in the group.',
+     'The amount carries its sign (+ or a true minus) and a word pill: <b>ต้องจ่าย</b> (tomato), <b>ได้คืน</b> (sun), <b>✓ เคลียร์แล้ว</b> (navy). The breakdown uses glossary terms (จ่ายเข้ากองกลาง, สำรองจ่าย for an Advance, ส่วนของ…), and its rows add up to the total.',
+     'Balance needs Pool expenses (Stage 2, SUC-24). In Stage 1 only the Pre-trip state can appear: what they paid in, and the next Collection with its own Pay button.',
+     'A button in a group reply opens LIFF as whoever taps it, so the LIFF page shows the tapper\'s own data, never someone else\'s.',
+     'The calculation belongs to the dev agent; the numbers here are sample data that add up.'
+   ],
+   states:[
+     {key:'C_owe', label:'Owes', note:'−฿770 ต้องจ่าย.', chat:{title:GROUP, where:'group', me:'ยอดของฉัน', as:'นุ่น'}},
+     {key:'C_owed', label:'Is owed', note:'+฿1,080 ได้คืน (บอม paid ฿3,840 on the group\'s behalf).', chat:{title:DM, where:'1:1', me:'balance', as:'บอม'}},
+     {key:'C_clear', label:'Cleared', note:'฿0 after Settlement.', chat:{title:GROUP, where:'group', me:'ยอดของฉัน', as:'มิ้นท์'}},
+     {key:'C_pre', label:'Pre-trip', note:'Paid in ฿10,000, nothing spent yet.', chat:{title:DM, where:'1:1', me:'ยอดของฉัน', as:'นุ่น'}}
+   ]},
+  {id:'D', name:'Slip replies', ticket:'SUC-17', trigger:'an image. In 1:1 every image is treated as a Slip. In a linked group only an image with a readable Slip QR gets a reply; other images are ignored silently.', where:'1:1 or group', send:'reply',
+   fields:`sender: member | null                          // null = never signed in
+holder.displayName
+collection: { label, amountOwed }                // the matched Collection (see PM question 4)
+slip: { id, state: "sent" | "used" | "unreadable" | "unknownSender", usedAt?, usedInThisTrip? }
+postback data: a=slip_send_unchecked&slip={slipId}   // "ส่งให้แพรดูเอง"
+links.signin = LIFF /signin?next=/t/{tripId}`,
+   notes:[
+     'ADR 0001: there is never an instant "confirmed". The normal outcome is <b>ส่งสลิปให้แพรแล้ว</b> with a <b>รอแพรตรวจ</b> pill and "ไม่ต้องส่งซ้ำ".',
+     'No push follows (decided 4 Dec 2026): the bot never announces a confirmation or a rejection. So the copy points to the two free paths, "ดูผลได้ในแอป หรือพิมพ์ “สถานะ”", with a "ดูในแอป" button to S10 and a quick reply "สถานะ" that sends the keyword and gets B. The rejection reason is only ever shown in the app.',
+     'Group replies stay short and never shame: "ส่งไปแล้ว", not "ใช้ซ้ำ", and no reasons in the group. The group version of "sent" has two lines, no button, and the same "สถานะ" quick reply.',
+     'Already used in another Trip: show "ใช้กับ ทริปอื่น" and never name that Trip.',
+     'QR unreadable happens in 1:1 only (in a group an unreadable image is ignored). Quick replies: <code>cameraRoll</code> "เลือกรูปใหม่" comes first because Slips are usually saved images from the bank app, then <code>camera</code> "ถ่ายใหม่", then the postback "ส่งให้แพรดูเอง". The Money holder sees that Slip flagged "reuse not checked". The same postback is also a link button in the card, because quick replies vanish after the next message.',
+     'Sender not recognised: someone in the linked group who never signed in. The Slip still goes to the Money holder\'s queue, flagged "ไม่รู้ว่าเป็นของใคร". In 1:1 an unknown sender has no Trip, so the bot replies with F instead.',
+     'Quick reply labels are ≤ 20 characters; with a long Money holder name, cut the name to fit "ส่งให้…ดูเอง".'
+   ],
+   states:[
+     {key:'D_sent', label:'Sent to the Money holder (1:1)', note:'The normal outcome. Points to the app and to "สถานะ"; no result message will follow.', chat:{title:DM, where:'1:1', slip:'ok', as:'นุ่น'}},
+     {key:'D_sent_group', label:'Sent to the Money holder (group)', note:'Short, no button. Names the sender so the group knows whose Slip it was.', chat:{title:GROUP, where:'group', slip:'ok', as:'นุ่น'}},
+     {key:'D_used', label:'Already used', note:'Shows when it was used, in neutral wording for the group.', chat:{title:GROUP, where:'group', slip:'ok'}},
+     {key:'D_unread', label:'QR unreadable (1:1 only)', note:'Retake through quick replies, or send it anyway.', chat:{title:DM, where:'1:1', slip:'blur'}},
+     {key:'D_unknown', label:'Sender not recognised (group)', note:'Still queued for the Money holder; asks for a one-time sign-in.', chat:{title:GROUP, where:'group', slip:'ok', as:'ฟ้า'}}
+   ]},
+  {id:'E', name:'Group link', ticket:'SUC-16', trigger:'join event (bot added to a group); then the Trip creator types <code>ผูกทริป 7302</code> (also accept <code>link 7302</code>)', where:'group', send:'reply',
+   fields:`join: replyToken from the join event
+code: 4 digits, one Trip, expires 10 min after it's shown, single use
+sender must be the Trip creator (signed in); otherwise F
+trip: { name, code, theme: { bg, fg, ac, mg }, stickerPng }   holder.displayName
+otherTrip.name (already linked)   minutesLeft (not creator)
+links.trip = LIFF /t/{tripId}   links.trips = LIFF /trips`,
+   notes:[
+     'The welcome card has no Trip yet, so it uses the brand head: navy field, white text, one sun disc.',
+     'Success uses the Trip cover head, like C1: the theme colour, the giant code (system font bold, bleeding off the bottom), the sticker and the disc. It says what the bot will now do here, and the four keywords are tappable pills (message actions) that send the keyword.',
+     'Thai wraps between any two words, so the Trip name in a wrapping title uses no-break spaces (U+00A0) to keep "โตเกียว 5 วัน" on one line. The dev does the same for every Trip name in a title.',
+     'Errors are compact white cards with a "!" badge: short, no blame, one next step each.',
+     'Security: the code only picks the Trip. The check that the sender is the Trip creator is what protects the link, so a guessed code does nothing.',
+     'Parsing: the whole message must match <code>^(ผูกทริป|link)\\s*(\\d{4})$</code> after trimming. Anything else stays silent, per the group rule.'
+   ],
+   states:[
+     {key:'E_join', label:'Bot added to a group', note:'Reply to the join event.', chat:{title:GROUP, where:'group', sys:'ต้นเชิญ ทริปป่วน เข้ากลุ่ม'}},
+     {key:'E_linked', label:'Linked', note:'Trip cover head.', chat:{title:GROUP, where:'group', me:'ผูกทริป 7302', as:'ต้น'}},
+     {key:'E_badcode', label:'Wrong or expired code', note:'', chat:{title:GROUP, where:'group', me:'ผูกทริป 7203', as:'ต้น'}},
+     {key:'E_taken', label:'Group already linked to another Trip', note:'Unlinking is a PM question.', chat:{title:GROUP, where:'group', me:'ผูกทริป 7302', as:'ต้น'}},
+     {key:'E_notcreator', label:'Sender is not the Trip creator', note:'Typed by มิ้นท์, a Member.', chat:{title:GROUP, where:'group', me:'ผูกทริป 7302', as:'มิ้นท์'}}
+   ],
+   extra:'ctx'},
+  {id:'F', name:'Sign-in link', ticket:'SUC-16', trigger:'any command from a LINE user who has never signed in', where:'group or 1:1', send:'reply',
+   fields:`displayName (LINE profile: the group member profile API in groups, the profile API in 1:1)
+links.signin = LIFF /signin?next=…   // in a linked group next = /t/{tripId}; in 1:1 next = /trips`,
+   notes:[
+     'Short and friendly. It names the person so the group knows who it\'s for, and has one button. After sign-in, LIFF links the LINE user id so the next command works.',
+     'Also used for: the creator check in E when the sender is unknown, and a 1:1 Slip from someone with no Trip.'
+   ],
+   states:[
+     {key:'F_signin', label:'Never signed in', note:'ฟ้า is in the LINE group but has never opened the app.', chat:{title:GROUP, where:'group', me:'ยอดของฉัน', as:'ฟ้า'}}
+   ]},
+  {id:'G', name:'"app" reply and unknown message', ticket:'SUC-16', trigger:'<code>app</code> / <code>แอป</code>; in 1:1 also any text that isn\'t a keyword', where:'group (app only) or 1:1', send:'reply',
+   fields:`group: the linked Trip { name, dates, memberCount, holder }
+1:1: trips[] { name, dates, phase, theme.bg } for the sender; 1 Trip → the G_app card, more → G_trips
+links.trip = LIFF /t/{tripId}   links.trips = LIFF /trips`,
+   notes:[
+     '<b>Group rule:</b> in a group the bot answers only the known keywords and stays silent on everything else, so it never spams the chat. The unknown-message reply below happens in 1:1 only.',
+     'Every reply here carries quick replies for the four commands: กองกลาง, ใครจ่ายแล้ว, ยอดของฉัน, แอป. Check in LINE whether group quick replies show to everyone; if they do, a tap sends the keyword as that person, which is what we want.',
+     'In 1:1 with one Trip, "แอป" gets the same card as the group (G_app). With several Trips it lists them; each row opens that Trip and shows a colour square plus the name and phase in words.',
+     'The unknown-message card lists the commands as tappable rows (message actions) and reminds people that a Slip image can be sent here.'
+   ],
+   states:[
+     {key:'G_app', label:'"แอป" in the group (or 1:1 with one Trip)', note:'', chat:{title:GROUP, where:'group', me:'แอป'}},
+     {key:'G_trips', label:'"app" in 1:1, several Trips', note:'', chat:{title:DM, where:'1:1', me:'app'}},
+     {key:'G_unknown', label:'Unknown message (1:1 only)', note:'In a group this message gets no reply.', chat:{title:DM, where:'1:1', me:'ไปกินอะไรดี'}}
+   ]}
+];
+
+/* ---------------- Flex → HTML renderer ---------------- */
+const KW = {
+  text:{xxs:11, xs:13, sm:14, md:16, lg:19, xl:22, xxl:29, '3xl':35, '4xl':48, '5xl':74},
+  space:{none:0, xs:2, sm:4, md:8, lg:12, xl:16, xxl:20},
+  border:{none:0, light:0.5, normal:1, medium:2, 'semi-bold':3, bold:4},
+  img:{xxs:40, xs:60, sm:80, md:100, lg:120, xl:140, xxl:160, '3xl':180, '4xl':200, '5xl':240},
+  bubble:{nano:120, micro:160, deca:220, hecto:241, kilo:260, mega:300, giga:500}
+};
+const L = (v, map) => v == null ? null : map && map[v] != null ? map[v] + 'px' : v;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+const css = o => Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${k}:${v}`).join(';');
+const actAttr = a => a ? ` data-act="${esc(JSON.stringify(a))}"` : '';
+
+function base(n, pl, i, spacing) {
+  const s = {position:n.position === 'absolute' ? 'absolute' : 'relative'};
+  const row = pl !== 'vertical';
+  if (n.position !== 'absolute') {
+    const f = n.flex != null ? n.flex : n.type === 'filler' ? 1 : row ? 1 : 0;
+    s.flex = row ? (n.width ? '0 0 auto' : f > 0 ? `${f} 1 0%` : '0 0 auto') : (f > 0 ? `${f} 1 auto` : '0 0 auto');
+    if (row) s['min-width'] = '0';
+    const m = n.margin != null ? L(n.margin, KW.space) : (i > 0 && spacing ? L(spacing, KW.space) : null);
+    if (m) s[row ? 'margin-left' : 'margin-top'] = m;
+  }
+  s.top = L(n.offsetTop, KW.space); s.bottom = L(n.offsetBottom, KW.space);
+  s.left = L(n.offsetStart, KW.space); s.right = L(n.offsetEnd, KW.space);
+  return s;
+}
+
+function node(n, pl, i, spacing) {
+  const s = base(n, pl, i, spacing);
+  switch (n.type) {
+    case 'box': {
+      Object.assign(s, {display:'flex', 'flex-direction':n.layout === 'vertical' ? 'column' : 'row'});
+      if (n.layout === 'baseline') s['align-items'] = 'baseline';
+      if (n.alignItems) s['align-items'] = n.alignItems;
+      if (n.justifyContent) s['justify-content'] = n.justifyContent;
+      s['background-color'] = n.backgroundColor;
+      if (n.borderWidth && n.borderWidth !== 'none') s.border = `${L(n.borderWidth, KW.border)} solid ${n.borderColor || '#000'}`;
+      if (n.cornerRadius) { s['border-radius'] = L(n.cornerRadius, KW.space); s.overflow = 'hidden'; }
+      const pa = L(n.paddingAll, KW.space);
+      s['padding-top'] = L(n.paddingTop, KW.space) || pa; s['padding-bottom'] = L(n.paddingBottom, KW.space) || pa;
+      s['padding-left'] = L(n.paddingStart, KW.space) || pa; s['padding-right'] = L(n.paddingEnd, KW.space) || pa;
+      s.width = n.width; s['max-width'] = n.maxWidth; s.height = n.height; s['max-height'] = n.maxHeight;
+      if (n.height) s.overflow = 'hidden';
+      const kids = n.contents.map((c, j) => node(c, n.layout, j, n.spacing)).join('');
+      const tab = n.action ? ` class="fx-act" role="button" tabindex="0" aria-label="${esc(n.action.label || '')}"` : '';
+      return `<div${tab} style="${css(s)}"${actAttr(n.action)}>${kids}</div>`;
+    }
+    case 'text': {
+      const fs = L(n.size || 'md', KW.text);
+      Object.assign(s, {'font-size':fs, 'font-weight':n.weight === 'bold' ? 700 : 400, color:n.color || '#111111',
+        'line-height':n.lineSpacing ? `calc(${fs} + ${n.lineSpacing})` : (parseFloat(fs) > 40 ? '1.15' : '1.5'),
+        'text-align':{start:'left', end:'right', center:'center'}[n.align], 'font-style':n.style, 'text-decoration':n.decoration});
+      if (n.wrap) { s['white-space'] = 'pre-wrap'; s['overflow-wrap'] = 'anywhere'; }
+      else Object.assign(s, {'white-space':'pre', overflow:'hidden', 'text-overflow':'ellipsis'});
+      if (n.maxLines) Object.assign(s, {display:'-webkit-box', '-webkit-line-clamp':n.maxLines, '-webkit-box-orient':'vertical', overflow:'hidden'});
+      if (pl !== 'vertical' && n.gravity) s['align-self'] = {top:'flex-start', center:'center', bottom:'flex-end'}[n.gravity];
+      const inner = n.contents ? n.contents.map(sp => `<span style="${css({'font-size':L(sp.size, KW.text), color:sp.color, 'font-weight':sp.weight === 'bold' ? 700 : sp.weight === 'regular' ? 400 : null, 'font-style':sp.style, 'text-decoration':sp.decoration})}">${esc(sp.text)}</span>`).join('') : esc(n.text);
+      return `<div style="${css(s)}"${actAttr(n.action)}>${inner}</div>`;
+    }
+    case 'separator':
+      Object.assign(s, pl === 'vertical' ? {height:'0', 'border-top':`1px solid ${n.color || '#E5E5E5'}`} : {width:'0', 'border-left':`1px solid ${n.color || '#E5E5E5'}`, 'align-self':'stretch'});
+      return `<div aria-hidden="true" style="${css(s)}"></div>`;
+    case 'filler':
+      return `<div aria-hidden="true" style="${css(s)}"></div>`;
+    case 'button': {
+      const st = n.style || 'link';
+      const bg = st === 'primary' ? (n.color || '#17C950') : st === 'secondary' ? (n.color || '#DCDFE5') : 'transparent';
+      const fg = st === 'primary' ? '#FFFFFF' : st === 'secondary' ? '#111111' : (n.color || '#42659A');
+      Object.assign(s, {'min-height':n.height === 'sm' ? '40px' : '52px', 'background-color':bg, color:fg});
+      return `<button type="button" class="fx-btn" style="${css(s)}"${actAttr(n.action)}>${esc(n.action.label)}</button>`;
+    }
+    case 'image': {
+      const m = /\/stickers\/([a-z0-9_-]+)\.png$/.exec(n.url);
+      const src = m ? `assets/trip-hop/emoji-${m[1]}.webp` : n.url;
+      const w = n.size === 'full' ? '100%' : L(n.size || 'md', KW.img);
+      Object.assign(s, {width:w, 'aspect-ratio':(n.aspectRatio || '1:1').replace(':', '/'), 'object-fit':n.aspectMode === 'cover' ? 'cover' : 'contain', 'background-color':n.backgroundColor});
+      if (pl === 'vertical' && n.position !== 'absolute') s['align-self'] = {start:'flex-start', end:'flex-end'}[n.align] || 'center';
+      return `<img alt="" src="${esc(src)}" style="${css(s)}">`;
+    }
+    case 'icon': return `<img alt="" src="${esc(n.url)}" style="${css(s)}">`;
+  }
+  return '';
+}
+
+function renderBubble(b) {
+  const w = KW.bubble[b.size || 'mega'];
+  const blocks = ['header', 'hero', 'body', 'footer'].filter(k => b[k]).map(k =>
+    `<div class="fx-block fx-${k}" style="${css({'background-color':b.styles && b.styles[k] && b.styles[k].backgroundColor})}">${node(b[k], 'vertical', 0)}</div>`).join('');
+  return `<div class="fx-bubble" style="width:${w}px;max-width:100%">${blocks}</div>`;
+}
+const renderFlex = c => `<div class="fx">${c.type === 'carousel' ? `<div class="fx-car" tabindex="0" aria-label="Carousel, scroll sideways">${c.contents.map(renderBubble).join('')}</div>` : renderBubble(c)}</div>`;
+
+/* ---------------- chat frame ---------------- */
+const LOGO = `<svg viewBox="0 0 96 96" aria-hidden="true"><rect x="6" y="32" width="50" height="58" fill="#1F4BFF"/><circle cx="62" cy="36" r="28" fill="#FFD84D"/><path d="M36 90a27 27 0 0 1 54 0z" fill="#FF5A3C"/><rect x="7.5" y="7.5" width="20" height="20" fill="none" stroke="#0A0F2C" stroke-width="3"/></svg>`;
+const QRBITS = '1110111 1010101 1110111 0001000 1101011 0110110 1011101'.split(' ');
+const SLIP = blur => `<svg class="slipimg${blur ? ' slipimg--blur' : ''}" viewBox="0 0 120 190" role="img" aria-label="${blur ? 'Slip image, blurry' : 'Slip image'}"><rect width="120" height="190" rx="12" fill="#fff"/><path d="M0 12a12 12 0 0 1 12-12h96a12 12 0 0 1 12 12v24H0z" fill="#1F4BFF"/><circle cx="18" cy="18" r="8" fill="#fff" opacity=".9"/><rect x="32" y="13" width="54" height="9" rx="2" fill="#fff" opacity=".9"/><rect x="12" y="50" width="70" height="7" rx="2" fill="#C9CEDB"/><rect x="12" y="64" width="50" height="7" rx="2" fill="#C9CEDB"/><rect x="12" y="84" width="96" height="1" fill="#E6E1D6"/><rect x="12" y="94" width="40" height="12" rx="2" fill="#0A0F2C"/><rect x="12" y="112" width="58" height="6" rx="2" fill="#C9CEDB"/>${QRBITS.map((r, y) => [...r].map((b, x) => b === '1' ? `<rect x="${72 + x * 5}" y="${132 + y * 5}" width="5" height="5" fill="#0A0F2C"/>` : '').join('')).join('')}</svg>`;
+const ICO = {
+  camera:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>',
+  cameraRoll:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3-3a2 2 0 0 0-3 0L6 21"/></svg>'
+};
+
+function frame(m, chat) {
+  const lines = [];
+  if (chat.sys) lines.push(`<p class="sys"><span>${esc(chat.sys)}</span></p>`);
+  if (chat.me) lines.push(`<div class="cm cm--me"><div class="mb">${esc(chat.me)}</div></div>`);
+  if (chat.slip) lines.push(`<div class="cm cm--me">${SLIP(chat.slip === 'blur')}</div>`);
+  lines.push(`<div class="cm"><span class="botav">${LOGO}</span><div class="botcol"><p class="nm">ทริปป่วน</p>${renderFlex(m.contents)}</div></div>`);
+  const qr = m.quickReply ? `<div class="qrs" aria-label="Quick replies">${m.quickReply.items.map(q => `<button type="button" class="qr"${actAttr(q.action)}>${ICO[q.action.type] || ''}${esc(q.action.label)}</button>`).join('')}</div>` : '';
+  const viewer = chat.as ? ` · as ${esc(chat.as)}` : '';
+  return `<div class="phone" lang="th"><div class="phone__bar"><span class="back" aria-hidden="true">‹</span><span>${esc(chat.title)}</span><span class="where" lang="en">${chat.where}${viewer}</span></div>
+    <div class="phone__chat"><p class="day"><span>วันนี้</span></p>${lines.join('')}</div>${qr}<div class="inbar" aria-hidden="true"><span>Aa</span></div></div>`;
+}
+
+/* ---------------- in-app context (not Flex) ---------------- */
+const CTX = `<div class="ctx">
+  <div>
+    <h3 style="margin-top:0">In-app side: where the creator gets the code</h3>
+    <p>Plain context, not Flex. A panel <b lang="th">ผูกกลุ่ม LINE</b> that only the Trip creator sees. It belongs in <b>S04 Invite</b> (the next step after sharing the invite) and in <b>S17 Trip settings</b> (a row "กลุ่ม LINE · ยังไม่ได้ผูก"). The code lasts 10 minutes and works once; "ขอรหัสใหม่" replaces it.</p>
+    <ul class="tight">
+      <li>The primary action <b lang="th">ส่งรหัสเข้ากลุ่ม</b> uses LIFF <code>shareTargetPicker</code>: the creator picks the group and LINE sends "ผูกทริป 7302" <i>as the creator</i>, so nothing is typed. The dev should confirm the bot receives it as a normal group message from that user.</li>
+      <li>Fallback: copy the exact text, or type it. The whole text is shown, not just the digits.</li>
+      <li>Step 1 uses the LINE green button because it opens LINE's own add-friend flow, the one place <code>line-green</code> is allowed.</li>
+      <li>After linking, the S17 row shows the group's name with a "เปลี่ยน" link (pending PM question 6).</li>
+    </ul>
+  </div>
+  <div class="liff" lang="th" role="img" aria-label="Mock of the in-app panel ผูกกลุ่ม LINE, code 7302, valid for 10 minutes">
+    <div class="liff__bar"><span class="back" aria-hidden="true">‹</span>ผูกกลุ่ม LINE</div>
+    <div class="liff__body">
+      <p class="liff__lead">ให้บอททริปป่วนช่วยในกลุ่มแชทของทริป: เตือนก่อนครบกำหนด รับสลิป และตอบเรื่องกองกลาง</p>
+      <ol>
+        <li><b>เพิ่มทริปป่วนเข้ากลุ่ม</b><p>ในกลุ่ม LINE กดเชิญ แล้วเลือก ทริปป่วน</p><span class="linebtn">เพิ่มเพื่อน ทริปป่วน</span></li>
+        <li><b>พิมพ์ข้อความนี้ในกลุ่ม</b>
+          <div class="codebox"><span class="codebox__t">ผูกทริป<span class="d">7302</span></span><span class="pillbtn">คัดลอก</span></div>
+          <p class="timer">ใช้ได้ 10 นาที · เหลือ 9:41 · <u>ขอรหัสใหม่</u></p>
+          <span class="primary">ส่งรหัสเข้ากลุ่ม</span>
+        </li>
+      </ol>
+    </div>
+    <div class="linkstate"><span>กลุ่ม LINE</span><span class="tp-pill">ยังไม่ได้ผูก</span></div>
+  </div>
+</div>`;
+
+/* ---------------- build the page ---------------- */
+const {issues, sizes} = validateFlex(FLEX);
+const kb = b => (b / 1024).toFixed(1) + ' KB';
+
+document.querySelector('#summary tbody').innerHTML = MSGS.map(m => `<tr>
+  <td><a href="#msg-${m.id}"><b>${m.id}</b></a></td><td>${m.name}</td><td>${m.ticket}</td><td>${m.trigger}</td><td>${m.where}</td>
+  <td><span class="tag tag--reply">reply</span></td>
+  <td>${m.states.map(s => s.label).join('; ')}</td></tr>`).join('');
+
+document.getElementById('messages').innerHTML = MSGS.map(m => `<section class="msgsec" id="msg-${m.id}" aria-labelledby="h-${m.id}">
+  <div class="msghead"><span class="id" aria-hidden="true">${m.id}</span><h2 id="h-${m.id}">${m.name}</h2><span class="tag tag--reply">reply · free</span></div>
+  <dl class="meta"><dt>Ticket</dt><dd>${m.ticket}</dd><dt>Trigger</dt><dd>${m.trigger}</dd><dt>Where</dt><dd>${m.where}</dd></dl>
+  <h3>Data the dev needs</h3><pre class="fields">${esc(m.fields)}</pre>
+  <h3>Design notes</h3><ul class="notes">${m.notes.map(n => `<li>${n}</li>`).join('')}</ul>
+  <div class="states">${m.states.map(s => {
+    const f = FLEX[s.key];
+    return `<figure class="state" id="${s.key}">
+      <figcaption><b>${m.id} · ${s.label}</b>${s.note ? `<span>${s.note}</span>` : ''}</figcaption>
+      ${frame(f, s.chat)}
+      <p class="alt"><b>altText</b> (${[...f.altText].length}/400) <span class="th" lang="th">${esc(f.altText)}</span></p>
+      ${f.quickReply ? `<p class="alt"><b>Quick replies</b> ${f.quickReply.items.map(q => `<code>${q.action.type}</code> “<span lang="th">${esc(q.action.label)}</span>”`).join(', ')}</p>` : ''}
+      <div class="tools"><button type="button" class="btn" data-copy="${s.key}">Copy JSON</button><span class="size">FLEX.${s.key} · ${kb(sizes[s.key])}</span></div>
+      <details class="json"><summary>Show JSON</summary><pre><code>${esc(JSON.stringify(f, null, 2))}</code></pre></details>
+    </figure>`;
+  }).join('')}</div>${m.extra === 'ctx' ? CTX : ''}
+</section>`).join('');
+
+/* schema check result */
+const chk = document.querySelector('#schema-check span');
+const count = Object.keys(FLEX).length;
+chk.innerHTML = issues.length
+  ? `<span class="fail">${issues.length} problem(s)</span> in ${count} messages:<br>${issues.map(esc).join('<br>')}`
+  : `${count} messages, 0 problems. Every property is a real Flex / Messaging API property and every bubble is under 30 KB (largest message ${kb(Math.max(...Object.values(sizes)))}).`;
+if (issues.length) console.warn('Flex schema issues', issues);
+
+/* contrast table */
+const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+document.querySelector('#contrast tbody').innerHTML = [
+  ['#0A0F2C', '#FF5A3C', 'Navy text on the tomato head, banner and ต้องจ่าย pill', 4.5],
+  ['#0A0F2C', '#FFD84D', 'Navy on sun (ได้คืน pill, เข้า tag, disc)', 4.5],
+  ['#0A0F2C', '#FFFFFF', 'Body text on the white bubble', 4.5],
+  ['#4A4F66', '#FFFFFF', 'Muted text (keys, dates, notes, spending %)', 4.5],
+  ['#4A4F66', '#F4EFE6', 'Muted label in the reason box', 4.5],
+  ['#FFFFFF', '#0A0F2C', 'Button label, จ่ายแล้ว pill, brand head', 4.5],
+  ['#0A0F2C', '#E6E1D6', 'Ink bar fill on its #E6E1D6 track (graphic)', 3],
+  ['#0A0F2C', '#FFFFFF', 'Ink bar and the outlined อีก n หมวด bar against the white card (graphic)', 3],
+  ['#0A0F2C', '#8CABD9', 'Sender name on the LINE chat background', 4.5]
+].map(([fg, bg, use, need]) => { const r = ratio(fg, bg); return `<tr><td><code>${fg}</code> on <code>${bg}</code></td><td>${use}</td><td>${r.toFixed(2)}:1</td><td>${need}:1</td><td>${r >= need ? '<span class="pass">Pass</span>' : '<span class="fail">Fail</span>'}</td></tr>`; }).join('');
+
+/* interactions: copy JSON, show actions */
+const toast = document.getElementById('toast');
+let tt;
+const say = t => { toast.textContent = t; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 2600); };
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch { const ta = Object.assign(document.createElement('textarea'), {value:text}); document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }
+}
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-copy]');
+  if (c) { const ok = await copy(JSON.stringify(FLEX[c.dataset.copy], null, 2)); say(ok ? `Copied FLEX.${c.dataset.copy}` : 'Copy failed: open "Show JSON" and copy by hand'); return; }
+  const a = e.target.closest('[data-act]');
+  if (a) { const act = JSON.parse(a.dataset.act); say(`${act.type}: ${act.uri || act.text || act.data || act.label}`); }
+});
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.fx-act')) { e.preventDefault(); e.target.click(); } });
+</script>
+</body>
+</html>

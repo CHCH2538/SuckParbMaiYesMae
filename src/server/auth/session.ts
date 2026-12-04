@@ -6,9 +6,8 @@ import { Account, Users } from "node-appwrite";
 import { createAdminClient, createSessionClient } from "../appwrite";
 import type { Actor } from "../data/mutation";
 import { signInLineProfile } from "./account";
+import { SESSION_COOKIE } from "./cookies";
 import type { LineProfile } from "./line";
-
-export const SESSION_COOKIE = "tp_session";
 
 /** Opens a session for a verified LINE profile and stores it in an httpOnly cookie. */
 export async function startSession(profile: LineProfile): Promise<void> {
