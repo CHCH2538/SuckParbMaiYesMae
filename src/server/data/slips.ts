@@ -5,6 +5,7 @@ import type { Satang } from "@/domain/money";
 import { isHolderChangeFlagged } from "@/domain/slips";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
+import { format, getStrings } from "@/strings";
 import type { SlipCheck, SlipChecker } from "../slip-check";
 import { cleanSlipImage } from "../slip-image";
 import { actorMemberRow, getCollectionRow, listMemberRows, owedSatangOf, standingOf } from "./collections";
@@ -41,6 +42,8 @@ export type SlipRow = Models.Row & {
   sentAt: string | null;
   paymentId: string | null;
   decidedByMemberId: string | null;
+  /** Their name when they decided (older rows: null). */
+  decidedByName?: string | null;
   decidedAt: string | null;
   rejectReason: string | null;
 };
@@ -355,7 +358,8 @@ export type MemberSlipState =
   | { status: "none" }
   | { status: "waiting"; sentAt: string; isUnchecked: boolean; imageSrc: string }
   | { status: "confirmed"; slipId: string; confirmedAt: string; satang: Satang; remainingSatang: Satang }
-  | { status: "rejected"; rejectedAt: string; reason: string };
+  /** byName: who rejected it, "{name} (ออกจากทริปแล้ว)" after they left, "" when no name is known. */
+  | { status: "rejected"; rejectedAt: string; reason: string; byName: string };
 
 export type SlipPageView = {
   collection: { number: number; name: string | null };
@@ -393,7 +397,8 @@ export async function getSlipPageFor(ctx: Ctx, tripId: string, collectionId: str
     const paid = payments.find((p) => p.$id === last.paymentId);
     slip = { status: "confirmed", slipId: last.$id, confirmedAt: last.decidedAt!, satang: paid?.amountSatang ?? 0, remainingSatang };
   } else if (last?.status === "rejected") {
-    slip = { status: "rejected", rejectedAt: last.decidedAt!, reason: last.rejectReason ?? "" };
+    const byName = deciderName(last, members);
+    slip = { status: "rejected", rejectedAt: last.decidedAt!, reason: last.rejectReason ?? "", byName };
   }
   return {
     collection: { number: collection.number, name: collection.name },
@@ -402,6 +407,17 @@ export async function getSlipPageFor(ctx: Ctx, tripId: string, collectionId: str
     isHolderChanging: Boolean(wallet.pendingHolderMemberId),
     slip,
   };
+}
+
+/**
+ * Who decided a Slip: their name now, or, after they left the Trip, the name they had then, marked
+ * as left (PM decision 9, as the Change history shows it). "" only when neither is known: the screen
+ * then names nobody, never the current Money holder.
+ */
+function deciderName(slip: SlipRow, members: ReadonlyArray<{ $id: string; name: string }>): string {
+  const now = members.find((m) => m.$id === slip.decidedByMemberId)?.name;
+  if (now) return now;
+  return slip.decidedByName ? format(getStrings().poolLog.history.removedMember, { name: slip.decidedByName }) : "";
 }
 
 /** A rejection the viewer should see on the Trip home: who rejected it, why and when. */
@@ -424,7 +440,7 @@ export async function myRejectionsFor(ctx: Ctx, tripId: string): Promise<Map<str
   for (const [collectionId, mine] of byCollection) {
     const last = latest(mine);
     if (!collectionId || last?.status !== "rejected") continue;
-    const byName = members.find((m) => m.$id === last.decidedByMemberId)?.name ?? "";
+    const byName = deciderName(last, members);
     rejections.set(collectionId, { byName, reason: last.rejectReason ?? "", rejectedAt: last.decidedAt! });
   }
   return rejections;
