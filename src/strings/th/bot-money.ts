@@ -1,0 +1,107 @@
+// The bot's money replies (SUC-18), from docs/design/bot-replies-v1.html: A pool card ("กองกลาง"),
+// B status ("ใครจ่ายแล้ว" / "สถานะ"), C Balance ("ยอดของฉัน"). Builders: src/server/line/cards/money.ts.
+// Group rule (dev-lead, 5 Dec 2026): a group reply never shows a Balance or what one Member owes or paid.
+// The keywords that trigger these live in bot.ts (dev's file).
+export const botMoney = {
+  kicker: "ทริปป่วน · {name}",
+  openInApp: "เปิดในแอป",
+  /** "จ่ายแล้ว 5 จาก 6 คน", "จ่ายครบ 6 จาก 6 คน": the count is always in words, never only a bar. */
+  paidCount: "จ่ายแล้ว {paid} จาก {count} คน",
+  paidAll: "จ่ายครบ {paid} จาก {count} คน",
+  dueOpen: "ภายใน {date}",
+  duePassed: "ครบกำหนด {date}",
+
+  // A: pool card. Goes to groups too, so a group card's Pool log rows carry no amounts.
+  pool: {
+    title: "กองกลาง",
+    /** The label over the big amount: before any spending, with spending, during a Shortfall. */
+    nowCollecting: "มีอยู่ตอนนี้",
+    left: "กองกลางเหลือ",
+    now: "กองกลางตอนนี้",
+    shortfallTitle: "เงินกองกลางขาด {amount}",
+    shortfallBody: "คนถือเงินออกเงินตัวเองไปก่อน คิดรวมตอนเคลียร์เงิน",
+    collect: "เก็บเงิน",
+    collectOpen: "รอบที่เปิดอยู่",
+    collectAll: "เก็บเงินทุกรอบ",
+    collectDone: "ครบแล้ว",
+    collectNone: "ยังไม่มีรอบเก็บเงิน",
+    /** After the collected amount: "฿50,000 จาก ฿60,000". */
+    ofTarget: " จาก {amount}",
+    spent: "ใช้ไปแล้ว",
+    noSpending: "ยังไม่มีรายจ่าย",
+    /** The folded row after the top 3 categories. Never "อื่นๆ": that is a real category. */
+    moreCategories: "อีก {count} หมวด",
+    log: "ล่าสุดในกองกลาง",
+    logCount: "{count} รายการ",
+    logEmpty: "ยังไม่มีรายการ",
+    in: "เข้า",
+    out: "ออก",
+    altHead: "กองกลางทริป{name} {label} {amount}",
+    altShortfall: "เงินกองกลางขาด {amount} (คนถือเงินออกไปก่อน)",
+    altCollect: "{label} {count} ({collected} จาก {target})",
+    altSpent: "ใช้ไป {amount}",
+  },
+
+  // B: status, who has paid each open Collection.
+  status: {
+    title: "ใครจ่ายแล้ว",
+    perPerson: "คนละ {amount}",
+    /** v1 Collections have one amount; when amounts differ the card never shows one Member's. */
+    perPersonVaries: "ยอดต่อคนไม่เท่ากัน",
+    collected: "เก็บได้ {amount}",
+    latest: "ล่าสุด: {by}ยืนยันของ{name} {time}",
+    unpaid: "ยังไม่จ่าย",
+    /** Counts as unpaid. The reason never shows here, only in the app. */
+    rejected: "สลิปไม่ผ่าน ส่งใหม่ได้",
+    waiting: "รอ{name}ตรวจ",
+    /** The Money holder reading about their own queue. */
+    waitingMine: "รอตรวจ",
+    paid: "จ่ายแล้ว",
+    groupCount: "{label} · {count} คน",
+    openCollection: "ดูรอบเก็บเงินในแอป",
+    /** 1:1 with the Money holder only, never in a group. */
+    approvals: "{count} รออนุมัติ",
+    approvalsSlips: "สลิปของ{names}",
+    approvalsMixed: "สลิป {slips} · รายจ่าย {expenses}",
+    none: "ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่",
+    last: "รอบล่าสุด",
+    lastPaid: "จ่ายแล้ว",
+    lastPaidValue: "{paid} จาก {count} คน",
+    alt: "ใครจ่ายแล้ว · {label} ({per} {due}): {count}",
+    altMany: "ใครจ่ายแล้ว {count} รอบที่เปิดอยู่",
+    altLatest: "ล่าสุด {by}ยืนยันของ{name} {time}",
+    altApprovals: "{count} รออนุมัติ",
+    altNone: "ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่",
+    altLast: "รอบล่าสุด {label} {count}",
+  },
+
+  // C: Balance. Figures only in a 1:1 chat; a group gets a short reply with no amount.
+  balance: {
+    title: "ยอดของ{name}",
+    owe: "ต้องจ่าย",
+    owed: "ได้คืน",
+    clear: "เคลียร์แล้ว",
+    asOf: "ณ {date} ยังเปลี่ยนได้จนจบทริป",
+    settledOn: "เคลียร์เงินครบเมื่อ {date}",
+    paidIn: "จ่ายเข้ากองกลาง",
+    advances: "สำรองจ่าย",
+    share: "ส่วนของ{name}",
+    settlement: "โอนตอนเคลียร์เงิน",
+    total: "ยอด",
+    alt: "ยอดของ{name} ทริป{trip}: {amount} {word} · {rows}",
+    altClear: "ยอดของ{name} ทริป{trip}: ฿0 เคลียร์แล้ว",
+    // Stage 1: no Pool expense yet, so no Balance: what they paid in and their Collections.
+    paidInSoFar: "จ่ายเข้ากองกลางแล้ว",
+    noExpenses: "ยังไม่มีรายจ่าย ยอดได้คืนหรือต้องจ่ายจะเริ่มคิดเมื่อมีรายจ่าย",
+    collectionPaid: "จ่ายแล้ว",
+    collectionOwes: "ต้องจ่าย {amount}",
+    pay: "จ่ายเข้ากองกลาง",
+    altPre: "ยอดของ{name} ทริป{trip}: จ่ายเข้ากองกลางแล้ว {amount} · ยังไม่มีรายจ่าย",
+    altPreOwes: "{label} ต้องจ่าย {amount} ภายใน {date}",
+    // In a group: no amount anywhere, the altText included (it shows in the chat list).
+    groupTitle: "ยอดเงินดูในแอปได้เลย",
+    groupBody: "ในกลุ่มไม่แสดงยอดเงินของใคร",
+    groupHint: "เปิดในแอป หรือพิมพ์ “ยอดของฉัน” ในแชทส่วนตัวกับทริปป่วน",
+    groupAlt: "ยอดเงินของแต่ละคนไม่แสดงในกลุ่ม · เปิดในแอป หรือพิมพ์ “ยอดของฉัน” ในแชทส่วนตัวกับทริปป่วน",
+  },
+};
