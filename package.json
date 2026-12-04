@@ -18,6 +18,7 @@
   "//dependencies": "blobatar and @blobatar/react stay pinned to an exact version: they have a single maintainer, so read the published diff before any update.",
   "dependencies": {
     "@blobatar/react": "2.7.0",
+    "@line/liff": "2.32.0",
     "blobatar": "2.7.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

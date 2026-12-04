@@ -38,7 +38,8 @@ Terms come from GLOSSARY.md. Decisions are in docs/adr/. Ticket order is in docs
                                    getDataContext), db.ts, then one <entity>.ts per Glossary entity
         line/                      Messaging API client, webhook signature, push quota
       strings/                     UI text: th/<area>.ts, combined in th/index.ts
-      lib/                         Helpers with no domain meaning (cn, ActionResult type)
+      lib/                         Helpers with no domain meaning (cn, ActionResult type), and
+                                   liff.ts: the browser-only LIFF share picker (ADR 0003)
       test/                        Test shims and fakes only
       proxy.ts                     Checks that the session cookie is present; never does authorization
 
@@ -131,7 +132,7 @@ Tables and actions:
 ## Env and secrets
 
 - Add each new variable to .env.example and to a zod schema in src/server/env.ts, read through `parseEnv`.
-- No NEXT_PUBLIC_ variables: nothing in the browser needs server settings.
+- One NEXT_PUBLIC_ variable: NEXT_PUBLIC_LIFF_ID, a public ID that only src/lib/liff.ts reads in the browser (ADR 0003). Nothing else gets the prefix: the browser needs no server settings.
 - Read env lazily, so `next build` works without secrets.
 - The Appwrite schema is code in src/server/data/schema.ts. `scripts/setup-appwrite.mjs` applies it with a key that has schema scopes. The runtime key has only the row scopes.
 
