@@ -28,12 +28,8 @@ vi.mock("@/server/data/pool-expenses", () => ({
 }));
 vi.mock("../expenses/actions", () => ({ recordPoolExpenseAction: async () => null, addExpenseCategoryAction: async () => null }));
 type NewAdvance = Awaited<ReturnType<typeof import("@/server/data/advances").getNewAdvanceFor>>;
-const canRecordAdvance = vi.fn(async () => false);
 const getNewAdvanceFor = vi.fn<() => Promise<NewAdvance>>(async () => null);
-vi.mock("@/server/data/advances", () => ({
-  canRecordAdvanceFor: () => canRecordAdvance(),
-  getNewAdvanceFor: () => getNewAdvanceFor(),
-}));
+vi.mock("@/server/data/advances", () => ({ getNewAdvanceFor: () => getNewAdvanceFor() }));
 vi.mock("../advances/actions", () => ({ recordAdvanceAction: async () => null }));
 
 const { default: PoolLogPage } = await import("./page");
@@ -216,11 +212,11 @@ describe("Pool log page (S12)", () => {
     expect(row.textContent).toContain("“ค่าน้ำแข็ง”");
   });
 
-  it("offers a plain Member บันทึกสำรองจ่าย, and S11's who-paid switch leads the Trip creator to it (SUC-22)", async () => {
+  it("opens the Advance sheet at ?advance=new, and S11's who-paid switch leads the Trip creator to it (SUC-22)", async () => {
     getPoolLogFor.mockResolvedValue(view());
-    canRecordAdvance.mockResolvedValue(true);
+    // The way in is the Trip home's "สำรองจ่ายของฉัน" now: the Pool log offers a plain Member no link.
     render(await PoolLogPage(props()));
-    expect(screen.getByRole("link", { name: "บันทึกสำรองจ่าย" }).getAttribute("href")).toBe("/trips/t1/pool-log?advance=new");
+    expect(screen.queryByRole("link", { name: "บันทึกสำรองจ่าย" })).toBeNull();
     cleanup();
 
     getNewAdvanceFor.mockResolvedValueOnce({
@@ -254,7 +250,6 @@ describe("Pool log page (S12)", () => {
     expect(screen.queryByRole("link", { name: "บันทึกสำรองจ่าย" })).toBeNull();
     expect(screen.getByRole("link", { name: "ฉันจ่ายเงินตัวเองไปก่อน" }).getAttribute("href")).toBe("/trips/t1/pool-log?advance=new");
     canRecord.mockResolvedValue(false);
-    canRecordAdvance.mockResolvedValue(false);
     getPoolLogFor.mockReset();
   });
 

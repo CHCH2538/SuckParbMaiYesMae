@@ -1,6 +1,6 @@
 import { LogOut } from "lucide-react";
 import { Pill, type PillProps } from "@/components/tp";
-import { getStrings } from "@/strings";
+import { format, getStrings } from "@/strings";
 
 /**
  * "ออกจากทริปแล้ว" (SUC-26), on every row that names a Left member: the Members list, pickers,
@@ -13,6 +13,15 @@ export function LeftPill(props: Omit<PillProps, "variant" | "icon" | "children">
       {getStrings().leftMember.pill}
     </Pill>
   );
+}
+
+/**
+ * A Left member who still owes on a Collection: pay the Money holder directly, who records it. Null
+ * without a Money holder name, so "{name}" never shows.
+ */
+export function leftPayNote(moneyHolderName: string): string | null {
+  const name = moneyHolderName.trim();
+  return name ? format(getStrings().leftMember.payNote, { name }) : null;
 }
 
 /** Left members' names in one line ("บอม, นุ่น"), for the picker and new Collection notes. */

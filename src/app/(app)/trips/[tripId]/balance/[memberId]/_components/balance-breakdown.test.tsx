@@ -12,6 +12,15 @@ const renderBreakdown = (extra: Partial<BalanceBreakdownProps> = {}) =>
   render(<BalanceBreakdown {...breakdownProps(extra)} />);
 
 describe("BalanceBreakdown", () => {
+  it("gives a Left member (SUC-26) their banner on their own screen, but not on an Archived Trip (one banner per screen)", () => {
+    const left = { memberId: "m4", displayName: "กาย", isLeft: true };
+    renderBreakdown({ member: left });
+    expect(screen.getByText("คุณออกจากทริปนี้แล้ว")).toBeTruthy();
+    cleanup();
+    renderBreakdown({ member: left, archived: true });
+    expect(screen.queryByText("คุณออกจากทริปนี้แล้ว")).toBeNull();
+  });
+
   it("titles the viewer's own screen ยอดของฉัน and someone else's by name", () => {
     renderBreakdown();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(

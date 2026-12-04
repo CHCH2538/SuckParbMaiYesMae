@@ -11,6 +11,7 @@ import { getCollectionFor } from "@/server/data/collections";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { getTripFor } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
+import { leftPayNote } from "../../../_components/left-pill";
 import { themeKey } from "../../../_components/look-draft";
 import { AccountChangedNotice } from "../../../_components/receiving-account";
 import { CelebrationShare } from "../../_components/celebration-share";
@@ -104,12 +105,16 @@ export default async function CollectionPage({ params, searchParams }: PageProps
     );
   }
 
+  // A Left member who still owes is told, in the same place, to pay the Money holder directly.
+  const payNote = me?.isLeft && me.remainingSatang > 0 && me.status !== "waiting" ? leftPayNote(view.holderName ?? "") : null;
+  const footer = payAction ?? (payNote ? <p className="m-0 text-[14px] leading-[1.4] font-medium text-pretty text-ink-muted">{payNote}</p> : null);
+
   // SUC-48: someone who still has to pay learns the Money holder changed the account lately (Members
-  // only: getCollectionFor checked).
+  // only: getCollectionFor checked). Not a Left member: they get no QR to pay to.
   const accountChanged = payAction ? await getAccountChangedNotice(ctx.db, tripId) : null;
 
   return (
-    <main className={payAction ? "flex flex-1 flex-col" : "flex flex-1 flex-col pb-8"}>
+    <main className={footer ? "flex flex-1 flex-col" : "flex flex-1 flex-col pb-8"}>
       <TopBar title={name} backHref={tripPath} />
       {view.canManage && view.isHolderChangePending ? (
         <Banner variant="info" title={t.detail.holderPendingTitle} body={t.detail.holderPendingBody} className="mt-2 mb-4" />
@@ -138,9 +143,9 @@ export default async function CollectionPage({ params, searchParams }: PageProps
             ? { displayName: recorded.displayName, amountSatang: recorded.latestPaidSatang, remainingSatang: recorded.remainingSatang }
             : undefined
         }
-        hasPayBar={Boolean(payAction)}
+        hasPayBar={Boolean(footer)}
       />
-      {payAction ? <PayBar>{payAction}</PayBar> : null}
+      {footer ? <PayBar>{footer}</PayBar> : null}
       {recording ? (
         <RecordPaymentSheet
           key={recording.memberId}

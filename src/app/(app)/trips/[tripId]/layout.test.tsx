@@ -100,11 +100,12 @@ describe("Trip layout: Left member (SUC-26)", () => {
     expect(screen.queryByText(b.title)).toBeNull();
   });
 
-  it("stacks under the Archived banner on an archived Trip", async () => {
+  it("shows only the Archived banner on an archived Trip: one banner per screen", async () => {
     getTrip.mockResolvedValueOnce({ ...trip, archived: true });
     leftViewer.mockResolvedValueOnce({ memberId: "m4", balanceSatang: 0, hasShares: true });
     await open();
     expect(screen.getByText(t.archived.title)).toBeTruthy();
-    expect(screen.getByText(b.title)).toBeTruthy();
+    expect(screen.queryByText(b.title)).toBeNull();
+    expect(screen.getByText("the screen")).toBeTruthy();
   });
 });

@@ -134,6 +134,8 @@ export type BalanceBreakdownProps = {
   /** Sent Slips not yet confirmed. They don't count yet: "รอยืนยัน ฿X ยังไม่นับ". */
   pendingSatang?: Satang;
   phase: HomePhase;
+  /** SUC-46: the Trip is Archived. Its banner (from the Trip layout) is then the only one: no Left member banner. */
+  archived?: boolean;
   moneyHolderName: string;
   hrefs: { back: string; poolLog: string };
 };

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
-import { listPendingAdvancesFor } from "@/server/data/advances";
+import { canRecordAdvanceFor, listMyAdvancesFor, listPendingAdvancesFor } from "@/server/data/advances";
 import { getItineraryFor } from "@/server/data/itinerary";
 import { getMoneyHolderRequestFor } from "@/server/data/pool-wallets";
 import { listSideExpensesFor } from "@/server/data/side-expenses";
@@ -11,7 +11,8 @@ import { myRejectionsFor } from "@/server/data/slips";
 import { getTripHomeFor } from "@/server/data/trip-home";
 import { format, getStrings } from "@/strings";
 import { themeKey } from "../_components/look-draft";
-import { advanceHref, advancePaybackEntry } from "./advances/row-data";
+import { MyAdvancesSection } from "./advances/_components/my-advances";
+import { advanceHref, advancePaybackEntry, myAdvanceRowData, myAdvancesPath } from "./advances/row-data";
 import { ApprovalsBlock } from "./approvals/_components/approvals-block";
 import { SavedToast } from "./collections/[collectionId]/_components/saved-toast";
 import { PoolLogList } from "./pool-log/_components/pool-log-list";
@@ -35,7 +36,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const ctx = await getDataContext();
   const today = bangkokToday();
   // The queue is the Money holder's only (null for anyone else); rejections are the viewer's own only.
-  const [home, holderRequest, queue, rejections, side, pendingAdvances, plan] = await Promise.all([
+  const [home, holderRequest, queue, rejections, side, pendingAdvances, myAdvances, canRecordAdvance, plan] = await Promise.all([
     getTripHomeFor(ctx, tripId, today),
     getMoneyHolderRequestFor(ctx, tripId),
     listSlipsToReviewFor(ctx, tripId),
@@ -43,6 +44,9 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
     listSideExpensesFor(ctx, tripId),
     // SUC-22: the Advances the viewer (Trip creator or Money holder) may decide; null for anyone else.
     listPendingAdvancesFor(ctx, tripId),
+    // SUC-22: the viewer's own Advances only, any status, and whether they may record one now.
+    listMyAdvancesFor(ctx, tripId),
+    canRecordAdvanceFor(ctx, tripId),
     getItineraryFor(ctx, tripId, today),
   ]);
   if (!home) notFound();
@@ -81,6 +85,16 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
     side && (side.canRecord || sideRows.length > 0) ? (
       <SideExpensesSection rows={sideRows} listHref={sidePath} addHref={side.canRecord ? `${sidePath}?side=new` : undefined} />
     ) : undefined;
+  // SUC-22: "สำรองจ่ายของฉัน". Recording one opens the Advance sheet on the Pool log: any Member of a
+  // Trip that takes changes (not Closed, not archived).
+  const myAdvancesSlot = myAdvances ? (
+    <MyAdvancesSection
+      rows={myAdvances.map(myAdvanceRowData)}
+      hrefFor={(advanceId) => advanceHref(tripId, advanceId, "home")}
+      listHref={myAdvancesPath(tripId)}
+      addHref={canRecordAdvance ? `${tripPath}/pool-log?advance=new` : undefined}
+    />
+  ) : undefined;
   // SUC-19: the next three items. With a plan but nothing left from today on, the section goes.
   const itineraryPath = `${tripPath}/itinerary`;
   const nextItems = plan ? nextItinerary(plan.items, plan.startDate, plan.endDate, plan.today) : [];
@@ -111,6 +125,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         recentPoolLog={recent.length > 0 ? <PoolLogList entries={recent} grouping="none" /> : null}
         spendingSlot={<SpendingSection {...spending} today={today} poolLogHref={`${tripPath}/pool-log?dir=out`} />}
         sideExpensesSlot={sideExpensesSlot}
+        myAdvancesSlot={myAdvancesSlot}
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
         }

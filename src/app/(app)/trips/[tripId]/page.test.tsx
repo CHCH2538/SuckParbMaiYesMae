@@ -30,7 +30,14 @@ const listSideExpensesFor = vi.fn(async (): Promise<SideList> => null);
 vi.mock("@/server/data/side-expenses", () => ({ listSideExpensesFor: () => listSideExpensesFor() }));
 type Pending = Awaited<ReturnType<typeof import("@/server/data/advances").listPendingAdvancesFor>>;
 const listPendingAdvancesFor = vi.fn(async (): Promise<Pending> => null);
-vi.mock("@/server/data/advances", () => ({ listPendingAdvancesFor: () => listPendingAdvancesFor() }));
+type Mine = Awaited<ReturnType<typeof import("@/server/data/advances").listMyAdvancesFor>>;
+const listMyAdvancesFor = vi.fn(async (): Promise<Mine> => null);
+const canRecordAdvanceFor = vi.fn(async () => false);
+vi.mock("@/server/data/advances", () => ({
+  listPendingAdvancesFor: () => listPendingAdvancesFor(),
+  listMyAdvancesFor: () => listMyAdvancesFor(),
+  canRecordAdvanceFor: () => canRecordAdvanceFor(),
+}));
 type Itinerary = Awaited<ReturnType<typeof import("@/server/data/itinerary").getItineraryFor>>;
 const getItineraryFor = vi.fn<(ctx: unknown, tripId: string, today?: string) => Promise<Itinerary>>(async () => null);
 vi.mock("@/server/data/itinerary", () => ({
@@ -98,6 +105,37 @@ const home = (overrides: Partial<TripHomeView> = {}): TripHomeView => ({
 
 const props = (query: Record<string, string> = {}) =>
   ({ params: Promise.resolve({ tripId: "t1" }), searchParams: Promise.resolve(query) }) as PageProps<"/trips/[tripId]">;
+
+/** A waiting Advance in the Trip creator's or Money holder's queue. */
+const pendingAdvance = (expenseId: string, canDecide: boolean, name: string): NonNullable<Pending>[number] => ({
+  expenseId,
+  title: "ค่าน้ำแข็ง",
+  satang: 50_000,
+  spentOn: "2027-01-03",
+  category: { categoryId: "drinks", name: "เครื่องดื่ม" },
+  paidBy: { memberId: "m3", displayName: name },
+  recordedAt: "2027-01-03T07:32:00.000Z",
+  shareCount: 2,
+  chargedToAll: false,
+  canDecide,
+  hasReceiptOrWaiver: true,
+  shares: [],
+  receipt: null,
+  receiptWaived: false,
+  version: "0123456789abcdef",
+});
+const slipWaiting: NonNullable<Queue>["slips"][number] = {
+  slipId: "s1",
+  memberName: "นุ่น",
+  collection: { id: "c1", number: 1, name: null },
+  owedSatang: 1_000_000,
+  sentAt: "2027-01-03T07:32:00.000Z",
+  imageSrc: "/api/trips/t1/slips/s1/image",
+  isUnchecked: false,
+  holderChanged: false,
+  needsBankCheck: false,
+  isForEarlierHolder: false,
+};
 
 afterEach(cleanup);
 
@@ -169,29 +207,82 @@ describe("Trip home page (S06)", () => {
 
   it("counts the Advances waiting for the viewer with the Slips, but not their own (SUC-22)", async () => {
     getTripHomeFor.mockResolvedValueOnce(home());
-    const advance = (expenseId: string, canDecide: boolean, name: string) => ({
-      expenseId,
-      title: "ค่าน้ำแข็ง",
-      satang: 50_000,
-      spentOn: "2027-01-03",
-      category: { categoryId: "drinks", name: "เครื่องดื่ม" },
-      paidBy: { memberId: "m3", displayName: name },
-      recordedAt: "2027-01-03T07:32:00.000Z",
-      shareCount: 2,
-      chargedToAll: false,
-      canDecide,
-      hasReceiptOrWaiver: true,
-      shares: [],
-      receipt: null,
-      receiptWaived: false,
-      version: "0123456789abcdef",
-    });
-    listPendingAdvancesFor.mockResolvedValueOnce([advance("x1", true, "บีม"), advance("x2", false, "ต้น")]);
+    listPendingAdvancesFor.mockResolvedValueOnce([pendingAdvance("x1", true, "บีม"), pendingAdvance("x2", false, "ต้น")]);
     render(await TripPage(props()));
     expect(screen.getByRole("heading", { name: "รออนุมัติ 1 รายการ" })).toBeTruthy();
     expect(screen.getByText("สำรองจ่ายของบีม")).toBeTruthy();
     expect(screen.queryByText("สำรองจ่ายของต้น")).toBeNull();
-    expect(screen.getByRole("link", { name: "ตรวจสลิป" }).getAttribute("href")).toBe("/trips/t1/approvals");
+    // Advances only: the button names them.
+    expect(screen.getByRole("link", { name: "ตรวจสำรองจ่าย" }).getAttribute("href")).toBe("/trips/t1/approvals");
+  });
+
+  it("names both on the review button when Slips and Advances wait (SUC-22)", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    listSlipsToReviewFor.mockResolvedValueOnce({ holderName: "แพร", isHolderChanging: false, slips: [slipWaiting] });
+    listPendingAdvancesFor.mockResolvedValueOnce([pendingAdvance("x1", true, "บีม")]);
+    render(await TripPage(props()));
+    expect(screen.getByRole("heading", { name: "รออนุมัติ 2 รายการ" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "ตรวจทั้งหมด" }).getAttribute("href")).toBe("/trips/t1/approvals");
+  });
+
+  describe("สำรองจ่ายของฉัน (SUC-22)", () => {
+    const mine = (n: number, status: NonNullable<Mine>[number]["status"], repaidSatang = 0): NonNullable<Mine>[number] => ({
+      expenseId: `a${n}`,
+      title: `สำรองจ่าย ${n}`,
+      satang: 50_000,
+      category: { categoryId: "food", name: "อาหาร" },
+      paidBy: { memberId: "m1", displayName: "ต้น", isViewer: true },
+      recordedAt: `2027-01-0${n}T03:00:00.000Z`,
+      shareCount: 3,
+      status,
+      repaidSatang,
+    });
+    const section = () => screen.queryByRole("heading", { name: strings.advances.mine.title })?.closest("section") ?? null;
+    const sectionHrefs = () => [...section()!.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+
+    it("shows only the viewer's own Advances from the data layer, most in need first, with the list and the add link", async () => {
+      getTripHomeFor.mockResolvedValueOnce(home());
+      // Someone else's waiting Advance is in the Trip creator's queue, never in their own section.
+      listPendingAdvancesFor.mockResolvedValueOnce([pendingAdvance("x1", true, "บีม")]);
+      listMyAdvancesFor.mockResolvedValueOnce([mine(4, "approved", 50_000), mine(3, "approved", 10_000), mine(2, "pending"), mine(1, "rejected")]);
+      canRecordAdvanceFor.mockResolvedValueOnce(true);
+      render(await TripPage(props()));
+      expect(sectionHrefs()).toEqual([
+        "/trips/t1/advances",
+        "/trips/t1/advances/a1?from=home",
+        "/trips/t1/advances/a2?from=home",
+        "/trips/t1/advances/a3?from=home",
+        "/trips/t1/pool-log?advance=new",
+      ]);
+      expect(section()!.textContent).not.toContain("ค่าน้ำแข็ง");
+      expect(section()!.textContent).toContain(strings.advances.status.partlyPaidBack);
+      expect(screen.getByRole("link", { name: strings.advances.mine.add })).toBeTruthy();
+    });
+
+    it("offers no add link when the viewer may not record one (Closed or archived Trip, Left member)", async () => {
+      getTripHomeFor.mockResolvedValueOnce(home());
+      listMyAdvancesFor.mockResolvedValueOnce([mine(1, "approved")]);
+      canRecordAdvanceFor.mockResolvedValueOnce(false);
+      render(await TripPage(props()));
+      expect(sectionHrefs()).toEqual(["/trips/t1/advances/a1?from=home"]);
+      cleanup();
+
+      // With none either, no section at all.
+      getTripHomeFor.mockResolvedValueOnce(home());
+      listMyAdvancesFor.mockResolvedValueOnce([]);
+      canRecordAdvanceFor.mockResolvedValueOnce(false);
+      render(await TripPage(props()));
+      expect(section()).toBeNull();
+    });
+
+    it("explains Advances and offers the add link to a Member with none yet", async () => {
+      getTripHomeFor.mockResolvedValueOnce(home());
+      listMyAdvancesFor.mockResolvedValueOnce([]);
+      canRecordAdvanceFor.mockResolvedValueOnce(true);
+      render(await TripPage(props()));
+      expect(section()!.textContent).toContain(strings.advances.mine.empty);
+      expect(sectionHrefs()).toEqual(["/trips/t1/pool-log?advance=new"]);
+    });
   });
 
   it("lists an early Advance pay-back in the recent Pool log, opening the Advance (SUC-22)", async () => {
