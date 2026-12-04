@@ -1769,6 +1769,7 @@ def('S20', {name:'Offline or error', group:'shared', surface:'both', flows:[], a
 
 /* ---------- LINE chat cards (fixed light colours: LINE draws them on white) ---------- */
 /* from: a share card (C2, C6, C7) is sent through LIFF shareTargetPicker as that person's own message, so it shows under their name, not the bot's */
+/* SUC-42 rule: share cards never show a Balance or a Settlement transfer amount (owner decision: the group sees who paid, never Balances). Collection amounts per person (C2) and Trip totals (C6, C7 closed) are fine. */
 function chat({before = [], card, after = [], from = ''}) {
   const m = (who, text) => `<div class="msg">${av(who, {sm:true})}<div><p class="nm">${who}</p><div class="bub">${text}</div></div></div>`;
   const sender = from ? `<div class="msg">${av(from, {sm:true})}<div><p class="nm">${from}</p>${card}</div></div>`
@@ -1808,8 +1809,8 @@ cardDef('C6', {name:'Settlement started (share card)', sent:'group, shared by th
 cardDef('C7', {name:'Settlement progress and Trip closed (share cards)', sent:'group, shared by the person (not the bot)', flows:[8,9], as:'Group chat แก๊งญี่ปุ่น 2570',
   notes:'Share cards (decided 4 Dec 2026). The bot never posts them. Progress: anyone can tap "แชร์ความคืบหน้าในกลุ่ม" on the Settling progress screen (S06c progress) or after confirming a transfer (S15 done). Closed: anyone can tap "แชร์ในกลุ่ม" on the Closed home (S06d summary). Both open the same LIFF shareTargetPicker as S08 share and S06c share, and LINE sends the card as that person\'s own message (no bot quota). Nobody has to share: the app and the bot\'s replies (สถานะ / กองกลาง) show the same news.',
   states:[
-  {k:'progress', label:'Settlement progress', n:'Shared by ต้น right after confirming นุ่น\'s transfer (S15 done). What just happened and what is left.',
-   r:() => scr(chat({from:'ต้น', card:ccard({t:'เคลียร์แล้ว 3 จาก 4 รายการ', body:`${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น ' + B(770), 'เหลือ|กาย → ต้น ' + B(310)])}${btn('ดูความคืบหน้า', 'S06c/progress', 'c')}`})}))},
+  {k:'progress', label:'Settlement progress', n:'Shared by ต้น right after confirming นุ่น\'s transfer (S15 done). What just happened and what is left, by name only: a transfer amount is a Balance, so no amounts on a share card (owner decision, SUC-42). Amounts stay in the app (S06c progress).',
+   r:() => scr(chat({from:'ต้น', card:ccard({t:'เคลียร์แล้ว 3 จาก 4 รายการ', body:`${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น เรียบร้อย', 'เหลือ|กาย → ต้น'])}${btn('ดูความคืบหน้า', 'S06c/progress', 'c')}`})}))},
   {k:'closed', label:'Trip closed', n:'Shared by แพร from the Closed home (S06d summary). Celebratory but short; button opens the Closed home with its celebration.',
    r:() => scr(chat({from:'แพร', card:ccard({t:'เคลียร์ครบ ปิดทริป', body:`${kv(['ทุกคนเหลือ|฿0', 'ใช้ไปทั้งหมด|' + B(63240)])}${btn('ดูสรุปทริป', 'S06d/celebrate', 'c')}`}), after:[['บอม','ปิดจ็อบ ขอบคุณแพร']]}))}
 ]});
