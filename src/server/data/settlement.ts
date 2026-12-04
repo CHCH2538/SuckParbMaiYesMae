@@ -4,7 +4,7 @@ import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { getStrings } from "@/strings";
 import type { Satang } from "@/domain/money";
-import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
+import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
 import { settlementTransfers, type SettlementTransfer } from "@/domain/settlement";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
@@ -13,8 +13,9 @@ import { addChange } from "./change-history";
 import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWalletRoles, writerMemberRow } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { inTransaction, listExpenseRows } from "./pool-expenses";
-import { DATABASE_ID, MAX_SATANG, TABLES } from "./schema";
-import { acceptsChanges, getTripRecord, rowId } from "./trips";
+import { getPoolWalletRow } from "./pool-wallets";
+import { DATABASE_ID, TABLES } from "./schema";
+import { acceptsChanges, getTripRecord, rowId, type TripRecord } from "./trips";
 
 /**
  * The Settlement (SUC-27). The transfers are never stored as a plan: they are worked out every time
@@ -26,10 +27,13 @@ import { acceptsChanges, getTripRecord, rowId } from "./trips";
  * The reads are not one snapshot. A write landing between them makes the Balances disagree with the
  * Pool wallet (settlementTransfers throws a RangeError); the reads run again once, then the caller is
  * asked to try again. Only the Trip ID is logged, never the error's message or an amount.
+ *
+ * Shapes match app/(app)/trips/[tripId]/settlement/_components/types.ts; hrefs are the page's job.
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
 type Db = Ctx["db"];
+type MemberRow = Awaited<ReturnType<typeof listMemberRows>>[number];
 
 const ROW_LIMIT = 5000;
 
@@ -43,7 +47,33 @@ type TransferRow = Models.Row & {
   receivedByMemberId: string;
 };
 
-export type SettlementMemberRef = { memberId: string; displayName: string };
+/**
+ * One side of a transfer: a Member, or the Pool wallet, which the Money holder pays out of or is paid
+ * back into. The Money holder's side is the Pool wallet only when every satang they move is Pool
+ * money: their own Balance lies between 0 and the Pool wallet's position. Otherwise their own money is
+ * netted in, and they show as themselves.
+ */
+export type SettlementParty =
+  | { kind: "member"; memberId: string; displayName: string; isMe: boolean }
+  | { kind: "pool"; holderName: string; holderIsMe: boolean };
+
+export type SettlementTransferView = {
+  /** Still to make: the same for the same two Members. Received: its stored row's ID. */
+  transferId: string;
+  from: SettlementParty;
+  to: SettlementParty;
+  satang: Satang;
+  status: "todo" | "received";
+  receivedAt?: string;
+  /** The receiver has a PromptPay on file: the Pool wallet's receiving account, or the Member's own (SUC-38). */
+  receiverHasPromptPay: boolean;
+  /**
+   * The receiver's PromptPay, masked, and the QR payload with this exact amount. Only on a transfer the
+   * viewer pays, still to make, once the Settlement started and while the Trip is Settling. The page
+   * turns the payload into the QR image on the server; the payload itself never reaches the browser.
+   */
+  qr?: { masked: MaskedPromptPayId; payload: string };
+};
 
 export type SettlementView = {
   started: boolean;
@@ -54,20 +84,12 @@ export type SettlementView = {
   settledAt: string | null;
   /** Bind into markTransferReceived: refused (`version` / `changed`) when the Settlement moved on since. */
   version: string;
-  /** Still to transfer, in the order the greedy makes them: the largest first. */
-  remaining: {
-    from: SettlementMemberRef;
-    to: SettlementMemberRef;
-    satang: Satang;
-    /**
-     * The receiver's PromptPay, masked, and the QR payload for this amount. Only on the viewer's own
-     * transfers as payer, once the Settlement started, while the Trip is Settling, and only if the
-     * receiver has one on file.
-     */
-    receiverPromptPay?: { kind: PromptPayId["kind"]; masked: MaskedPromptPayId; payload: string };
-  }[];
-  /** Marked received, oldest first. */
-  completed: { transferId: string; from: SettlementMemberRef; to: SettlementMemberRef; satang: Satang; receivedAt: string }[];
+  /** Not started, and the viewer may start it now. */
+  canStart: boolean;
+  /** Who may start it: the Trip creator and the Money holder (one name when they are the same Member). */
+  starterNames: string[];
+  /** Received ones first, oldest first; then the ones still to make, largest first (the greedy's order). */
+  transfers: SettlementTransferView[];
 };
 
 /** The reads disagreed twice in a row: the screen asks the person to try again. */
@@ -75,13 +97,21 @@ export type TryAgain = { tryAgain: true };
 
 /** What the Settlement is now, from one pass of reads. */
 type SettlementState = {
-  members: Awaited<ReturnType<typeof listMemberRows>>;
+  members: MemberRow[];
   holderId: string;
+  /** The Money holder's side is the Pool wallet (see SettlementParty). */
+  holderIsPool: boolean;
   settlement: SettlementRow | null;
   completed: TransferRow[];
   remaining: SettlementTransfer[];
   version: string;
 };
+
+/** A short fixed ID from its parts: hex, so a valid row ID. */
+const fixedId = (...parts: string[]) => createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 24);
+
+/** A transfer still to make, named by its Trip and two Members: the greedy never pairs them twice. */
+export const transferIdOf = (tripId: string, t: Pick<SettlementTransfer, "fromMemberId" | "toMemberId">) => fixedId(tripId, t.fromMemberId, t.toMemberId);
 
 /**
  * What a viewer saw: the transfers still to make, and which were marked received. A transfer marked,
@@ -123,19 +153,27 @@ async function readOnce(db: Db, tripId: string): Promise<SettlementState | null>
   ]);
   // createTrip makes the Trip creator the Money holder, so every Trip has one.
   if (!holderId) return null;
+  const balances = balancesOf(
+    members.map((m) => m.$id),
+    rows,
+  );
+  const pool = poolWalletOf(rows, expenses);
   const remaining = settlementTransfers({
-    balances: balancesOf(
-      members.map((m) => m.$id),
-      rows,
-    ),
-    pool: poolWalletOf(rows, expenses),
+    balances,
+    pool,
     moneyHolderMemberId: holderId,
     completed: completed.map((t) => ({ fromMemberId: t.fromMemberId, toMemberId: t.toMemberId, satang: t.amountSatang })),
   });
-  return { members, holderId, settlement, completed, remaining, version: settlementVersionOf(remaining, completed) };
+  const poolPosition = pool.walletSatang - pool.shortfallSatang;
+  const own = balances.get(holderId)?.balanceSatang ?? 0;
+  const holderIsPool = poolPosition !== 0 && own >= Math.min(0, poolPosition) && own <= Math.max(0, poolPosition);
+  return { members, holderId, holderIsPool, settlement, completed, remaining, version: settlementVersionOf(remaining, completed) };
 }
 
-/** readOnce, run again once if its reads disagreed; TryAgain if they disagree twice. */
+/**
+ * readOnce, run again once if its reads disagreed; TryAgain if they disagree twice. The one read of
+ * "the Settlement now": SUC-38's payee check should use it too, so the stored transfers count there.
+ */
 export async function readSettlement(db: Db, tripId: string): Promise<SettlementState | TryAgain | null> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -155,10 +193,28 @@ export const isTryAgain = (state: object | null): state is TryAgain => state !==
 export type PromptPayIdOf = (db: Db, tripId: string, memberId: string) => Promise<string | null>;
 
 /**
- * TODO(SUC-38, PR #152): read the payee's stored PromptPay ID once SUC-38's data layer
- * (account-promptpay.ts) is on main. Until then no Member has one on file, so no QR is given.
+ * TODO(SUC-38, PR #152): read the payee's stored PromptPay ID through SUC-38's data layer
+ * (account-promptpay.ts) once it is on main. Until then no Member has one on file: only transfers into
+ * the Pool wallet get a QR.
  */
 export const payeePromptPayIdOf: PromptPayIdOf = async () => null;
+
+/**
+ * The actor's Member row when they may start the Settlement: the Trip creator or the Money holder, not
+ * a Left member, of a Trip that accepts changes and is in its Settling phase. Null otherwise.
+ */
+async function starterOf(ctx: Ctx, tripId: string): Promise<MemberRow | null> {
+  const [managerId, trip, me] = await Promise.all([creatorOrMoneyHolderOfOpenTrip(ctx, tripId), getTripRecord(ctx.db, tripId), writerMemberRow(ctx, tripId)]);
+  if (managerId === null || !trip || !me || tripPhaseInfo(trip, bangkokToday()).phase !== "settling") return null;
+  return me;
+}
+
+/** The Trip creator and the Money holder, by name, once each. */
+function starterNamesOf(trip: TripRecord, members: readonly MemberRow[], holderId: string): string[] {
+  const creator = members.find((m) => m.userId === trip.creatorUserId);
+  const holder = members.find((m) => m.$id === holderId);
+  return [...new Set([creator?.name, holder?.name].filter((name): name is string => Boolean(name)))];
+}
 
 /**
  * The Settlement as it stands, for a Member of the Trip (a Left member too); null for anyone else.
@@ -175,33 +231,60 @@ export async function getSettlementFor(
   if (!me || !trip) return null;
   const state = await readSettlement(db, tripId);
   if (state === null || isTryAgain(state)) return state;
+  const { members, holderId, holderIsPool, settlement, completed, remaining, version } = state;
 
-  const { members, settlement, completed, remaining, version } = state;
-  const ref = (memberId: string): SettlementMemberRef => ({
-    memberId,
-    displayName: members.find((m) => m.$id === memberId)?.name ?? getStrings().poolLog.history.formerMember,
-  });
-  const mayPay = settlement !== null && tripPhaseInfo(trip, today).phase === "settling";
-  /** The receiver's PromptPay for a transfer the viewer pays. */
-  const promptPayFor = async (t: SettlementTransfer) => {
-    if (!mayPay || t.fromMemberId !== me.$id) return null;
-    const stored = await promptPayIdOf(db, tripId, t.toMemberId);
-    const id = stored ? parseStoredPromptPayId(stored) : null;
-    return id ? { kind: id.kind, masked: maskPromptPayId(id), payload: promptPayPayload(id, t.satang) } : null;
+  const nameOf = (memberId: string) => members.find((m) => m.$id === memberId)?.name ?? getStrings().poolLog.history.formerMember;
+  const partyOf = (memberId: string): SettlementParty =>
+    memberId === holderId && holderIsPool
+      ? { kind: "pool", holderName: nameOf(holderId), holderIsMe: holderId === me.$id }
+      : { kind: "member", memberId, displayName: nameOf(memberId), isMe: memberId === me.$id };
+
+  // Each receiver's PromptPay ID, read once. The Pool wallet's is its receiving account, except while a
+  // new Money holder is asked: nobody knows yet whose account to pay (as the pay screen, S09).
+  const wallet = holderIsPool ? await getPoolWalletRow(db, tripId) : null;
+  const ids = new Map<string, Promise<string | null>>();
+  const storedIdOf = (memberId: string) => {
+    if (memberId === holderId && holderIsPool) return Promise.resolve(wallet && !wallet.pendingHolderMemberId ? wallet.promptPayId : null);
+    if (!ids.has(memberId)) ids.set(memberId, promptPayIdOf(db, tripId, memberId));
+    return ids.get(memberId)!;
   };
+  const mayPay = settlement !== null && tripPhaseInfo(trip, today).phase === "settling";
+
+  const done = completed.map(
+    (t): SettlementTransferView => ({
+      transferId: t.$id,
+      from: partyOf(t.fromMemberId),
+      to: partyOf(t.toMemberId),
+      satang: t.amountSatang,
+      status: "received",
+      receivedAt: t.receivedAt,
+      receiverHasPromptPay: t.toMemberId === holderId && holderIsPool,
+    }),
+  );
+  const todo = await Promise.all(
+    remaining.map(async (t): Promise<SettlementTransferView> => {
+      const id = parseStoredPromptPayId((await storedIdOf(t.toMemberId)) ?? "");
+      const isPool = t.toMemberId === holderId && holderIsPool;
+      return {
+        transferId: transferIdOf(tripId, t),
+        from: partyOf(t.fromMemberId),
+        to: partyOf(t.toMemberId),
+        satang: t.satang,
+        status: "todo",
+        receiverHasPromptPay: isPool || id !== null,
+        ...(mayPay && t.fromMemberId === me.$id && id && { qr: { masked: maskPromptPayId(id), payload: promptPayPayload(id, t.satang) } }),
+      };
+    }),
+  );
   return {
     started: settlement !== null,
     startedAt: settlement?.startedAt ?? null,
     settled: settlement !== null && remaining.length === 0,
     settledAt: settlement?.settledAt ?? null,
     version,
-    remaining: await Promise.all(
-      remaining.map(async (t) => {
-        const receiverPromptPay = await promptPayFor(t);
-        return { from: ref(t.fromMemberId), to: ref(t.toMemberId), satang: t.satang, ...(receiverPromptPay && { receiverPromptPay }) };
-      }),
-    ),
-    completed: completed.map((t) => ({ transferId: t.$id, from: ref(t.fromMemberId), to: ref(t.toMemberId), satang: t.amountSatang, receivedAt: t.receivedAt })),
+    canStart: settlement === null && (await starterOf(ctx, tripId)) !== null,
+    starterNames: starterNamesOf(trip, members, holderId),
+    transfers: [...done, ...todo],
   };
 }
 
@@ -209,17 +292,8 @@ export async function getSettlementFor(
 
 const tryAgain = (mutation: string) => new InvalidInputError(mutation, [{ path: "settlement", code: "try_again" }]);
 const changed = (mutation: string) => new InvalidInputError(mutation, [{ path: "version", code: "changed" }]);
+const closed = (mutation: string) => new InvalidInputError(mutation, [{ path: "trip", code: "closed" }]);
 const isConflict = (error: unknown) => (error as { code?: number }).code === 409;
-
-/**
- * The actor's Member row when they may start the Settlement: the Trip creator or the Money holder, not
- * a Left member, of a Trip that accepts changes and is in its Settling phase. Null otherwise.
- */
-async function starterOf(ctx: Ctx, tripId: string) {
-  const [managerId, trip, me] = await Promise.all([creatorOrMoneyHolderOfOpenTrip(ctx, tripId), getTripRecord(ctx.db, tripId), writerMemberRow(ctx, tripId)]);
-  if (managerId === null || !trip || !me || tripPhaseInfo(trip, bangkokToday()).phase !== "settling") return null;
-  return me;
-}
 
 /**
  * The Trip creator or Money holder starts the Settlement in the Settling phase. Starting again does
@@ -262,3 +336,120 @@ export const startSettlement = defineMutation({
     return { alreadyStarted: false };
   },
 });
+
+const receiveInput = z.object({
+  tripId: rowId,
+  transferId: z.string().regex(/^[0-9a-f]{24}$/),
+  version: z.string().regex(/^[0-9a-f]{16}$/),
+});
+
+type Standing = { me: MemberRow; state: SettlementState; transfer: SettlementTransfer };
+
+/**
+ * Where the actor stands on a transfer still to make. Only its receiver (toMemberId: the Money holder
+ * for the Pool wallet), not a Left member, may mark it, once the Settlement started. `changed` when the
+ * transfer or the version is no longer the current one; `closed` on a Trip that accepts no changes.
+ */
+async function receiverStanding(ctx: Ctx, input: z.output<typeof receiveInput>): Promise<"forbidden" | "closed" | "changed" | "tryAgain" | Standing> {
+  const [me, trip] = await Promise.all([writerMemberRow(ctx, input.tripId), getTripRecord(ctx.db, input.tripId)]);
+  if (!me || !trip) return "forbidden";
+  if (!acceptsChanges(trip)) return "closed";
+  const state = await readSettlement(ctx.db, input.tripId);
+  if (isTryAgain(state)) return "tryAgain";
+  if (!state || !state.settlement) return "forbidden";
+  const transfer = state.remaining.find((t) => transferIdOf(input.tripId, t) === input.transferId);
+  if (transfer && transfer.toMemberId !== me.$id) return "forbidden";
+  if (!transfer || state.version !== input.version) return "changed";
+  return { me, state, transfer };
+}
+
+/**
+ * The receiver marks a transfer received: it is stored, and stands. The row ID is fixed by the two
+ * Members and how many transfers between them were received before, so a double tap (or two at once)
+ * collides and is the same answer, while a pair that a later record change opens again can be received
+ * again. When nothing is left, the Settlement is settled.
+ */
+export const markTransferReceived = defineMutation({
+  name: "markTransferReceived",
+  input: receiveInput,
+  authorize: async (ctx, input) => (await receiverStanding(ctx, input)) !== "forbidden",
+  run: async (ctx, input): Promise<{ transferId: string; settled: boolean }> => {
+    const { db } = ctx;
+    const standing = await receiverStanding(ctx, input);
+    if (standing === "forbidden") throw new ForbiddenError(markTransferReceived.name);
+    if (standing === "closed") throw closed(markTransferReceived.name);
+    if (standing === "changed") throw changed(markTransferReceived.name);
+    if (standing === "tryAgain") throw tryAgain(markTransferReceived.name);
+    const { me, state, transfer } = standing;
+
+    const earlier = state.completed.filter((t) => t.fromMemberId === transfer.fromMemberId && t.toMemberId === transfer.toMemberId).length;
+    const transferId = `${input.transferId}-${earlier}`;
+    try {
+      await inTransaction(db, async (transactionId) => {
+        await db.createRow({
+          databaseId: DATABASE_ID,
+          tableId: TABLES.settlementTransfers,
+          rowId: transferId,
+          data: {
+            tripId: input.tripId,
+            fromMemberId: transfer.fromMemberId,
+            toMemberId: transfer.toMemberId,
+            amountSatang: transfer.satang,
+            receivedAt: new Date().toISOString(),
+            receivedByMemberId: me.$id,
+          },
+          transactionId,
+        });
+        await addChange(
+          db,
+          {
+            rowId: transferId,
+            tripId: input.tripId,
+            memberId: me.$id,
+            memberName: me.name,
+            action: "settlement_transfer_received",
+            targetId: transferId,
+            fields: [{ field: "amountSatang", after: transfer.satang, memberId: transfer.fromMemberId }],
+          },
+          transactionId,
+        );
+      });
+    } catch (error) {
+      // The same transfer, marked at the same time: it is received once, and this is the same answer.
+      if (!isConflict(error)) throw error;
+    }
+    return { transferId, settled: await settleIfDone(db, input.tripId, me) };
+  },
+});
+
+/**
+ * After a transfer is received: if nothing is left, write settledAt and the settled row. Two last
+ * transfers received at once both see nothing left; the settled row's fixed ID (by how many were
+ * received) lets only one write it. True when nothing is left.
+ */
+async function settleIfDone(db: Db, tripId: string, me: MemberRow): Promise<boolean> {
+  const state = await readSettlement(db, tripId);
+  // Not sure now: the Settlement screen works `settled` out again when it is read.
+  if (!state || isTryAgain(state) || state.remaining.length > 0) return false;
+  const now = new Date().toISOString();
+  try {
+    await inTransaction(db, async (transactionId) => {
+      await addChange(
+        db,
+        {
+          rowId: fixedId(tripId, "settled", String(state.completed.length)),
+          tripId,
+          memberId: me.$id,
+          memberName: me.name,
+          action: "settlement_settled",
+          targetId: tripId,
+        },
+        transactionId,
+      );
+      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.settlements, rowId: tripId, data: { settledAt: now }, transactionId });
+    });
+  } catch (error) {
+    if (!isConflict(error)) throw error;
+  }
+  return true;
+}

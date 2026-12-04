@@ -111,7 +111,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const ref = (name: string) => ({ memberId: memberIdOf(name), displayName: name });
+/** A Member side of a transfer, as `viewer` sees it. */
+const member = (name: string, viewer: string) => ({ kind: "member", memberId: memberIdOf(name), displayName: name, isMe: name === viewer });
 
 /**
  * The database, but in the first `misses` passes of reads the Pool expense shares lose a row: a write
@@ -132,6 +133,13 @@ function racing(misses: number): MutationContext["db"] {
   });
 }
 
+/** The day after the Trip ends (12 Jan): the Settling phase. */
+const settling = () => at("2027-01-13T03:00:00Z");
+const rowsOf = (table: string, tripId: string) => fake.tables(table).filter((r) => r.tripId === tripId);
+const actions = (tripId: string) => rowsOf("change_history", tripId).map((r) => r.action as string);
+const viewOf = async (ctx: MutationContext, tripId: string) => (await getSettlementFor(ctx, tripId)) as SettlementView;
+const todoOf = (view: SettlementView) => view.transfers.filter((t) => t.status === "todo");
+
 describe("getSettlementFor", () => {
   // Worked by hand from everyRecordTrip (satang):
   // ต้น   20,000 in − (30,000 + 10,000 + 10,000) shares                           = −30,000
@@ -140,29 +148,32 @@ describe("getSettlementFor", () => {
   // มิ้นท์ 50,000 in − (30,000 + 10,000)                                           =  10,000
   // Pool wallet: 170,000 in − (120,000 ราเมน + 10,000 paid back) out              =  40,000
   // แพร holds the ฿400, so her position is −30,000 − 40,000 = −70,000. The greedy: แพร pays Guy
-  // ฿700, ต้น pays Guy ฿200, ต้น pays มิ้นท์ ฿100.
-  it("before it starts: the transfers that clear every Balance, with names, for a Trip with every kind of record", async () => {
+  // ฿700, ต้น pays Guy ฿200, ต้น pays มิ้นท์ ฿100. แพร's own −฿300 is netted in, so she shows as herself.
+  it("before it starts: the transfers that clear every Balance, for a Trip with every kind of record", async () => {
     const { tripId } = await everyRecordTrip();
-    const view = await getSettlementFor(guy(), tripId);
+    const view = await viewOf(guy(), tripId);
     expect(view).toEqual({
       started: false,
       startedAt: null,
       settled: false,
       settledAt: null,
       version: expect.stringMatching(/^[0-9a-f]{16}$/),
-      remaining: [
-        { from: ref("แพร"), to: ref("Guy"), satang: 70_000 },
-        { from: ref("ต้น"), to: ref("Guy"), satang: 20_000 },
-        { from: ref("ต้น"), to: ref("มิ้นท์"), satang: 10_000 },
+      canStart: false,
+      starterNames: ["ต้น", "แพร"],
+      transfers: [
+        { transferId: expect.stringMatching(/^[0-9a-f]{24}$/), from: member("แพร", "Guy"), to: member("Guy", "Guy"), satang: 70_000, status: "todo", receiverHasPromptPay: false },
+        { transferId: expect.any(String), from: member("ต้น", "Guy"), to: member("Guy", "Guy"), satang: 20_000, status: "todo", receiverHasPromptPay: false },
+        { transferId: expect.any(String), from: member("ต้น", "Guy"), to: member("มิ้นท์", "Guy"), satang: 10_000, status: "todo", receiverHasPromptPay: false },
       ],
-      completed: [],
     });
+    expect(new Set(view.transfers.map((t) => t.transferId)).size).toBe(3);
 
     // Paid, the transfers bring every Balance to zero, the Money holder's after paying out the Pool wallet.
     const summary = (await listBalancesFor(guy(), tripId))!;
     const left = new Map([...summary.balances].map(([memberId, b]) => [memberId, b.balanceSatang ?? 0]));
     left.set(memberIdOf("แพร"), left.get(memberIdOf("แพร"))! - (summary.poolSatang - summary.shortfallSatang));
-    for (const { from, to, satang } of (view as SettlementView).remaining) {
+    for (const { from, to, satang } of view.transfers) {
+      if (from.kind !== "member" || to.kind !== "member") throw new Error("no Pool side here");
       left.set(from.memberId, left.get(from.memberId)! + satang);
       left.set(to.memberId, left.get(to.memberId)! - satang);
     }
@@ -171,13 +182,13 @@ describe("getSettlementFor", () => {
 
   it("leaves an Advance still waiting for approval out, until it is approved", async () => {
     const { tripId } = await everyRecordTrip();
-    const before = (await getSettlementFor(ton(), tripId)) as SettlementView;
+    const before = await viewOf(ton(), tripId);
     const waiting = fake.tables("pool_expenses").find((e) => e.title === "รอ")!.$id;
-    expect(before.remaining.reduce((sum, t) => sum + t.satang, 0)).toBe(100_000);
+    expect(before.transfers.reduce((sum, t) => sum + t.satang, 0)).toBe(100_000);
 
     await approveAdvance.execute(ton(), { tripId, expenseId: waiting, version: versionNow(waiting) });
-    const after = (await getSettlementFor(ton(), tripId)) as SettlementView;
-    expect(after.remaining).not.toEqual(before.remaining);
+    const after = await viewOf(ton(), tripId);
+    expect(after.transfers).not.toEqual(before.transfers);
     expect(after.version).not.toBe(before.version);
   });
 
@@ -187,6 +198,17 @@ describe("getSettlementFor", () => {
     expect(await getSettlementFor(stranger(), tripId)).toBeNull();
     expect(await getSettlementFor(as(null), tripId)).toBeNull();
     expect(await getSettlementFor(guy(), "not a row id!")).toBeNull();
+  });
+
+  it("says who may start it: the Trip creator and the Money holder, in the Settling phase only", async () => {
+    const { tripId } = await everyRecordTrip();
+    expect((await viewOf(ton(), tripId)).canStart).toBe(false);
+    settling();
+    expect((await viewOf(ton(), tripId)).canStart).toBe(true);
+    expect((await viewOf(prae(), tripId)).canStart).toBe(true);
+    expect((await viewOf(guy(), tripId)).canStart).toBe(false);
+    await startSettlement.execute(ton(), { tripId });
+    expect((await viewOf(ton(), tripId)).canStart).toBe(false);
   });
 
   it("reads again once when the records changed between its reads, and logs only the Trip ID", async () => {
@@ -207,11 +229,70 @@ describe("getSettlementFor", () => {
   });
 });
 
-/** The day after the Trip ends (12 Jan): the Settling phase. */
-const settling = () => at("2027-01-13T03:00:00Z");
-const rowsOf = (table: string, tripId: string) => fake.tables(table).filter((r) => r.tripId === tripId);
-const actions = (tripId: string) => rowsOf("change_history", tripId).map((r) => r.action as string);
-const viewOf = async (ctx: MutationContext, tripId: string) => (await getSettlementFor(ctx, tripId)) as SettlementView;
+/**
+ * ต้น (Trip creator and Money holder), Guy and มิ้นท์, ฿300 Pool expense each, so only the Pool wallet
+ * moves money. "left": each paid ฿500, so ฿600 is left; "short": each paid ฿100, so ฿600 is short.
+ */
+async function poolOnlyTrip(kind: "left" | "short") {
+  at("2027-01-01T03:00:00Z");
+  const { tripId } = await createTrip.execute(ton(), {
+    details: { name: "ญี่ปุ่น", destination: "Tokyo", startDate: "2027-01-10", endDate: "2027-01-12" },
+    look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+    promptPayId: "0812345678",
+  });
+  const token = fake.tables("invites")[0]!.token as string;
+  for (const ctx of [guy(), mint()]) await joinTrip.execute(ctx, { token });
+  const { collectionId } = await createCollection.execute(ton(), { tripId, name: "", amount: "500", dueDate: "2027-01-05" });
+  at("2027-01-02T03:00:00Z");
+  for (const name of ["ต้น", "Guy", "มิ้นท์"]) {
+    await recordPayment.execute(ton(), { tripId, collectionId, memberId: memberIdOf(name), amount: kind === "left" ? "500" : "100", receivedDate: "2027-01-02", method: "cash" });
+  }
+  await recordPoolExpense.execute(ton(), { tripId, title: "ที่พัก", amount: "900", spentOn: "2027-01-02", categoryId: "other", note: "", chargedTo: "all" });
+  return { tripId };
+}
+
+describe("the Pool wallet as a side of a transfer", () => {
+  it("pays out what is left when the Money holder's own money is not netted in", async () => {
+    // Everyone +฿200; the Pool wallet holds ฿600, ฿200 of it ต้น's own: the Pool pays Guy and มิ้นท์ ฿200 each.
+    const { tripId } = await poolOnlyTrip("left");
+    const view = await viewOf(guy(), tripId);
+    const pool = { kind: "pool", holderName: "ต้น", holderIsMe: false };
+    // Equal amounts: their order follows the (random) memberIds.
+    expect(view.transfers.map(({ from, to, satang }) => ({ from, to, satang }))).toEqual(
+      expect.arrayContaining([
+        { from: pool, to: member("Guy", "Guy"), satang: 20_000 },
+        { from: pool, to: member("มิ้นท์", "Guy"), satang: 20_000 },
+      ]),
+    );
+    expect(view.transfers).toHaveLength(2);
+    expect((await viewOf(ton(), tripId)).transfers[0]!.from).toEqual({ ...pool, holderIsMe: true });
+  });
+
+  it("is paid back a Shortfall, into the Pool wallet's receiving account, with a QR for the exact amount", async () => {
+    // Everyone −฿200; ต้น covered the ฿600 Shortfall, ฿200 of it his own share: Guy and มิ้นท์ pay the Pool ฿200 each.
+    const { tripId } = await poolOnlyTrip("short");
+    settling();
+    await startSettlement.execute(ton(), { tripId });
+    const view = await viewOf(guy(), tripId);
+    const pool = { kind: "pool", holderName: "ต้น", holderIsMe: false };
+    // Equal amounts: their order follows the (random) memberIds.
+    expect(todoOf(view)).toHaveLength(2);
+    expect(todoOf(view)).toEqual(
+      expect.arrayContaining([
+        {
+          transferId: expect.any(String),
+          from: member("Guy", "Guy"),
+          to: pool,
+          satang: 20_000,
+          status: "todo",
+          receiverHasPromptPay: true,
+          qr: { masked: "xxx-xxx-5678", payload: promptPayPayload({ kind: "phone", value: "0812345678" }, 20_000) },
+        },
+        { transferId: expect.any(String), from: member("มิ้นท์", "Guy"), to: pool, satang: 20_000, status: "todo", receiverHasPromptPay: true },
+      ]),
+    );
+  });
+});
 
 describe("startSettlement", () => {
   it("is refused before the Settling phase, to a plain Member, a Left member or anyone else, and on an archived Trip", async () => {
@@ -277,18 +358,18 @@ describe("startSettlement", () => {
     await startSettlement.execute(ton(), { tripId });
     expect(rowsOf("settlements", tripId)[0]).toEqual(expect.objectContaining({ settledAt: "2027-01-13T03:00:00.000Z" }));
     expect(actions(tripId).filter((a) => a.startsWith("settlement_"))).toEqual(["settlement_started", "settlement_settled"]);
-    expect(await viewOf(ton(), tripId)).toEqual(expect.objectContaining({ started: true, settled: true, remaining: [] }));
+    expect(await viewOf(ton(), tripId)).toEqual(expect.objectContaining({ started: true, settled: true, transfers: [] }));
   });
 
   it("asks to try again when its reads disagree twice, and writes nothing", async () => {
     const { tripId } = await everyRecordTrip();
     settling();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const error = await startSettlement.execute({ actor: ton().actor, db: racing(2) }, { tripId }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(InvalidInputError);
     expect((error as InvalidInputError).issues).toEqual([{ path: "settlement", code: "try_again" }]);
     expect(rowsOf("settlements", tripId)).toEqual([]);
-    vi.mocked(console.error).mockRestore();
+    errors.mockRestore();
   });
 });
 
@@ -296,44 +377,186 @@ describe("the receiver's PromptPay in the Settlement", () => {
   /** SUC-38's stored PromptPay IDs stand in here: Guy has one, มิ้นท์ has none. */
   const promptPayIdOf = async (_db: unknown, _tripId: string, memberId: string) => (memberId === memberIdOf("Guy") ? "0812345678" : null);
   const GUY_ID = { kind: "phone", value: "0812345678" } as const;
+  const qrs = (view: SettlementView) => view.transfers.filter((t) => t.qr);
 
-  it("goes only to the payer of a transfer, only once started, and only to a receiver who has one", async () => {
+  it("goes only to the payer of a transfer, only once started, and only for a receiver who has one", async () => {
     const { tripId } = await everyRecordTrip();
     settling();
-    const before = (await getSettlementFor(ton(), tripId, { promptPayIdOf })) as SettlementView;
-    expect(before.remaining.filter((t) => "receiverPromptPay" in t)).toEqual([]);
+    expect(qrs((await getSettlementFor(ton(), tripId, { promptPayIdOf })) as SettlementView)).toEqual([]);
 
     await startSettlement.execute(ton(), { tripId });
     const tons = (await getSettlementFor(ton(), tripId, { promptPayIdOf })) as SettlementView;
-    expect(tons.remaining).toEqual([
-      { from: ref("แพร"), to: ref("Guy"), satang: 70_000 },
-      // The QR carries the transfer's amount, so the bank app fills it in.
-      { from: ref("ต้น"), to: ref("Guy"), satang: 20_000, receiverPromptPay: { kind: "phone", masked: "xxx-xxx-5678", payload: promptPayPayload(GUY_ID, 20_000) } },
-      { from: ref("ต้น"), to: ref("มิ้นท์"), satang: 10_000 },
+    expect(tons.transfers.map((t) => ({ to: (t.to as { displayName: string }).displayName, hasIt: t.receiverHasPromptPay, qr: t.qr }))).toEqual([
+      { to: "Guy", hasIt: true, qr: undefined },
+      // ต้น's own transfer to Guy: the QR carries its amount, so the bank app fills it in.
+      { to: "Guy", hasIt: true, qr: { masked: "xxx-xxx-5678", payload: promptPayPayload(GUY_ID, 20_000) } },
+      { to: "มิ้นท์", hasIt: false, qr: undefined },
     ]);
-    const praes = (await getSettlementFor(prae(), tripId, { promptPayIdOf })) as SettlementView;
-    expect(praes.remaining[0]).toEqual({ from: ref("แพร"), to: ref("Guy"), satang: 70_000, receiverPromptPay: expect.objectContaining({ masked: "xxx-xxx-5678" }) });
-    // The receiver, and anyone else, never sees it.
-    for (const ctx of [guy(), mint()]) {
-      const view = (await getSettlementFor(ctx, tripId, { promptPayIdOf })) as SettlementView;
-      expect(view.remaining.filter((t) => "receiverPromptPay" in t)).toEqual([]);
-    }
+    expect(qrs((await getSettlementFor(prae(), tripId, { promptPayIdOf })) as SettlementView)).toEqual([
+      expect.objectContaining({ satang: 70_000, qr: expect.objectContaining({ masked: "xxx-xxx-5678" }) }),
+    ]);
+    // The receiver, and anyone else, never gets it.
+    for (const ctx of [guy(), mint()]) expect(qrs((await getSettlementFor(ctx, tripId, { promptPayIdOf })) as SettlementView)).toEqual([]);
   });
 
   it("is never given outside the Settling phase", async () => {
     const { tripId } = await everyRecordTrip();
     settling();
     await startSettlement.execute(ton(), { tripId });
-    const view = (await getSettlementFor(ton(), tripId, { today: "2027-01-12", promptPayIdOf })) as SettlementView;
-    expect(view.remaining.filter((t) => "receiverPromptPay" in t)).toEqual([]);
+    expect(qrs((await getSettlementFor(ton(), tripId, { today: "2027-01-12", promptPayIdOf })) as SettlementView)).toEqual([]);
   });
 
-  it("is not given until SUC-38 stores Members' PromptPay IDs (the default hook has none)", async () => {
+  it("is not given to a Member until SUC-38 stores Members' PromptPay IDs (the default hook has none)", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    await startSettlement.execute(ton(), { tripId });
+    expect(qrs(await viewOf(ton(), tripId))).toEqual([]);
+  });
+});
+
+describe("markTransferReceived", () => {
+  /** everyRecordTrip, Settling, started: แพร → Guy ฿700, ต้น → Guy ฿200, ต้น → มิ้นท์ ฿100. */
+  async function started() {
     const { tripId } = await everyRecordTrip();
     settling();
     await startSettlement.execute(ton(), { tripId });
     const view = await viewOf(ton(), tripId);
-    expect(view.remaining.filter((t) => "receiverPromptPay" in t)).toEqual([]);
+    const idOf = (from: string, to: string) =>
+      view.transfers.find((t) => (t.from as { displayName: string }).displayName === from && (t.to as { displayName: string }).displayName === to)!.transferId;
+    return { tripId, version: view.version, idOf };
+  }
+
+  it("only the receiver may mark it, never the payer or anyone else", async () => {
+    const { tripId, version, idOf } = await started();
+    const transferId = idOf("แพร", "Guy");
+    for (const ctx of [prae(), ton(), mint(), stranger(), as(null)]) {
+      await expect(markTransferReceived.execute(ctx, { tripId, transferId, version })).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    expect(rowsOf("settlement_transfers", tripId)).toEqual([]);
+  });
+
+  it("is refused to a receiver who is a Left member", async () => {
+    const { tripId, version, idOf } = await started();
+    await expect(markTransferReceived.execute(mint(), { tripId, transferId: idOf("ต้น", "มิ้นท์"), version })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("is refused before the Settlement starts", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    const view = await viewOf(guy(), tripId);
+    await expect(markTransferReceived.execute(guy(), { tripId, transferId: view.transfers[0]!.transferId, version: view.version })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("stores the received transfer and a Change history row; the rest stays as it was", async () => {
+    const { tripId, version, idOf } = await started();
+    at("2027-01-13T05:00:00Z");
+    const { transferId, settled } = await markTransferReceived.execute(guy(), { tripId, transferId: idOf("แพร", "Guy"), version });
+    expect(settled).toBe(false);
+    expect(rowsOf("settlement_transfers", tripId)).toEqual([
+      expect.objectContaining({
+        $id: transferId,
+        fromMemberId: memberIdOf("แพร"),
+        toMemberId: memberIdOf("Guy"),
+        amountSatang: 70_000,
+        receivedAt: "2027-01-13T05:00:00.000Z",
+        receivedByMemberId: memberIdOf("Guy"),
+      }),
+    ]);
+    expect(rowsOf("change_history", tripId).find((r) => r.action === "settlement_transfer_received")).toEqual(
+      expect.objectContaining({ targetId: transferId, memberId: memberIdOf("Guy") }),
+    );
+    const view = await viewOf(guy(), tripId);
+    expect(view.transfers.map((t) => [(t.from as { displayName: string }).displayName, (t.to as { displayName: string }).displayName, t.satang, t.status])).toEqual([
+      ["แพร", "Guy", 70_000, "received"],
+      ["ต้น", "Guy", 20_000, "todo"],
+      ["ต้น", "มิ้นท์", 10_000, "todo"],
+    ]);
+    expect(view.transfers[0]).toEqual(expect.objectContaining({ transferId, receivedAt: "2027-01-13T05:00:00.000Z" }));
+  });
+
+  it("comes back `changed` for an old version or a transfer that is no longer there, and stores nothing", async () => {
+    const { tripId, version, idOf } = await started();
+    await markTransferReceived.execute(guy(), { tripId, transferId: idOf("แพร", "Guy"), version });
+    for (const input of [
+      // The version from before the first one was received.
+      { tripId, transferId: idOf("ต้น", "Guy"), version },
+      // Already received: it is no longer one to make.
+      { tripId, transferId: idOf("แพร", "Guy"), version: (await viewOf(guy(), tripId)).version },
+    ]) {
+      const error = await markTransferReceived.execute(guy(), input).catch((e: unknown) => e);
+      expect((error as InvalidInputError).issues).toEqual([{ path: "version", code: "changed" }]);
+    }
+    expect(rowsOf("settlement_transfers", tripId)).toHaveLength(1);
+  });
+
+  it("a double tap stores the transfer once and gives the same answer", async () => {
+    const { tripId, version, idOf } = await started();
+    const input = { tripId, transferId: idOf("แพร", "Guy"), version };
+    const [first, second] = await Promise.all([markTransferReceived.execute(guy(), input), markTransferReceived.execute(guy(), input)]);
+    expect(second).toEqual(first);
+    expect(rowsOf("settlement_transfers", tripId)).toHaveLength(1);
+    expect(actions(tripId).filter((a) => a === "settlement_transfer_received")).toHaveLength(1);
+  });
+
+  it("keeps a received transfer when a record changes, and works out the rest again", async () => {
+    const { tripId, version, idOf } = await started();
+    await markTransferReceived.execute(guy(), { tripId, transferId: idOf("ต้น", "Guy"), version });
+    // Then Guy records a ฿100 coffee he paid for ต้น: ต้น owes Guy ฿100 more.
+    await recordSideExpense.execute(guy(), {
+      tripId,
+      title: "กาแฟ",
+      amount: "100",
+      spentOn: "2027-01-12",
+      categoryId: "food",
+      note: "",
+      chargedTo: "some",
+      member: [memberIdOf("ต้น")],
+    });
+    const view = await viewOf(guy(), tripId);
+    const rows = view.transfers.map((t) => [(t.from as { displayName: string }).displayName, (t.to as { displayName: string }).displayName, t.satang, t.status]);
+    expect(rows.slice(0, 2)).toEqual([
+      ["ต้น", "Guy", 20_000, "received"],
+      ["แพร", "Guy", 70_000, "todo"],
+    ]);
+    // Equal amounts: their order follows the (random) memberIds.
+    expect(rows.slice(2)).toEqual(
+      expect.arrayContaining([
+        ["ต้น", "Guy", 10_000, "todo"],
+        ["ต้น", "มิ้นท์", 10_000, "todo"],
+      ]),
+    );
+    // The same two Members again: a new transfer, which Guy can receive too.
+    const again = view.transfers.find((t, i) => i > 0 && t.status === "todo" && t.satang === 10_000 && (t.to as { displayName: string }).displayName === "Guy")!;
+    const { transferId } = await markTransferReceived.execute(guy(), { tripId, transferId: again.transferId, version: view.version });
+    expect(transferId).not.toBe(view.transfers[0]!.transferId);
+    expect(rowsOf("settlement_transfers", tripId)).toHaveLength(2);
+  });
+
+  it("settles the Settlement when the last transfer is received", async () => {
+    const { tripId, idOf } = await started();
+    await bringBackMember.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
+    const receive = async (ctx: MutationContext, from: string, to: string) =>
+      markTransferReceived.execute(ctx, { tripId, transferId: idOf(from, to), version: (await viewOf(ctx, tripId)).version });
+    expect((await receive(guy(), "แพร", "Guy")).settled).toBe(false);
+    expect((await receive(guy(), "ต้น", "Guy")).settled).toBe(false);
+    at("2027-01-14T03:00:00Z");
+    expect((await receive(mint(), "ต้น", "มิ้นท์")).settled).toBe(true);
+    expect(rowsOf("settlements", tripId)[0]).toEqual(expect.objectContaining({ settledAt: "2027-01-14T03:00:00.000Z" }));
+    expect(actions(tripId).filter((a) => a === "settlement_settled")).toHaveLength(1);
+    expect(await viewOf(ton(), tripId)).toEqual(expect.objectContaining({ settled: true, settledAt: "2027-01-14T03:00:00.000Z" }));
+  });
+
+  it("comes back `closed` on an archived Trip, and `try_again` when its reads disagree twice", async () => {
+    const { tripId, version, idOf } = await started();
+    const transferId = idOf("แพร", "Guy");
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // Every pass disagrees, authorize's and run's alike.
+    const raced = await markTransferReceived.execute({ actor: guy().actor, db: racing(Infinity) }, { tripId, transferId, version }).catch((e: unknown) => e);
+    expect((raced as InvalidInputError).issues).toEqual([{ path: "settlement", code: "try_again" }]);
+    errors.mockRestore();
+    await archiveTrip.execute(ton(), { tripId });
+    const error = await markTransferReceived.execute(guy(), { tripId, transferId, version }).catch((e: unknown) => e);
+    expect((error as InvalidInputError).issues).toEqual([{ path: "trip", code: "closed" }]);
+    expect(rowsOf("settlement_transfers", tripId)).toEqual([]);
   });
 });
-
