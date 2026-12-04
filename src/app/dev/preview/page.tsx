@@ -37,6 +37,7 @@ import { STICKER_CATEGORIES } from "@/domain/stickers";
 import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
 import { format, getStrings } from "@/strings";
 import { InvitePanel } from "@/app/(app)/trips/[tripId]/invite/_components/invite-panel";
+import { ApprovalsDemos } from "./approvals-demos";
 import { BalanceDemos } from "./balance-demos";
 import { CollectionsDemos } from "./collections-demos";
 import { CreateTripDemos } from "./create-trip-demos";
@@ -126,6 +127,7 @@ const BLOCKS = [
   ["states", "Not found, error and loading (S19, S20)"],
   ["collections", "Collections (SUC-10)"],
   ["slip", "Slip (SUC-12)"],
+  ["approvals", "Approvals (SUC-13, S14)"],
   ["poollog", "Pool log + change history (SUC-14)"],
   ["triphome", "Trip home (SUC-15)"],
   ["create-trip", "Create trip (SUC-8)"],
@@ -552,6 +554,10 @@ export default function PreviewPage() {
 
       <Block id="slip" name="Slip (SUC-12)">
         <SlipDemos />
+      </Block>
+
+      <Block id="approvals" name="Approvals (SUC-13, S14)">
+        <ApprovalsDemos />
       </Block>
 
       <Block id="poollog" name="Pool log + change history (SUC-14)">

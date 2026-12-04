@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Satang } from "@/domain/money";
 import { bangkokToday } from "@/domain/trip-phase";
 import { addChange } from "./change-history";
-import { actorMemberRow, listMemberRows } from "./collections";
+import { actorMemberRow, getCollectionFor, listMemberRows } from "./collections";
 import { bahtAmount } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
@@ -233,5 +233,55 @@ export async function listSlipsToReviewFor(
           },
         ];
       }),
+  };
+}
+
+/** What a Money holder just decided, for the S14 toast. A rejection names the Member only. */
+export type SlipDecision =
+  | {
+      status: "confirmed";
+      memberName: string;
+      amountSatang: Satang;
+      /** False: sent with no Collection, so the whole amount went to the Member's Balance. */
+      hasCollection: boolean;
+      /** Still owed in that Collection (0 when paid, or with no Collection). */
+      leftSatang: Satang;
+      /** Paid over what that Collection asked; it counts toward the Member's Balance. */
+      extraSatang: Satang;
+    }
+  | { status: "rejected"; memberName: string };
+
+/**
+ * The toast after S14 confirm (`?confirmed=<slipId>`) or reject (`?rejected=<slipId>`): read back from
+ * the records, never from the query. Only for the current Money holder of an open Trip, and only a
+ * Slip of this Trip they decided themselves (null otherwise).
+ */
+export async function getSlipDecisionFor(ctx: Ctx, tripId: string, slipId: string): Promise<SlipDecision | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(slipId).success) return null;
+  const { db } = ctx;
+  const [trip, me, wallet, slip] = await Promise.all([
+    getTripRecord(db, tripId),
+    actorMemberRow(ctx, tripId),
+    getWalletRow(db, tripId),
+    getSlipRow(db, slipId),
+  ]);
+  if (!trip || trip.closedAt !== null || !me || !wallet || wallet.moneyHolderMemberId !== me.$id) return null;
+  if (!slip || slip.tripId !== tripId || slip.decidedByMemberId !== me.$id) return null;
+  const memberName = (await listMemberRows(db, tripId)).find((m) => m.$id === slip.memberId)?.name ?? "";
+  if (slip.status === "rejected") return { status: "rejected", memberName };
+  if (slip.status !== "confirmed") return null;
+  const [payment, collection] = await Promise.all([
+    getPaymentRow(db, slip.paymentId),
+    slip.collectionId ? getCollectionFor(ctx, tripId, slip.collectionId) : null,
+  ]);
+  if (!payment || payment.status !== "confirmed") return null;
+  const standing = collection?.members.find((m) => m.memberId === slip.memberId);
+  return {
+    status: "confirmed",
+    memberName,
+    amountSatang: payment.amountSatang,
+    hasCollection: Boolean(slip.collectionId),
+    leftSatang: standing?.remainingSatang ?? 0,
+    extraSatang: standing ? Math.max(0, standing.paidSatang - standing.owedSatang) : 0,
   };
 }
