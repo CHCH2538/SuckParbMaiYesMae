@@ -44,10 +44,24 @@ export const botSlip = {
     picked: "สลิปนี้จ่ายรอบที่ {number}",
   },
   pickGroup: {
-    alt: "สลิปของ{sender}จ่ายรอบไหน · มีหลายรอบที่เปิดอยู่ เลือกรอบในแอป แล้ว{holder}จะตรวจให้",
-    title: "สลิปของ{sender}จ่ายรอบไหน",
-    body: "มีหลายรอบที่เปิดอยู่ เลือกรอบในแอป แล้ว{holder}จะตรวจให้",
-    button: "เลือกรอบในแอป",
+    alt: "{sender} ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน: {choices}",
+    title: "{sender} ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน",
+    body: "{sender}กดเลือกรอบด้านล่าง แล้ว{holder}จะตรวจให้",
+    /** When two labels would read the same: "รอบที่ 1 · 15 ม.ค.". */
+    choiceDue: "{label} · {date}",
+    button: "เลือกในแอป",
+  },
+
+  // The Member owes no open Collection: still queued; once confirmed it counts toward their Balance.
+  noOpenCollection: {
+    alt: "ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้{holder}ดูแล้ว · ถ้า{holder}ยืนยัน จะนับรวมในยอดของคุณ ไม่ต้องส่งซ้ำ",
+    title: "ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้{holder}ดูแล้ว",
+    body: "ถ้า{holder}ยืนยัน เงินนี้จะนับรวมใน “ยอดของฉัน” ดูผลได้ในแอป หรือพิมพ์ “สถานะ”",
+  },
+  noOpenCollectionGroup: {
+    alt: "ส่งสลิปของ{sender}ให้{holder}แล้ว · ตอนนี้ไม่มีรอบที่ต้องจ่าย {holder}จะดูเอง",
+    title: "ส่งสลิปของ{sender}ให้{holder}แล้ว",
+    body: "ตอนนี้ไม่มีรอบที่ต้องจ่าย {holder}จะดูเอง ไม่ต้องส่งซ้ำ",
   },
 
   // 3. QR unreadable (1:1 only; in a group an unreadable image is ignored)
@@ -82,10 +96,12 @@ export const botSlip = {
 
   // 5. The bot can't place the sender. Generic: no Trip, no names, no amounts.
   notLinked: {
-    alt: "กลุ่มนี้ยังไม่ได้ผูกกับทริป บอทเลยรับสลิปนี้ไม่ได้ ส่งสลิปในแอปแทนได้",
+    alt: "กลุ่มนี้ยังไม่ได้ผูกกับทริป บอทเลยรับสลิปนี้ไม่ได้ ส่งสลิปในแอปแทนได้ หรือให้คนสร้างทริปผูกกลุ่มก่อน",
     title: "กลุ่มนี้ยังไม่ได้ผูกกับทริป",
     body: "บอทเลยไม่รู้ว่าสลิปนี้เป็นของทริปไหน ส่งสลิปในแอปแทนได้",
-    next: "หรือให้คนสร้างทริปผูกกลุ่มก่อน ที่ ตั้งค่าทริป > ผูกกลุ่ม LINE",
+    /** Followed by bot.join.step1 and step2, so the steps read the same as the in-app link flow. */
+    howTo: "ผูกกลุ่มนี้กับทริปก่อน บอทถึงจะรับสลิปได้",
+    step: "{number}. {text}",
   },
   queuedUnknown: {
     alt: "ได้สลิปแล้ว ส่งให้คนถือเงินดูแล้ว · บอทยังไม่รู้ว่าเป็นของใคร เข้าสู่ระบบครั้งเดียว ใบต่อไปบอทจะรู้เอง",

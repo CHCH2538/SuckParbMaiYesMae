@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TripColors } from "@/domain/trip-theme";
 import type { LineMessage } from "../client";
-import { parseSlipPostback, slipPostbackData, slipReply, type SlipCollectionChoice, type SlipReplyInput } from "./slip-replies";
+import { parseSlipPostback, slipPostbackData, slipReply, type SlipCollectionChoice, type SlipGroupCollectionChoice, type SlipReplyInput } from "./slip-replies";
 
 // Made-up example data only: the repo is public.
 const COLORS: TripColors = { bg: "#1F4BFF", fg: "#FFFFFF", ac: "#FFD84D", mg: "#FFFFFF" };
@@ -18,6 +18,13 @@ const choice = (n: number, owed = 1_000_000, tripName = "โตเกียว 5
   owed,
   due: "2027-01-15",
   tripName,
+});
+
+const groupChoice = (n: number, name = `เก็บเงินรอบที่ ${n}`, due: string | null = "2027-01-15"): SlipGroupCollectionChoice => ({
+  collectionId: `col${n}`,
+  number: n,
+  name,
+  due,
 });
 
 const examples: Record<string, SlipReplyInput> = {
@@ -41,7 +48,18 @@ const examples: Record<string, SlipReplyInput> = {
   },
   receivedGroup: { kind: "received", where: "group", trip: TRIP, senderName: "นุ่น", holderName: "แพร", collection: { name: "เก็บเงินรอบที่ 1" } },
   pickDm: { kind: "pickCollection", where: "dm", slipId: "slip1", choices: [choice(1), choice(2, 500_000)] },
-  pickGroup: { kind: "pickCollection", where: "group", trip: TRIP, senderName: "นุ่น", holderName: "แพร", links: { pick: PICK_URL } },
+  pickGroup: {
+    kind: "pickCollection",
+    where: "group",
+    trip: TRIP,
+    slipId: "slip1",
+    senderName: "นุ่น",
+    holderName: "แพร",
+    choices: [groupChoice(1), groupChoice(2)],
+    links: { pick: PICK_URL },
+  },
+  noOpenDm: { kind: "noOpenCollection", where: "dm", trip: TRIP, holderName: "แพร", links: { slip: SLIP_URL } },
+  noOpenGroup: { kind: "noOpenCollection", where: "group", trip: TRIP, senderName: "นุ่น", holderName: "แพร" },
   unreadable: { kind: "unreadable", where: "dm", slipId: "slip1", holderName: "แพร" },
   usedDm: { kind: "used", where: "dm", usedIn: { trip: "same", on: "2027-01-03", collectionName: "เก็บเงินรอบที่ 1" } },
   usedDmElsewhere: { kind: "used", where: "dm", usedIn: { trip: "other" } },
@@ -116,7 +134,7 @@ describe("slipReply: buttons use the input URLs", () => {
     const uris = actions(slipReply(examples.receivedDm!)).filter((a) => a.type === "uri");
     expect(uris.map((a) => a.uri)).toEqual([SLIP_URL]);
   });
-  it("which Collection in the group opens the app to choose", () => {
+  it("which Collection in the group keeps the app as a fallback", () => {
     const uris = actions(slipReply(examples.pickGroup!)).filter((a) => a.type === "uri");
     expect(uris.map((a) => a.uri)).toEqual([PICK_URL]);
   });
@@ -163,8 +181,8 @@ describe("slipReply: group rule, no Balance or individual amount", () => {
   it("type-level: a group reply cannot carry an amount, choices or an unreadable outcome", () => {
     // @ts-expect-error received in a group has no amount owed
     const a: SlipReplyInput = { ...examples.receivedGroup!, collection: { name: "x", owed: 100 } };
-    // @ts-expect-error which Collection in a group carries no choices
-    const b: SlipReplyInput = { kind: "pickCollection", where: "group", trip: TRIP, senderName: "a", holderName: "b", links: { pick: PICK_URL }, choices: [] };
+    // @ts-expect-error a group's Collection choice has no amount owed
+    const b: SlipGroupCollectionChoice = { collectionId: "c", number: 1, name: "x", due: null, owed: 100 };
     // @ts-expect-error an unreadable image never gets a reply in a group
     const c: SlipReplyInput = { kind: "unreadable", where: "group", slipId: "s", holderName: null };
     expect([a, b, c]).toHaveLength(3);
@@ -189,6 +207,53 @@ describe("slipReply: strangers get generic replies", () => {
     // @ts-expect-error no Collection for someone outside the Trip
     const c: SlipReplyInput = { kind: "notMember", where: "group", collection: { name: "เก็บเงินรอบที่ 1" } };
     expect([a, b, c]).toHaveLength(3);
+  });
+});
+
+describe("slipReply: which Collection (group)", () => {
+  it("asks with one postback quick reply per Collection, labelled without amounts", () => {
+    const m = slipReply(examples.pickGroup!);
+    const q = quick(m);
+    expect(q.map((a) => a.label)).toEqual(["รอบที่ 1", "รอบที่ 2"]);
+    for (const [i, a] of q.entries()) {
+      expect(a.type).toBe("postback");
+      expect(parseSlipPostback(a.data as string)).toEqual({ a: "slip_collection", slipId: "slip1", collectionId: `col${i + 1}` });
+    }
+    expect(m.altText).toContain("นุ่น ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
+  });
+
+  it("uses a custom name cut to 20 characters, and adds the due date when two labels clash", () => {
+    const choices = [
+      groupChoice(1, "ค่าที่พักเกียวโต 3 คืน และรถไฟชินคันเซ็น", "2027-01-15"),
+      groupChoice(2, "ค่าที่พักเกียวโต 3 คืน และรถไฟชินคันเซ็น", "2027-02-01"),
+      groupChoice(3, "ค่ารถ"),
+    ];
+    const labels = quick(slipReply({ ...examples.pickGroup!, choices } as SlipReplyInput)).map((a) => a.label as string);
+    for (const l of labels) expect(l.length).toBeLessThanOrEqual(20);
+    expect(labels[0]).toMatch(/… · 15 ม\.ค\.$/);
+    expect(labels[1]).toMatch(/… · 1 ก\.พ\.$/);
+    expect(labels[2]).toBe("ค่ารถ");
+  });
+});
+
+describe("slipReply: no open Collection", () => {
+  it("in 1:1 says so, names the Money holder and opens the Slip in the app", () => {
+    const m = slipReply(examples.noOpenDm!);
+    expect(texts(m)).toContain("ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้แพรดูแล้ว");
+    expect(actions(m).filter((a) => a.type === "uri").map((a) => a.uri)).toEqual([SLIP_URL]);
+  });
+  it("in the group names the sender and has no button", () => {
+    const m = slipReply(examples.noOpenGroup!);
+    expect(texts(m).join(" ")).toContain("นุ่น");
+    expect(actions(m).filter((a) => a.type === "uri")).toEqual([]);
+  });
+});
+
+describe("slipReply: group not linked", () => {
+  it("says how the Trip creator links the group, in the words of bot E", () => {
+    const words = texts(slipReply(examples.notLinked!));
+    expect(words).toContain("1. คนสร้างทริปเปิดแอป ที่ ตั้งค่าทริป > ผูกกลุ่ม LINE");
+    expect(words.some((w) => w.startsWith("2. พิมพ์ข้อความที่ได้ในกลุ่มนี้"))).toBe(true);
   });
 });
 

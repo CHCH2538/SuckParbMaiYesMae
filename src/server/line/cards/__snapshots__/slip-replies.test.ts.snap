@@ -2,8 +2,255 @@
 
 exports[`slipReply: every reply > matches the snapshots 1`] = `
 {
+  "noOpenDm": {
+    "altText": "ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้แพรดูแล้ว · ถ้าแพรยืนยัน จะนับรวมในยอดของคุณ ไม่ต้องส่งซ้ำ",
+    "contents": {
+      "body": {
+        "contents": [
+          {
+            "contents": [
+              {
+                "backgroundColor": "#FFFFFF",
+                "borderColor": "#0A0F2C",
+                "borderWidth": "1px",
+                "contents": [
+                  {
+                    "color": "#0A0F2C",
+                    "flex": 0,
+                    "size": "13px",
+                    "text": "รอแพรตรวจ",
+                    "type": "text",
+                    "weight": "bold",
+                    "wrap": false,
+                  },
+                ],
+                "cornerRadius": "14px",
+                "flex": 0,
+                "layout": "horizontal",
+                "paddingBottom": "3px",
+                "paddingEnd": "10px",
+                "paddingStart": "10px",
+                "paddingTop": "3px",
+                "type": "box",
+              },
+              {
+                "type": "filler",
+              },
+            ],
+            "layout": "horizontal",
+            "type": "box",
+          },
+          {
+            "color": "#0A0F2C",
+            "margin": "14px",
+            "size": "15px",
+            "text": "ถ้าแพรยืนยัน เงินนี้จะนับรวมใน “ยอดของฉัน” ดูผลได้ในแอป หรือพิมพ์ “สถานะ”",
+            "type": "text",
+            "wrap": true,
+          },
+          {
+            "color": "#0A0F2C",
+            "margin": "4px",
+            "size": "15px",
+            "text": "ไม่ต้องส่งซ้ำ",
+            "type": "text",
+            "weight": "bold",
+            "wrap": true,
+          },
+        ],
+        "layout": "vertical",
+        "paddingAll": "16px",
+        "paddingBottom": "8px",
+        "type": "box",
+      },
+      "footer": {
+        "contents": [
+          {
+            "action": {
+              "label": "ดูในแอป",
+              "type": "uri",
+              "uri": "https://liff.example/t/trip1/slips/slip1",
+            },
+            "color": "#0A0F2C",
+            "height": "md",
+            "style": "primary",
+            "type": "button",
+          },
+        ],
+        "layout": "vertical",
+        "paddingAll": "16px",
+        "paddingTop": "4px",
+        "type": "box",
+      },
+      "header": {
+        "backgroundColor": "#1F4BFF",
+        "contents": [
+          {
+            "backgroundColor": "#FFD84D",
+            "contents": [
+              {
+                "type": "filler",
+              },
+            ],
+            "cornerRadius": "42px",
+            "height": "84px",
+            "layout": "vertical",
+            "offsetEnd": "-24px",
+            "offsetTop": "-24px",
+            "position": "absolute",
+            "type": "box",
+            "width": "84px",
+          },
+          {
+            "color": "#FFFFFF",
+            "size": "13px",
+            "text": "ทริปป่วน · โตเกียว 5 วัน",
+            "type": "text",
+            "wrap": false,
+          },
+          {
+            "color": "#FFFFFF",
+            "margin": "2px",
+            "size": "17px",
+            "text": "ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้แพรดูแล้ว",
+            "type": "text",
+            "weight": "bold",
+            "wrap": true,
+          },
+        ],
+        "layout": "vertical",
+        "paddingAll": "16px",
+        "paddingEnd": "64px",
+        "type": "box",
+      },
+      "size": "kilo",
+      "type": "bubble",
+    },
+    "quickReply": {
+      "items": [
+        {
+          "action": {
+            "label": "สถานะ",
+            "text": "สถานะ",
+            "type": "message",
+          },
+          "type": "action",
+        },
+      ],
+    },
+    "type": "flex",
+  },
+  "noOpenGroup": {
+    "altText": "ส่งสลิปของนุ่นให้แพรแล้ว · ตอนนี้ไม่มีรอบที่ต้องจ่าย แพรจะดูเอง",
+    "contents": {
+      "body": {
+        "contents": [
+          {
+            "contents": [
+              {
+                "backgroundColor": "#FFFFFF",
+                "borderColor": "#0A0F2C",
+                "borderWidth": "1px",
+                "contents": [
+                  {
+                    "color": "#0A0F2C",
+                    "flex": 0,
+                    "size": "13px",
+                    "text": "รอแพรตรวจ",
+                    "type": "text",
+                    "weight": "bold",
+                    "wrap": false,
+                  },
+                ],
+                "cornerRadius": "14px",
+                "flex": 0,
+                "layout": "horizontal",
+                "paddingBottom": "3px",
+                "paddingEnd": "10px",
+                "paddingStart": "10px",
+                "paddingTop": "3px",
+                "type": "box",
+              },
+              {
+                "type": "filler",
+              },
+            ],
+            "layout": "horizontal",
+            "type": "box",
+          },
+          {
+            "color": "#4A4F66",
+            "margin": "10px",
+            "size": "13px",
+            "text": "ตอนนี้ไม่มีรอบที่ต้องจ่าย แพรจะดูเอง ไม่ต้องส่งซ้ำ",
+            "type": "text",
+            "wrap": true,
+          },
+        ],
+        "layout": "vertical",
+        "paddingAll": "16px",
+        "type": "box",
+      },
+      "header": {
+        "backgroundColor": "#1F4BFF",
+        "contents": [
+          {
+            "backgroundColor": "#FFD84D",
+            "contents": [
+              {
+                "type": "filler",
+              },
+            ],
+            "cornerRadius": "42px",
+            "height": "84px",
+            "layout": "vertical",
+            "offsetEnd": "-24px",
+            "offsetTop": "-24px",
+            "position": "absolute",
+            "type": "box",
+            "width": "84px",
+          },
+          {
+            "color": "#FFFFFF",
+            "size": "13px",
+            "text": "ทริปป่วน · โตเกียว 5 วัน",
+            "type": "text",
+            "wrap": false,
+          },
+          {
+            "color": "#FFFFFF",
+            "margin": "2px",
+            "size": "17px",
+            "text": "ส่งสลิปของนุ่นให้แพรแล้ว",
+            "type": "text",
+            "weight": "bold",
+            "wrap": true,
+          },
+        ],
+        "layout": "vertical",
+        "paddingAll": "16px",
+        "paddingEnd": "64px",
+        "type": "box",
+      },
+      "size": "kilo",
+      "type": "bubble",
+    },
+    "quickReply": {
+      "items": [
+        {
+          "action": {
+            "label": "สถานะ",
+            "text": "สถานะ",
+            "type": "message",
+          },
+          "type": "action",
+        },
+      ],
+    },
+    "type": "flex",
+  },
   "notLinked": {
-    "altText": "กลุ่มนี้ยังไม่ได้ผูกกับทริป บอทเลยรับสลิปนี้ไม่ได้ ส่งสลิปในแอปแทนได้",
+    "altText": "กลุ่มนี้ยังไม่ได้ผูกกับทริป บอทเลยรับสลิปนี้ไม่ได้ ส่งสลิปในแอปแทนได้ หรือให้คนสร้างทริปผูกกลุ่มก่อน",
     "contents": {
       "body": {
         "contents": [
@@ -36,7 +283,23 @@ exports[`slipReply: every reply > matches the snapshots 1`] = `
             "color": "#4A4F66",
             "margin": "4px",
             "size": "13px",
-            "text": "หรือให้คนสร้างทริปผูกกลุ่มก่อน ที่ ตั้งค่าทริป > ผูกกลุ่ม LINE",
+            "text": "ผูกกลุ่มนี้กับทริปก่อน บอทถึงจะรับสลิปได้",
+            "type": "text",
+            "wrap": true,
+          },
+          {
+            "color": "#4A4F66",
+            "margin": "4px",
+            "size": "13px",
+            "text": "1. คนสร้างทริปเปิดแอป ที่ ตั้งค่าทริป > ผูกกลุ่ม LINE",
+            "type": "text",
+            "wrap": true,
+          },
+          {
+            "color": "#4A4F66",
+            "margin": "4px",
+            "size": "13px",
+            "text": "2. พิมพ์ข้อความที่ได้ในกลุ่มนี้ เช่น ผูกทริป 730215",
             "type": "text",
             "wrap": true,
           },
@@ -484,14 +747,14 @@ exports[`slipReply: every reply > matches the snapshots 1`] = `
     "type": "flex",
   },
   "pickGroup": {
-    "altText": "สลิปของนุ่นจ่ายรอบไหน · มีหลายรอบที่เปิดอยู่ เลือกรอบในแอป แล้วแพรจะตรวจให้",
+    "altText": "นุ่น ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน: รอบที่ 1, รอบที่ 2",
     "contents": {
       "body": {
         "contents": [
           {
             "color": "#0A0F2C",
             "size": "14px",
-            "text": "มีหลายรอบที่เปิดอยู่ เลือกรอบในแอป แล้วแพรจะตรวจให้",
+            "text": "นุ่นกดเลือกรอบด้านล่าง แล้วแพรจะตรวจให้",
             "type": "text",
             "wrap": true,
           },
@@ -505,7 +768,7 @@ exports[`slipReply: every reply > matches the snapshots 1`] = `
         "contents": [
           {
             "action": {
-              "label": "เลือกรอบในแอป",
+              "label": "เลือกในแอป",
               "type": "uri",
               "uri": "https://liff.example/t/trip1/slips/slip1/pick",
             },
@@ -550,7 +813,7 @@ exports[`slipReply: every reply > matches the snapshots 1`] = `
             "color": "#FFFFFF",
             "margin": "2px",
             "size": "17px",
-            "text": "สลิปของนุ่นจ่ายรอบไหน",
+            "text": "นุ่น ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน",
             "type": "text",
             "weight": "bold",
             "wrap": true,
@@ -563,6 +826,28 @@ exports[`slipReply: every reply > matches the snapshots 1`] = `
       },
       "size": "kilo",
       "type": "bubble",
+    },
+    "quickReply": {
+      "items": [
+        {
+          "action": {
+            "data": "a=slip_collection&slip=slip1&c=col1",
+            "displayText": "สลิปนี้จ่ายรอบที่ 1",
+            "label": "รอบที่ 1",
+            "type": "postback",
+          },
+          "type": "action",
+        },
+        {
+          "action": {
+            "data": "a=slip_collection&slip=slip1&c=col2",
+            "displayText": "สลิปนี้จ่ายรอบที่ 2",
+            "label": "รอบที่ 2",
+            "type": "postback",
+          },
+          "type": "action",
+        },
+      ],
     },
     "type": "flex",
   },

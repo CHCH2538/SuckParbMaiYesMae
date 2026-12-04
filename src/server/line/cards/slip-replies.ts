@@ -44,6 +44,19 @@ export type SlipCollectionChoice = {
   tripName: string;
 };
 
+/**
+ * A Collection in the group's "which Collection" question. No `owed`: a group never sees an amount.
+ * Every Member sees the buttons; the webhook acts only on the Slip sender's tap.
+ */
+export type SlipGroupCollectionChoice = {
+  collectionId: string;
+  number: number;
+  /** "เก็บเงินรอบที่ 1", or the custom name. */
+  name: string;
+  /** "YYYY-MM-DD", or null. Added to a label only when two labels would read the same. */
+  due: string | null;
+};
+
 /** Where the Slip was used before. Another Trip is never named. */
 export type SlipUsedIn = { trip: "same"; on: string; collectionName: string } | { trip: "other" };
 
@@ -62,7 +75,20 @@ export type SlipReplyInput =
   | { kind: "received"; where: "group"; trip: SlipTrip; senderName: string; holderName: string; collection: { name: string } }
   /** 2. The Member owes more than one open Collection. Amounts only in 1:1. */
   | { kind: "pickCollection"; where: "dm"; slipId: string; choices: SlipCollectionChoice[] }
-  | { kind: "pickCollection"; where: "group"; trip: SlipTrip; senderName: string; holderName: string; links: { pick: string } }
+  | {
+      kind: "pickCollection";
+      where: "group";
+      trip: SlipTrip;
+      slipId: string;
+      senderName: string;
+      holderName: string;
+      choices: SlipGroupCollectionChoice[];
+      /** "เลือกในแอป", for when the quick replies are gone: dev points it at the Trip home. */
+      links: { pick: string };
+    }
+  /** The Member owes no open Collection. Still queued; once confirmed it counts toward their Balance. */
+  | { kind: "noOpenCollection"; where: "dm"; trip: SlipTrip; holderName: string; links: { slip: string } }
+  | { kind: "noOpenCollection"; where: "group"; trip: SlipTrip; senderName: string; holderName: string }
   /** 3. QR unreadable. 1:1 only: in a group an unreadable image gets no reply. */
   | { kind: "unreadable"; where: "dm"; slipId: string; holderName: string | null }
   /** 4. The Slip was used before. */
@@ -242,6 +268,8 @@ export function slipReply(input: SlipReplyInput): LineMessage {
       return unreadable(input);
     case "used":
       return used(input);
+    case "noOpenCollection":
+      return input.where === "dm" ? noOpenDm(input) : noOpenGroup(input);
     case "notLinked":
       return notLinked(input.signInUrl);
     case "unknownSender":
@@ -360,18 +388,50 @@ function choiceLabel(c: SlipCollectionChoice): string {
   return full.length <= LABEL_MAX ? full : format(t().pick.choiceShort, { number: c.number });
 }
 
-/** Which Collection, group: no amounts in a group, so the choosing happens in the app. */
+/**
+ * Which Collection, group: the same postback quick replies as 1:1, labelled without amounts
+ * ("รอบที่ 1" or the custom name), and a "เลือกในแอป" button for when they are gone.
+ */
 function pickGroup(input: Of<"pickCollection", "group">): LineMessage {
   const s = t().pickGroup;
   const values = { sender: input.senderName, holder: input.holderName };
+  const labels = groupChoiceLabels(input.choices);
+  const quick = input.choices.map(
+    (c, i): QuickItem => ({
+      type: "action",
+      action: {
+        type: "postback",
+        label: labels[i]!,
+        data: slipPostbackData({ a: "slip_collection", slipId: input.slipId, collectionId: c.collectionId }),
+        displayText: format(t().pick.picked, { number: c.number }),
+      },
+    }),
+  );
   return message(
-    format(s.alt, values),
+    format(s.alt, { ...values, choices: labels.join(", ") }),
     bubble({
       header: tripHead(format(s.title, values), input.trip),
       body: body([text(format(s.body, values))], true),
       footer: foot(uriButton(s.button, input.links.pick)),
     }),
+    quick,
   );
+}
+
+/** "รอบที่ 1", or the custom name, within 20 characters; with the due date when two would clash. */
+function groupChoiceLabels(choices: SlipGroupCollectionChoice[]): string[] {
+  const base = choices.map((c) => {
+    const isDefault = c.name === format(getStrings().collections.defaultName, { number: c.number });
+    return isDefault ? format(t().pick.choiceShort, { number: c.number }) : c.name;
+  });
+  return base.map((label, i) => {
+    const due = choices[i]!.due;
+    const clash = base.some((other, j) => j !== i && clip(other) === clip(label));
+    if (!clash || !due) return clip(label);
+    const date = formatThaiDate(due);
+    const room = LABEL_MAX - format(t().pickGroup.choiceDue, { label: "", date }).length;
+    return format(t().pickGroup.choiceDue, { label: clip(label, room), date });
+  });
 }
 
 /** D_unread: compact "!" card. Retake by quick reply; "send it anyway" by quick reply and button. */
@@ -440,6 +500,48 @@ function used(input: Of<"used", "dm"> | Of<"used", "group">): LineMessage {
   );
 }
 
+/** No open Collection, 1:1: queued for the Money holder; "ดูในแอป" to the Slip (S10). */
+function noOpenDm(input: Of<"noOpenCollection", "dm">): LineMessage {
+  const s = t().noOpenCollection;
+  const holder = input.holderName;
+  return message(
+    format(s.alt, { holder }),
+    bubble({
+      header: tripHead(format(s.title, { holder }), input.trip),
+      body: body(
+        [
+          pillRow(fitName(t().received.pill, holder, PILL_MAX)),
+          text(format(s.body, { holder }), { size: "15px", margin: "14px" }),
+          text(t().noResend, { size: "15px", weight: "bold", margin: "4px" }),
+        ],
+        true,
+      ),
+      footer: foot(uriButton(t().openInApp, input.links.slip)),
+    }),
+    [quickStatus()],
+  );
+}
+
+/** No open Collection, group: short, names the sender, no amount, no button. */
+function noOpenGroup(input: Of<"noOpenCollection", "group">): LineMessage {
+  const s = t().noOpenCollectionGroup;
+  const values = { sender: input.senderName, holder: input.holderName };
+  return message(
+    format(s.alt, values),
+    bubble({
+      header: tripHead(format(s.title, values), input.trip),
+      body: body(
+        [
+          pillRow(fitName(t().received.pill, input.holderName, PILL_MAX)),
+          text(format(s.body, values), { size: "13px", color: C.muted, margin: "10px" }),
+        ],
+        false,
+      ),
+    }),
+    [quickStatus()],
+  );
+}
+
 /** A compact white card with the "!" mark when there is no button, as messages.ts draws errors. */
 function compact(title: string, lines: string[], footer?: Flex): Flex {
   return bubble({
@@ -457,9 +559,12 @@ function compact(title: string, lines: string[], footer?: Flex): Flex {
   });
 }
 
+/** Unlinked group: generic, plus how the Trip creator links it, in bot E's words (bot.join). */
 function notLinked(signInUrl?: string): LineMessage {
   const s = t().notLinked;
-  return message(s.alt, compact(s.title, [s.body, s.next], signInUrl ? uriButton(t().openApp, signInUrl) : undefined));
+  const join = getStrings().bot.join;
+  const steps = [join.step1, join.step2].map((step, i) => format(s.step, { number: i + 1, text: step }));
+  return message(s.alt, compact(s.title, [s.body, s.howTo, ...steps], signInUrl ? uriButton(t().openApp, signInUrl) : undefined));
 }
 
 function signInFirst(signInUrl?: string): LineMessage {
