@@ -7,6 +7,7 @@ import { joinTrip } from "../data/members";
 import type { Actor, MutationContext } from "../data/mutation";
 import { createTrip } from "../data/trips";
 import type { LineMessage } from "./client";
+import { getStrings } from "@/strings";
 import { appLinks } from "./links";
 import { handleLineEvents, type BotDeps } from "./webhook";
 
@@ -253,6 +254,42 @@ describe("app link", () => {
   it("in a 1:1 chat, sends someone who never signed in the sign-in link", async () => {
     await handleLineEvents(deps(), [text("app", { userId: STRANGER_ID })]);
     expect(altText()).toContain("เข้าสู่ระบบ");
+  });
+});
+
+describe("a group linked to an archived Trip (SUC-46)", () => {
+  async function archivedTrip() {
+    const tripId = await newTrip();
+    await addMember(tripId, MEMBER);
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(tripId), groupId: GROUP_A });
+    fake.tables("trips").find((row) => row.$id === tripId)!.archivedAt = "2027-01-09T00:00:00.000Z";
+    return tripId;
+  }
+
+  it("answers a Member's keyword with the archived line: no Trip name, no money, no link", async () => {
+    await archivedTrip();
+    for (const word of ["แอป", "กองกลาง", "ใครจ่ายแล้ว", "ยอดของฉัน"]) {
+      replies = [];
+      await handleLineEvents(deps(), [text(word, { userId: MEMBER.userId, groupId: GROUP_A })]);
+      expect(lastReply().messages).toEqual([{ type: "text", text: getStrings().tripLifecycle.bot.archived }]);
+      expect(json()).not.toMatch(/โตเกียว|฿|https?:/);
+    }
+  });
+
+  it("says nothing to someone who isn't a Member or never signed in", async () => {
+    await archivedTrip();
+    await handleLineEvents(deps(), [
+      text("แอป", { userId: OUTSIDER.userId, groupId: GROUP_A }),
+      text("กองกลาง", { userId: STRANGER_ID, groupId: GROUP_A }),
+    ]);
+    expect(replies).toHaveLength(0);
+  });
+
+  it("answers as before once the Trip creator brings it back", async () => {
+    const tripId = await archivedTrip();
+    fake.tables("trips").find((row) => row.$id === tripId)!.archivedAt = null;
+    await handleLineEvents(deps(), [text("แอป", { userId: MEMBER.userId, groupId: GROUP_A })]);
+    expect(altText()).toContain("เปิดทริปโตเกียว 5 วันในแอป");
   });
 });
 

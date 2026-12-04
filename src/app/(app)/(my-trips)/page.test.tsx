@@ -19,6 +19,10 @@ const { requireActor } = await import("@/server/auth/session");
 
 const strings = getStrings();
 
+/** The page's props, with an optional query. */
+const home = (query: Record<string, string> = {}) =>
+  ({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }) as unknown as PageProps<"/">;
+
 // Unmount each render, so React work queued by one test does not run after jsdom is torn down.
 afterEach(cleanup);
 
@@ -44,12 +48,12 @@ function card(overrides: Partial<TripCard>): TripCard {
 
 describe("HomePage (my Trips)", () => {
   it("requires sign-in, returning to /", async () => {
-    render(await HomePage());
+    render(await HomePage(home()));
     expect(requireActor).toHaveBeenCalledWith("/");
   });
 
   it("shows the empty state with Create trip when the person has no Trips", async () => {
-    render(await HomePage());
+    render(await HomePage(home()));
     expect(screen.getAllByText(strings.home.empty).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: strings.home.createTrip })[0]).toHaveProperty(
       "href",
@@ -64,7 +68,7 @@ describe("HomePage (my Trips)", () => {
       card({ id: "next", name: "โตเกียว", group: "upcoming" }),
       card({ id: "now", name: "น่าน", group: "current", phase: "trip" }),
     ]);
-    const { container } = render(await HomePage());
+    const { container } = render(await HomePage(home()));
     const headings = within(container).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     const g = strings.home.groups;
     expect(headings).toEqual([g.trip, g["pre-trip"], g.settling, g.closed]);
@@ -83,7 +87,7 @@ describe("HomePage (my Trips)", () => {
       card({ id: "now", name: "น่าน", group: "current", phase: "trip", look: { code: "NNT", theme: { kind: "mix", hue: 40, tone: "sod" }, sticker: "snow-capped_mountain" } }),
       card({ id: "old", name: "เชียงใหม่", group: "closed", closed: true }),
     ]);
-    const { container } = render(await HomePage());
+    const { container } = render(await HomePage(home()));
     const now = within(container).getByRole("link", { name: /น่าน/ });
     expect(now.textContent).toContain("NNT");
     expect(within(container).getByRole("link", { name: /เชียงใหม่/ }).getAttribute("aria-label")).toContain(strings.trip.phase.closed);
@@ -101,7 +105,7 @@ describe("HomePage (my Trips)", () => {
       ...["a", "b", "c", "d", "e", "f"].map((id) => card({ id, name: `ทริป ${id}` })),
       card({ id: "old", name: "เชียงใหม่", closed: true }),
     ]);
-    const { container } = render(await HomePage());
+    const { container } = render(await HomePage(home()));
     const items = [...container.querySelectorAll("section li")] as HTMLElement[];
     // Trip phase (1), Pre-trip (6 + Create trip), Closed (1): 9 tiles, --i 0 to 5 then held at 5.
     expect(items.map((li) => li.style.getPropertyValue("--i"))).toEqual(["0", "1", "2", "3", "4", "5", "5", "5", "5"]);
@@ -116,7 +120,7 @@ describe("HomePage (my Trips)", () => {
       card({ id: "paid", name: "โซล", viewerRemainingSatang: 0 }),
       card({ id: "none", name: "น่าน", viewerRemainingSatang: null }),
     ]);
-    const { container } = render(await HomePage());
+    const { container } = render(await HomePage(home()));
     const tile = (name: RegExp) => within(container).getByRole("link", { name });
 
     expect(tile(/โตเกียว/).textContent).toContain("ต้องจ่าย ฿10,000");
@@ -131,7 +135,7 @@ describe("HomePage (my Trips)", () => {
       card({ id: "part", name: "โตเกียว", viewerRemainingSatang: 1_000_000, viewerWaitingSatang: 400_000 }),
       card({ id: "all", name: "โซล", viewerRemainingSatang: 500_000, viewerWaitingSatang: 500_000 }),
     ]);
-    const { container } = render(await HomePage());
+    const { container } = render(await HomePage(home()));
     const tile = (name: RegExp) => within(container).getByRole("link", { name });
 
     expect(tile(/โตเกียว/).textContent).toContain("ต้องจ่าย ฿6,000");
@@ -141,16 +145,37 @@ describe("HomePage (my Trips)", () => {
   });
 
   it("offers sign-out on the website but not inside LINE", async () => {
-    render(await HomePage());
+    render(await HomePage(home()));
     expect(screen.getByRole("button", { name: strings.home.signOut })).toBeTruthy();
     cleanup();
 
     userAgent = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 Safari Line/14.10.0";
     try {
-      render(await HomePage());
+      render(await HomePage(home()));
       expect(screen.queryByRole("button", { name: strings.home.signOut })).toBeNull();
     } finally {
       userAgent = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/131.0 Safari/537.36";
     }
+  });
+  it("puts archived Trips in their own group last, with the archived pill (SUC-46)", async () => {
+    listMyTrips.mockResolvedValueOnce([
+      card({ id: "kept", name: "เชียงใหม่", archived: true, phase: "trip" }),
+      card({ id: "live", name: "โตเกียว", phase: "trip" }),
+    ]);
+    const { container } = render(await HomePage(home()));
+    const headings = within(container).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings.at(-1)).toBe(strings.tripLifecycle.archived.group);
+    const archivedSection = within(container).getByRole("region", { name: strings.tripLifecycle.archived.group });
+    const kept = within(archivedSection).getByRole("link", { name: /เชียงใหม่/ });
+    expect(kept.textContent).toContain(strings.tripLifecycle.archived.pill);
+    expect(within(archivedSection).queryByRole("link", { name: /โตเกียว/ })).toBeNull();
+  });
+
+  it("says the Trip was deleted after a delete, and not otherwise", async () => {
+    render(await HomePage(home({ deletedTrip: "1" })));
+    expect(await screen.findByText(strings.tripLifecycle.toast.deleted)).toBeTruthy();
+    cleanup();
+    render(await HomePage(home()));
+    expect(screen.queryByText(strings.tripLifecycle.toast.deleted)).toBeNull();
   });
 });

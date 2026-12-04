@@ -67,7 +67,17 @@ export type HomeCollectionView = {
 };
 
 export type TripHomeView = {
-  trip: { tripId: string; name: string; destination: string; startDate: string; endDate: string; look: TripLook; memberCount: number };
+  trip: {
+    tripId: string;
+    name: string;
+    destination: string;
+    startDate: string;
+    endDate: string;
+    look: TripLook;
+    memberCount: number;
+    /** SUC-46: read-only for everyone until the Trip creator brings it back. */
+    archived: boolean;
+  };
   phaseInfo: TripPhaseInfo;
   viewer: { memberId: string; displayName: string; isCreator: boolean; isMoneyHolder: boolean; canCreateCollection: boolean };
   moneyHolderName: string;
@@ -185,6 +195,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
       endDate: trip.endDate,
       look: trip.look,
       memberCount: members.length,
+      archived: trip.archivedAt !== null,
     },
     phaseInfo: tripPhaseInfo(trip, today),
     viewer: { memberId: me.$id, displayName: me.name, isCreator, isMoneyHolder, canCreateCollection: acceptsChanges(trip) && (isCreator || isMoneyHolder) },

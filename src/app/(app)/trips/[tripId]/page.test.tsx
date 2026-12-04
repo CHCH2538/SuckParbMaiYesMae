@@ -38,6 +38,7 @@ const home = (overrides: Partial<TripHomeView> = {}): TripHomeView => ({
     endDate: "2027-04-07",
     look: { code: "HND", theme: { kind: "mix", hue: 200, tone: "pastel" }, sticker: "tokyo_tower" },
     memberCount: 3,
+    archived: false,
   },
   phaseInfo: { phase: "pre-trip", daysToStart: 83 },
   viewer: { memberId: "m1", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true },

@@ -129,6 +129,7 @@ export type JoinPreview =
   | { state: "invalid" }
   | { state: "member"; tripId: string }
   | { state: "closed"; tripName: string }
+  | { state: "archived"; tripName: string }
   /** The person claimed a Name-only Member that has money recorded: waiting for the Trip creator. */
   | { state: "claim-pending"; tripName: string; memberName: string }
   | {
@@ -151,6 +152,7 @@ export async function getJoinPreview(ctx: Ctx, token: string): Promise<JoinPrevi
   const trip = tripId ? await getTripRecord(ctx.db, tripId) : null;
   if (!tripId || !trip) return { state: "invalid" };
   if (await isMember(ctx.db, tripId, userId)) return { state: "member", tripId };
+  if (trip.archivedAt) return { state: "archived", tripName: trip.name };
   if (!acceptsChanges(trip)) return { state: "closed", tripName: trip.name };
   const [rows, claims] = await Promise.all([listMemberRows(ctx.db, tripId), listPendingClaims(ctx.db, tripId)]);
   const mine = claims.find((c) => c.userId === userId);

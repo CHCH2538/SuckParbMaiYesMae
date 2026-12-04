@@ -165,6 +165,10 @@ async function groupCommand(deps: BotDeps, s: Extract<Source, { type: "group" }>
     // No Trip, so nothing to name: the generic "not linked", at most once a day per group.
     return (await claimUnlinkedNotice(deps.db, s.groupId)) ? slipReply({ kind: "notLinked", where: "group", signInUrl: deps.links.trips() }) : null;
   }
+  if (trip.archivedAt) {
+    // Archived (SUC-46): one line for its Members, naming no Trip and no money; nobody else hears it.
+    return actor && (await isMember(deps.db, trip.id, actor.userId)) ? { type: "text", text: getStrings().tripLifecycle.bot.archived } : null;
+  }
   if (!actor) return signInMessage(deps.links.signIn(command === "app" ? `/trips/${trip.id}` : "/"));
   if (command !== "app") return moneyReply(deps, { actor, tripId: trip.id, command, audience: "group" });
   // Only a Member may learn the Trip's name, dates and Money holder.

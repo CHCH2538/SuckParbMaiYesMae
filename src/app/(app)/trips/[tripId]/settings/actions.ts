@@ -13,7 +13,7 @@ import { archiveTrip, deleteTripMutation, unarchiveTrip } from "@/server/data/tr
 const settingsPath = (tripId: string) => `/trips/${encodeURIComponent(tripId)}/settings`;
 
 /** เก็บทริป: read-only for everyone until the Trip creator brings it back. Then settings, with a toast. */
-export async function archiveTripAction(tripId: string, _state: ActionResult | null, _formData: FormData): Promise<ActionResult> {
+export async function archiveTripAction(tripId: string): Promise<ActionResult> {
   const result = await runAction(archiveTrip, { tripId });
   if (!result.ok) return result;
   revalidatePath("/", "layout");
@@ -21,7 +21,7 @@ export async function archiveTripAction(tripId: string, _state: ActionResult | n
 }
 
 /** เอาทริปกลับมา: the Trip is as it was. Then settings, with a toast. */
-export async function unarchiveTripAction(tripId: string, _state: ActionResult | null, _formData: FormData): Promise<ActionResult> {
+export async function unarchiveTripAction(tripId: string): Promise<ActionResult> {
   const result = await runAction(unarchiveTrip, { tripId });
   if (!result.ok) return result;
   revalidatePath("/", "layout");

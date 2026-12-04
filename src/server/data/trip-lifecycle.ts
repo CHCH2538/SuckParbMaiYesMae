@@ -1,10 +1,14 @@
 import "server-only";
 import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
+import type { Satang } from "@/domain/money";
+import { listBalancesFor } from "./balance";
 import { addChange } from "./change-history";
 import { actorMemberRow } from "./collections";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
+import { listExpenseRows } from "./pool-expenses";
+import { listPaymentRowsOfTrip } from "./pool-log";
 import type { SlipImages } from "./slip-images";
 import { creatorOfTrip, rowId } from "./trips";
 
@@ -94,6 +98,29 @@ export function deleteTripMutation(images: SlipImages) {
       }
     },
   });
+}
+
+/**
+ * What the delete sheet says will be lost, from the records: for the Trip creator only. Totals and a
+ * yes/no only, never one Member's Balance.
+ */
+export type DeleteTripFacts = { memberCount: number; poolSatang: Satang; hasOpenBalance: boolean; hasMoney: boolean };
+
+export async function getDeleteTripFactsFor(ctx: Ctx, tripId: string): Promise<DeleteTripFacts | null> {
+  if (!rowId.safeParse(tripId).success || !(await creatorOfTrip(ctx, tripId))) return null;
+  const [balances, payments, expenses] = await Promise.all([
+    listBalancesFor(ctx, tripId),
+    listPaymentRowsOfTrip(ctx.db, tripId),
+    listExpenseRows(ctx.db, tripId),
+  ]);
+  if (!balances) return null;
+  return {
+    memberCount: balances.balances.size,
+    poolSatang: balances.poolSatang,
+    hasOpenBalance: [...balances.balances.values()].some((b) => b.balanceSatang !== null && b.balanceSatang !== 0),
+    // A payment (by hand, or a Slip waiting or confirmed) or a Pool expense.
+    hasMoney: payments.length > 0 || expenses.length > 0,
+  };
 }
 
 // ---------------------------------------------------------------- the delete job
