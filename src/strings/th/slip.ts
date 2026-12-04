@@ -37,6 +37,8 @@ export const slip = {
   rejectedTitle: "สลิปไม่ผ่าน",
   rejectedBody: "{name}ตรวจแล้ว ยังไม่นับว่าจ่าย{collection}",
   rejectedAt: "ตรวจเมื่อ {time}",
+  // The same transfer can't be sent twice, so a real one rejected by mistake goes through the Money holder.
+  rejectedHelp: "ถ้าโอนไปแล้วจริง ให้{name}เช็กแอปธนาคาร แล้วบันทึกยอดให้เองในแอป ไม่ต้องส่งสลิปเดิมซ้ำ",
   sendNew: "ส่งสลิปใหม่",
 
   // unreadable (S10 unreadable)

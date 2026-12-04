@@ -41,6 +41,11 @@ async function decision(ctx: Ctx, tripId: string, slipId: string) {
   return { me, wallet, slip, payment };
 }
 
+const isConflict = (error: unknown) => (error as { code?: number }).code === 409;
+
+/** The change history row of a Slip's confirm: one per Slip, ever. */
+const confirmChangeId = (slipId: string) => `${slipId}-confirm`;
+
 /**
  * The holder must say they found the money: the holder changed, nothing was owed to compare with, or
  * the QR could not be read, so neither reuse nor anything else about the transfer was checked.
@@ -70,22 +75,12 @@ export const confirmSlip = defineMutation({
     const paymentId = payment?.$id ?? ID.unique();
     const { $id: transactionId } = await db.createTransaction();
     try {
-      if (payment) {
-        await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.payments, rowId: paymentId, data: confirmed, transactionId });
-      } else {
-        const data = { ...confirmed, tripId: input.tripId, collectionId: null, memberId: slip.memberId, via: "slip", receivedDate: bangkokToday(), slipId: slip.$id };
-        await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.payments, rowId: paymentId, data, transactionId });
-      }
-      await db.updateRow({
-        databaseId: DATABASE_ID,
-        tableId: TABLES.slips,
-        rowId: slip.$id,
-        data: { status: "confirmed", paymentId, decidedByMemberId: me.$id, decidedAt },
-        transactionId,
-      });
+      // First, one confirm per Slip: a second (a double submit) reuses this row ID, fails and rolls back.
       await addChange(
         db,
         {
+          rowId: confirmChangeId(slip.$id),
+          memberName: me.name,
           tripId: input.tripId,
           memberId: me.$id,
           action: "payment_confirmed",
@@ -99,9 +94,24 @@ export const confirmSlip = defineMutation({
         },
         transactionId,
       );
+      if (payment) {
+        await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.payments, rowId: paymentId, data: confirmed, transactionId });
+      } else {
+        const data = { ...confirmed, tripId: input.tripId, collectionId: null, memberId: slip.memberId, via: "slip", receivedDate: bangkokToday(), slipId: slip.$id };
+        await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.payments, rowId: paymentId, data, transactionId });
+      }
+      await db.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.slips,
+        rowId: slip.$id,
+        data: { status: "confirmed", paymentId, decidedByMemberId: me.$id, decidedAt },
+        transactionId,
+      });
       await db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+      // Confirmed already (a double submit): refused like any Slip that isn't waiting.
+      if (isConflict(error)) throw new ForbiddenError("confirmSlip");
       throw error;
     }
     return { memberId: slip.memberId, amountSatang: input.amount };

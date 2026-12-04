@@ -1,5 +1,4 @@
 import "server-only";
-import { createHash, timingSafeEqual } from "node:crypto";
 import type { TablesDB } from "node-appwrite";
 import { collectionTotals } from "@/domain/collections";
 import { bangkokToday } from "@/domain/trip-phase";
@@ -9,6 +8,7 @@ import { findGroupIdForTrip } from "../data/group-links";
 import { listPaymentRowsOfTrip } from "../data/pool-log";
 import { claimReminder, markReminder, type ReminderKind } from "../data/reminders-sent";
 import { getTripRecord } from "../data/trips";
+import { isCronRequest } from "../cron-auth";
 import { readAppOriginEnv, readCronEnv, readLineBotEnv } from "../env";
 import { collectionReminderCard } from "./cards/reminder";
 import { createLineClient, type LineClient } from "./client";
@@ -94,11 +94,6 @@ export async function sendCollectionReminders(deps: Deps, now: Date = new Date()
   return run;
 }
 
-/** Constant-time comparison of two strings of any length (both hashed first). */
-function sameSecret(given: string, expected: string): boolean {
-  const digest = (value: string) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(digest(given), digest(expected));
-}
 
 function defaultJob(): Promise<ReminderRun> {
   const env = readLineBotEnv();
@@ -121,7 +116,7 @@ export async function receiveReminderCron(request: Request, job: () => Promise<R
     console.error("Reminder job not configured:", error instanceof Error ? error.message : "unknown error");
     return new Response(null, { status: 500 });
   }
-  if (!sameSecret(request.headers.get("authorization") ?? "", `Bearer ${secret}`)) return new Response(null, { status: 401 });
+  if (!isCronRequest(request, secret)) return new Response(null, { status: 401 });
   const run = await job();
   return Response.json(run);
 }

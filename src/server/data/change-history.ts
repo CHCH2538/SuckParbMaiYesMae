@@ -35,6 +35,11 @@ export async function addChange(
     tripId: string;
     memberId: string;
     memberName?: string;
+    /**
+     * A fixed row ID makes the change a one-time event: a second write of it fails with 409 and rolls
+     * back its transaction (a double-submitted Slip confirm). Default: a new ID.
+     */
+    rowId?: string;
     action: ChangeAction;
     targetId: string;
     fields?: FieldChange[];
@@ -42,7 +47,7 @@ export async function addChange(
   },
   transactionId: string,
 ): Promise<void> {
-  const { fields = [], reason, memberName, ...rest } = change;
+  const { fields = [], reason, memberName, rowId = ID.unique(), ...rest } = change;
   const name = memberName ?? (await memberNameOf(db, change.memberId));
   let kept = fields;
   let json = JSON.stringify(kept);
@@ -54,7 +59,7 @@ export async function addChange(
   await db.createRow({
     databaseId: DATABASE_ID,
     tableId: TABLES.changeHistory,
-    rowId: ID.unique(),
+    rowId,
     data: { ...rest, memberName: name ? name.slice(0, NAME_MAX) : null, fields: fields.length > 0 ? json : null, reason: reason ?? null },
     transactionId,
   });
