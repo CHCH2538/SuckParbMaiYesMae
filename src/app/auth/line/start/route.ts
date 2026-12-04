@@ -6,11 +6,11 @@ import { beginWebLogin } from "@/server/auth/web-login";
 export const dynamic = "force-dynamic";
 
 /** Sends the browser to LINE Login. */
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
   const returnTo = safeReturnTo(request.nextUrl.searchParams.get("returnTo"));
   let login;
   try {
-    login = beginWebLogin(request.nextUrl.origin, returnTo);
+    login = await beginWebLogin(request.nextUrl.origin, returnTo);
   } catch (error) {
     console.error("Sign-in start failed:", error instanceof Error ? error.message : "unknown error");
     const signIn = new URL(`/sign-in?${new URLSearchParams({ error: "failed", returnTo })}`, request.nextUrl.origin);
