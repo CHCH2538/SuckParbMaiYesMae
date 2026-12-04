@@ -1,0 +1,62 @@
+import "server-only";
+import { z } from "zod";
+
+/** The signed-in person making the change. `userId` is their LINE user ID. */
+export type Actor = { userId: string; name: string };
+
+export type MutationContext = { actor: Actor | null };
+
+export class ForbiddenError extends Error {
+  constructor(mutation: string) {
+    super(`Not allowed: ${mutation}`);
+    this.name = "ForbiddenError";
+  }
+}
+
+export class InvalidInputError extends Error {
+  constructor(
+    mutation: string,
+    /** Paths and codes only, never the submitted values. */
+    readonly issues: ReadonlyArray<{ path: string; code: string }>,
+  ) {
+    super(`Invalid input: ${mutation}`);
+    this.name = "InvalidInputError";
+  }
+}
+
+type MutationDefinition<Schema extends z.ZodType, Result> = {
+  name: string;
+  input: Schema;
+  /** Required. Every permission rule for this change lives here. */
+  authorize: (ctx: MutationContext, input: z.output<Schema>) => boolean | Promise<boolean>;
+  run: (ctx: MutationContext, input: z.output<Schema>) => Promise<Result>;
+};
+
+export type Mutation<Result> = {
+  name: string;
+  execute: (ctx: MutationContext, rawInput: unknown) => Promise<Result>;
+};
+
+/**
+ * The only way to change data. Order is fixed: validate input, authorize, run.
+ * `run` never sees unvalidated input and never runs for a refused actor.
+ */
+export function defineMutation<Schema extends z.ZodType, Result>(
+  definition: MutationDefinition<Schema, Result>,
+): Mutation<Result> {
+  const { name, input, authorize, run } = definition;
+  return {
+    name,
+    async execute(ctx, rawInput) {
+      const parsed = input.safeParse(rawInput);
+      if (!parsed.success) {
+        throw new InvalidInputError(
+          name,
+          parsed.error.issues.map((issue) => ({ path: issue.path.join("."), code: issue.code })),
+        );
+      }
+      if (!(await authorize(ctx, parsed.data))) throw new ForbiddenError(name);
+      return run(ctx, parsed.data);
+    },
+  };
+}

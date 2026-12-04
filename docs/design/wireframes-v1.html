@@ -714,18 +714,17 @@ def('S09', {name:'Pay', group:'money', surface:'both', sheet:true, flows:[5], as
 
 /* ---------- S10 Slip check ---------- */
 def('S10', {name:'Slip check', group:'money', surface:'both', flows:[5], as:'นุ่น (Member)',
-  notes:'In-app check: the app reads the Slip QR and blocks reuse; every readable Slip goes to the Money holder (C5), who confirms against their bank app. Confirmed: paid + celebration + C4. Every outcome ends with a clear next step.',
+  notes:'In-app check: the app reads the Slip QR and blocks reuse; every readable Slip goes to the Money holder (C5), who confirms against their bank app. Confirmed: paid + celebration in the app (no chat message: only payment reminders are pushed). Every outcome ends with a clear next step.',
   states:[
   {k:'uploading', label:'Uploading', n:'Shows the chosen Slip and upload progress.',
    r:() => scr(`<div class="res">${ph('slip', '120px', '200px')}<h3>กำลังอัปโหลดสลิป</h3><div style="width:200px" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" aria-label="อัปโหลดสลิป">${bar(60)}</div><p>60%</p></div>${annos(auto('S10/checking', 'auto → checking'))}`)},
   {k:'checking', label:'Checking', n:'Says what is being checked. Outcome links below let you walk each branch.',
-   r:() => scr(`${result({spin:true, title:'กำลังตรวจสลิป', body:'เช็กยอดเงินและบัญชีคนรับ ใช้เวลาไม่กี่วินาที'})}${annos(auto('S10/verified', 'match → verified'), auto('S10/sent', 'no match → sent to Money holder'), auto('S10/unreadable', 'unreadable'), auto('S10/used', 'already used'))}`)},
+   r:() => scr(`${result({spin:true, title:'กำลังตรวจสลิป', body:'อ่าน QR ในสลิปและเช็กว่าไม่เคยใช้มาก่อน ใช้เวลาไม่กี่วินาที'})}${annos(auto('S10/sent', 'readable, not used → sent to Money holder'), auto('S10/verified', 'Money holder confirms → verified'), auto('S10/unreadable', 'unreadable'), auto('S10/used', 'already used'))}`)},
   {k:'verified', label:'Verified (celebration)', n:'Celebration plays once. Amount, time and where the money went are restated.',
    r:() => scr(`${confetti()}${result({ring:'solid', icon:'check', title:'ตรวจสลิปแล้ว', body:`${B(10000)} เข้ากองกลาง 14:32 น.`})}
-     <div class="card">${['โอนเข้า|แพร (คนถือเงิน)', 'รอบ|เก็บเงินรอบที่ 1', 'สถานะ|จ่ายแล้ว'].map(x => { const [k,v] = x.split('|'); return `<div class="kv"><span>${k}</span><span>${v}</span></div>`; }).join('')}</div>
-     ${annos(auto('C4/card', 'bot posts → C4 Slip confirmed'))}`, btn('กลับหน้าทริป', 'S06a/paid'))},
+     <div class="card">${['โอนเข้า|แพร (คนถือเงิน)', 'รอบ|เก็บเงินรอบที่ 1', 'สถานะ|จ่ายแล้ว'].map(x => { const [k,v] = x.split('|'); return `<div class="kv"><span>${k}</span><span>${v}</span></div>`; }).join('')}</div>`, btn('กลับหน้าทริป', 'S06a/paid'))},
   {k:'sent', label:'Sent to Money holder', n:'Not a failure from the Member\'s side: it is waiting for a person. Says who and how they will hear back.',
-   r:() => scr(`${result({ring:'dash', icon:'clock', title:'ส่งให้คนถือเงินตรวจแล้ว', body:'ยอดหรือบัญชีในสลิปไม่ตรงกับ QR แพรจะตรวจเองแล้วแจ้งผลในแชท', extra:`<div style="margin-top:8px">${WAIT('รอคนถือเงินตรวจ')}</div>`})}${annos(auto('C5/card', 'Money holder gets → C5'))}`, btn('กลับหน้าทริป', 'S06a/owe'))},
+   r:() => scr(`${result({ring:'dash', icon:'clock', title:'ส่งให้คนถือเงินตรวจแล้ว', body:'แพรจะเช็กยอดในแอปธนาคารแล้วกดยืนยัน ดูผลได้ในหน้าทริป', extra:`<div style="margin-top:8px">${WAIT('รอคนถือเงินตรวจ')}</div>`})}${annos(auto('C5/card', 'Money holder gets → C5'))}`, btn('กลับหน้าทริป', 'S06a/owe'))},
   {k:'unreadable', label:'Unreadable', n:'Offers a retake first, and a manual check as the fallback.',
    r:() => scr(result({icon:'alert', title:'อ่านสลิปไม่ได้', body:'รูปอาจเบลอ หรือ QR ในสลิปถูกตัด ลองเลือกรูปสลิปตัวเต็มอีกครั้ง'}), `${btn('เลือกรูปใหม่', 'S09/upload')}${btn('ส่งให้คนถือเงินตรวจ', 'S10/sent', 's')}`)},
   {k:'used', label:'Already used', n:'The same Slip cannot pay twice. Says when it was used.',
@@ -801,7 +800,7 @@ def('S14', {name:'Approvals', group:'money', surface:'both', flows:[5,6,7], as:'
   states:[
   {k:'slips', label:'Slips to review', n:'Shows the Slip image next to the expected amount so the holder can compare with their bank app.',
    r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}<div class="h2"><span>สลิปที่ต้องตรวจ (1)</span></div>
-     <div class="card" style="margin-top:0"><div style="display:flex;gap:12px">${ph('slip', '84px', '140px')}<div style="flex:1;min-width:0"><p style="margin:0"><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p class="mid num" style="margin:2px 0">${B(10000)}</p><p class="small muted" style="margin:0">${I('alert','i-sm')} ยอดหรือบัญชีในสลิปไม่ตรงกับ QR</p><p class="small muted" style="margin:4px 0 0">เช็กยอดในแอปธนาคารก่อนยืนยัน</p></div></div>
+     <div class="card" style="margin-top:0"><div style="display:flex;gap:12px">${ph('slip', '84px', '140px')}<div style="flex:1;min-width:0"><p style="margin:0"><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p class="mid num" style="margin:2px 0">${B(10000)}</p><p class="small muted" style="margin:0">${I('check','i-sm')} QR นี้ยังไม่เคยใช้</p><p class="small muted" style="margin:4px 0 0">เช็กยอดและชื่อคนโอนในแอปธนาคารก่อนยืนยัน</p></div></div>
      <div class="btnrow" style="margin-top:12px">${btn('ไม่ผ่าน', 'S14/items', 's', {sm:true})}${btn('ได้รับเงินแล้ว', 'S14/items', 'p', {sm:true})}</div></div>
      <div class="h2"><span>รายจ่ายและสำรองจ่าย (2)</span><a href="#S14/items">ดู</a></div>`)},
   {k:'items', label:'Expenses and Advances to approve', n:'Each row opens Expense detail with approve / reject.',
@@ -892,7 +891,7 @@ cardDef('C3', {name:'Payment reminder', sent:'group', flows:[5], as:'Group chat 
   states:[{k:'card', label:'Card', n:'Days left and who is still unpaid.',
    r:() => scr(chat({card:`<p class="ft2">อีก 3 วันครบกำหนด</p><p class="small muted" style="margin:0">เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.</p>${kv(['ยังไม่จ่าย|คุณ, นุ่น', 'คนละ|' + B(10000), 'จ่ายแล้ว|4 จาก 6 คน'])}${btn('จ่ายเลย', 'S09/qr', 'p', {sm:true})}`}))}]});
 cardDef('C4', {name:'Slip confirmed', sent:'group', flows:[5], as:'Group chat แก๊งญี่ปุ่น 2570',
-  notes:'Posted when the Money holder confirms a Slip.',
+  notes:'Reference only: not sent automatically (decided 4 Dec 2026: only payment reminders are pushed). Payment status shows in the bot\'s replies to สถานะ/กองกลาง.',
   states:[{k:'card', label:'Card', n:'Who paid, how much, the new Pool wallet total.',
    r:() => scr(chat({card:`<p class="ft2">${I('check','i-sm')} ตรวจสลิปแล้ว</p><p style="margin:0 0 4px">ได้รับ ${B(10000)} จากนุ่น</p>${kv(['กองกลางมี|' + B(50000), 'จ่ายแล้ว|5 จาก 6 คน'])}${btn('ดูใครจ่ายแล้ว', 'S08/paid', 'p', {sm:true})}`, after:[['ต้น','เหลือคนเดียว!']]}))}]});
 cardDef('C5', {name:'Needs your approval', sent:'Money holder 1:1', flows:[5,6,7], as:'1:1 chat between ทริปป่วน and แพร',
@@ -918,7 +917,7 @@ const FLOWS = [
   {n:2, g:'Setup', t:'Create a Trip', role:'Trip creator', steps:['S02/empty','S03/details','S03/money','S03/saving','S04/created'], br:['S03/errors','S02/list','S17/edit']},
   {n:3, g:'Setup', t:'Invite and join', role:'Trip creator, then a new Member', steps:['S04/created','S04/share','C1/card','S05/preview','S06a/owe'], br:['S04/copy','S05/member','S05/invalid','S05/closed','S16/list']},
   {n:4, g:'Pre-trip', t:'Start a Collection', role:'Trip creator or Money holder', steps:['S06a/none','S07/amount','S07/due','S07/saving','C2/card','S08/paid'], br:['S07/errors']},
-  {n:5, g:'Pre-trip', t:'Pay a Collection', role:'Member', steps:['S06a/owe','S09/qr','S09/save','S09/upload','S10/uploading','S10/checking','S10/verified','C4/card','S06a/paid'], br:['C3/card','S10/unreadable','S10/sent','C5/card','S14/slips','S10/used','S08/overdue','S06a/open']},
+  {n:5, g:'Pre-trip', t:'Pay a Collection', role:'Member', steps:['S06a/owe','S09/qr','S09/save','S09/upload','S10/uploading','S10/checking','S10/verified','S06a/paid'], br:['C3/card','S10/unreadable','S10/sent','C5/card','S14/slips','S10/used','S08/overdue','S06a/open']},
   {n:6, g:'Trip', t:'Record a Pool expense', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/pool','S11/chosen','S11/saving','S13/waiting','C5/card','S14/items','S13/holder','S13/approved','S12/list'], br:['S06b/balance','S11/errors','S13/rejected','S14/clear','S12/filtered','S12/empty','S06b/approval']},
   {n:7, g:'Trip', t:'Record an Advance', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/advance','S11/saving','S13/waiting','C5/card','S14/items','S13/holder','S13/approved','S06b/shortfall'], br:['S16/list']},
   {n:8, g:'Settling', t:'Settle up', role:'Everyone (payer marks sent, receiver confirms)', steps:['C6/card','S06c/transfers','S15/pay','S15/receive','S15/done','C7/progress','S06c/progress'], br:['S16/list']},

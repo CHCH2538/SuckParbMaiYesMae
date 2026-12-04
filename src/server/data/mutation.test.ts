@@ -1,0 +1,56 @@
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+
+const member: MutationContext = { actor: { userId: "user-1", name: "แพร" } };
+const signedOut: MutationContext = { actor: null };
+
+function renameTrip(run = vi.fn(async (_ctx: MutationContext, input: { tripId: string; name: string }) => input.name)) {
+  return {
+    run,
+    mutation: defineMutation({
+      name: "renameTrip",
+      input: z.object({ tripId: z.string().min(1), name: z.string().min(1) }),
+      authorize: (ctx) => ctx.actor !== null,
+      run,
+    }),
+  };
+}
+
+describe("defineMutation", () => {
+  it("validates input, authorizes, then runs with the parsed input", async () => {
+    const { mutation, run } = renameTrip();
+    await expect(mutation.execute(member, { tripId: "t1", name: "เชียงใหม่", extra: "dropped" })).resolves.toBe("เชียงใหม่");
+    expect(run).toHaveBeenCalledWith(member, { tripId: "t1", name: "เชียงใหม่" });
+  });
+
+  it("rejects invalid input before authorizing or running", async () => {
+    const authorize = vi.fn(() => true);
+    const run = vi.fn(async () => "never");
+    const mutation = defineMutation({ name: "m", input: z.object({ amount: z.number().int() }), authorize, run });
+
+    await expect(mutation.execute(member, { amount: 1.5 })).rejects.toBeInstanceOf(InvalidInputError);
+    expect(authorize).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("refuses and never runs when authorize says no", async () => {
+    const { mutation, run } = renameTrip();
+    await expect(mutation.execute(signedOut, { tripId: "t1", name: "x" })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("supports async authorize", async () => {
+    const run = vi.fn(async () => "ok");
+    const mutation = defineMutation({ name: "m", input: z.object({}), authorize: async () => false, run });
+    await expect(mutation.execute(member, {})).rejects.toBeInstanceOf(ForbiddenError);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("does not leak input values in the validation error message", async () => {
+    const { mutation } = renameTrip();
+    const error = await mutation.execute(member, { tripId: "secret-id", name: 42 }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(InvalidInputError);
+    expect(String((error as Error).message)).not.toContain("secret-id");
+  });
+});
