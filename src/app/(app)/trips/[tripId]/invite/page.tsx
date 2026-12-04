@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/tp";
+import { tripInviteCard } from "@/domain/share-cards";
 import { formatThaiDateRange } from "@/domain/thai-date";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
@@ -8,6 +9,7 @@ import { getInviteFor } from "@/server/data/invites";
 import { getTripFor } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
 import { TripLookCover } from "../../../_components/trip-look-cover";
+import { themeKey } from "../../_components/look-draft";
 import { InvitePanel } from "./_components/invite-panel";
 
 // S04 Invite: the Trip creator copies or shares the link, turns it off, or makes a new one.
@@ -16,7 +18,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/t
   const { tripId } = await params;
   const justCreated = (await searchParams).created === "1";
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
-  await requireActor(`${tripPath}/invite`);
+  const actor = await requireActor(`${tripPath}/invite`);
   const ctx = await getDataContext();
   const [trip, invite] = await Promise.all([getTripFor(ctx, tripId), getInviteFor(ctx, tripId)]);
   if (!trip || !invite) notFound();
@@ -26,7 +28,16 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/t
   if (invite.state === "on") {
     const url = inviteLinkUrl(invite.token);
     const text = `${format(t.shareText, { name: trip.name })}\n${url}`;
-    link = { url, shareHref: `https://line.me/R/share?text=${encodeURIComponent(text)}` };
+    const card = tripInviteCard({
+      tripName: trip.name,
+      themeKey: themeKey(trip.look.theme),
+      inviterName: actor.name,
+      destination: trip.destination,
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      joinUrl: url,
+    });
+    link = { url, shareHref: `https://line.me/R/share?text=${encodeURIComponent(text)}`, messages: [card] };
   }
 
   return (
