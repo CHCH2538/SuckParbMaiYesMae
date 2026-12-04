@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Anuphan } from "next/font/google";
+import { Anuphan, Unbounded } from "next/font/google";
 import { getStrings } from "@/strings";
 import "./globals.css";
 
-const text = Anuphan({ subsets: ["thai", "latin"], variable: "--font-text", display: "swap" });
+// Anuphan: every Thai word and label (--font-text). Unbounded: codes and amounts only (--font-display).
+// Both are variable fonts, so one file each covers Anuphan 400–700 and Unbounded 600–900.
+const text = Anuphan({ subsets: ["thai", "latin"], variable: "--font-anuphan", display: "swap" });
+const display = Unbounded({ subsets: ["latin"], variable: "--font-unbounded", display: "swap" });
 
 const strings = getStrings();
 
@@ -16,12 +19,15 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f4efe6",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4efe6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0f2c" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="th" className={text.variable}>
+    <html lang="th" className={`${text.variable} ${display.variable}`}>
       <body className="min-h-dvh font-sans antialiased">
         <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
           {children}

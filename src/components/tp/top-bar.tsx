@@ -1,0 +1,45 @@
+import type { ReactNode } from "react";
+import { ChevronLeft } from "lucide-react";
+import { format, getStrings } from "@/strings";
+import { cn } from "@/lib/utils";
+import { IconButton } from "./icon-button";
+
+export type TopBarProps = {
+  title: ReactNode;
+  /** Where back goes. Omit on a flow's first screen. */
+  backHref?: string;
+  /** A trailing icon button. */
+  trailing?: ReactNode;
+  /** Multi-step flows: square segments plus "ขั้นที่ 2 จาก 3 · <label>". */
+  steps?: { current: number; total: number; label?: string };
+  /** The screen title is the page's h1. */
+  as?: "h1" | "h2";
+  className?: string;
+};
+
+/** The header of every screen that isn't the Trip home: back, title, optional trailing action. */
+export function TopBar({ title, backHref, trailing, steps, as: Heading = "h1", className }: TopBarProps) {
+  const t = getStrings().tp;
+  return (
+    <div className={className}>
+      <div className={cn("flex min-h-[52px] items-center gap-1", backHref && "-ml-2.5")}>
+        {backHref ? <IconButton href={backHref} icon={ChevronLeft} label={t.back} /> : null}
+        <Heading className="m-0 min-w-0 flex-1 text-heading">{title}</Heading>
+        {trailing}
+      </div>
+      {steps ? (
+        <>
+          <div aria-hidden="true" className="flex gap-1.5">
+            {Array.from({ length: steps.total }, (_, i) => (
+              <i key={i} className={cn("h-1.5 flex-1", i < steps.current ? "bg-ink" : "bg-line")} />
+            ))}
+          </div>
+          <p className="m-0 mt-2 text-small text-ink-muted">
+            {format(t.steps, { current: steps.current, total: steps.total })}
+            {steps.label ? ` · ${steps.label}` : null}
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}
