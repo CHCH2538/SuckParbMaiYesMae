@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight, Home, Lock, Settings, Users, Utensils, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Clock, Home, Link2, Lock, Settings, Users, Utensils, Wallet } from "lucide-react";
 import {
   AddTripTile,
   Amount,
@@ -22,6 +22,7 @@ import {
   ProgressBar,
   PromptPayQR,
   Reason,
+  ResultState,
   RowIcon,
   Section,
   Sticker,
@@ -34,7 +35,8 @@ import {
 import { tripStyle } from "@/components/tp/trip-style";
 import { STICKER_CATEGORIES } from "@/domain/stickers";
 import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
-import { getStrings } from "@/strings";
+import { format, getStrings } from "@/strings";
+import { InvitePanel } from "@/app/(app)/trips/[tripId]/invite/_components/invite-panel";
 import { CollectionsDemos } from "./collections-demos";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
@@ -113,6 +115,7 @@ const BLOCKS = [
   ["chat", "ChatCard"],
   ["qr", "PromptPayQR"],
   ["paysheet", "PaySheet (S09)"],
+  ["result", "ResultState"],
   ["offline", "OfflineState"],
   ["collections", "Collections (SUC-10)"],
   ["themes", "Trip themes"],
@@ -469,6 +472,53 @@ export default function PreviewPage() {
       <Block id="paysheet" name="PaySheet (S09)">
         <State label="SUC-11 screen: open a state (sample QR pattern, not a real PromptPay code)">
           <PaySheetDemo />
+        </State>
+      </Block>
+
+      <Block id="result" name="ResultState">
+        <State label="S05 invite invalid: tomato disc, one action at the bottom">
+          <div className="flex h-[480px] flex-col border-2 border-dashed border-line px-3 pb-3">
+            <ResultState
+              icon={Link2}
+              tone="error"
+              className="flex-1"
+              title={t.members.join.invalidTitle}
+              body={t.members.join.invalidBody}
+              action={
+                <Link href="#result" className={buttonVariants({ block: true })}>
+                  {t.members.join.toMyTrips}
+                </Link>
+              }
+            />
+          </div>
+        </State>
+        <State label="S05 Trip closed: sun disc">
+          <div className="flex h-[480px] flex-col border-2 border-dashed border-line px-3 pb-3">
+            <ResultState
+              icon={Lock}
+              className="flex-1"
+              title={t.members.join.closedTitle}
+              body={format(t.members.join.closedBody, { name: TRIP.name })}
+              action={
+                <Link href="#result" className={buttonVariants({ block: true })}>
+                  {t.members.join.toMyTrips}
+                </Link>
+              }
+            />
+          </div>
+        </State>
+        <State label="S04 just created: solid square, then the invite buttons (InvitePanel with sample link)">
+          <div className="flex flex-col border-2 border-dashed border-line px-3 pb-3">
+            <InvitePanel
+              tripId="preview"
+              state="on"
+              link={{ url: "https://trippuan.app/join/K7Q2", shareHref: "#result" }}
+              created={{ tripName: TRIP.name, tripHref: "#result" }}
+            />
+          </div>
+        </State>
+        <State label="dash: waiting on someone (S10 slip sent, later)">
+          <ResultState icon={Clock} glyph="dash" title="ส่งสลิปให้แพรแล้ว" body="แพรจะเช็กยอดในแอปธนาคารแล้วกดยืนยัน" />
         </State>
       </Block>
 

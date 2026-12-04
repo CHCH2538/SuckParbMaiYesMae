@@ -22,6 +22,7 @@ export { ProgressBar, type ProgressBarProps } from "./progress-bar";
 export { PromptPayQR, type PromptPayQRProps } from "./promptpay-qr";
 export { QuickPick, QuickPicks, type QuickPickProps } from "./quick-pick";
 export { Reason, type ReasonProps } from "./reason";
+export { ResultState, type ResultStateProps } from "./result-state";
 export { Section, type SectionProps } from "./section";
 export { Sheet, type SheetProps } from "./sheet";
 export { Sticker, type StickerProps } from "./sticker";
