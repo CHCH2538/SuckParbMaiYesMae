@@ -26,6 +26,7 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
   const tables = new Map<string, Row[]>();
   const transactions = new Map<string, Staged[]>();
   let nextTx = 1;
+  let nextSequence = 1;
   const table = (id: string) => tables.get(id) ?? tables.set(id, []).get(id)!;
 
   const matches = (row: Row, queries: string[] = []) =>
@@ -60,7 +61,8 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
     },
     async createRow({ tableId, rowId, data, transactionId }: { tableId: string; rowId: string; data: object; transactionId?: string }) {
       if (options.failOnCreate?.(tableId)) throw Object.assign(new Error("boom"), { code: 500 });
-      const row = { $createdAt: new Date().toISOString(), ...data, $id: rowId } as Row;
+      // Like Appwrite: when it was created, and an ever-growing sequence number.
+      const row = { $createdAt: new Date().toISOString(), $sequence: String(nextSequence++), ...data, $id: rowId } as Row;
       assertUnique(tableId, row);
       if (transactionId) transactions.get(transactionId)!.push({ tableId, row });
       else table(tableId).push(row);

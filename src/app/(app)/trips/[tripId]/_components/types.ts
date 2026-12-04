@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import type { TripThemeProp } from "@/components/tp";
 import type { Satang } from "@/domain/money";
 import type { StickerId } from "@/domain/stickers";
-// TODO: import from @/domain/collections once dev-lead's SUC-10 PR moves PaymentStatus there.
-import type { PaymentStatus } from "../collections/[collectionId]/_components/types";
+import type { PaymentStatus } from "@/domain/collections";
 
 export type { PaymentStatus };
 
@@ -119,6 +118,13 @@ export type ItineraryItem = {
   isToday: boolean;
 };
 
+export type HomeMoneyHolderRequest = {
+  /** Display name of the Trip creator who asked. */
+  requestedBy: string;
+  /** "/trips/<tripId>/members#holder-request". */
+  href: string;
+};
+
 export type TripHomeHrefs = {
   /** My Trips ("/"): the switcher. */
   trips: string;
@@ -155,6 +161,11 @@ export type TripHomeProps = {
   spendingSlot?: ReactNode;
   /** Stage 3 (SUC-27): Settlement transfers. Settling phase only. */
   settlementSlot?: ReactNode;
+  /**
+   * The Trip creator asked the viewer to become Money holder: a sun Banner under the hero that links to
+   * the request (Members screen). It takes the place of the waiting-Slip Banner; a Shortfall still wins.
+   */
+  moneyHolderRequest?: HomeMoneyHolderRequest;
   /** SUC-13: the Money holder's "รออนุมัติ" block. Top of every phase but Closed. */
   approvalsSlot?: ReactNode;
   /** The number on the หน้าทริป tab. */

@@ -115,4 +115,99 @@ describe("TripHome", () => {
     expect(home.textContent).toContain("2 รายการรออนุมัติ");
     expect(within(nav).getByRole("link", { name: "กองกลาง" }).getAttribute("href")).toBe("/trips/t1/pool-log");
   });
+
+  it("a Money holder request is one sun Banner under the hero that links to the request", () => {
+    renderHome({
+      moneyHolderRequest: { requestedBy: "ต้น", href: "/trips/t1/members#holder-request" },
+      collections: [collection(1, { status: "waiting" })],
+    });
+    const link = screen.getByRole("link", { name: /ต้นขอให้คุณเป็นคนถือเงิน/ });
+    expect(link.getAttribute("href")).toBe("/trips/t1/members#holder-request");
+    expect(link.textContent).toContain("ดูคำขอ แล้วเลือกรับหรือไม่รับ");
+    // It takes the waiting banner's place: one banner per screen.
+    expect(screen.queryByText("สลิปรอคนถือเงินตรวจ")).toBeNull();
+    // It comes before the Collections.
+    const collections = screen.getByRole("heading", { name: "รอบเก็บเงิน" });
+    expect(link.compareDocumentPosition(collections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("closed: no Money holder request", () => {
+    renderHome({
+      phaseInfo: { phase: "closed", closedOn: "2027-04-12" },
+      moneyHolderRequest: { requestedBy: "ต้น", href: "/x" },
+    });
+    expect(screen.queryByRole("link", { name: /ขอให้คุณเป็นคนถือเงิน/ })).toBeNull();
+  });
+
+  it("the Trip creator or Money holder starts another Collection from the Collections head", () => {
+    renderHome({ viewer: { memberId: "m0", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true } });
+    const head = screen.getByRole("heading", { name: "รอบเก็บเงิน" }).closest("section")!;
+    expect(within(head).getByRole("link", { name: "เก็บเงินรอบใหม่" }).getAttribute("href")).toBe(homeProps().hrefs.newCollection);
+    // The empty state's "เริ่มเก็บเงิน" is not shown once a Collection exists.
+    expect(screen.queryByRole("link", { name: "เริ่มเก็บเงิน" })).toBeNull();
+  });
+
+  it("no Collection yet: the empty state's button, and no section link", () => {
+    renderHome({ viewer: { memberId: "m0", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true }, collections: [] });
+    expect(screen.getByRole("link", { name: "เริ่มเก็บเงิน" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeNull();
+  });
+
+  it("closed: no new Collection entry point, even if a viewer flag says otherwise", () => {
+    renderHome({
+      phaseInfo: { phase: "closed", closedOn: "2027-04-12" },
+      viewer: { memberId: "m0", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true },
+      collections: [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 })],
+    });
+    expect(screen.queryByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "เริ่มเก็บเงิน" })).toBeNull();
+    expect(screen.queryAllByRole("link").some((a) => a.getAttribute("href") === homeProps().hrefs.newCollection)).toBe(false);
+  });
+
+  const CREATOR = { memberId: "m0", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true };
+  const ALL_PAID = [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 })];
+
+  it("trip, every Collection paid, Trip creator: the Collections head with its link over one muted line", () => {
+    renderHome({ phaseInfo: { phase: "trip", day: 2, days: 5 }, viewer: CREATOR, collections: ALL_PAID });
+    expect(h2s()).toEqual(["รอบเก็บเงิน", "บันทึกกองกลาง"]);
+    const section = screen.getByRole("heading", { name: "รอบเก็บเงิน" }).closest("section")!;
+    expect(within(section).getByRole("link", { name: "เก็บเงินรอบใหม่" }).getAttribute("href")).toBe(homeProps().hrefs.newCollection);
+    expect(within(section).getByText("จ่ายครบทุกรอบแล้ว")).toBeTruthy();
+    // No who-paid grid and no empty-state button.
+    expect(screen.queryByRole("link", { name: "เริ่มเก็บเงิน" })).toBeNull();
+  });
+
+  it("trip, every Collection paid, plain Member: no Collections section", () => {
+    renderHome({ phaseInfo: { phase: "trip", day: 2, days: 5 }, collections: ALL_PAID });
+    expect(screen.queryByRole("heading", { name: "รอบเก็บเงิน" })).toBeNull();
+    expect(screen.queryByText("จ่ายครบทุกรอบแล้ว")).toBeNull();
+  });
+
+  it("trip, a Collection still owed, Trip creator: the Collection with the head link, no all-paid line", () => {
+    renderHome({ phaseInfo: { phase: "trip", day: 2, days: 5 }, viewer: CREATOR, collections: [...ALL_PAID, collection(2)] });
+    expect(screen.getByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeTruthy();
+    expect(screen.queryByText("จ่ายครบทุกรอบแล้ว")).toBeNull();
+  });
+
+  it("settling: the Trip creator keeps the Collections head after the Settlement slot; a plain Member does not", () => {
+    const settling = { phaseInfo: { phase: "settling" as const }, settlementSlot: <section><h2>ที่ฉันต้องโอน</h2></section>, collections: ALL_PAID };
+    renderHome({ ...settling, viewer: CREATOR });
+    expect(h2s()).toEqual(["ที่ฉันต้องโอน", "รอบเก็บเงิน", "บันทึกกองกลาง"]);
+    expect(screen.getByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeTruthy();
+    expect(screen.getByText("จ่ายครบทุกรอบแล้ว")).toBeTruthy();
+    cleanup();
+    renderHome(settling);
+    expect(h2s()).toEqual(["ที่ฉันต้องโอน", "บันทึกกองกลาง"]);
+  });
+
+  it("pre-trip, no Collection yet, Trip creator: still the empty state, not the all-paid line", () => {
+    renderHome({ viewer: CREATOR, collections: [] });
+    expect(screen.getByRole("link", { name: "เริ่มเก็บเงิน" })).toBeTruthy();
+    expect(screen.queryByText("จ่ายครบทุกรอบแล้ว")).toBeNull();
+  });
+
+  it("a plain Member gets no new Collection link", () => {
+    renderHome();
+    expect(screen.queryByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeNull();
+  });
 });

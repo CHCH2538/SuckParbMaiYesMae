@@ -4,13 +4,8 @@ export const collections = {
   defaultName: "เก็บเงินรอบที่ {number}",
   /** One generic line for `{ ok: false, error: "failed" | "forbidden" }`. */
   failed: "บันทึกไม่สำเร็จ ลองอีกครั้ง",
-
-  /** On the Trip home (placeholder until S06): the Trip's Collections. */
-  list: {
-    title: "รอบเก็บเงิน",
-    due: "ภายใน {date}",
-    new: "เริ่มเก็บเงิน",
-  },
+  /** The Trip home toast after a Collection is deleted (`?deleted=<number>`). */
+  deleted: "ลบเก็บเงินรอบที่ {number} แล้ว",
 
   /** S08 created: the message LINE's share screen pre-fills. Never a Balance. */
   share: {
@@ -101,6 +96,51 @@ export const collections = {
     pay: "จ่าย {amount}",
     holderPendingTitle: "รอคนถือเงินคนใหม่ตอบรับก่อน",
     holderPendingBody: "ระหว่างนี้ยังบันทึกการจ่ายไม่ได้",
+    /** S08 manage: the Trip creator or Money holder, at the end of the screen. */
+    manage: {
+      title: "จัดการเก็บเงินรอบนี้",
+      edit: "แก้ไขชื่อและวันครบกำหนด",
+      delete: "ลบเก็บเงินรอบนี้",
+      deleteOk: "ลบได้ เพราะยังไม่มีใครจ่าย",
+      deleteBlocked: "ลบไม่ได้ เพราะมีคนจ่ายหรือส่งสลิปแล้ว",
+    },
+  },
+
+  /** S08 edit sheet: name and due date only. Amounts are fixed once the Collection has started. */
+  edit: {
+    title: "แก้ไขเก็บเงินรอบที่ {number}",
+    nameLabel: "ชื่อรอบ (ไม่ใส่ก็ได้)",
+    nameHelp: "ไม่ใส่ จะใช้ชื่อ {name}",
+    dueLabel: "ครบกำหนด",
+    dueHelp: "บอทจะเตือนคนที่ยังไม่จ่ายก่อนถึงวันนี้",
+    amountsFixed: "ยอดเงินแก้ไม่ได้ เพราะเริ่มเก็บเงินรอบนี้แล้ว",
+    history: "การแก้ไขจะอยู่ในประวัติการแก้ไขที่ทุกคนเห็น",
+    submit: "บันทึกการแก้ไข",
+    saving: "กำลังบันทึก…",
+    errorSummary: "แก้ {count} ช่องก่อนบันทึก",
+    issues: {
+      name: {
+        too_long: "ชื่อยาวไป ตัดให้สั้นลง",
+      },
+      dueDate: {
+        required: "เลือกวันครบกำหนด",
+        invalid: "เลือกวันจากปฏิทิน",
+        past: "วันครบกำหนดต้องเป็นวันนี้หรือหลังจากนี้",
+      },
+      other: "เช็กช่องนี้อีกครั้ง",
+    },
+  },
+
+  /** S08 delete: the confirm step. Only while nobody has paid or sent a Slip. */
+  delete: {
+    title: "ลบเก็บเงินรอบที่ {number}?",
+    body: "ยังไม่มีใครจ่ายรอบนี้ ลบแล้วรอบนี้จะหายจากทริป แต่ยังอยู่ในประวัติการแก้ไข",
+    confirm: "ลบเก็บเงินรอบนี้",
+    cancel: "ยกเลิก",
+    close: "ปิด",
+    deleting: "กำลังลบ…",
+    /** Someone paid or sent a Slip after the sheet opened. */
+    forbidden: "ลบไม่ได้แล้ว เพราะมีคนจ่ายหรือส่งสลิปแล้ว",
   },
 
   record: {

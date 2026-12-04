@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CollectionDetail, type CollectionDetailProps } from "./collection-detail";
 import { formatThaiDate } from "@/domain/thai-date";
 import type { CollectionMemberRow, CollectionSummary } from "./types";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/trips/t1/collections/c1" }));
 
 afterEach(cleanup);
 
@@ -159,5 +161,41 @@ describe("CollectionDetail", () => {
     renderDetail({ justCreated: true, shareSlot: <button type="button">แชร์ในกลุ่ม</button> });
     expect(screen.getByText("เริ่มเก็บเงินรอบที่ 1 แล้ว")).toBeTruthy();
     expect(screen.getByRole("button", { name: "แชร์ในกลุ่ม" })).toBeTruthy();
+  });
+
+  it("has no manage section without `manage` (a Member who is not the creator or Money holder)", () => {
+    renderDetail({ members: [row("นุ่น", "unpaid")] });
+    expect(screen.queryByRole("heading", { name: "จัดการเก็บเงินรอบนี้" })).toBeNull();
+  });
+
+  it("offers edit and delete links at the end when delete is allowed", () => {
+    renderDetail({
+      members: [row("นุ่น", "unpaid")],
+      manage: { editHref: "/c1?edit=1", deleteHref: "/c1?delete=1" },
+    });
+    expect(headings().at(-1)).toBe("จัดการเก็บเงินรอบนี้");
+    const section = screen.getByRole("heading", { name: "จัดการเก็บเงินรอบนี้" }).closest("section")!;
+    expect(within(section).getByRole("link", { name: "แก้ไขชื่อและวันครบกำหนด" }).getAttribute("href")).toBe("/c1?edit=1");
+    const del = within(section).getByRole("link", { name: /ลบเก็บเงินรอบนี้/ });
+    expect(del.getAttribute("href")).toBe("/c1?delete=1");
+    expect(del.textContent).toContain("ลบได้ เพราะยังไม่มีใครจ่าย");
+  });
+
+  it("shows delete disabled, with why, when there is no deleteHref", () => {
+    renderDetail({ members: [row("นุ่น", "paid")], manage: { editHref: "/c1?edit=1" } });
+    const section = screen.getByRole("heading", { name: "จัดการเก็บเงินรอบนี้" }).closest("section")!;
+    expect(within(section).getAllByRole("link").map((a) => a.textContent)).toEqual(["แก้ไขชื่อและวันครบกำหนด"]);
+    expect(within(section).getByText("ลบเก็บเงินรอบนี้")).toBeTruthy();
+    expect(within(section).getByText("ลบไม่ได้ เพราะมีคนจ่ายหรือส่งสลิปแล้ว")).toBeTruthy();
+  });
+
+  it("shows the saved toast after recording a payment in full", () => {
+    renderDetail({ recordedToast: { displayName: "กาย", amountSatang: 1_000_000, remainingSatang: 0 } });
+    expect(screen.getByRole("status").textContent).toBe("บันทึกแล้ว กายจ่าย ฿10,000");
+  });
+
+  it("says what is left in the saved toast after a part payment", () => {
+    renderDetail({ recordedToast: { displayName: "กาย", amountSatang: 500_000, remainingSatang: 500_000 } });
+    expect(screen.getByRole("status").textContent).toBe("บันทึกแล้ว กายจ่าย ฿5,000 เหลือ ฿5,000");
   });
 });

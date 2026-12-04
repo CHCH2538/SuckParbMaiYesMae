@@ -217,6 +217,10 @@ describe("CreateTripForm", () => {
     fireEvent.change(dues[0]!, { target: { value: "2027-01-15" } });
     fireEvent.change(amounts[1]!, { target: { value: "5,000" } });
     fireEvent.change(dues[1]!, { target: { value: "2027-03-01" } });
+    // A Collection still blank doesn't hide the total; one that isn't a number does.
+    expect(screen.getByText(t.money.total).parentElement!.textContent).toContain("15,000");
+    fireEvent.change(amounts[2]!, { target: { value: "ห้าพัน" } });
+    expect(screen.queryByText(t.money.total)).toBeNull();
     fireEvent.change(amounts[2]!, { target: { value: "1" } });
     expect(screen.getByText(t.money.total).parentElement!.textContent).toContain("15,001");
 
@@ -225,7 +229,7 @@ describe("CreateTripForm", () => {
     expect(screen.getByText(t.errors.collectionDue.required)).toBeTruthy();
     expect(createTripAction).not.toHaveBeenCalled();
 
-    press("ลบรอบที่ 3");
+    press("ลบเก็บเงินรอบที่ 3");
     expect(screen.queryByText(t.errors.collectionDue.required)).toBeNull();
     createTripAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "collections.1.dueDate", code: "past" }] });
     await submit();

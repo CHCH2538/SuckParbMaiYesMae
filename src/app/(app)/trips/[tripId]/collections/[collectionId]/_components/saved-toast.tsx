@@ -1,0 +1,54 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Toast } from "@/components/tp";
+
+/** The queries that ask for a one-time toast: `?recorded=<memberId>` (S08), `?deleted=<number>` (Trip home). */
+const TOAST_PARAMS = ["recorded", "deleted"] as const;
+
+export type SavedToastProps = {
+  /** The one line: "บันทึกแล้ว กายจ่าย ฿5,000", "ลบเก็บเงินรอบที่ 2 แล้ว". */
+  message: string;
+  /** The same screen without the toast query. Defaults to the current URL minus `recorded` and `deleted`. */
+  clearHref?: string;
+  /** On a screen with the Trip's TabBar (Trip home): sit clear above it. Otherwise 24px off the bottom. */
+  aboveTabBar?: boolean;
+};
+
+/** The current URL without the toast query, keeping any other query and the hash. */
+function currentWithoutToastQuery(): string {
+  const url = new URL(window.location.href);
+  for (const name of TOAST_PARAMS) url.searchParams.delete(name);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * A one-time confirmation that travels in the URL, because the Server Action redirects. On mount it
+ * swaps the URL for `clearHref` with history.replaceState, which the App Router syncs without a
+ * server render: the toast keeps showing, and a reload or Back never brings it back. The history
+ * state is null, so nothing from a form goes into history.
+ */
+export function SavedToast({ message, clearHref, aboveTabBar }: SavedToastProps) {
+  const [shown, setShown] = useState(message);
+  // A new message (another save on the same screen) shows again.
+  const [seen, setSeen] = useState(message);
+  if (message !== seen) {
+    setSeen(message);
+    setShown(message);
+  }
+
+  useEffect(() => {
+    window.history.replaceState(null, "", clearHref ?? currentWithoutToastQuery());
+  }, [message, clearHref]);
+
+  const dismiss = useCallback(() => setShown(""), []);
+
+  return (
+    <Toast
+      message={shown}
+      onDismiss={dismiss}
+      aboveTabBar={aboveTabBar}
+      className={aboveTabBar ? undefined : "fixed inset-x-0 bottom-6 z-50"}
+    />
+  );
+}

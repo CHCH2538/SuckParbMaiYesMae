@@ -14,9 +14,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "แพร" })) }));
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
 vi.mock("@/server/app-url", () => ({ appUrl: (path: string) => `https://app.test${path}` }));
-vi.mock("../actions", () => ({ recordPaymentAction: vi.fn() }));
+vi.mock("../actions", () => ({ recordPaymentAction: vi.fn(), updateCollectionAction: vi.fn(), deleteCollectionAction: vi.fn() }));
+vi.mock("@/lib/liff", () => ({ canShareToLine: async () => false, shareToLine: vi.fn() }));
 const getCollectionFor = vi.fn(async (): Promise<CollectionView | null> => null);
 vi.mock("@/server/data/collections", () => ({ getCollectionFor: () => getCollectionFor() }));
+vi.mock("@/server/data/trips", () => ({
+  getTripFor: async () => ({ id: "t1", name: "ญี่ปุ่น", look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" } }),
+}));
 
 // Radix radio groups (the method choice) measure themselves; jsdom has no ResizeObserver.
 vi.stubGlobal(
@@ -107,5 +111,46 @@ describe("Collection page (S08)", () => {
     expect(screen.getByText(t.detail.holderPendingTitle)).toBeTruthy();
     expect(screen.queryByText(t.detail.record)).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers edit, and delete only while nothing is paid, to the Trip creator or Money holder", async () => {
+    getCollectionFor.mockResolvedValueOnce(view());
+    render(await CollectionPage(props()));
+    expect(screen.getByRole("link", { name: new RegExp(t.detail.manage.edit) }).getAttribute("href")).toBe("/trips/t1/collections/c1?edit=1");
+    expect(screen.getByRole("link", { name: new RegExp(t.detail.manage.delete) }).getAttribute("href")).toBe("/trips/t1/collections/c1?delete=1");
+    cleanup();
+
+    getCollectionFor.mockResolvedValueOnce(view({ canDelete: false }));
+    render(await CollectionPage(props({ delete: "1" })));
+    expect(screen.queryByRole("link", { name: new RegExp(t.detail.manage.delete) })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the edit and delete sheets from the query, for managers only", async () => {
+    getCollectionFor.mockResolvedValueOnce(view());
+    render(await CollectionPage(props({ edit: "1" })));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    cleanup();
+
+    getCollectionFor.mockResolvedValueOnce(view());
+    render(await CollectionPage(props({ delete: "1" })));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    cleanup();
+
+    getCollectionFor.mockResolvedValueOnce(view({ canManage: false }));
+    render(await CollectionPage(props({ edit: "1" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("link", { name: new RegExp(t.detail.manage.edit) })).toBeNull();
+  });
+
+  it("shows the saved toast once after recording, with the amount just recorded and what is left", async () => {
+    getCollectionFor.mockResolvedValueOnce(
+      view({
+        members: [row({ memberId: "m2", displayName: "กาย", status: "partial", paidSatang: 500000, latestPaidSatang: 500000, remainingSatang: 500000 })],
+      }),
+    );
+    render(await CollectionPage(props({ recorded: "m2" })));
+    expect(screen.getByText(/กาย/, { selector: "[role=status] *, [role=status]" })).toBeTruthy();
+    expect(document.body.textContent).toContain("฿5,000");
   });
 });
