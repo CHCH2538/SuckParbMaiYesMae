@@ -166,6 +166,11 @@ export type TripHomeProps = {
   /** Stage 3 (SUC-27): Settlement transfers. Settling phase only. */
   settlementSlot?: ReactNode;
   /**
+   * SUC-23: the "จ่ายแยก" section (SideExpensesSection), with its own heading. Every phase, right
+   * after the Pool log: Side expenses are never part of it. Closed: read-only (no add link).
+   */
+  sideExpensesSlot?: ReactNode;
+  /**
    * The Trip creator asked the viewer to become Money holder: a sun Banner under the hero that links to
    * the request (Members screen). It takes the place of the waiting-Slip Banner; a Shortfall still wins.
    */

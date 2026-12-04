@@ -42,6 +42,7 @@ import { BalanceDemos } from "./balance-demos";
 import { CollectionsDemos } from "./collections-demos";
 import { CreateTripDemos } from "./create-trip-demos";
 import { ExpensesDemos } from "./expenses-demos";
+import { SideExpensesDemos } from "./side-expenses-demos";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
@@ -136,6 +137,7 @@ const BLOCKS = [
   ["approvals", "Approvals (SUC-13, S14)"],
   ["poollog", "Pool log + change history (SUC-14)"],
   ["expenses", "Pool expenses (SUC-20)"],
+  ["side-expenses", "Side expenses (SUC-23)"],
   ["triphome", "Trip home (SUC-15)"],
   ["create-trip", "Create trip (SUC-8)"],
   ["themes", "Trip themes"],
@@ -589,6 +591,10 @@ export default function PreviewPage() {
 
       <Block id="expenses" name="Pool expenses (SUC-20)">
         <ExpensesDemos />
+      </Block>
+
+      <Block id="side-expenses" name="Side expenses (SUC-23)">
+        <SideExpensesDemos />
       </Block>
 
       <Block id="triphome" name="Trip home (SUC-15)">
