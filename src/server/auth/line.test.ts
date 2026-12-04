@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildAuthorizeUrl, exchangeCode, LineAuthError, verifyIdToken } from "./line";
+import { buildAuthorizeUrl, exchangeCode, isLinePictureUrl, LineAuthError, verifyIdToken } from "./line";
 
 const channel = { channelId: "1650000000", channelSecret: "channel-secret" };
 const now = () => 1_800_000_000_000;
@@ -20,7 +20,7 @@ const claims = {
 };
 
 describe("buildAuthorizeUrl", () => {
-  it("asks for openid + profile with state, nonce and S256 PKCE", () => {
+  it("asks for openid + profile with state, nonce, S256 PKCE and the add-bot prompt", () => {
     const url = new URL(
       buildAuthorizeUrl({ channelId: "1650000000", redirectUri: "https://app.test/auth/line/callback", state: "s", nonce: "n", codeChallenge: "c" }),
     );
@@ -34,6 +34,7 @@ describe("buildAuthorizeUrl", () => {
       scope: "openid profile",
       code_challenge: "c",
       code_challenge_method: "S256",
+      bot_prompt: "normal",
     });
   });
 });
@@ -101,9 +102,24 @@ describe("verifyIdToken", () => {
     );
   });
 
-  it("ignores a non-https picture URL", async () => {
-    const fetch = vi.fn(async () => jsonResponse({ ...claims, picture: "javascript:alert(1)" }));
-    const profile = await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now);
-    expect(profile.pictureUrl).toBeNull();
+  it.each(["javascript:alert(1)", "https://evil.example/p.png", "http://profile.line-scdn.net/p"])(
+    "drops a picture URL that is not LINE's (%s)",
+    async (picture) => {
+      const fetch = vi.fn(async () => jsonResponse({ ...claims, picture }));
+      const profile = await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now);
+      expect(profile.pictureUrl).toBeNull();
+    },
+  );
+});
+
+describe("isLinePictureUrl", () => {
+  it.each([
+    ["https://profile.line-scdn.net/0h-abc", true],
+    ["https://profile.line-scdn.net.evil.example/x", false],
+    ["https://user@profile.line-scdn.net/x", false],
+    ["https://profile.line-scdn.net:8443/x", false],
+    ["not a url", false],
+  ])("%s → %s", (url, expected) => {
+    expect(isLinePictureUrl(url)).toBe(expected);
   });
 });

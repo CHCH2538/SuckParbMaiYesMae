@@ -17,6 +17,19 @@ export type LineProfile = {
   pictureUrl: string | null;
 };
 
+/**
+ * LINE profile pictures are served from this host only. Use this when storing AND when rendering:
+ * a person can edit their own prefs, so a stored URL is not proof it came from LINE.
+ */
+export function isLinePictureUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "profile.line-scdn.net" && url.port === "" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 /** Sign-in failed. The message is safe to log; it never contains tokens or LINE's error text. */
 export class LineAuthError extends Error {
   constructor(reason: string) {
@@ -42,6 +55,9 @@ export function buildAuthorizeUrl(params: {
     scope: "openid profile",
     code_challenge: params.codeChallenge,
     code_challenge_method: "S256",
+    // Offer "add the ทริปป่วน bot as a friend" on the consent screen, so 1:1 bot messages can reach them.
+    // Needs the bot's LINE Official Account linked to this Login channel; LINE ignores it otherwise.
+    bot_prompt: "normal",
   }).toString();
   return url.toString();
 }
@@ -108,6 +124,6 @@ export async function verifyIdToken(
   if (claims.exp * 1000 <= now()) throw new LineAuthError("expired");
   if (params.nonce !== undefined && claims.nonce !== params.nonce) throw new LineAuthError("nonce mismatch");
 
-  const pictureUrl = claims.picture?.startsWith("https://") ? claims.picture : null;
+  const pictureUrl = claims.picture && isLinePictureUrl(claims.picture) ? claims.picture : null;
   return { lineUserId: claims.sub, displayName: claims.name, pictureUrl };
 }
