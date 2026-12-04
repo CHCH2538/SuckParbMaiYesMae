@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PaySheet, type PaySheetProps } from "./pay-sheet";
-import { formatThaiDate } from "./format-date";
+import { formatThaiDate } from "@/domain/thai-date";
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn(), back: vi.fn() }) }));
@@ -161,12 +161,5 @@ describe("PaySheet", () => {
     const sheet = renderSheet();
     fireEvent.click(within(sheet).getByRole("button", { name: "ปิด" }));
     expect(replace).toHaveBeenCalledWith(base.closeHref);
-  });
-});
-
-describe("formatThaiDate", () => {
-  it("shows day and month in Thai, whatever the device's time zone", () => {
-    expect(formatThaiDate("2027-04-03")).toBe("3 เม.ย.");
-    expect(formatThaiDate("2027-01-15")).toBe("15 ม.ค.");
   });
 });

@@ -1,0 +1,33 @@
+import type { ActionResult } from "@/lib/action-result";
+
+/** Thai messages for one field, keyed by issue code. */
+type CodeMessages = Readonly<Record<string, string>>;
+
+export type FormErrors = {
+  /** Field path → the message to show under that field. */
+  fields: Map<string, string>;
+  /** The one generic line for `failed` or `forbidden`. */
+  form?: string;
+};
+
+/**
+ * Turns an ActionResult into messages by field path. `group` maps a path to its message table
+ * (so every `amount.<memberId>` shares one table); unknown codes fall back to `other`.
+ */
+export function formErrors(
+  state: ActionResult | null,
+  messages: { other: string } & Readonly<Record<string, CodeMessages | string>>,
+  failed: string,
+  group: (path: string) => string = (path) => path,
+): FormErrors {
+  const fields = new Map<string, string>();
+  if (!state || state.ok) return { fields };
+  if (state.error !== "invalid") return { fields, form: failed };
+  for (const { path, code } of state.issues) {
+    if (fields.has(path)) continue;
+    const table = messages[group(path)];
+    const message = typeof table === "object" ? table[code] : undefined;
+    fields.set(path, message ?? messages.other);
+  }
+  return { fields };
+}
