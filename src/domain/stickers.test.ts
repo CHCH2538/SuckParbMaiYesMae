@@ -7,7 +7,7 @@ describe("stickers", () => {
   it("has 84 stickers, 14 in each of the six picker tabs", () => {
     expect(STICKERS).toHaveLength(84);
     expect(new Set(STICKERS.map((s) => s.id)).size).toBe(84);
-    expect(STICKER_CATEGORIES.map((c) => c.name)).toEqual(["ที่เที่ยว", "ทะเล ภูเขา", "เดินทาง", "ของกิน", "สายลุย", "ปาร์ตี้"]);
+    expect(STICKER_CATEGORIES.map((c) => c.id)).toEqual(["places", "nature", "go", "food", "do", "fun"]);
     for (const category of STICKER_CATEGORIES) expect(category.stickers).toHaveLength(14);
   });
 

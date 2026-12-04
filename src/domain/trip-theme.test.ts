@@ -26,13 +26,12 @@ describe("contrastRatio", () => {
 });
 
 describe("TRIP_THEMES", () => {
-  it("has 36 themes, 6 in each of 6 families, with unique ids and Thai names", () => {
+  it("has 36 themes, 6 in each of 6 families, with unique ids", () => {
     expect(TRIP_THEMES).toHaveLength(36);
     expect(new Set(TRIP_THEMES.map((t) => t.id)).size).toBe(36);
     for (const family of THEME_FAMILIES) {
-      expect(TRIP_THEMES.filter((t) => t.family === family.id)).toHaveLength(6);
+      expect(TRIP_THEMES.filter((t) => t.family === family)).toHaveLength(6);
     }
-    for (const theme of TRIP_THEMES) expect(theme.name).toMatch(/[฀-๿]/);
   });
 
   it.each(TRIP_THEMES.map((t) => [t.id, t] as const))("%s: text ≥ 4.5:1 and code ≥ 3:1 on its colour", (_id, theme) => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Amount, formatBaht } from "./amount";
+import { Amount } from "./amount";
 import { Button } from "./button";
 import { Field, TextAreaField } from "./field";
 import { Pill } from "./pill";
@@ -77,21 +77,8 @@ describe("Pill", () => {
   });
 });
 
+// formatBaht and the whole-satang check are tested in src/domain/money.test.ts.
 describe("Amount", () => {
-  it("takes integer satang and divides by 100 only for display", () => {
-    expect(formatBaht(1000050)).toBe("฿10,000.50");
-    expect(formatBaht(1000000)).toBe("฿10,000"); // whole baht: no decimals
-    expect(formatBaht(-77000)).toBe("−฿770");
-    expect(formatBaht(120000, { plus: true })).toBe("+฿1,200");
-    expect(formatBaht(5)).toBe("฿0.05");
-    expect(formatBaht(0)).toBe("฿0");
-  });
-
-  it("refuses amounts that are not whole satang", () => {
-    expect(() => formatBaht(10.5)).toThrow(TypeError);
-    expect(() => formatBaht(Number.NaN)).toThrow(TypeError);
-  });
-
   it("renders ฿10,000 and −฿770 with a true minus", () => {
     const { container } = render(
       <>

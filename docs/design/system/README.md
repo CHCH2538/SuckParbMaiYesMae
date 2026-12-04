@@ -13,7 +13,7 @@ Trip Puan (ทริปป่วน) is a shared-money app for group trips, open
 ## Visual foundations
 
 **Colour.** Four primaries on paper: `cobalt`, `sun`, `tomato` and `navy`, on `surface` (paper `#F4EFE6` by day, night navy in the dark theme). Text is `ink`; secondary text `ink-muted`. Use colour in big flat fields, not tints.
-- Each Trip takes one of 36 themes (6 families × 6, below) or a colour from the mixer. A theme sets `--bg` (the field), `--fg` (text on it), `--ac` (accent discs and the primary button's offset shadow) and `--mg` (the giant code). The Trip's colour fills its tile cover, Pool hero and chat-card head; the rest of the screen stays `surface`. Trip colours are fixed: the same in light and dark. In code: `getTripTheme(id)` and `mixTheme(hue, tone)` in `src/lib/trip-theme.ts`, applied with `tripStyle()`.
+- Each Trip takes one of 36 themes (6 families × 6, below) or a colour from the mixer. A theme sets `--bg` (the field), `--fg` (text on it), `--ac` (accent discs and the primary button's offset shadow) and `--mg` (the giant code). The Trip's colour fills its tile cover, Pool hero and chat-card head; the rest of the screen stays `surface`. Trip colours are fixed: the same in light and dark. In code: `getTripTheme(id)` and `mixTheme(hue, tone)` in `src/domain/trip-theme.ts`, applied with `tripStyle()`.
 - `sun` means joy and money done. `tomato` means attention, always as a fill with `on-tomato` text.
 - `line-green` is LINE's and appears only on LINE buttons.
 
@@ -37,7 +37,7 @@ Trip Puan (ทริปป่วน) is a shared-money app for group trips, open
 
 ## Trip themes
 
-Every theme passes the same rule (`themeFromBackground()` in `src/lib/trip-theme.ts`, ported from `thv()` in `ui-v1.html`, tested in `trip-theme.test.ts`):
+Every theme passes the same rule (`themeFromBackground()` in `src/domain/trip-theme.ts`, ported from `thv()` in `ui-v1.html`, tested in `trip-theme.test.ts`):
 
 1. **fg**: navy `#0A0F2C` or cream `#F4EFE6`, whichever contrasts more with `bg`. It must reach **4.5:1**. If neither does, `bg` moves away from the text colour in 0.5% HSL-lightness steps until it does. (ui-v1 left scarlet, teal, magenta and about 50 mixer colours at 4.1–4.5:1; this step lifts them with a barely visible shift.)
 2. **mg** (the giant code, display size, so large-text **3:1**): on cream text, the first of sun, pink, cream that reaches 3:1; on navy text, the first of cobalt, tomato, navy. Falls back to `fg`.

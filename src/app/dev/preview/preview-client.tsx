@@ -20,8 +20,9 @@ import {
   TextAreaField,
   Toast,
 } from "@/components/tp";
-import { TONES, contrastRatio, mixKey, mixTheme, type Tone } from "@/lib/trip-theme";
+import { TONES, contrastRatio, mixKey, mixTheme, type Tone } from "@/domain/trip-theme";
 import { tripStyle } from "@/components/tp/trip-style";
+import { getStrings } from "@/strings";
 import { MEMBERS, QUICK_PICKS } from "./fixtures";
 
 type Scheme = "auto" | "light" | "dark";
@@ -262,7 +263,7 @@ export function MixerDemo() {
         </span>
         {(Object.keys(TONES) as Tone[]).map((t) => (
           <QuickPick key={t} pressed={tone === t} onClick={() => setTone(t)}>
-            {TONES[t].name}
+            {getStrings().tripThemes.tones[t]}
           </QuickPick>
         ))}
       </QuickPicks>

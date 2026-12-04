@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { Plus } from "lucide-react";
 import { getStrings } from "@/strings";
-import type { StickerId } from "@/lib/stickers";
+import type { StickerId } from "@/domain/stickers";
 import { cn } from "@/lib/utils";
 import { Icon } from "./icon";
 import { Pill, type PillVariant } from "./pill";

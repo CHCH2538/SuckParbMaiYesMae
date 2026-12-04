@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { StickerId } from "@/lib/stickers";
+import type { StickerId } from "@/domain/stickers";
 import { cn } from "@/lib/utils";
 import { Sticker } from "./sticker";
 import { tripStyle, type TripThemeProp } from "./trip-style";

@@ -107,76 +107,66 @@ export function themeFromBackground(background: string): TripColors {
 export type ThemeFamily = "red" | "yellow" | "green" | "blue" | "pink" | "neutral";
 
 export type TripTheme = {
-  id: string;
-  /** The Thai name shown in the colour picker. */
-  name: string;
+  id: TripThemeId;
   family: ThemeFamily;
   colors: TripColors;
 };
 
-/** The six families, in picker order, with Thai names. */
-export const THEME_FAMILIES: ReadonlyArray<{ id: ThemeFamily; name: string }> = [
-  { id: "red", name: "แดง ส้ม" },
-  { id: "yellow", name: "เหลือง น้ำตาล" },
-  { id: "green", name: "เขียว" },
-  { id: "blue", name: "ฟ้า น้ำเงิน" },
-  { id: "pink", name: "ชมพู ม่วง" },
-  { id: "neutral", name: "ขาว ดำ" },
-];
+/** The six families, in picker order. */
+export const THEME_FAMILIES: ReadonlyArray<ThemeFamily> = ["red", "yellow", "green", "blue", "pink", "neutral"];
 
 // Twelve themes are hand-set in ui-v1 (their CSS classes); the rest come from themeFromBackground().
 const set = (bg: string, fg: string, ac: string, mg: string): TripColors => ({ bg, fg, ac, mg });
 
-const RAW: ReadonlyArray<[id: string, name: string, family: ThemeFamily, colors: TripColors | string]> = [
-  ["tomato", "ส้ม", "red", set(TOMATO, NAVY, SUN, NAVY)],
-  ["tangerine", "แสด", "red", set("#FF8A1F", NAVY, COBALT, NAVY)],
-  ["coral", "ปะการัง", "red", "#FF7A6B"],
-  ["scarlet", "แดงสด", "red", "#E8202A"],
-  ["brick", "อิฐ", "red", "#A8361F"],
-  ["peach", "พีช", "red", "#FFB38A"],
-  ["sun", "เหลือง", "yellow", set(SUN, NAVY, TOMATO, COBALT)],
-  ["lime", "มะนาว", "yellow", set("#C6F432", NAVY, COBALT, NAVY)],
-  ["mustard", "มัสตาร์ด", "yellow", "#E3A812"],
-  ["butter", "เนย", "yellow", "#FFE89A"],
-  ["olive", "มะกอก", "yellow", "#5E6A12"],
-  ["cocoa", "โกโก้", "yellow", "#5A3A22"],
-  ["mint", "มิ้นท์", "green", set(MINT, NAVY, COBALT, NAVY)],
-  ["forest", "เขียวป่า", "green", set("#0F6B47", CREAM, SUN, SUN)],
-  ["emerald", "มรกต", "green", "#00A36C"],
-  ["sage", "เสจ", "green", "#A9C8A0"],
-  ["teal", "เขียวหัวเป็ด", "green", "#0E7C7B"],
-  ["seafoam", "ฟองทะเล", "green", "#9FE7D3"],
-  ["cobalt", "น้ำเงิน", "blue", set(COBALT, "#FFFFFF", SUN, SUN)],
-  ["navy", "กรมท่า", "blue", set(NAVY, CREAM, TOMATO, SUN)],
-  ["sky", "ฟ้า", "blue", set("#8FD3FF", NAVY, TOMATO, COBALT)],
-  ["ocean", "มหาสมุทร", "blue", "#0B5FA5"],
-  ["turquoise", "เทอร์ควอยซ์", "blue", "#22C3D6"],
-  ["ice", "น้ำแข็ง", "blue", "#CFE9FF"],
-  ["pink", "ชมพู", "pink", set(PINK, NAVY, COBALT, NAVY)],
-  ["grape", "ม่วง", "pink", set("#6A3FD8", CREAM, PINK, SUN)],
-  ["berry", "เบอร์รี่", "pink", set("#B3123F", CREAM, SUN, PINK)],
-  ["magenta", "บานเย็น", "pink", "#E0218A"],
-  ["lilac", "ไลแลค", "pink", "#C9B3FF"],
-  ["blush", "ชมพูนม", "pink", "#FFD3DE"],
-  ["ink", "ดำ", "neutral", "#111111"],
-  ["charcoal", "ถ่าน", "neutral", "#3A3D46"],
-  ["stone", "หิน", "neutral", "#B9B2A5"],
-  ["sand", "ทราย", "neutral", "#E6D3B3"],
-  ["silver", "เงิน", "neutral", "#D7DCE3"],
-  ["cream", "ครีม", "neutral", "#FFFDF7"],
-];
+const RAW = [
+  ["tomato", "red", set(TOMATO, NAVY, SUN, NAVY)],
+  ["tangerine", "red", set("#FF8A1F", NAVY, COBALT, NAVY)],
+  ["coral", "red", "#FF7A6B"],
+  ["scarlet", "red", "#E8202A"],
+  ["brick", "red", "#A8361F"],
+  ["peach", "red", "#FFB38A"],
+  ["sun", "yellow", set(SUN, NAVY, TOMATO, COBALT)],
+  ["lime", "yellow", set("#C6F432", NAVY, COBALT, NAVY)],
+  ["mustard", "yellow", "#E3A812"],
+  ["butter", "yellow", "#FFE89A"],
+  ["olive", "yellow", "#5E6A12"],
+  ["cocoa", "yellow", "#5A3A22"],
+  ["mint", "green", set(MINT, NAVY, COBALT, NAVY)],
+  ["forest", "green", set("#0F6B47", CREAM, SUN, SUN)],
+  ["emerald", "green", "#00A36C"],
+  ["sage", "green", "#A9C8A0"],
+  ["teal", "green", "#0E7C7B"],
+  ["seafoam", "green", "#9FE7D3"],
+  ["cobalt", "blue", set(COBALT, "#FFFFFF", SUN, SUN)],
+  ["navy", "blue", set(NAVY, CREAM, TOMATO, SUN)],
+  ["sky", "blue", set("#8FD3FF", NAVY, TOMATO, COBALT)],
+  ["ocean", "blue", "#0B5FA5"],
+  ["turquoise", "blue", "#22C3D6"],
+  ["ice", "blue", "#CFE9FF"],
+  ["pink", "pink", set(PINK, NAVY, COBALT, NAVY)],
+  ["grape", "pink", set("#6A3FD8", CREAM, PINK, SUN)],
+  ["berry", "pink", set("#B3123F", CREAM, SUN, PINK)],
+  ["magenta", "pink", "#E0218A"],
+  ["lilac", "pink", "#C9B3FF"],
+  ["blush", "pink", "#FFD3DE"],
+  ["ink", "neutral", "#111111"],
+  ["charcoal", "neutral", "#3A3D46"],
+  ["stone", "neutral", "#B9B2A5"],
+  ["sand", "neutral", "#E6D3B3"],
+  ["silver", "neutral", "#D7DCE3"],
+  ["cream", "neutral", "#FFFDF7"],
+] as const satisfies ReadonlyArray<readonly [id: string, family: ThemeFamily, colors: TripColors | string]>;
 
 /** All 36 Trip themes, in picker order (6 families × 6). */
-export const TRIP_THEMES: ReadonlyArray<TripTheme> = RAW.map(([id, name, family, colors]) => ({
+export const TRIP_THEMES: ReadonlyArray<TripTheme> = RAW.map(([id, family, colors]) => ({
   id,
-  name,
   family,
   colors: typeof colors === "string" ? themeFromBackground(colors) : colors,
 }));
 
 export type TripThemeId = (typeof RAW)[number][0];
 
-const BY_ID = new Map(TRIP_THEMES.map((t) => [t.id, t]));
+const BY_ID = new Map<string, TripTheme>(TRIP_THEMES.map((t) => [t.id, t]));
 
 /** A theme by id; falls back to tomato for unknown ids (e.g. one removed later). */
 export function getTripTheme(id: string): TripTheme {
@@ -185,9 +175,9 @@ export function getTripTheme(id: string): TripTheme {
 
 /** The mixer's three tones: saturation and lightness per tone, from ui-v1. */
 export const TONES = {
-  sod: { name: "สด", s: 90, l: 55 },
-  pastel: { name: "พาสเทล", s: 85, l: 82 },
-  khem: { name: "เข้ม", s: 70, l: 28 },
+  sod: { s: 90, l: 55 },
+  pastel: { s: 85, l: 82 },
+  khem: { s: 70, l: 28 },
 } as const;
 
 export type Tone = keyof typeof TONES;

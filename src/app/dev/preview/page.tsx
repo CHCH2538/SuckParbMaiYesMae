@@ -32,8 +32,9 @@ import {
   buttonVariants,
 } from "@/components/tp";
 import { tripStyle } from "@/components/tp/trip-style";
-import { STICKER_CATEGORIES } from "@/lib/stickers";
-import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/lib/trip-theme";
+import { STICKER_CATEGORIES } from "@/domain/stickers";
+import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
+import { getStrings } from "@/strings";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import {
   ButtonDemo,
@@ -110,6 +111,7 @@ const BLOCKS = [
 
 export default function PreviewPage() {
   if (!enabled) notFound();
+  const t = getStrings();
 
   return (
     <main className="pt-4 pb-24">
@@ -356,8 +358,8 @@ export default function PreviewPage() {
           <ul className="m-0 grid list-none grid-cols-3 gap-3 p-0">
             {STICKER_CATEGORIES.map((c) => (
               <li key={c.id} className="grid justify-items-center gap-1 text-small">
-                <Sticker id={c.stickers[0].id} size={56} />
-                {c.name} · {c.stickers.length}
+                <Sticker id={c.stickers[0]} size={56} />
+                {t.stickers.categories[c.id]} · {c.stickers.length}
               </li>
             ))}
           </ul>
@@ -463,26 +465,26 @@ export default function PreviewPage() {
           36 ธีม · ตัวเลข: ตัวหนังสือบนสี / ตัวย่อบนสี (ต้องได้ 4.5:1 / 3:1)
         </p>
         {THEME_FAMILIES.map((family) => (
-          <div key={family.id} className="mt-4">
-            <h3 className="m-0 text-label">{family.name}</h3>
+          <div key={family} className="mt-4">
+            <h3 className="m-0 text-label">{t.tripThemes.families[family]}</h3>
             <ul className="m-0 mt-2 grid list-none grid-cols-3 gap-2 p-0">
-              {TRIP_THEMES.filter((t) => t.family === family.id).map((t) => {
-                const text = contrastRatio(t.colors.bg, t.colors.fg);
-                const code = contrastRatio(t.colors.bg, t.colors.mg);
+              {TRIP_THEMES.filter((theme) => theme.family === family).map((theme) => {
+                const text = contrastRatio(theme.colors.bg, theme.colors.fg);
+                const code = contrastRatio(theme.colors.bg, theme.colors.mg);
                 return (
-                  <li key={t.id} className="min-w-0">
+                  <li key={theme.id} className="min-w-0">
                     <div
                       className="relative h-20 overflow-hidden border-2 border-ink bg-trip p-1.5 text-on-trip"
-                      style={tripStyle(t.id)}
+                      style={tripStyle(theme.id)}
                     >
                       <span aria-hidden="true" className="absolute -top-4 -right-4 size-10 rounded-full bg-trip-accent" />
-                      <span className="relative text-small font-semibold">{t.name}</span>
+                      <span className="relative text-small font-semibold">{t.tripThemes.themes[theme.id]}</span>
                       <b aria-hidden="true" className="absolute -bottom-1 left-1.5 font-display text-[28px] leading-none tracking-[-0.04em] text-trip-code">
                         Aa
                       </b>
                     </div>
                     <p className="m-0 mt-1 text-[13px] leading-snug tabular-nums">
-                      <code>{t.id}</code>
+                      <code>{theme.id}</code>
                       <br />
                       {text.toFixed(1)} / {code.toFixed(1)}
                     </p>

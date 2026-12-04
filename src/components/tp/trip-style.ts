@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { resolveTripColors, type TripThemeKey } from "@/lib/trip-theme";
+import { resolveTripColors, type TripThemeKey } from "@/domain/trip-theme";
 
 /** A stored Trip colour key: a theme id ("mint") or a mixer key ("mix-200-sod"). Never a raw colour. */
 export type TripThemeProp = TripThemeKey | (string & {});

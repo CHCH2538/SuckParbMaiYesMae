@@ -12,7 +12,7 @@
  *   2. @theme maps them to Tailwind utilities: bg-surface, text-ink, border-ink, shadow-offset, rounded-0,
  *      font-display, text-amount-lg, p-space-4...
  *   3. Components in src/components/tp use the utilities; tp.css holds what utilities cannot say.
- * Trip colours (--bg, --fg, --ac, --mg) are set per Trip by src/lib/trip-theme.ts.
+ * Trip colours (--bg, --fg, --ac, --mg) are set per Trip by src/domain/trip-theme.ts.
  */
 
 @custom-variant dark {

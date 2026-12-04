@@ -1,9 +1,9 @@
 import Image from "next/image";
-import { stickerSrc, type StickerId } from "@/lib/stickers";
+import { stickerSrc, type StickerId } from "@/domain/stickers";
 import { cn } from "@/lib/utils";
 
 export type StickerProps = {
-  /** A sticker id from src/lib/stickers.ts, e.g. "tokyo_tower". */
+  /** A sticker id from src/domain/stickers.ts, e.g. "tokyo_tower". */
   id: StickerId;
   /** Rendered size in px. */
   size?: number;
