@@ -59,5 +59,8 @@ Out of v1 or Later per `v1-scope.md`; left open, not in the order: SUC-19 Itiner
 ## Open decisions for the owner
 
 - **Decided 4 Dec 2026 (was before W5):** reminders are push messages into the group, within the free 300 a month. One push to a 20-person group counts as 20, so SUC-37 sends at most 2 per Collection. SUC-16 owns the send function and quota counter. Status cards stay replies.
+- **Decided 4 Dec 2026:** Collection started (C2), Settlement started (C6) and Settlement progress (C7) are share cards. The app offers "แชร์ในกลุ่ม" through LIFF shareTargetPicker, so a person sends them and no bot quota is used. "Needs your approval" (C5) is not pushed: the Money holder sees an approvals badge in the app, and the bot's status reply to the Money holder shows "N รออนุมัติ".
+- **Decided 4 Dec 2026:** group privacy. The group chat may show who has paid for a Collection. Balance amounts are never shown in the group: a balance request there gets a short line and an open-in-app button. Figures appear only in the app or a 1:1 chat.
+- **Decided 4 Dec 2026:** a Slip amount that differs from what is owed. The Money holder confirms the amount received. Less than owed means part paid, with the remainder still owed. More than owed means the actual amount is recorded and the excess counts toward that Member's Balance.
 - **Before W9:** the first Trip's start and end dates, which set the Stage 2 and 3 deadlines.
 - **Before W12:** the payer's "mark as sent" step, automatic or manual Close, and whether v1 can delete a Trip.
