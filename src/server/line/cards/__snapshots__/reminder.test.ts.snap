@@ -1,0 +1,170 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`collectionReminderCard (C3) > matches the ui-v1 C3 example 1`] = `
+{
+  "altText": "โตเกียว 5 วัน: อีก 3 วันครบกำหนด · เก็บเงินรอบที่ 1 ภายใน 15 ม.ค. · คนละ ฿10,000 · จ่ายแล้ว 4 จาก 6 คน · ยังไม่จ่าย กาย, นุ่น",
+  "contents": {
+    "body": {
+      "contents": [
+        {
+          "color": "#4A4F66",
+          "size": "13px",
+          "text": "เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.",
+          "type": "text",
+          "wrap": true,
+        },
+        {
+          "backgroundColor": "#E6E1D6",
+          "contents": [
+            {
+              "backgroundColor": "#0A0F2C",
+              "contents": [
+                {
+                  "type": "filler",
+                },
+              ],
+              "cornerRadius": "5px",
+              "height": "10px",
+              "layout": "vertical",
+              "type": "box",
+              "width": "67%",
+            },
+          ],
+          "cornerRadius": "5px",
+          "height": "10px",
+          "layout": "vertical",
+          "margin": "12px",
+          "type": "box",
+        },
+        {
+          "color": "#0A0F2C",
+          "margin": "6px",
+          "size": "14px",
+          "text": "จ่ายแล้ว 4 จาก 6 คน",
+          "type": "text",
+          "weight": "bold",
+          "wrap": true,
+        },
+        {
+          "color": "#E6E1D6",
+          "margin": "14px",
+          "type": "separator",
+        },
+        {
+          "color": "#4A4F66",
+          "margin": "12px",
+          "size": "13px",
+          "text": "ยังไม่จ่าย · 2 คน",
+          "type": "text",
+          "wrap": true,
+        },
+        {
+          "color": "#0A0F2C",
+          "margin": "4px",
+          "size": "15px",
+          "text": "กาย, นุ่น",
+          "type": "text",
+          "wrap": true,
+        },
+        {
+          "color": "#E6E1D6",
+          "margin": "14px",
+          "type": "separator",
+        },
+        {
+          "alignItems": "center",
+          "contents": [
+            {
+              "color": "#4A4F66",
+              "flex": 0,
+              "size": "14px",
+              "text": "คนละ",
+              "type": "text",
+              "wrap": false,
+            },
+            {
+              "align": "end",
+              "color": "#0A0F2C",
+              "size": "17px",
+              "text": "฿10,000",
+              "type": "text",
+              "weight": "bold",
+              "wrap": false,
+            },
+          ],
+          "layout": "horizontal",
+          "margin": "12px",
+          "spacing": "md",
+          "type": "box",
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "paddingBottom": "8px",
+      "type": "box",
+    },
+    "footer": {
+      "contents": [
+        {
+          "action": {
+            "label": "จ่ายเลย",
+            "type": "uri",
+            "uri": "https://liff.line.me/1234567890-AbCdEfGh/t/t1/pay/c1",
+          },
+          "color": "#0A0F2C",
+          "height": "md",
+          "style": "primary",
+          "type": "button",
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "paddingTop": "4px",
+      "type": "box",
+    },
+    "header": {
+      "backgroundColor": "#FF5A3C",
+      "contents": [
+        {
+          "backgroundColor": "#FFD84D",
+          "contents": [
+            {
+              "type": "filler",
+            },
+          ],
+          "cornerRadius": "42px",
+          "height": "84px",
+          "layout": "vertical",
+          "offsetEnd": "-24px",
+          "offsetTop": "-24px",
+          "position": "absolute",
+          "type": "box",
+          "width": "84px",
+        },
+        {
+          "color": "#0A0F2C",
+          "size": "13px",
+          "text": "ทริปป่วน · โตเกียว 5 วัน",
+          "type": "text",
+          "wrap": false,
+        },
+        {
+          "color": "#0A0F2C",
+          "margin": "2px",
+          "size": "17px",
+          "text": "อีก 3 วันครบกำหนด",
+          "type": "text",
+          "weight": "bold",
+          "wrap": true,
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "type": "box",
+    },
+    "size": "kilo",
+    "type": "bubble",
+  },
+  "type": "flex",
+}
+`;
