@@ -3,7 +3,7 @@
 // Member's exact amount: the picture is never kept and never shown to payers. Masked IDs only.
 export const receivingAccount = {
   /** Kind of PromptPay ID, before the masked value. */
-  kind: { phone: "เบอร์มือถือ", "national-id": "เลขบัตรประชาชน", ewallet: "อีวอลเล็ต" },
+  kind: { phone: "เบอร์มือถือ", "national-id": "เลขบัตรประชาชน", ewallet: "เลข e-Wallet" },
   upload: {
     or: "หรือ",
     button: "อัปโหลด QR ของฉัน",
