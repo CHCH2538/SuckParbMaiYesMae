@@ -3,6 +3,7 @@
 // Content rules: docs/design/system/README.md (casual Thai, no ครับ/ค่ะ, glossary terms).
 // `{name}` placeholders are filled with format() from "@/strings".
 import { app } from "./app";
+import { collections } from "./collections";
 import { home } from "./home";
 import { signIn } from "./sign-in";
 import { stickers } from "./stickers";
@@ -16,4 +17,5 @@ export const th = {
   tp,
   tripThemes,
   stickers,
+  collections,
 } as const;

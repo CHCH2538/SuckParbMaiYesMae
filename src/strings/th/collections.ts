@@ -1,0 +1,125 @@
+// Collections (SUC-10): New Collection (S07), Collection detail (S08) and recording a payment by hand.
+// The Thai term for a Collection is รอบเก็บเงิน ("เก็บเงินรอบที่ 1").
+export const collections = {
+  defaultName: "เก็บเงินรอบที่ {number}",
+  /** One generic line for `{ ok: false, error: "failed" | "forbidden" }`. */
+  failed: "บันทึกไม่สำเร็จ ลองอีกครั้ง",
+
+  new: {
+    title: "เริ่มเก็บเงิน",
+    amountLabel: "จำนวนต่อคน",
+    amountHelp: "ทุกคนจ่ายเท่ากัน ปรับรายคนได้ข้างล่าง",
+    total: "รวม {amount} จาก {count} คน",
+    perMember: "ปรับยอดรายคน",
+    perMemberChanged: "ปรับแล้ว {count} คน",
+    perMemberHelp: "เว้นว่างไว้ = จ่ายเท่าคนอื่น · ใส่ 0 ถ้าคนนี้ไม่ต้องจ่าย",
+    memberAmountLabel: "ยอดของ",
+    dueLabel: "ครบกำหนด",
+    dueHelp: "บอทจะเตือนคนที่ยังไม่จ่ายก่อนถึงวันนี้",
+    nameLabel: "ชื่อรอบ (ไม่ใส่ก็ได้)",
+    nameHelp: "ไม่ใส่ จะใช้ชื่อ {name}",
+    submit: "เริ่มเก็บเงิน",
+    saving: "กำลังบันทึก…",
+    errorSummary: "แก้ {count} ช่องก่อนเริ่มเก็บเงิน",
+    issues: {
+      amount: {
+        required: "ใส่จำนวนเงินต่อคน",
+        invalid: "ใส่เป็นตัวเลข เช่น 1,500",
+        too_small: "ใส่จำนวนเงินมากกว่า ฿0",
+      },
+      dueDate: {
+        required: "เลือกวันครบกำหนด",
+        invalid: "เลือกวันจากปฏิทิน",
+        past: "วันครบกำหนดต้องเป็นวันนี้หรือหลังจากนี้",
+      },
+      memberAmount: {
+        invalid: "ใส่เป็นตัวเลข หรือ 0 ถ้าไม่ต้องจ่าย",
+      },
+      name: {
+        too_long: "ชื่อยาวไป ตัดให้สั้นลง",
+      },
+      other: "เช็กช่องนี้อีกครั้ง",
+    },
+  },
+
+  detail: {
+    perMember: "{amount} ต่อคน",
+    due: "ภายใน {date}",
+    collected: "เข้ากองกลางแล้ว จาก {total} · {paid} จาก {count} คน",
+    progress: "จ่ายครบแล้ว {paid} จาก {count} คน",
+    overdueTitle: "เลยกำหนดแล้ว",
+    overdueBody: "ครบกำหนด {date} · ยังไม่จ่าย {count} คน",
+    createdTitle: "เริ่มเก็บเงินรอบที่ {number} แล้ว",
+    createdBody: "แชร์ในกลุ่ม LINE ให้ทุกคนเห็นยอดและกดจ่ายได้เลย ข้อความจะส่งในชื่อคุณ",
+    sections: {
+      unpaid: "ยังไม่จ่าย ({count})",
+      partial: "จ่ายบางส่วน ({count})",
+      waiting: "รอตรวจสลิป ({count})",
+      paid: "จ่ายแล้ว ({count})",
+      exempt: "ไม่ต้องจ่ายรอบนี้ ({count})",
+    },
+    sub: {
+      unpaid: "ยังไม่ส่งสลิป",
+      unpaidOwes: "ต้องจ่าย {amount} · ยังไม่ส่งสลิป",
+      overdue: "เลยกำหนดแล้ว",
+      overdueOwes: "ต้องจ่าย {amount} · เลยกำหนดแล้ว",
+      waiting: "ส่งสลิปแล้ว รอคนถือเงินตรวจ",
+      received: "ได้รับ {amount}",
+      slip: "ยืนยันสลิปแล้ว {date}",
+      manual: "{name}บันทึกเอง {date}",
+      over: "เกินมา {amount} เก็บไว้ในยอด",
+    },
+    method: {
+      transfer: "โอน",
+      cash: "เงินสด",
+    },
+    pill: {
+      owes: "ต้องจ่าย",
+      left: "เหลือ {amount}",
+      waiting: "รอตรวจ",
+      paid: "จ่ายแล้ว",
+    },
+    record: "บันทึกเอง",
+    recordFor: "บันทึกเองว่า{name}จ่าย",
+  },
+
+  record: {
+    title: "บันทึกการจ่ายเอง",
+    owes: "ต้องจ่าย",
+    amountLabel: "ได้รับ",
+    statusPaid: "ครบยอด {name}จะเป็นจ่ายแล้ว",
+    statusOver: "ครบยอด {name}จะเป็นจ่ายแล้ว · เกินมา {amount} เก็บไว้ในยอด",
+    statusPartial: "น้อยกว่า {owed} = จ่ายบางส่วน · {name}จะเหลือ {left}",
+    statusHint: "ใส่ยอดที่ได้รับ เช่น 5,000",
+    methodLabel: "จ่ายยังไง",
+    transfer: "โอนเข้าบัญชี",
+    cash: "เงินสด",
+    dateLabel: "วันที่ได้รับ",
+    noteLabel: "หมายเหตุ (ไม่ใส่ก็ได้)",
+    footnote: "ทุกคนในทริปเห็นว่าคุณเป็นคนบันทึก รายการนี้จะขึ้นในบันทึกกองกลางเป็นเงินเข้า",
+    submit: "บันทึกว่า{name}จ่าย {amount}",
+    submitPlain: "บันทึกการจ่าย",
+    saving: "กำลังบันทึก…",
+    errorSummary: "แก้ {count} ช่องก่อนบันทึก",
+    done: "บันทึกแล้ว {name}จ่าย {amount}",
+    doneLeft: "บันทึกแล้ว {name}จ่าย {amount} เหลือ {left}",
+    issues: {
+      amount: {
+        required: "ใส่ยอดที่ได้รับ",
+        invalid: "ใส่เป็นตัวเลข เช่น 5,000",
+        too_small: "ใส่ยอดมากกว่า ฿0",
+      },
+      receivedDate: {
+        invalid: "เลือกวันจากปฏิทิน",
+        future: "วันที่ได้รับต้องเป็นวันนี้หรือก่อนหน้า",
+      },
+      method: {
+        required: "เลือกว่าจ่ายยังไง",
+      },
+      note: {
+        too_big: "หมายเหตุยาวไป ใช้ไม่เกิน 200 ตัวอักษร",
+      },
+      other: "เช็กช่องนี้อีกครั้ง",
+    },
+  },
+};

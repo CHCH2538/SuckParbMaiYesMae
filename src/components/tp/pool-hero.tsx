@@ -6,8 +6,11 @@ import { ProgressBar } from "./progress-bar";
 import { tripStyle, type TripThemeProp } from "./trip-style";
 
 export type PoolHeroProps = Omit<ComponentProps<"section">, "children"> & {
-  /** The Trip's stored colour key: "mint" or "mix-200-sod". */
-  theme: TripThemeProp;
+  /**
+   * The Trip's stored colour key: "mint" or "mix-200-sod". Leave out to take the Trip colours that
+   * tripStyle() already set on an ancestor (a Trip screen's wrapper).
+   */
+  theme?: TripThemeProp;
   /** "เงินกองกลาง" (the Pool wallet). */
   label: ReactNode;
   /**
@@ -29,7 +32,7 @@ export function PoolHero({ theme, label, satang, progress, sub, className, style
   return (
     <section
       className={cn("relative isolate overflow-hidden bg-trip px-5 pt-[18px] pb-5 text-on-trip", className)}
-      style={{ ...tripStyle(theme), ...style }}
+      style={{ ...(theme ? tripStyle(theme) : {}), ...style }}
       {...props}
     >
       <span aria-hidden="true" className="absolute -right-12 -bottom-[84px] -z-10 size-[180px] rounded-full bg-trip-accent" />
