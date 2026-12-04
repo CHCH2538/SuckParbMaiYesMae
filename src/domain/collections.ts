@@ -1,0 +1,80 @@
+import type { Satang } from "./money";
+
+/**
+ * Collection rules (SUC-10): where one Member stands in a Collection, and the Collection's totals.
+ * Pure: the data layer passes in what each Member owes and what was confirmed.
+ */
+
+/**
+ * unpaid: nothing confirmed. partial: some confirmed, less than owed. waiting: a Slip was sent and
+ * not confirmed yet (beats partial). paid: confirmed ≥ owed (an overpaid Member stays paid; the excess
+ * stays in their Balance and never lowers another Collection). exempt: owes 0 this time.
+ */
+export type PaymentStatus = "unpaid" | "waiting" | "partial" | "paid" | "exempt";
+
+export type MemberStanding = { status: PaymentStatus; remainingSatang: Satang };
+
+export function memberStanding({
+  owedSatang,
+  paidSatang,
+  isWaiting,
+}: {
+  owedSatang: Satang;
+  /** Confirmed payments for this Collection. */
+  paidSatang: Satang;
+  /** A Slip for this Collection is waiting for the Money holder. */
+  isWaiting: boolean;
+}): MemberStanding {
+  if (owedSatang === 0) return { status: "exempt", remainingSatang: 0 };
+  const remainingSatang = Math.max(0, owedSatang - paidSatang);
+  if (remainingSatang === 0) return { status: "paid", remainingSatang };
+  if (isWaiting) return { status: "waiting", remainingSatang };
+  return { status: paidSatang > 0 ? "partial" : "unpaid", remainingSatang };
+}
+
+export type CollectionTotals = {
+  /** The sum of every Member's amount. */
+  totalSatang: Satang;
+  /** Confirmed money in for this Collection, overpayments included. */
+  collectedSatang: Satang;
+  /** Members who owe more than 0 (exempt Members are left out). */
+  memberCount: number;
+  /** Of those, the ones whose confirmed payments cover their amount. */
+  paidCount: number;
+};
+
+export function collectionTotals(members: ReadonlyArray<{ owedSatang: Satang; paidSatang: Satang }>): CollectionTotals {
+  let totalSatang = 0;
+  let collectedSatang = 0;
+  let memberCount = 0;
+  let paidCount = 0;
+  for (const { owedSatang, paidSatang } of members) {
+    totalSatang += owedSatang;
+    collectedSatang += paidSatang;
+    if (owedSatang === 0) continue;
+    memberCount += 1;
+    if (paidSatang >= owedSatang) paidCount += 1;
+  }
+  return { totalSatang, collectedSatang, memberCount, paidCount };
+}
+
+/** A new Collection's number: one past the highest so far, so a deleted one's number is never reused. */
+export function nextCollectionNumber(numbers: readonly number[]): number {
+  return numbers.reduce((max, n) => Math.max(max, n), 0) + 1;
+}
+
+/**
+ * S09 early: paying a Collection while another one of the Trip falls due before it and hasn't passed
+ * yet (round 2 paid while round 1 is still to come). Dates are YYYY-MM-DD; `today` is Bangkok's.
+ */
+export function isPayingEarly({
+  dueDate,
+  otherDueDates,
+  today,
+}: {
+  dueDate: string;
+  otherDueDates: readonly string[];
+  today: string;
+}): boolean {
+  return otherDueDates.some((other) => other >= today && other < dueDate);
+}
