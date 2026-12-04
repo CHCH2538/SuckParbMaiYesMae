@@ -10,6 +10,8 @@ export type AppLinks = {
   trip(tripId: string): string;
   /** My Trips. */
   trips(): string;
+  /** S03 Create trip. Carries nothing about where the button was pressed: no group ID (SUC-47). */
+  newTrip(): string;
   signIn(returnTo: string): string;
   /** S08 Collection detail. */
   collection(tripId: string, collectionId: string): string;
@@ -30,6 +32,7 @@ export function appLinks(options: { liffId: string | undefined; origin: string }
   return {
     trip,
     trips: () => `${base}/`,
+    newTrip: () => `${base}/trips/new`,
     signIn: (returnTo) => `${base}/sign-in?${new URLSearchParams({ returnTo })}`,
     collection,
     pay: (tripId, collectionId) => `${collection(tripId, collectionId)}/pay`,

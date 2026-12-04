@@ -79,6 +79,22 @@ describe("bot added to a group", () => {
     expect(lastReply().replyToken).toBe("join-1");
     expect(altText()).toContain("ทริปป่วนเข้ากลุ่มแล้ว");
   });
+
+  it("leads with สร้างทริป to create-Trip, then เปิดแอป to My Trips, and never names the group (SUC-47)", async () => {
+    await handleLineEvents(deps(), [{ type: "join", replyToken: "join-1", source: { type: "group", groupId: GROUP_A } }]);
+    const footer = (lastReply().messages[0] as unknown as { contents: { footer: { contents: { style: string; action: { label: string; uri: string } }[] } } }).contents.footer;
+    expect(footer.contents.map((b) => [b.style, b.action.label, b.action.uri])).toEqual([
+      ["primary", "สร้างทริป", `${LIFF}/trips/new`],
+      ["link", "เปิดแอป", `${LIFF}/`],
+    ]);
+    expect(json()).not.toContain(GROUP_A);
+    expect(altText()).toContain("สร้างทริปในแอป");
+  });
+
+  it("links to the website's create-Trip without a LIFF ID", async () => {
+    await handleLineEvents(deps(false), [{ type: "join", replyToken: "join-1", source: { type: "group", groupId: GROUP_A } }]);
+    expect(json()).toContain("https://trippuan.example/trips/new");
+  });
 });
 
 describe("linking a group with the one-time code", () => {
