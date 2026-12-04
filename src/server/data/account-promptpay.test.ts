@@ -8,6 +8,7 @@ import { getBalanceFor, listBalancesFor } from "./balance";
 import { listMembersFor } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { getReceivingAccountFor } from "./pool-wallets";
+import { getSettlementPreviewFor } from "./settlement";
 import { getTripHomeFor } from "./trip-home";
 import { createTrip } from "./trips";
 
@@ -207,6 +208,15 @@ describe("getPayeePromptPayFor: the visibility gate", () => {
     expect(await getPayeePromptPayFor(guy(), tripId, "m-june", SETTLING)).toBeNull();
   });
 
+  it("follows SUC-27's transfers: the Money holder pays out Pool money left over, though their own Balance is zero", async () => {
+    const { tripId } = await trip();
+    await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE });
+    // แพร paid ฿1,000 into the Pool wallet and nothing was spent: ต้น (Money holder) pays it back.
+    fake.tables("payments").push({ $id: "p1", $createdAt: "2027-04-01T03:00:00.000Z", tripId, collectionId: null, memberId: "m-prae", amountSatang: 100_000, status: "confirmed", via: "manual" });
+    expect(await getPayeePromptPayFor(ton(), tripId, "m-prae", SETTLING)).toMatchObject({ payee: { memberId: "m-prae" } });
+    expect(await getPayeePromptPayFor(guy(), tripId, "m-prae", SETTLING)).toBeNull();
+  });
+
   it("follows the Balances as they change: settled up means no QR", async () => {
     const { tripId } = await owed();
     expect(await getPayeePromptPayFor(guy(), tripId, "m-prae", SETTLING)).not.toBeNull();
@@ -227,6 +237,7 @@ describe("no leak in other reads", () => {
         listBalancesFor(viewer, tripId),
         getTripHomeFor(viewer, tripId, SETTLING),
         getReceivingAccountFor(viewer, tripId),
+        getSettlementPreviewFor(viewer, tripId),
       ]);
       const text = JSON.stringify(reads);
       expect(text).not.toContain(PRAE_PHONE);

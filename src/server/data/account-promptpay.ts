@@ -3,9 +3,11 @@ import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
+import { settlementTransfers } from "@/domain/settlement";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
-import { balancesOf, listBalanceRows } from "./balance";
-import { actorMemberRow, listMemberRows } from "./collections";
+import { balancesOf, listBalanceRows, poolWalletOf } from "./balance";
+import { actorMemberRow, listMemberRows, poolWalletRoles } from "./collections";
+import { listExpenseRows } from "./pool-expenses";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { receivingAccountFields, receivingAccountOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
@@ -90,14 +92,29 @@ export async function getMyPromptPayFor(ctx: Ctx): Promise<{ kind: PromptPayId["
 }
 
 /**
- * THE Settlement gate: true when `fromMemberId` currently owes `toMemberId` money in the Trip's
- * Settlement. Until SUC-27's Settlement transfers exist this is the stand-in rule: `from`'s Balance is
- * negative and `to`'s is positive. SUC-27 replaces this body with "the Settlement has a transfer from
- * `from` to `to`", and nothing else changes.
+ * THE Settlement gate: true when the Trip's Settlement (SUC-27) has a transfer still to make from
+ * `fromMemberId` to `toMemberId`, from the same records and rules as getSettlementPreviewFor. The Money
+ * holder counts with the Pool wallet they hold, so they owe Members when money is left over. When
+ * SUC-27 stores completed transfers, they go in `completed` here too.
  */
 export async function owesInSettlement(db: Ctx["db"], tripId: string, fromMemberId: string, toMemberId: string): Promise<boolean> {
-  const balances = balancesOf([fromMemberId, toMemberId], await listBalanceRows(db, tripId));
-  return (balances.get(fromMemberId)?.balanceSatang ?? 0) < 0 && (balances.get(toMemberId)?.balanceSatang ?? 0) > 0;
+  const [members, rows, expenses, { holderId }] = await Promise.all([
+    listMemberRows(db, tripId),
+    listBalanceRows(db, tripId),
+    listExpenseRows(db, tripId),
+    poolWalletRoles(db, tripId),
+  ]);
+  if (!holderId) return false;
+  const transfers = settlementTransfers({
+    balances: balancesOf(
+      members.map((m) => m.$id),
+      rows,
+    ),
+    pool: poolWalletOf(rows, expenses),
+    moneyHolderMemberId: holderId,
+    completed: [],
+  });
+  return transfers.some((t) => t.fromMemberId === fromMemberId && t.toMemberId === toMemberId);
 }
 
 export type PayeePromptPayView = {
