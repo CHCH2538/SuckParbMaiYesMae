@@ -17,7 +17,7 @@ export const TABLES = {
 } as const;
 
 export type ColumnSpec =
-  | { key: string; type: "varchar"; size: number; required: boolean }
+  | { key: string; type: "varchar"; size: number; required: boolean; encrypt?: boolean }
   | { key: string; type: "integer"; required: boolean; min: number; max: number }
   | { key: string; type: "enum"; required: boolean; elements: string[] }
   | { key: string; type: "datetime"; required: boolean };
@@ -71,8 +71,8 @@ export const SCHEMA: TableSpec[] = [
     columns: [
       { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
       { key: "moneyHolderMemberId", type: "varchar", size: ID_SIZE, required: true },
-      // Normalized digits: a Thai mobile number or a national ID.
-      { key: "promptPayId", type: "varchar", size: 13, required: true },
+      // Normalized digits: a Thai mobile number or a national ID. Encrypted at rest (never queried).
+      { key: "promptPayId", type: "varchar", size: 13, required: true, encrypt: true },
     ],
     indexes: [{ key: "trip", type: "unique", columns: ["tripId"] }],
   },

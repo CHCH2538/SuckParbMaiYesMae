@@ -1,4 +1,4 @@
-import type { TripsDb } from "@/server/trips/repo";
+import type { TablesDB } from "node-appwrite";
 
 type Row = Record<string, unknown> & { $id: string };
 type Staged = { tableId: string; row: Row };
@@ -58,5 +58,5 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
     },
   };
 
-  return { db: db as unknown as TripsDb, tables: (id: string) => table(id), openTransactions: () => transactions.size };
+  return { db: db as unknown as TablesDB, tables: (id: string) => table(id), openTransactions: () => transactions.size };
 }

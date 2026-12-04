@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { TripCard } from "@/server/trips/queries";
+import type { TripCard } from "@/server/data/trips";
 import { getStrings } from "@/strings";
 
 vi.mock("@/server/auth/session", () => ({
@@ -9,7 +9,8 @@ vi.mock("@/server/auth/session", () => ({
 }));
 vi.mock("./actions", () => ({ signOut: vi.fn() }));
 const listMyTrips = vi.fn(async (): Promise<TripCard[]> => []);
-vi.mock("@/server/trips/queries", () => ({ listMyTrips: () => listMyTrips() }));
+vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
+vi.mock("@/server/data/trips", () => ({ listTripsFor: () => listMyTrips() }));
 
 const { default: HomePage } = await import("./page");
 const { requireActor } = await import("@/server/auth/session");

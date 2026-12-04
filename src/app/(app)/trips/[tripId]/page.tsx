@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatThaiDateRange } from "@/lib/thai-date";
+import { formatThaiDateRange } from "@/domain/thai-date";
 import { requireActor } from "@/server/auth/session";
-import { getTrip } from "@/server/trips/queries";
+import { getDataContext } from "@/server/data";
+import { getTripFor } from "@/server/data/trips";
 import { getStrings } from "@/strings";
 
 // Trip home placeholder: proves the Member-only check. The real Trip home (S06) is its own ticket.
 export default async function TripPage({ params }: PageProps<"/trips/[tripId]">) {
   const { tripId } = await params;
   await requireActor(`/trips/${encodeURIComponent(tripId)}`);
-  const trip = await getTrip(tripId);
+  const trip = await getTripFor(await getDataContext(), tripId);
   if (!trip) notFound();
 
   const strings = getStrings();

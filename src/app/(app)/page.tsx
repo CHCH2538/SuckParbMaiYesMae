@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { formatThaiDateRange } from "@/lib/thai-date";
-import type { TripGroup } from "@/lib/trip-phase";
+import { formatThaiDateRange } from "@/domain/thai-date";
+import type { TripGroup } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
-import { listMyTrips, type TripCard } from "@/server/trips/queries";
+import { getDataContext } from "@/server/data";
+import { listTripsFor, type TripCard } from "@/server/data/trips";
 import { getStrings } from "@/strings";
 import { signOut } from "./actions";
 
@@ -12,7 +13,7 @@ const GROUP_ORDER: TripGroup[] = ["current", "upcoming", "closed"];
 export default async function HomePage() {
   const actor = await requireActor("/");
   const strings = getStrings();
-  const trips = await listMyTrips();
+  const trips = await listTripsFor(await getDataContext());
 
   return (
     <main className="flex flex-1 flex-col gap-6 py-8">

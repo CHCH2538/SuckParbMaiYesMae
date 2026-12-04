@@ -3,14 +3,13 @@
 //
 //   node --env-file=.env.local scripts/setup-appwrite.mjs
 //
-// Needs NEXT_PUBLIC_APPWRITE_ENDPOINT, NEXT_PUBLIC_APPWRITE_PROJECT_ID and an APPWRITE_API_KEY with the
+// Needs APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID and an APPWRITE_API_KEY with the
 // databases.write, tables.write and columns/indexes scopes. Prints names only, never the key.
 import { Client, TablesDB } from "node-appwrite";
 import { DATABASE_ID, SCHEMA } from "../src/server/data/schema.ts";
 
-const { NEXT_PUBLIC_APPWRITE_ENDPOINT: endpoint, NEXT_PUBLIC_APPWRITE_PROJECT_ID: project, APPWRITE_API_KEY: key } =
-  process.env;
-for (const [name, value] of Object.entries({ NEXT_PUBLIC_APPWRITE_ENDPOINT: endpoint, NEXT_PUBLIC_APPWRITE_PROJECT_ID: project, APPWRITE_API_KEY: key })) {
+const { APPWRITE_ENDPOINT: endpoint, APPWRITE_PROJECT_ID: project, APPWRITE_API_KEY: key } = process.env;
+for (const [name, value] of Object.entries({ APPWRITE_ENDPOINT: endpoint, APPWRITE_PROJECT_ID: project, APPWRITE_API_KEY: key })) {
   if (!value) throw new Error(`Missing ${name}`);
 }
 
@@ -40,7 +39,7 @@ async function ensureTable(table) {
 
 async function createColumn(tableId, c) {
   const base = { databaseId: DATABASE_ID, tableId, key: c.key, required: c.required };
-  if (c.type === "varchar") return db.createVarcharColumn({ ...base, size: c.size });
+  if (c.type === "varchar") return db.createVarcharColumn({ ...base, size: c.size, encrypt: c.encrypt ?? false });
   if (c.type === "integer") return db.createIntegerColumn({ ...base, min: c.min, max: c.max });
   if (c.type === "enum") return db.createEnumColumn({ ...base, elements: c.elements });
   if (c.type === "datetime") return db.createDatetimeColumn(base);
