@@ -89,6 +89,9 @@ function MemberRow({ member, href }: { member: MemberView; href?: string }) {
       title={member.isMe ? format(t.me, { name: member.name }) : member.name}
       sub={hasRole ? roles : undefined}
       // Balances arrive with Collections and expenses (they replace this end); until then nothing is recorded.
+      // TODO(dev, SUC-24): render <BalanceSummary> (./_components/balance-summary) in place of this List,
+      // with every Member's balanceSatang, poolSatang and shortfallSatang; keep rowAction for the Trip
+      // creator's member sheet. Its own help line replaces t.list.help.
       end={
         member.hasMoneyRecorded ? undefined : (
           <>

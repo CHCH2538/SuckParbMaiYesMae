@@ -264,9 +264,20 @@ describe("getChangeHistoryFor", () => {
     expect(all.changes).toHaveLength(6);
   });
 
-  it("keeps a change whose actor has since been removed from the Trip, under a stand-in name", async () => {
+  it("names an actor who has since been removed from the Trip by the name kept on the change", async () => {
     const { tripId, c1 } = await newTrip();
-    fake.tables("change_history").find((h) => h.targetId === c1)!.memberId = "removedHolder";
+    const row = fake.tables("change_history").find((h) => h.targetId === c1)!;
+    expect(row.memberName).toBeTruthy();
+    row.memberId = "removedHolder";
+    const change = (await getChangeHistoryFor(guy(), tripId, { record: c1 }))!.changes[0]!;
+    expect(change.actor).toEqual({ memberId: "removedHolder", displayName: `${row.memberName} (ออกจากทริปแล้ว)`, isViewer: false });
+  });
+
+  it("falls back to a stand-in name for a removed actor on a change recorded before names were kept", async () => {
+    const { tripId, c1 } = await newTrip();
+    const row = fake.tables("change_history").find((h) => h.targetId === c1)!;
+    row.memberId = "removedHolder";
+    delete row.memberName;
     const change = (await getChangeHistoryFor(guy(), tripId, { record: c1 }))!.changes[0]!;
     expect(change.actor).toEqual({ memberId: "removedHolder", displayName: "อดีตสมาชิก", isViewer: false });
   });

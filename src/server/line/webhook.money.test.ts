@@ -1,0 +1,367 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeTablesDb } from "@/test/fake-tables-db";
+import { createCollection } from "../data/collections";
+import { createGroupLinkCode, linkGroup } from "../data/group-links";
+import { joinTrip } from "../data/members";
+import type { Actor, MutationContext } from "../data/mutation";
+import { recordPayment } from "../data/payments";
+import { createTrip } from "../data/trips";
+import type { LineMessage } from "./client";
+import { appLinks } from "./links";
+import { handleLineEvents, type BotDeps } from "./webhook";
+
+// SUC-18: the "status", "balance" and "pool" replies. Obviously fake LINE IDs.
+const TON: Actor = { userId: "U0123456789abcdef0123456789abcdef", name: "ต้น" }; // Trip creator and Money holder
+const MINT: Actor = { userId: "Ufedcba9876543210fedcba9876543210", name: "มิ้นท์" };
+const GUY: Actor = { userId: "U11111111111111111111111111111111", name: "กาย" };
+/** Signed in, but not a Member of the Trip. */
+const OUTSIDER: Actor = { userId: "U22222222222222222222222222222222", name: "นอก" };
+const STRANGER_ID = "U99999999999999999999999999999999";
+const GROUP = "C00000000000000000000000000000000";
+const OTHER_GROUP = "C11111111111111111111111111111111";
+const LIFF = "https://liff.line.me/1234567890-AbCdEfGh";
+
+let fake = fakeTablesDb();
+let replies: Array<{ replyToken: string; messages: LineMessage[] }> = [];
+const accounts = new Map([TON, MINT, GUY, OUTSIDER].map((a) => [a.userId, a]));
+
+const deps = (): BotDeps => ({
+  db: fake.db,
+  line: { reply: async (replyToken, messages) => void replies.push({ replyToken, messages }) },
+  findActor: async (lineUserId) => accounts.get(lineUserId) ?? null,
+  links: appLinks({ liffId: "1234567890-AbCdEfGh", origin: "https://trippuan.example" }),
+});
+const as = (actor: Actor): MutationContext => ({ actor, db: fake.db });
+const at = (iso: string) => vi.setSystemTime(new Date(iso));
+
+const say = (value: string, source: { userId?: string; groupId?: string }) =>
+  handleLineEvents(deps(), [
+    {
+      type: "message",
+      replyToken: `reply-${replies.length + 1}`,
+      source: source.groupId ? { type: "group", ...source } : { type: "user", ...source },
+      message: { type: "text", id: "1", text: value },
+    },
+  ]);
+
+const last = () => replies.at(-1)!;
+const json = () => JSON.stringify(last().messages);
+const altText = (i = 0) => last().messages[i]!.altText as string;
+const memberIdOf = (tripId: string, name: string) => fake.tables("members").find((m) => m.tripId === tripId && m.name === name)!.$id;
+
+/**
+ * ต้น's Trip (3–7 Apr 2027) with มิ้นท์ and กาย. ต้น created it, so he is the Money holder.
+ * Collection 1 is due 15 Jan: ฿1,000 each, but กาย owes ฿2,345.
+ */
+async function newTrip(name = "โตเกียว 5 วัน", dates = { startDate: "2027-04-03", endDate: "2027-04-07" }) {
+  const { tripId } = await createTrip.execute(as(TON), {
+    details: { name, destination: "Tokyo", ...dates },
+    look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+    promptPayId: "0812345678",
+  });
+  const token = fake.tables("invites").find((row) => row.tripId === tripId)!.token as string;
+  await joinTrip.execute(as(MINT), { token });
+  await joinTrip.execute(as(GUY), { token });
+  const { collectionId } = await createCollection.execute(as(TON), {
+    tripId,
+    name: "",
+    amount: "1,000",
+    dueDate: "2027-01-15",
+    amounts: { [memberIdOf(tripId, "กาย")]: "2,345" },
+  });
+  return { tripId, collectionId };
+}
+
+async function linkTo(tripId: string, groupId = GROUP) {
+  const { code } = await createGroupLinkCode.execute(as(TON), { tripId });
+  await linkGroup.execute(as(TON), { code, groupId });
+}
+
+const pay = (tripId: string, collectionId: string, member: string, amount: string) =>
+  recordPayment.execute(as(TON), {
+    tripId,
+    collectionId,
+    memberId: memberIdOf(tripId, member),
+    amount,
+    receivedDate: "2027-01-10",
+    method: "cash",
+  });
+
+/** A Slip sent and waiting for the Money holder (the Slip flow, SUC-12, isn't built yet). */
+const slipWaiting = (tripId: string, collectionId: string, member: string) =>
+  fake.tables("payments").push({
+    $id: `waiting-${member}`,
+    $createdAt: new Date().toISOString(),
+    tripId,
+    collectionId,
+    memberId: memberIdOf(tripId, member),
+    amountSatang: 100_000,
+    status: "waiting",
+    via: "slip",
+    method: null,
+    recordedByMemberId: null,
+    confirmedAt: null,
+  });
+
+beforeEach(() => {
+  fake = fakeTablesDb();
+  replies = [];
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at("2027-01-10T03:00:00.000Z");
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("keywords", () => {
+  it("match the whole message after trimming, in any case, never a part of it", async () => {
+    const { tripId } = await newTrip();
+    await linkTo(tripId);
+    for (const word of ["ใครจ่ายแล้ว", "สถานะ", " STATUS ", "ใครยังไม่จ่าย"]) {
+      await say(word, { userId: MINT.userId, groupId: GROUP });
+      expect(altText()).toContain("ใครจ่ายแล้ว");
+    }
+    for (const word of ["กองกลาง", "Pool"]) {
+      await say(word, { userId: MINT.userId, groupId: GROUP });
+      expect(altText()).toContain("กองกลางทริปโตเกียว 5 วัน");
+    }
+    for (const word of ["ยอดของฉัน", "balance", "เช็คยอด"]) {
+      await say(word, { userId: MINT.userId, groupId: GROUP });
+      expect(altText()).toContain("ยอดเงินของแต่ละคนไม่แสดงในกลุ่ม");
+    }
+    const before = replies.length;
+    await say("สถานะเป็นไงบ้าง", { userId: MINT.userId, groupId: GROUP });
+    await say("pool party", { userId: MINT.userId, groupId: GROUP });
+    await say("เช็คยอดหน่อย", { userId: MINT.userId, groupId: GROUP });
+    expect(replies).toHaveLength(before);
+  });
+
+  it("compares the text in NFC, so a decomposed spelling still matches", async () => {
+    const { tripId } = await newTrip();
+    await linkTo(tripId);
+    // "ยอดของฉัน" is unchanged by NFD; a Latin keyword with a combining accent is not one of ours.
+    await say("ยอดของฉัน".normalize("NFD"), { userId: MINT.userId, groupId: GROUP });
+    expect(replies).toHaveLength(1);
+  });
+});
+
+describe("in a linked group", () => {
+  it("status lists who has and hasn't paid, with no amount when Members owe different amounts", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    slipWaiting(tripId, collectionId, "กาย");
+
+    await say("ใครจ่ายแล้ว", { userId: GUY.userId, groupId: GROUP });
+    expect(last().replyToken).toBe("reply-1");
+    expect(altText()).toContain("จ่ายแล้ว 1 จาก 3 คน");
+    expect(altText()).toContain("ยังไม่จ่าย ต้น");
+    expect(altText()).toContain("รอต้นตรวจ กาย");
+    expect(altText()).toContain("จ่ายแล้ว มิ้นท์");
+    expect(altText()).toContain("ล่าสุด ต้นยืนยันของมิ้นท์");
+    expect(json()).toContain("ยอดต่อคนไม่เท่ากัน");
+    expect(json()).not.toContain("฿");
+    expect(json()).toContain(`${LIFF}/trips/${tripId}/collections/${collectionId}`);
+  });
+
+  it("status shows the amount per person only when every Member owes the same", async () => {
+    const { tripId } = await newTrip();
+    await linkTo(tripId);
+    await createCollection.execute(as(TON), { tripId, name: "ค่าที่พัก", amount: "3,000", dueDate: "2027-02-01" });
+    await say("สถานะ", { userId: MINT.userId, groupId: GROUP });
+    expect(altText()).toContain("ใครจ่ายแล้ว 2 รอบที่เปิดอยู่");
+    expect(altText()).toContain("ค่าที่พัก (คนละ ฿3,000");
+  });
+
+  it("status never shows the Money holder's approvals count, even when the Money holder asks", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    slipWaiting(tripId, collectionId, "กาย");
+    await say("status", { userId: TON.userId, groupId: GROUP });
+    expect(json()).not.toContain("รออนุมัติ");
+    expect(json()).not.toContain("/approvals");
+  });
+
+  it("balance never shows an amount and points to the app and the 1:1 chat", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await say("ยอดของฉัน", { userId: MINT.userId, groupId: GROUP });
+    expect(json()).not.toMatch(/฿|บาท|\d,\d{3}/);
+    expect(json()).toContain(`${LIFF}/trips/${tripId}"`);
+  });
+
+  it("pool shows the Pool wallet total and who paid, but no one's amount", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await pay(tripId, collectionId, "กาย", "234");
+
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(json()).toContain("฿1,234");
+    expect(json()).toContain("มิ้นท์ จ่ายรอบที่ 1");
+    expect(json()).toContain("กาย จ่ายรอบที่ 1");
+    expect(json()).not.toContain("฿1,000");
+    expect(json()).not.toContain("฿234");
+    expect(json()).toContain(`${LIFF}/trips/${tripId}/pool-log`);
+  });
+
+  it("pool shows the open Collection's progress by count only when Members owe different amounts", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "กาย", "2,345");
+
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(altText()).toContain("จ่ายแล้ว 1 จาก 3 คน");
+    // No "collected of target": with one payer, it would be กาย's own amount.
+    expect(json()).not.toContain("จาก ฿");
+    expect(json()).not.toContain("฿4,345");
+
+    // In 1:1 the asker sees the amounts.
+    await say("กองกลาง", { userId: MINT.userId });
+    expect(json()).toContain("฿2,345");
+    expect(json()).toContain("จาก ฿4,345");
+  });
+
+  it("pool shows collected of target when every Member owes the same", async () => {
+    const { tripId } = await newTrip();
+    await linkTo(tripId);
+    const { collectionId } = await createCollection.execute(as(TON), {
+      tripId,
+      name: "ค่าที่พัก",
+      amount: "3,000",
+      dueDate: "2027-01-12",
+    });
+    await pay(tripId, collectionId, "มิ้นท์", "3,500");
+
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    // The paid count times the shared amount: มิ้นท์'s overpayment stays out of the group.
+    expect(json()).toContain("฿3,000");
+    expect(json()).toContain("จาก ฿9,000");
+    expect(json()).not.toContain("฿3,500\"");
+  });
+
+  it("stays silent to a signed-in person who isn't a Member of the linked Trip", async () => {
+    const { tripId } = await newTrip();
+    await linkTo(tripId);
+    for (const word of ["สถานะ", "กองกลาง", "ยอดของฉัน"]) await say(word, { userId: OUTSIDER.userId, groupId: GROUP });
+    expect(replies).toHaveLength(0);
+  });
+
+  it("asks someone who never signed in to sign in, naming no Trip and no one", async () => {
+    const { tripId } = await newTrip();
+    await linkTo(tripId);
+    await say("กองกลาง", { userId: STRANGER_ID, groupId: GROUP });
+    expect(altText()).toContain("เข้าสู่ระบบ");
+    expect(json()).not.toContain("โตเกียว");
+    expect(json()).not.toContain("มิ้นท์");
+    expect(json()).not.toContain(tripId);
+  });
+});
+
+describe("in a group with no linked Trip", () => {
+  it("explains how to link it once, then stays silent for 24 hours", async () => {
+    await newTrip();
+    await say("สถานะ", { userId: MINT.userId, groupId: GROUP });
+    expect(altText()).toContain("กลุ่มนี้ยังไม่ได้ผูกกับทริป");
+    expect(json()).not.toContain("โตเกียว");
+
+    at("2027-01-11T02:59:00.000Z");
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    await say("แอป", { userId: STRANGER_ID, groupId: GROUP });
+    expect(replies).toHaveLength(1);
+
+    // Another group has its own 24 hours.
+    await say("pool", { userId: MINT.userId, groupId: OTHER_GROUP });
+    expect(replies).toHaveLength(2);
+
+    at("2027-01-11T03:00:01.000Z");
+    await say("ยอดของฉัน", { userId: MINT.userId, groupId: GROUP });
+    expect(replies).toHaveLength(3);
+    expect(altText()).toContain("กลุ่มนี้ยังไม่ได้ผูกกับทริป");
+  });
+
+  it("still answers the link command every time", async () => {
+    const { tripId } = await newTrip();
+    await say("สถานะ", { userId: TON.userId, groupId: GROUP });
+    await say("ผูกทริป 000000", { userId: TON.userId, groupId: GROUP });
+    expect(altText()).toContain("รหัสนี้ใช้ไม่ได้");
+    const { code } = await createGroupLinkCode.execute(as(TON), { tripId });
+    await say(`ผูกทริป ${code}`, { userId: TON.userId, groupId: GROUP });
+    expect(altText()).toContain("ผูกกลุ่มนี้กับทริปโตเกียว 5 วันแล้ว");
+  });
+
+  it("stores the group ID only in the bot's own table, never as a link", async () => {
+    await say("สถานะ", { userId: MINT.userId, groupId: GROUP });
+    expect(fake.tables("group_links")).toHaveLength(0);
+    expect(fake.tables("unlinked_notices")).toEqual([expect.objectContaining({ groupId: GROUP })]);
+  });
+});
+
+describe("in a 1:1 chat", () => {
+  it("status to the Money holder adds the Slips waiting for approval", async () => {
+    const { tripId, collectionId } = await newTrip();
+    slipWaiting(tripId, collectionId, "กาย");
+    await say("สถานะ", { userId: TON.userId });
+    expect(altText()).toContain("1 รออนุมัติ");
+    expect(json()).toContain("สลิปของกาย");
+    expect(json()).toContain(`${LIFF}/trips/${tripId}/approvals`);
+  });
+
+  it("status to any other Member has no approvals count", async () => {
+    const { tripId, collectionId } = await newTrip();
+    slipWaiting(tripId, collectionId, "กาย");
+    await say("สถานะ", { userId: MINT.userId });
+    expect(json()).not.toContain("รออนุมัติ");
+    expect(altText()).toContain("รอต้นตรวจ กาย");
+  });
+
+  it("balance shows a Collection with a Slip waiting as waiting, with no Pay button for it", async () => {
+    const { tripId, collectionId } = await newTrip();
+    slipWaiting(tripId, collectionId, "กาย");
+    await say("ยอดของฉัน", { userId: GUY.userId });
+    expect(altText()).toContain("ส่งสลิปแล้ว รอตรวจ");
+    expect(json()).not.toContain(`/collections/${collectionId}/pay`);
+  });
+
+  it("balance shows what the sender paid in and still owes, with a Pay button", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await pay(tripId, collectionId, "กาย", "345");
+    await say("ยอดของฉัน", { userId: GUY.userId });
+    expect(altText()).toContain("ยอดของกาย ทริปโตเกียว 5 วัน: จ่ายเข้ากองกลางแล้ว ฿345");
+    expect(altText()).toContain("ต้องจ่าย ฿2,000");
+    expect(json()).toContain(`${LIFF}/trips/${tripId}/collections/${collectionId}/pay`);
+  });
+
+  it("pool shows each Pool log row's amount", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await pay(tripId, collectionId, "กาย", "234");
+    await say("pool", { userId: MINT.userId });
+    expect(json()).toContain("+฿1,000");
+    expect(json()).toContain("+฿234");
+  });
+
+  it("with several open Trips, answers for the one nearest today and says which", async () => {
+    await newTrip("เขาใหญ่ 2 วัน", { startDate: "2027-06-01", endDate: "2027-06-02" });
+    await newTrip("โตเกียว 5 วัน", { startDate: "2027-04-03", endDate: "2027-04-07" });
+    await say("กองกลาง", { userId: MINT.userId });
+    expect(last().messages).toHaveLength(2);
+    expect(last().messages[0]).toEqual({ type: "text", text: expect.stringContaining("โตเกียว 5 วัน") });
+    expect(altText(1)).toContain("กองกลางทริปโตเกียว 5 วัน");
+  });
+
+  it("with one open Trip, sends only the card", async () => {
+    await newTrip();
+    await say("ใครจ่ายแล้ว", { userId: MINT.userId });
+    expect(last().messages).toHaveLength(1);
+  });
+
+  it("someone with no Trip gets their (empty) Trip list, and someone never signed in the sign-in link", async () => {
+    await say("ยอดของฉัน", { userId: OUTSIDER.userId });
+    expect(altText()).toContain("ทริปของคุณ 0 ทริป");
+    await say("ยอดของฉัน", { userId: STRANGER_ID });
+    expect(altText()).toContain("เข้าสู่ระบบ");
+  });
+});

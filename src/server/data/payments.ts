@@ -62,6 +62,20 @@ export function hasConfirmedPayment(db: Ctx["db"], tripId: string): Promise<bool
   return anyPayment(db, [Query.equal("tripId", tripId), Query.equal("status", "confirmed")]);
 }
 
+/**
+ * Slips waiting for the Money holder in a Trip (S14's queue), and whose they are (Member IDs, each once).
+ * For the Money holder's own eyes only: the bot shows it in their 1:1 status reply, never in a group.
+ */
+export async function countPendingApprovals(db: Ctx["db"], tripId: string): Promise<{ count: number; memberIds: string[] }> {
+  const { rows } = await db.listRows<PaymentRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.payments,
+    queries: [Query.equal("tripId", tripId), Query.equal("status", "waiting"), Query.select(["$id", "memberId"]), Query.limit(1000)],
+    total: false,
+  });
+  return { count: rows.length, memberIds: [...new Set(rows.map((p) => p.memberId))] };
+}
+
 // ---------------------------------------------------------------- reads
 
 export type PayView =

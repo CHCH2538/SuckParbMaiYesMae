@@ -5,9 +5,13 @@ export const bot = {
   kicker: "ทริปป่วน · {name}",
   openApp: "เปิดแอป",
   openTrip: "เปิดทริป",
-  // The words the bot answers. More arrive with SUC-17 (Slips) and SUC-18 (pool card, status).
-  keywords: { app: "แอป" },
-  keywordHelp: { app: "เปิดทริปในแอป" },
+  // The words the bot answers (the whole message). More arrive with SUC-17 (Slips).
+  // English and other spellings each one also answers are in src/server/line/webhook.ts.
+  // In the design's order (E_linked): กองกลาง, ใครจ่ายแล้ว, ยอดของฉัน, แอป.
+  keywords: { pool: "กองกลาง", status: "ใครจ่ายแล้ว", balance: "ยอดของฉัน", app: "แอป" },
+  keywordHelp: { pool: "ดูเงินกองกลาง", status: "ใครจ่ายแล้วในรอบที่เปิดอยู่", balance: "ดูยอดของตัวเอง", app: "เปิดทริปในแอป" },
+  /** 1:1, before a money reply, when the person is in more than one open Trip. */
+  forTrip: "เรื่องนี้เป็นของทริป “{name}” ทริปที่ใกล้ที่สุดจาก {count} ทริปที่คุณอยู่ ทริปอื่นดูในแอป หรือพิมพ์ในกลุ่ม LINE ของทริปนั้น",
   // E: group link
   join: {
     alt: "ทริปป่วนเข้ากลุ่มแล้ว · ให้คนสร้างทริปเปิดแอป กดผูกกลุ่ม LINE แล้วพิมพ์รหัสในกลุ่มนี้",

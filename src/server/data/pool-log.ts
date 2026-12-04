@@ -36,6 +36,8 @@ export type PaymentRow = Models.Row & {
 type ChangeRow = Models.Row & {
   tripId: string;
   memberId: string;
+  /** Missing on rows written before the column existed. */
+  memberName?: string | null;
   action: StoredAction;
   targetId: string;
   fields: string | null;
@@ -334,7 +336,7 @@ export async function getChangeHistoryFor(
     const name = before("name");
     if (typeof number === "number") collections.set(row.targetId, collectionRef({ $id: row.targetId, number, name: isText(name) ? name : null }));
   }
-  const formerMember = getStrings().poolLog.history.formerMember;
+  const { formerMember, removedMember } = getStrings().poolLog.history;
 
   const changes = rows.flatMap((row): ChangeEntry[] => {
     const action = ACTIONS[row.action];
@@ -353,7 +355,11 @@ export async function getChangeHistoryFor(
       subject = { kind: "collectionPayment", recordId: row.targetId, member, collection, via: row.action === "payment_confirmed" ? "slip" : "manual" };
     }
     // The actor was the Trip creator or Money holder; a former Money holder may have been removed since.
-    const actor = refs.members.get(row.memberId) ?? { memberId: row.memberId, displayName: formerMember, isViewer: false };
+    const actor = refs.members.get(row.memberId) ?? {
+      memberId: row.memberId,
+      displayName: row.memberName ? format(removedMember, { name: row.memberName }) : formerMember,
+      isViewer: false,
+    };
     return [
       {
         changeId: row.$id,
