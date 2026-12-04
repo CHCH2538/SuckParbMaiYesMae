@@ -3,8 +3,8 @@
 import { useActionState, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { RadioGroup } from "radix-ui";
-import { Check, History, Plus, TriangleAlert, Wallet, X } from "lucide-react";
-import { Banner, Button, CheckChoices, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
+import { Check, History, LogOut, Plus, TriangleAlert, Wallet, X } from "lucide-react";
+import { Banner, Button, CheckChoices, Field, Icon, Pill, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
 import { formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { splitEqually } from "@/domain/split";
 import type { ActionResult } from "@/lib/action-result";
@@ -19,7 +19,11 @@ const NOTE_MAX = 200;
 const CATEGORY_MAX = 40;
 
 export type PoolExpenseFormProps = {
-  /** Every Member who can be charged: Trip order, Name-only Members included, Left members out. */
+  /**
+   * Every Member who can be charged, in Trip order, Name-only Members included. Create: Left members
+   * out. Edit: also the Left members in the stored split, marked `isLeft`, so their shares don't
+   * quietly move onto everyone else.
+   */
   members: ExpenseMember[];
   /** Trip order: the six defaults, then the ones the Trip creator added. */
   categories: ExpenseCategory[];
@@ -147,11 +151,32 @@ export function PoolExpenseForm({
   const [spentOn, setSpentOn] = useState(initial?.spentOn ?? today);
   const [note, setNote] = useState(initial?.note ?? "");
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? defaultCategoryId);
-  const [mode, setMode] = useState<"all" | "some">(initial && initial.chargedTo !== "all" ? "some" : "all");
+  // ทุกคน means the Members now. Left members only come in edit, from the stored split.
+  const current = members.filter((m) => !m.isLeft);
+  const hasLeft = current.length < members.length;
+  // A stored split with Left members opens in เลือกคน, so saving keeps them unless someone takes them out.
+  const [mode, setMode] = useState<"all" | "some">(initial && (initial.chargedTo !== "all" || hasLeft) ? "some" : "all");
   // Switching to เลือกคน starts with everyone ticked: untick whoever isn't in.
-  const [chosen, setChosen] = useState<string[]>(
-    initial && initial.chargedTo !== "all" ? initial.chargedTo : members.map((m) => m.memberId),
+  const [chosen, setChosen] = useState<string[]>(() =>
+    initial && initial.chargedTo !== "all"
+      ? initial.chargedTo.filter((id) => members.some((m) => m.memberId === id))
+      : members.map((m) => m.memberId),
   );
+  // A Left member shows only while ticked: once taken out, they can't be ticked again.
+  const pickable = members.filter((m) => !m.isLeft || chosen.includes(m.memberId));
+  const pickRef = useRef<HTMLDivElement>(null);
+  const [refocus, setRefocus] = useState<{ index: number } | null>(null);
+  useEffect(() => {
+    if (!refocus) return;
+    // The unticked box is gone: focus whichever now sits in its place, or the last one.
+    const boxes = pickRef.current?.querySelectorAll<HTMLElement>('[role="checkbox"]');
+    if (boxes?.length) boxes[Math.min(refocus.index, boxes.length - 1)]!.focus();
+  }, [refocus]);
+  const changeChosen = (next: string[]) => {
+    const removed = pickable.findIndex((m) => m.isLeft && !next.includes(m.memberId));
+    setChosen(next);
+    if (removed >= 0) setRefocus({ index: removed });
+  };
 
   // Categories the Trip creator added here, until the page's own list catches up.
   const [added, setAdded] = useState<ExpenseCategory[]>([]);
@@ -188,7 +213,7 @@ export function PoolExpenseForm({
   const pickLabelId = useId();
 
   // Members in Trip order, so the preview gives the leftover satang to the same people the server does.
-  const chargedIds = mode === "all" ? members.map((m) => m.memberId) : members.filter((m) => chosen.includes(m.memberId)).map((m) => m.memberId);
+  const chargedIds = (mode === "all" ? current : pickable.filter((m) => chosen.includes(m.memberId))).map((m) => m.memberId);
   const satang = amount.trim() ? parseBaht(amount) : null;
   const shares = satang && satang > 0 && chargedIds.length > 0 ? splitEqually(satang, chargedIds) : null;
   const overSatang = satang !== null && satang > poolSatang ? satang - poolSatang : 0;
@@ -333,29 +358,43 @@ export function PoolExpenseForm({
               if (!resetting.current) setMode(value === "some" ? "some" : "all");
             }}
             options={[
-              { value: "all", label: format(t.form.splitAll, { count: members.length }) },
+              { value: "all", label: format(t.form.splitAll, { count: current.length }) },
               { value: "some", label: t.form.splitSome },
             ]}
           />
           {mode === "some" ? (
-            <div className="mt-1 grid gap-1.5" data-invalid={memberError ? "" : undefined}>
+            <div ref={pickRef} className="mt-1 grid gap-1.5" data-invalid={memberError ? "" : undefined}>
               <p id={pickLabelId} className="sr-only">
                 {t.form.pickMembers}
               </p>
               <CheckChoices
                 labelledBy={pickLabelId}
                 value={chosen}
-                onValueChange={setChosen}
-                options={members.map((m) => ({ value: m.memberId, label: memberLabel(m) }))}
+                onValueChange={changeChosen}
+                // One per row while a Left member's pill needs the width; it stays so after they're taken out.
+                layout={hasLeft ? "list" : "grid"}
+                options={pickable.map((m) => ({
+                  value: m.memberId,
+                  label: m.isLeft ? (
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {memberLabel(m)}
+                      {/* A space so a screen reader says the name and the pill as two words; flex hides it. */}{" "}
+                      <Pill icon={LogOut}>{t.form.left}</Pill>
+                    </span>
+                  ) : (
+                    memberLabel(m)
+                  ),
+                }))}
               />
+              {pickable.some((m) => m.isLeft) ? <p className="m-0 text-small text-ink-muted">{t.form.leftHelp}</p> : null}
               {chargedIds.map((memberId) => (
                 <input key={memberId} type="hidden" name="member" value={memberId} />
               ))}
               {memberError ? (
                 <ErrorLine>{memberError}</ErrorLine>
               ) : (
-                <p className="m-0 text-small text-ink-muted">
-                  {format(t.form.picked, { count: chargedIds.length, total: members.length })}
+                <p className="m-0 text-small text-ink-muted" aria-live="polite">
+                  {format(t.form.picked, { count: chargedIds.length, total: pickable.length })}
                 </p>
               )}
             </div>

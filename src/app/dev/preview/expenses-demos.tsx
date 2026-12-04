@@ -92,6 +92,7 @@ type SheetState =
   | "add-category"
   | "duplicate"
   | "edit"
+  | "edit-left"
   | "delete"
   | "delete-forbidden"
   | "delete-closed";
@@ -106,6 +107,7 @@ const LABELS: Record<SheetState, string> = {
   "add-category": "S11 add category (Trip creator): the name field opens in place; try “ช้อปปิ้ง” or “ลองไม่ผ่าน”",
   duplicate: "S11 duplicate category: “ อาหาร ” is already there, so it is chosen instead",
   edit: "S11 edit: a saved expense split with 4 Members",
+  "edit-left": "S11 edit, a Left member in the split: opens in เลือกคน with บอม ticked and marked; untick to take him out for good",
   delete: "S13 delete: the confirm step",
   "delete-forbidden": "S13 delete, no longer allowed (submits on open)",
   "delete-closed": "S13 delete, Trip Closed (submits on open)",
@@ -120,6 +122,9 @@ const formBase: Omit<PoolExpenseFormProps, "action"> = {
   moneyHolderName: "แพร",
   closeHref: CLOSE,
 };
+
+// บอม left the Trip after the train was split across everyone: the server passes him back, marked.
+const MEMBERS_WITH_LEFT = MEMBERS.map((m) => (m.memberId === "m5" ? { ...m, isLeft: true } : m));
 
 /** Fills the open sheet for each state, after the drawer has mounted. */
 function useFillSheet(state: SheetState | null) {
@@ -225,19 +230,24 @@ function SheetFromQuery() {
       {...formBase}
       action={action}
       addCategory={creator ? addCategory : undefined}
+      members={state === "edit-left" ? MEMBERS_WITH_LEFT : formBase.members}
       initial={
-        state === "edit"
-          ? {
-              title: "แท็กซี่ไปชิบูย่า",
-              satang: 384_000,
-              spentOn: "2027-04-04",
-              categoryId: "transport",
-              note: "รวมทิปแล้ว",
-              chargedTo: ["m1", "m2", "m3", "m5"],
-            }
-          : undefined
+        state === "edit-left"
+          ? { title: "รถไฟ Skyliner", satang: 780_000, spentOn: "2027-04-03", categoryId: "transport", chargedTo: "all" }
+          : state === "edit"
+            ? {
+                title: "แท็กซี่ไปชิบูย่า",
+                satang: 384_000,
+                spentOn: "2027-04-04",
+                categoryId: "transport",
+                note: "รวมทิปแล้ว",
+                chargedTo: ["m1", "m2", "m3", "m5"],
+              }
+            : undefined
       }
-      poolSatang={state === "edit" ? 1_842_000 + 384_000 : formBase.poolSatang}
+      poolSatang={
+        state === "edit" ? 1_842_000 + 384_000 : state === "edit-left" ? 1_842_000 + 780_000 : formBase.poolSatang
+      }
     />
   );
 }

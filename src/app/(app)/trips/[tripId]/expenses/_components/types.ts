@@ -15,6 +15,11 @@ export type ExpenseMember = {
   displayName: string;
   /** The signed-in person: "(ฉัน)" after the name. */
   isViewer?: boolean;
+  /**
+   * Edit only: a Left member who is in the expense's stored split. Their share stays unless the
+   * Trip creator or Money holder takes them out, and once out they can't be put back.
+   */
+  isLeft?: boolean;
 };
 
 /**
