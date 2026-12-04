@@ -84,6 +84,22 @@ async function relaxRequired(tableId, have, c) {
   console.log(`made ${tableId}.${c.key} optional`);
 }
 
+/** An enum column gains the values the schema added (never loses one: old rows may still hold it). */
+async function widenEnum(tableId, have, c) {
+  if (c.type !== "enum" || !have?.elements) return;
+  const missing = c.elements.filter((e) => !have.elements.includes(e));
+  if (missing.length === 0) return;
+  await db.updateEnumColumn({
+    databaseId: DATABASE_ID,
+    tableId,
+    key: c.key,
+    elements: [...have.elements, ...missing],
+    required: have.required,
+    xdefault: have.required ? null : (have.default ?? null),
+  });
+  console.log(`added ${missing.join(", ")} to ${tableId}.${c.key}`);
+}
+
 async function waitForColumns(tableId) {
   for (let i = 0; i < 60; i++) {
     const { columns } = await db.listColumns({ databaseId: DATABASE_ID, tableId });
@@ -103,6 +119,7 @@ for (const table of SCHEMA) {
   for (const column of table.columns) {
     if (have.has(column.key)) {
       await relaxRequired(table.id, have.get(column.key), column);
+      await widenEnum(table.id, have.get(column.key), column);
       continue;
     }
     await createColumn(table.id, column);

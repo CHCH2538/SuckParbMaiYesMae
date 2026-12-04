@@ -14,10 +14,21 @@ export type ChangeAction =
   | "collection_updated"
   | "collection_deleted"
   | "payment_recorded"
-  | "payment_confirmed";
+  | "payment_confirmed"
+  | "pool_expense_created"
+  | "pool_expense_updated"
+  | "pool_expense_deleted";
 
-/** One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value. */
-export type FieldChange = { field: string; before?: string | number | null; after?: string | number | null; memberId?: string };
+/**
+ * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.
+ * A list of memberIds (a Pool expense's `chargedTo`, in Trip order) is stored as an array.
+ */
+export type FieldChange = {
+  field: string;
+  before?: string | number | string[] | null;
+  after?: string | number | string[] | null;
+  memberId?: string;
+};
 
 /** The `fields` column's size (about 50 Members' own amounts). */
 const FIELDS_MAX = 4000;

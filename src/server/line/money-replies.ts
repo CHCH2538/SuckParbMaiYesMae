@@ -6,7 +6,7 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { format, getStrings } from "@/strings";
 import type { Actor } from "../data/mutation";
 import { countPendingApprovals } from "../data/payments";
-import { getPoolLogFor, type PoolLogEntry } from "../data/pool-log";
+import { getPoolLogFor, type PoolPaymentEntry } from "../data/pool-log";
 import { getTripHomeFor, type HomeCollectionView, type TripHomeView } from "../data/trip-home";
 import type { TripView } from "../data/trips";
 import type { BotDeps } from "./webhook";
@@ -49,8 +49,9 @@ export async function moneyReply(
   if (!home) return null;
   if (input.command === "balance") return balance(deps, home, input.audience);
   if (input.command === "status") return status(deps, home, input.audience, today);
-  const log = await getPoolLogFor(ctx, input.tripId, { limit: POOL_LOG_ROWS });
-  return log && pool(deps, home, log.entries, input.audience, today);
+  // Money in only, as before Pool expenses: the card's expense rows are SUC-25's.
+  const log = await getPoolLogFor(ctx, input.tripId, { dir: "in", limit: POOL_LOG_ROWS });
+  return log && pool(deps, home, log.entries.filter((e) => e.kind === "collectionPayment"), input.audience, today);
 }
 
 /** "unpaid" for unpaid and part-paid: a group never learns who paid part. (The home leaves exempt Members out.) */
@@ -181,7 +182,7 @@ function collectBlock(home: TripHomeView, audience: Audience): PoolCollect {
 function pool(
   deps: Deps,
   home: TripHomeView,
-  entries: readonly PoolLogEntry[],
+  entries: readonly PoolPaymentEntry[],
   audience: Audience,
   today: string,
 ): LineMessage {
