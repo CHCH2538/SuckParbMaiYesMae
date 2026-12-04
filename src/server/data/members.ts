@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AlreadyClaimedError, bindClaim, createClaim, deleteClaimsOn, listPendingClaims } from "./claims";
 import { findInviteTripId, inviteToken } from "./invites";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+import { hasMoneyRecorded as hasPaymentRecorded } from "./payments";
 import { clearPendingHolderIf, getMoneyHolderMemberId, getPendingHolderMemberId, moneyHolderLock } from "./pool-wallets";
 import { DATABASE_ID, TABLES } from "./schema";
 import { countOpenTrips, creatorOfOpenTrip, getTripRecord, isMember, MAX_OPEN_TRIPS, rowId, type TripLook } from "./trips";
@@ -47,19 +48,16 @@ export async function countMembers(db: Ctx["db"], tripId: string): Promise<numbe
   return (await listMemberRows(db, tripId)).length;
 }
 
-/** Kept on an object so tests can stand in for the money records that don't exist yet. */
+/** Kept on an object so tests can stand in for money records. */
 export const moneyRecords: {
   /**
    * True when anything is recorded for the Member: a payment, an expense share or an Advance. Such a
-   * Member cannot be removed, and a claim on them waits for the Trip creator. Always false today:
-   * none of those exist yet. TODO(SUC-10): Collections, Pool expenses and Advances must each extend
-   * this when they add their tables (money-stubs.test.ts fails until they do).
+   * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments (SUC-10).
+   * TODO: Pool expenses and Advances must extend this when they add their tables (money-stubs.test.ts).
    */
   hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean>;
 } = {
-  async hasMoneyRecorded() {
-    return false;
-  },
+  hasMoneyRecorded: (db, tripId, memberId) => hasPaymentRecorded(db, tripId, memberId),
 };
 
 // ---------------------------------------------------------------- reads

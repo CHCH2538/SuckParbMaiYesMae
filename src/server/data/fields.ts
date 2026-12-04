@@ -1,0 +1,64 @@
+import "server-only";
+import { z } from "zod";
+import { parseBaht } from "@/domain/money";
+import { bangkokToday, isCalendarDate } from "@/domain/trip-phase";
+import { MAX_SATANG } from "./schema";
+
+/**
+ * Form fields the money screens share (S03 collections, S07, S08 record). Each failure names the code the
+ * form shows (params.code, see defineMutation): required, invalid, too_small, past, future, too_long.
+ */
+
+function fail(ctx: z.RefinementCtx, code: string): typeof z.NEVER {
+  ctx.addIssue({ code: "custom", message: code, params: { code } });
+  return z.NEVER;
+}
+
+/** Typed baht → satang, once, at the boundary: more than ฿0. */
+export const bahtAmount = z.string().transform((text, ctx) => {
+  if (!text.trim()) return fail(ctx, "required");
+  const satang = parseBaht(text);
+  if (satang === null || satang > MAX_SATANG) return fail(ctx, "invalid");
+  if (satang < 1) return fail(ctx, "too_small");
+  return satang;
+});
+
+/** One Member's own amount in a Collection: 0 or more (0 = they don't pay this time). */
+export const memberBahtAmount = z.string().transform((text, ctx) => {
+  const satang = parseBaht(text);
+  if (satang === null || satang > MAX_SATANG) return fail(ctx, "invalid");
+  return satang;
+});
+
+/** A due date: a calendar day, today or later on the Bangkok calendar. */
+export const dueDate = z.string().transform((text, ctx) => {
+  if (!text) return fail(ctx, "required");
+  if (!isCalendarDate(text)) return fail(ctx, "invalid");
+  if (text < bangkokToday()) return fail(ctx, "past");
+  return text;
+});
+
+/** The day money arrived: a calendar day, today or earlier on the Bangkok calendar. */
+export const receivedDate = z.string().transform((text, ctx) => {
+  if (!isCalendarDate(text)) return fail(ctx, "invalid");
+  if (text > bangkokToday()) return fail(ctx, "future");
+  return text;
+});
+
+/** An optional name: trimmed, empty means none (null). */
+export const optionalName = (max: number) =>
+  z
+    .string()
+    .optional()
+    .transform((text, ctx) => {
+      const name = text?.trim() ?? "";
+      if (name.length > max) return fail(ctx, "too_long");
+      return name || null;
+    });
+
+/** Required choice from a fixed list: anything else is "required". */
+export const choice = <const T extends readonly [string, ...string[]]>(options: T) =>
+  z.unknown().transform((value, ctx): T[number] => {
+    if (typeof value === "string" && (options as readonly string[]).includes(value)) return value;
+    return fail(ctx, "required");
+  });

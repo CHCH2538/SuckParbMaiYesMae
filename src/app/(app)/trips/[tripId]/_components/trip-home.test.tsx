@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { collection, homeProps } from "./home-fixtures";
+import { TripHome } from "./trip-home";
+import type { TripHomeProps } from "./types";
+
+afterEach(cleanup);
+
+const renderHome = (extra: Partial<TripHomeProps> = {}) => render(<TripHome {...homeProps(extra)} />);
+const h2s = () => screen.queryAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+
+const RECENT = (
+  <ul>
+    <li>นุ่น จ่ายรอบที่ 1</li>
+  </ul>
+);
+
+describe("TripHome", () => {
+  it("pre-trip: Collections, who has paid, the Pool log, in that order", () => {
+    renderHome({ recentPoolLog: RECENT });
+    expect(h2s()).toEqual(["รอบเก็บเงิน", "ใครจ่ายแล้ว · เก็บเงินรอบที่ 1", "บันทึกกองกลาง"]);
+    expect(screen.getByText("นุ่น จ่ายรอบที่ 1")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "ดูทั้งหมด" }).at(-1)?.getAttribute("href")).toBe("/trips/t1/pool-log");
+  });
+
+  it("hides the Balance row while the Balance is null (Stage 1) and the Itinerary when there is no data", () => {
+    renderHome();
+    expect(screen.queryByText("ยอดของฉัน")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "แผนเที่ยว" })).toBeNull();
+  });
+
+  it("shows the Balance row and the Itinerary when the server sends them", () => {
+    renderHome({ balance: { satang: 0, hasShares: false }, itinerary: [] });
+    expect(screen.getByText("ยอดของฉัน")).toBeTruthy();
+    expect(screen.getByText("ยังไม่มีแผนเที่ยว")).toBeTruthy();
+  });
+
+  it("says the Pool log is empty in the phase's words", () => {
+    renderHome();
+    expect(screen.getByText("ยังไม่มีเงินเข้า พอมีคนจ่าย รายการจะขึ้นที่นี่")).toBeTruthy();
+    cleanup();
+    renderHome({ phaseInfo: { phase: "trip", day: 1, days: 5 } });
+    expect(screen.getByText("ยังไม่มีรายการในกองกลาง")).toBeTruthy();
+  });
+
+  it("pre-trip: one waiting banner when a Slip waits for the Money holder", () => {
+    renderHome({ collections: [collection(1, { status: "waiting", slipSentOn: "2027-01-03" })] });
+    expect(screen.getAllByRole("status").map((s) => s.textContent)).toEqual([
+      "สลิปรอคนถือเงินตรวจแพรจะเช็กยอดในบัญชีแล้วยืนยัน ผลจะขึ้นที่หน้านี้ ไม่ต้องจ่ายซ้ำ",
+    ]);
+  });
+
+  it("trip: Balance, Collections still owed, the spending slot, then the Pool log", () => {
+    renderHome({
+      phaseInfo: { phase: "trip", day: 2, days: 5 },
+      balance: { satang: 275_000, hasShares: true },
+      collections: [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 }), collection(2)],
+      spendingSlot: <section><h2>ใช้ไปกับอะไร</h2></section>,
+    });
+    expect(h2s()).toEqual(["รอบเก็บเงิน", "ใครจ่ายแล้ว · เก็บเงินรอบที่ 2", "ใช้ไปกับอะไร", "บันทึกกองกลาง"]);
+    expect(screen.getByText("ยอดของฉัน")).toBeTruthy();
+    // Collection 1 is fully paid, so it is not on the home during the Trip.
+    expect(screen.queryByText(/เก็บเงินรอบที่ 1/)).toBeNull();
+  });
+
+  it("trip: a Shortfall banner beats the waiting banner", () => {
+    renderHome({
+      phaseInfo: { phase: "trip", day: 4, days: 5 },
+      pool: { walletSatang: 0, collectedSatang: 6_000_000, targetSatang: 6_000_000, spentSatang: 6_324_000, shortfallSatang: 324_000 },
+      collections: [collection(1, { status: "waiting" })],
+    });
+    const banners = screen.getAllByRole("status");
+    expect(banners).toHaveLength(1);
+    expect(banners[0]?.textContent).toContain("เงินกองกลางขาด ฿3,240");
+    expect(banners[0]?.textContent).toContain("แพร (คนถือเงิน)");
+  });
+
+  it("trip: no Collections section when everyone has paid", () => {
+    renderHome({ phaseInfo: { phase: "trip", day: 2, days: 5 }, collections: [collection(1, {}, { paidCount: 6 })] });
+    expect(h2s()).toEqual(["บันทึกกองกลาง"]);
+  });
+
+  it("settling: the Settlement slot and the Pool log; no Collections, Itinerary or spending", () => {
+    renderHome({
+      phaseInfo: { phase: "settling" },
+      settlementSlot: <section><h2>ที่ฉันต้องโอน</h2></section>,
+      spendingSlot: <p>chart</p>,
+      itinerary: [],
+    });
+    expect(h2s()).toEqual(["ที่ฉันต้องโอน", "บันทึกกองกลาง"]);
+    expect(screen.queryByText("chart")).toBeNull();
+  });
+
+  it("closed: read-only summary with no actions and no approvals", () => {
+    renderHome({
+      phaseInfo: { phase: "closed", closedOn: "2027-04-12" },
+      pool: { walletSatang: 0, collectedSatang: 6_000_000, targetSatang: 6_000_000, spentSatang: 6_324_000, shortfallSatang: 0 },
+      approvalsSlot: <p>approvals</p>,
+    });
+    expect(screen.getByText("เก็บเข้ากองกลาง")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /บันทึกกองกลาง/ }).getAttribute("href")).toBe("/trips/t1/pool-log");
+    expect(screen.getByRole("link", { name: /สมาชิกและยอด/ }).getAttribute("href")).toBe("/trips/t1/members");
+    expect(screen.getByText("ทริปปิดแล้ว แก้ไขข้อมูลไม่ได้")).toBeTruthy();
+    expect(screen.queryByText("approvals")).toBeNull();
+    expect(screen.queryByRole("link", { name: /จ่าย/ })).toBeNull();
+  });
+
+  it("puts the approvals slot first and its count on the หน้าทริป tab", () => {
+    renderHome({ approvalsSlot: <p>approvals</p>, approvalsCount: 2 });
+    expect(screen.getByText("approvals")).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "เมนูทริป" });
+    const home = within(nav).getByRole("link", { name: /หน้าทริป/ });
+    expect(home.getAttribute("aria-current")).toBe("page");
+    expect(home.textContent).toContain("2 รายการรออนุมัติ");
+    expect(within(nav).getByRole("link", { name: "กองกลาง" }).getAttribute("href")).toBe("/trips/t1/pool-log");
+  });
+});

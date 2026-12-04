@@ -331,9 +331,11 @@ describe("removeMember", () => {
 });
 
 describe("hasMoneyRecorded", () => {
-  it("is false until payments, expense shares and Advances exist", async () => {
+  it("reads the Member's payments (SUC-10; tested with payments in payments.test.ts)", async () => {
     const tripId = await newTrip();
     expect(await members.moneyRecords.hasMoneyRecorded(fake.db, tripId, memberIdOf("ต้น"))).toBe(false);
+    fake.tables("payments").push({ $id: "p1", tripId, memberId: memberIdOf("ต้น"), status: "confirmed" });
+    expect(await members.moneyRecords.hasMoneyRecorded(fake.db, tripId, memberIdOf("ต้น"))).toBe(true);
   });
 });
 

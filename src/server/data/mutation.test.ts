@@ -49,6 +49,25 @@ describe("defineMutation", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("reports a custom issue by the code it names, so forms can say what to fix", async () => {
+    const mutation = defineMutation({
+      name: "m",
+      input: z.object({
+        dueDate: z.string().refine(() => false, { params: { code: "past" } }),
+        note: z.string().max(1),
+        other: z.string().refine(() => false),
+      }),
+      authorize: () => true,
+      run: async () => undefined,
+    });
+    const error = await mutation.execute(member, { dueDate: "2020-01-01", note: "long", other: "" }).catch((e: unknown) => e);
+    expect((error as InvalidInputError).issues).toEqual([
+      { path: "dueDate", code: "past" },
+      { path: "note", code: "too_big" },
+      { path: "other", code: "custom" },
+    ]);
+  });
+
   it("does not leak input values in the validation error message", async () => {
     const { mutation } = renameTrip();
     const error = await mutation.execute(member, { tripId: "secret-id", name: 42 }).catch((e: unknown) => e);

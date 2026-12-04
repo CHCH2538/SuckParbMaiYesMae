@@ -6,7 +6,7 @@ import { Amount, Icon, Pill, Reason, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { format, getStrings } from "@/strings";
 import { CelebrateOnce } from "./celebrate-once";
-import { formatThaiTime } from "./format-time";
+import { formatThaiTime } from "@/domain/thai-date";
 import { SlipDetails, SlipGlyph, SlipResult, SlipThumb, safeSlipSrc } from "./slip-result";
 import type { SlipContext, SlipState } from "./types";
 

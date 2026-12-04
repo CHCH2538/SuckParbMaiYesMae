@@ -24,3 +24,22 @@ export function formatThaiDateRange(start: string, end: string): string {
   if (a.month !== b.month) return `${a.day} ${a.month} – ${b.day} ${b.month}`;
   return `${a.day}–${b.day} ${b.month}`;
 }
+
+/** Bangkok is UTC+7 all year (no daylight saving). */
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/** The Bangkok calendar day of an ISO timestamp: "2027-01-03T18:30:00Z" → "2027-01-04". */
+export function bangkokDay(isoTimestamp: string): string {
+  return new Date(Date.parse(isoTimestamp) + BANGKOK_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * A moment in Bangkok time: "14:32 น." when it is on `today` (YYYY-MM-DD, Bangkok), otherwise with
+ * the day, "3 ม.ค. 14:32 น.".
+ */
+export function formatThaiTime(isoTimestamp: string, today: string): string {
+  const shifted = new Date(Date.parse(isoTimestamp) + BANGKOK_OFFSET_MS).toISOString();
+  const day = shifted.slice(0, 10);
+  const time = `${shifted.slice(11, 16)} น.`;
+  return day === today ? time : `${formatThaiDate(day)} ${time}`;
+}

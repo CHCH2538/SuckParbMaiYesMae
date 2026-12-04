@@ -5,6 +5,7 @@ const draft: CreateTripDraft = {
   details: { name: "โตเกียว 5 วัน", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
   look: { code: "HND", typed: false, theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
   promptPayId: "081-234-5678",
+  collections: [],
 };
 
 describe("checkStep", () => {
@@ -38,6 +39,21 @@ describe("checkStep", () => {
     expect(checkStep("money", { ...draft, promptPayId: "12345" })).toEqual({ promptPayId: "invalid" });
     expect(checkStep("money", { ...draft, promptPayId: "1-1017-00230-70-8" })).toEqual({});
   });
+
+  it("money: each planned collection needs an amount above ฿0 and a due date", () => {
+    const collections = [
+      { key: 1, amount: "10,000", dueDate: "2027-01-15" },
+      { key: 2, amount: "", dueDate: "" },
+      { key: 3, amount: "ten", dueDate: "2027-03-01" },
+      { key: 4, amount: "0", dueDate: "2027-03-01" },
+    ];
+    expect(checkStep("money", { ...draft, collections })).toEqual({
+      "collections.1.amount": "required",
+      "collections.1.dueDate": "required",
+      "collections.2.amount": "invalid",
+      "collections.3.amount": "too_small",
+    });
+  });
 });
 
 describe("errorsFromIssues", () => {
@@ -52,6 +68,20 @@ describe("errorsFromIssues", () => {
     expect(errorsFromIssues([{ path: "look.code", code: "custom" }])).toEqual({
       step: "look",
       errors: { code: "invalid" },
+      tooManyTrips: false,
+    });
+  });
+
+  it("puts collection issues under the collection's field on the money step, keeping the server's code", () => {
+    expect(
+      errorsFromIssues([
+        { path: "collections.1.dueDate", code: "past" },
+        { path: "collections.0.amount", code: "too_small" },
+        { path: "collections.0.dueDate", code: "invalid_type" },
+      ]),
+    ).toEqual({
+      step: "money",
+      errors: { "collections.1.dueDate": "past", "collections.0.amount": "too_small", "collections.0.dueDate": "invalid" },
       tooManyTrips: false,
     });
   });
