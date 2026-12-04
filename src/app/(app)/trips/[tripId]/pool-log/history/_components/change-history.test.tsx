@@ -111,7 +111,7 @@ describe("ChangeHistory", () => {
   it("reads each edited field as a sentence for screen readers: from, to", () => {
     render(<ChangeHistory changes={[edited]} />);
     const row = items()[0]!;
-    expect(within(row).getByText("ยอดของกาย จาก ฿5,000 เป็น ฿10,000").classList.contains("sr-only")).toBe(true);
+    expect(within(row).getByText("กายต้องจ่าย จาก ฿5,000 เป็น ฿10,000").classList.contains("sr-only")).toBe(true);
     expect(within(row).getByText("ครบกำหนด จาก 1 มี.ค. เป็น 15 มี.ค.")).toBeTruthy();
     expect(within(row).getByText("หมายเหตุ จาก ว่าง เป็น รวมค่ามัดจำ")).toBeTruthy();
     expect(row.querySelectorAll("del")).toHaveLength(3);
@@ -119,15 +119,15 @@ describe("ChangeHistory", () => {
 
   it("lists what a create set", () => {
     render(<ChangeHistory changes={[manual]} />);
-    expect(screen.getByText("ยอด ฿5,000")).toBeTruthy();
-    expect(screen.getByText("จ่ายโดย เงินสด")).toBeTruthy();
+    expect(screen.getByText("จำนวนเงิน ฿5,000")).toBeTruthy();
+    expect(screen.getByText("วิธีจ่าย เงินสด")).toBeTruthy();
     expect(screen.getByText("วันที่ได้รับ 15 ม.ค.")).toBeTruthy();
   });
 
   it("marks a delete in words, keeps what was removed, and shows the reason", () => {
     render(<ChangeHistory changes={[deleted]} />);
     expect(screen.getByText("ลบแล้ว")).toBeTruthy();
-    expect(screen.getByText("ยอดต่อคน ก่อนลบ ฿3,000")).toBeTruthy();
+    expect(screen.getByText("เงินต่อคน ก่อนลบ ฿3,000")).toBeTruthy();
     expect(screen.getByText("เหตุผลจากต้น")).toBeTruthy();
     expect(screen.getByText("“เปิดซ้ำกับรอบที่ 2”")).toBeTruthy();
   });
@@ -172,6 +172,6 @@ describe("ChangeHistory", () => {
 
   it("empty: says what will appear", () => {
     render(<ChangeHistory changes={[]} />);
-    expect(screen.getByText("ยังไม่มีการเปลี่ยนแปลง")).toBeTruthy();
+    expect(screen.getByText("ยังไม่มีประวัติการแก้ไข")).toBeTruthy();
   });
 });

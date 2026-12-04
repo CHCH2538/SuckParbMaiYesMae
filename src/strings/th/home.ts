@@ -8,5 +8,5 @@ export const home = {
   groups: { trip: "ระหว่างทริป", "pre-trip": "ก่อนเดินทาง", settling: "ช่วงเคลียร์เงิน", closed: "ปิดแล้ว" },
   members: "{count} คน",
   signOut: "ออกจากระบบ",
-  loading: "กำลังโหลดทริป",
+  loading: "กำลังโหลดทริป…",
 };

@@ -30,7 +30,7 @@ describe("collectionStartedCard (C2)", () => {
   it("is a Flex message with altText that says which Trip, how much each and when", () => {
     const card = collectionStartedCard(c2);
     expect(card.type).toBe("flex");
-    expect(card.altText).toBe("โตเกียว 5 วัน: เริ่มเก็บเงินรอบที่ 1 · คนละ ฿10,000 · ครบกำหนด 15 ม.ค.");
+    expect(card.altText).toBe("โตเกียว 5 วัน: เริ่มเก็บเงินรอบที่ 1 · คนละ ฿10,000 · ภายใน 15 ม.ค.");
   });
 
   it("shows the news, the amount per person, the due date and the total, as ui-v1 C2 does", () => {
@@ -60,10 +60,10 @@ describe("collectionStartedCard (C2)", () => {
 
   it("without one amount for everyone, leaves out the big amount and the per-person part of altText", () => {
     const card = collectionStartedCard({ ...c2, perMemberSatang: undefined });
-    expect(card.altText).toBe("โตเกียว 5 วัน: เริ่มเก็บเงินรอบที่ 1 · ครบกำหนด 15 ม.ค.");
+    expect(card.altText).toBe("โตเกียว 5 วัน: เริ่มเก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.");
     const text = readable(card.contents);
     expect(text).not.toContain("ต่อคน");
-    expect(text).toContain("ยอดแต่ละคนไม่เท่ากัน กดจ่ายเลยเพื่อดูยอดของคุณ");
+    expect(text).toContain("แต่ละคนจ่ายไม่เท่ากัน กดจ่ายเลยเพื่อดูว่าคุณจ่ายเท่าไร");
     expect(text).toContain("฿60,000 จาก 6 คน");
   });
 
@@ -110,7 +110,7 @@ describe("tripInviteCard (C1)", () => {
   it("says who invites to which Trip, where and when, in text and in altText", () => {
     const card = tripInviteCard(c1);
     expect(card.type).toBe("flex");
-    expect(card.altText).toBe("ต้นชวนเข้าทริป โตเกียว 5 วัน");
+    expect(card.altText).toBe("ต้นชวนเข้าทริปโตเกียว 5 วัน");
     const text = readable(card.contents);
     expect(text).toContain("ทริปป่วน · โตเกียว 5 วัน");
     expect(text).toContain("ต้นชวนเข้าทริป");
