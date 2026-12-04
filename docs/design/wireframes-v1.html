@@ -714,7 +714,7 @@ def('S09', {name:'Pay', group:'money', surface:'both', sheet:true, flows:[5], as
 
 /* ---------- S10 Slip check ---------- */
 def('S10', {name:'Slip check', group:'money', surface:'both', flows:[5], as:'นุ่น (Member)',
-  notes:'SlipOK checks the amount and the receiver. Match: paid + celebration + C4. No match: goes to the Money holder (C5). Every outcome ends with a clear next step.',
+  notes:'In-app check: the app reads the Slip QR and blocks reuse; every readable Slip goes to the Money holder (C5), who confirms against their bank app. Confirmed: paid + celebration + C4. Every outcome ends with a clear next step.',
   states:[
   {k:'uploading', label:'Uploading', n:'Shows the chosen Slip and upload progress.',
    r:() => scr(`<div class="res">${ph('slip', '120px', '200px')}<h3>กำลังอัปโหลดสลิป</h3><div style="width:200px" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" aria-label="อัปโหลดสลิป">${bar(60)}</div><p>60%</p></div>${annos(auto('S10/checking', 'auto → checking'))}`)},
@@ -797,7 +797,7 @@ const s14items = () => list([
   row({lead:av('บอม'), title:'แท็กซี่ไปชิบูย่า', sub:'บอม · สำรองจ่าย · หาร 4 คน', trail:`<b class="num">${B(3840)}</b>`, go:'S13/holder', chev:true}),
   row({lead:av('มิ้นท์'), title:'ขนมที่ดองกิ', sub:'มิ้นท์ · จ่ายจากกองกลาง · หาร 6 คน', trail:`<b class="num">${B(860)}</b>`, go:'S13/holder', chev:true})]);
 def('S14', {name:'Approvals', group:'money', surface:'both', flows:[5,6,7], as:'แพร (Money holder)',
-  notes:'Money holder only. Slips that SlipOK could not match come first because Members are waiting on them.',
+  notes:'Money holder only. Every Slip lands here, oldest first, because Members are waiting on them.',
   states:[
   {k:'slips', label:'Slips to review', n:'Shows the Slip image next to the expected amount so the holder can compare with their bank app.',
    r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}<div class="h2"><span>สลิปที่ต้องตรวจ (1)</span></div>
@@ -812,7 +812,7 @@ def('S14', {name:'Approvals', group:'money', surface:'both', flows:[5,6,7], as:'
 
 /* ---------- S15 Settlement transfer (sheet) ---------- */
 def('S15', {name:'Settlement transfer', group:'money', surface:'both', sheet:true, flows:[8], as:'นุ่น (Member, payer)', base:'S06c/transfers', title:'โอนเคลียร์เงิน',
-  notes:'Only the receiver confirms; there is no SlipOK check on Settlement transfers (decision).',
+  notes:'Only the receiver confirms; there is no Slip check on Settlement transfers (decision).',
   states:[
   {k:'pay', label:'Pay: QR and "mark as sent"', n:'Payer view. "โอนแล้ว" tells the receiver to check; it does not close the transfer.',
    r:() => scr(`<p class="center" style="margin:0">โอนให้ <b>ต้น</b></p><p class="big num center">${B(770)}</p>${qr()}<p class="small muted center" style="margin:0">พร้อมเพย์ ต้น · 09x-xxx-5512</p>
@@ -892,7 +892,7 @@ cardDef('C3', {name:'Payment reminder', sent:'group', flows:[5], as:'Group chat 
   states:[{k:'card', label:'Card', n:'Days left and who is still unpaid.',
    r:() => scr(chat({card:`<p class="ft2">อีก 3 วันครบกำหนด</p><p class="small muted" style="margin:0">เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.</p>${kv(['ยังไม่จ่าย|คุณ, นุ่น', 'คนละ|' + B(10000), 'จ่ายแล้ว|4 จาก 6 คน'])}${btn('จ่ายเลย', 'S09/qr', 'p', {sm:true})}`}))}]});
 cardDef('C4', {name:'Slip confirmed', sent:'group', flows:[5], as:'Group chat แก๊งญี่ปุ่น 2570',
-  notes:'Posted when SlipOK matches a Slip, or when the Money holder confirms one by hand.',
+  notes:'Posted when the Money holder confirms a Slip.',
   states:[{k:'card', label:'Card', n:'Who paid, how much, the new Pool wallet total.',
    r:() => scr(chat({card:`<p class="ft2">${I('check','i-sm')} ตรวจสลิปแล้ว</p><p style="margin:0 0 4px">ได้รับ ${B(10000)} จากนุ่น</p>${kv(['กองกลางมี|' + B(50000), 'จ่ายแล้ว|5 จาก 6 คน'])}${btn('ดูใครจ่ายแล้ว', 'S08/paid', 'p', {sm:true})}`, after:[['ต้น','เหลือคนเดียว!']]}))}]});
 cardDef('C5', {name:'Needs your approval', sent:'Money holder 1:1', flows:[5,6,7], as:'1:1 chat between ทริปป่วน and แพร',
@@ -924,7 +924,7 @@ const FLOWS = [
   {n:8, g:'Settling', t:'Settle up', role:'Everyone (payer marks sent, receiver confirms)', steps:['C6/card','S06c/transfers','S15/pay','S15/receive','S15/done','C7/progress','S06c/progress'], br:['S16/list']},
   {n:9, g:'Settling', t:'Close', role:'Automatic when every Balance is zero', steps:['S06c/progress','C7/closed','S06d/celebrate','S06d/summary','S02/list'], br:[]}
 ];
-const DECISIONS = ['Settlement transfers need only the receiver\'s confirmation, not SlipOK.', 'A Trip can have more than one open Collection; they are listed on the Trip home.', 'Every Member can see every Member\'s Balance.'];
+const DECISIONS = ['Settlement transfers need only the receiver\'s confirmation, no Slip check.', 'A Trip can have more than one open Collection; they are listed on the Trip home.', 'Every Member can see every Member\'s Balance.'];
 const TERMS = [['Trip','ทริป'],['Pre-trip phase','ก่อนเดินทาง'],['Trip phase','ระหว่างทริป'],['Settling phase','ช่วงเคลียร์เงิน'],['Closed','ปิดทริปแล้ว'],['Trip creator','คนสร้างทริป'],['Member','สมาชิก'],['Money holder','คนถือเงิน'],['Pool wallet','กองกลาง'],['Pool log','บันทึกกองกลาง'],['Balance','ยอด / ยอดสุทธิ (+ ได้คืน, − ต้องจ่าย)'],['Collection','รอบเก็บเงิน (เก็บเงินรอบที่ 1)'],['Pool expense','รายจ่าย (จ่ายจากกองกลาง)'],['Advance','สำรองจ่าย (ฉันจ่ายเงินตัวเองไปก่อน)'],['Shortfall','เงินกองกลางขาด'],['Settlement','เคลียร์เงิน'],['Slip','สลิป']];
 
 /* ================= Router + render ================= */
