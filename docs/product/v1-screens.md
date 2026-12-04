@@ -57,11 +57,10 @@ Approved 2026-12-04. From [v1-flows.md](v1-flows.md). "Both" means the same scre
 | C1 | Trip invite | group | 3 |
 | C2 | Collection started | group | 4 |
 | C3 | Payment reminder | group, before the due date | 5 |
-| C4 | Slip confirmed | group | 5 |
+| C4 | Slip confirmed (reference only: not sent automatically, decided 4 Dec 2026) | group | 5 |
 | C5 | Needs your approval | Money holder, 1:1 | 5, 6, 7 |
 | C6 | Settlement started | group | 8 |
 | C7 | Settlement progress and Trip closed | group | 8, 9 |
-| C8 | Slip rejected (with the Money holder's reason) | the Member, 1:1 | 5 |
 | C9 | Pool card spending bars (reference for the bot's pool card, SUC-18; its Flex JSON is in `docs/design/bot-replies-v1.html`) | group | 6 |
 
-Totals: 20 screens (Trip home counted once, with four phase states) and 8 chat cards, plus the C9 reference for the pool card's spending bars.
+Totals: 20 screens (Trip home counted once, with four phase states) and 7 chat cards, plus the C9 reference for the pool card's spending bars.
