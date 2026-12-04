@@ -1,0 +1,500 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { ArrowDownLeft, ArrowUpRight, Home, Lock, Settings, Users, Utensils, Wallet } from "lucide-react";
+import {
+  AddTripTile,
+  Amount,
+  Avatar,
+  AvatarStack,
+  Banner,
+  Button,
+  ChatCard,
+  ChatKV,
+  Cover,
+  DueBlock,
+  IconButton,
+  List,
+  ListRow,
+  Pill,
+  PoolHero,
+  ProgressBar,
+  PromptPayQR,
+  Reason,
+  RowIcon,
+  Section,
+  Sticker,
+  TabBar,
+  TopBar,
+  TripTile,
+  TripTiles,
+  buttonVariants,
+} from "@/components/tp";
+import { tripStyle } from "@/components/tp/trip-style";
+import { STICKER_CATEGORIES } from "@/lib/stickers";
+import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/lib/trip-theme";
+import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
+import {
+  ButtonDemo,
+  CelebrationDemo,
+  ChoiceDemos,
+  FieldDemos,
+  GlassDemo,
+  MixerDemo,
+  OfflineDemo,
+  SheetDemo,
+  ThemeToggle,
+  ToastDemo,
+} from "./preview-client";
+
+export const metadata: Metadata = {
+  title: "Design system preview",
+  robots: { index: false, follow: false },
+};
+
+// Development only. Production builds return 404 unless NEXT_PUBLIC_SHOW_PREVIEW=1 at build time.
+const enabled = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_SHOW_PREVIEW === "1";
+
+/** One component block: an English name for developers, then its states. */
+function Block({ id, name, children }: { id: string; name: string; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className="mt-space-7 scroll-mt-4 border-t-2 border-ink pt-3">
+      <h2 id={`${id}-h`} className="m-0 font-display text-[15px] font-extrabold tracking-[-0.01em]">
+        {name}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function State({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="mt-5">
+      <p className="m-0 mb-2 text-small text-ink-muted" lang="en">
+        {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+const BLOCKS = [
+  ["amount", "Amount"],
+  ["button", "Button"],
+  ["field", "Field"],
+  ["sheet", "Sheet"],
+  ["topbar", "TopBar"],
+  ["tabbar", "TabBar"],
+  ["listrow", "ListRow"],
+  ["pill", "Pill"],
+  ["progress", "ProgressBar"],
+  ["poolhero", "PoolHero"],
+  ["due", "DueBlock"],
+  ["tile", "TripTile"],
+  ["cover", "Cover"],
+  ["sticker", "Sticker"],
+  ["avatar", "Avatar"],
+  ["glass", "Glass"],
+  ["toast", "Toast"],
+  ["banner", "Banner"],
+  ["section", "Section"],
+  ["choice", "Choice"],
+  ["reason", "QuickPick + Reason"],
+  ["celebration", "Celebration"],
+  ["chat", "ChatCard"],
+  ["qr", "PromptPayQR"],
+  ["offline", "OfflineState"],
+  ["themes", "Trip themes"],
+] as const;
+
+export default function PreviewPage() {
+  if (!enabled) notFound();
+
+  return (
+    <main className="pt-4 pb-24">
+      <h1 className="m-0 font-display text-[22px] leading-tight font-extrabold tracking-[-0.02em]" lang="en">
+        Trip Puan design system
+      </h1>
+      <p className="m-0 mt-1 text-small text-ink-muted" lang="en">
+        SUC-34 · every component in src/components/tp, every state. Dev only.
+      </p>
+      <div className="mt-4">
+        <ThemeToggle />
+      </div>
+      <nav aria-label="Components" className="mt-4" lang="en">
+        <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-small">
+          {BLOCKS.map(([id, name]) => (
+            <li key={id}>
+              <a href={`#${id}`} className="inline-flex min-h-6 items-center underline underline-offset-2">
+                {name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <Block id="amount" name="Amount">
+        <State label="lg · md · sm · inline (integer satang)">
+          <div className="grid gap-2">
+            <Amount satang={1842000} size="lg" />
+            <Amount satang={1000050} size="md" />
+            <Amount satang={-77000} size="sm" />
+            <p className="m-0 text-body">
+              ต้องจ่าย <Amount satang={1000000} size="inline" /> ภายใน 15 ม.ค. · ได้คืน <Amount satang={120000} size="inline" plus />
+            </p>
+          </div>
+        </State>
+      </Block>
+
+      <Block id="button" name="Button">
+        <State label="primary (square, sun offset) · secondary (round outline) — one footer mixes both">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+            <Button variant="secondary">คัดลอกลิงก์</Button>
+            <Button block>ชวนเพื่อนใน LINE</Button>
+          </div>
+        </State>
+        <State label="accent · line · ghost">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="accent">
+              จ่าย <Amount satang={1000000} size="inline" />
+            </Button>
+            <Button variant="line">เข้าสู่ระบบด้วย LINE</Button>
+            <Button variant="ghost">ข้ามไปก่อน</Button>
+          </div>
+        </State>
+        <State label="sm · icon · disabled · link styled as a button">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" icon={ArrowUpRight}>
+              ส่งสลิป
+            </Button>
+            <Button size="sm" variant="secondary">
+              บันทึก
+            </Button>
+            <Button disabled>ยังกดไม่ได้</Button>
+            <Link href="#button" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              ลิงก์
+            </Link>
+            <IconButton icon={Settings} label="ตั้งค่าทริป" />
+          </div>
+        </State>
+        <State label="busy (press it): keeps focus, ignores presses, announces">
+          <ButtonDemo />
+        </State>
+        <State label="on a Trip colour: the offset block takes the Trip's accent">
+          <div className="bg-surface p-4" style={tripStyle("forest")}>
+            <Button block>สร้างทริป</Button>
+          </div>
+        </State>
+      </Block>
+
+      <Block id="field" name="Field">
+        <FieldDemos />
+      </Block>
+
+      <Block id="sheet" name="Sheet">
+        <State label="opens over the screen; focus is trapped; Esc, ×, scrim or drag down closes">
+          <SheetDemo />
+        </State>
+      </Block>
+
+      <Block id="topbar" name="TopBar">
+        <State label="back + title + trailing">
+          <TopBar as="h2" title="รายจ่าย" backHref="#topbar" trailing={<IconButton icon={Settings} label="ตั้งค่า" />} />
+        </State>
+        <State label="multi-step">
+          <TopBar as="h2" title="สร้างทริป" backHref="#topbar" steps={{ current: 2, total: 3, label: "หน้าตาทริป" }} />
+        </State>
+      </Block>
+
+      <Block id="tabbar" name="TabBar">
+        <State label="glass over the Trip colour, with a count">
+          <div className="relative isolate overflow-hidden bg-trip p-3 pt-14 text-on-trip" style={tripStyle("tomato")}>
+            <span aria-hidden="true" className="absolute -top-2 left-2 -z-10 font-display text-[72px] leading-[0.86] font-extrabold text-trip-code">
+              HND
+            </span>
+            <div className="text-ink">
+              <TabBar
+                label="เมนูทริป (ตัวอย่าง)"
+                items={[
+                  { href: "#tabbar", label: "หน้าทริป", icon: Home, current: true, count: 2 },
+                  { href: "#listrow", label: "กองกลาง", icon: Wallet },
+                  { href: "#avatar", label: "สมาชิก", icon: Users },
+                ]}
+              />
+            </div>
+          </div>
+        </State>
+      </Block>
+
+      <Block id="listrow" name="ListRow">
+        <List className="mt-3">
+          <ListRow
+            href="#listrow"
+            lead={<RowIcon icon={Utensils} />}
+            title="ราเมนอิจิรัน"
+            sub="หาร 6 คน · จ่ายจากกองกลาง · มิ้นท์"
+            end={<Amount satang={-594000} size="sm" />}
+            chevron
+          />
+          <ListRow
+            lead={<RowIcon icon={ArrowDownLeft} direction="in" />}
+            title="นุ่นจ่ายรอบที่ 1"
+            sub="15 ม.ค."
+            end={<Amount satang={1000000} size="sm" plus />}
+          />
+          <ListRow
+            href="#listrow"
+            lead={<Avatar name="กาย" status="unpaid" size="md" />}
+            title="กาย"
+            sub="รอบที่ 1"
+            end={<Pill variant="unpaid">ต้องจ่าย ฿10,000</Pill>}
+          />
+          <ListRow
+            lead={<Avatar name="มิ้นท์" status="paid" size="md" />}
+            title="มิ้นท์"
+            sub="รอบที่ 1"
+            end={<Pill variant="paid">จ่ายแล้ว</Pill>}
+          />
+        </List>
+      </Block>
+
+      <Block id="pill" name="Pill">
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Pill variant="paid">จ่ายแล้ว</Pill>
+          <Pill variant="unpaid">ต้องจ่าย ฿10,000</Pill>
+          <Pill variant="wait">รอคนถือเงินตรวจ</Pill>
+          <Pill variant="sun">ระหว่างทริป · วันที่ 2 จาก 5</Pill>
+          <Pill variant="alert">เลยกำหนด 3 วัน</Pill>
+          <Pill variant="line" icon={Lock}>
+            ปิดแล้ว
+          </Pill>
+        </div>
+      </Block>
+
+      <Block id="progress" name="ProgressBar">
+        <State label="always paired with the count in words">
+          <ProgressBar value={67} label="เก็บแล้ว 4 จาก 6 คน" />
+          <p className="m-0 mt-1.5 text-small">เก็บแล้ว 4 จาก 6 คน</p>
+        </State>
+      </Block>
+
+      <Block id="poolhero" name="PoolHero">
+        <State label="tomato">
+          <PoolHero
+            theme="tomato"
+            label="เงินกองกลาง"
+            satang={4000000}
+            progress={{ value: 67, label: "เก็บรอบที่ 1 แล้ว 4 จาก 6 คน" }}
+            sub="เก็บรอบที่ 1 แล้ว 4 จาก 6 คน"
+          />
+        </State>
+        <State label="navy · mixer key mix-280-khem">
+          <div className="grid gap-3">
+            <PoolHero theme="navy" label="เงินกองกลาง" satang={1842000} sub="ใช้ไปแล้ว ฿21,580" />
+            <PoolHero theme="mix-280-khem" label="เงินกองกลาง" satang={0} sub="ยังไม่มีเงินเข้า" />
+          </div>
+        </State>
+      </Block>
+
+      <Block id="due" name="DueBlock">
+        <DueBlock label="เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค." satang={1000000} status={<Pill variant="unpaid">ยังไม่จ่าย</Pill>} />
+        <DueBlock label="เก็บเงินรอบที่ 2 · ภายใน 1 มี.ค." satang={500000} status={<Pill variant="wait">รอคนถือเงินตรวจ</Pill>} />
+        <DueBlock
+          label="เก็บเงินรอบที่ 3 · ภายใน 20 มี.ค."
+          satang={500000}
+          note="จ่ายไปแล้ว ฿2,000"
+          status={<Pill variant="alert">เลยกำหนด</Pill>}
+        />
+        <DueBlock label="เก็บเงินรอบที่ 0 · มัดจำ" satang={200000} status={<Pill variant="paid">จ่ายแล้ว</Pill>} />
+      </Block>
+
+      <Block id="tile" name="TripTile">
+        <TripTiles className="mt-3">
+          <TripTile
+            wide
+            href="#tile"
+            theme="tomato"
+            code="HND"
+            sticker="tokyo_tower"
+            name={TRIP.name}
+            meta={`${TRIP.dates} · ${TRIP.members} คน`}
+            status={{ text: "ต้องจ่าย ฿10,000", variant: "unpaid" }}
+          />
+          <TripTile
+            href="#tile"
+            theme="navy"
+            code="TDX"
+            sticker="desert_island"
+            name="เกาะกูด 4 วัน 3 คืน"
+            meta="14–17 ก.พ. · 8 คน"
+            status={{ text: "จ่ายแล้ว", variant: "paid" }}
+          />
+          <AddTripTile href="#tile" />
+          <TripTile
+            closed
+            href="#tile"
+            theme="cobalt"
+            code="CNX"
+            sticker="luggage"
+            name="เชียงใหม่ 3 วัน"
+            meta="ต.ค. · 5 คน"
+            status={{ text: "ปิดแล้ว", variant: "line" }}
+          />
+          <TripTile href="#tile" theme="sun" code="NNT" sticker="snow-capped_mountain" name="น่าน" meta="ธ.ค. · 4 คน" />
+        </TripTiles>
+      </Block>
+
+      <Block id="cover" name="Cover">
+        <div className="mt-3">
+          <Cover theme="tomato" code="HND" sticker="tokyo_tower" height={112} codeSize={84} />
+        </div>
+      </Block>
+
+      <Block id="sticker" name="Sticker">
+        <State label={`${STICKER_CATEGORIES.reduce((n, c) => n + c.stickers.length, 0)} stickers in 6 tabs: first of each`}>
+          <ul className="m-0 grid list-none grid-cols-3 gap-3 p-0">
+            {STICKER_CATEGORIES.map((c) => (
+              <li key={c.id} className="grid justify-items-center gap-1 text-small">
+                <Sticker id={c.stickers[0].id} size={56} />
+                {c.name} · {c.stickers.length}
+              </li>
+            ))}
+          </ul>
+        </State>
+      </Block>
+
+      <Block id="avatar" name="Avatar">
+        <State label="sm · md · lg — paid (filled, happy, tick) · unpaid (outline) · neither">
+          <ul className="m-0 grid list-none grid-cols-3 gap-y-4 p-0 text-center text-small">
+            {MEMBERS.map((name, i) => {
+              const status = i % 3 === 0 ? "paid" : i % 3 === 1 ? "unpaid" : undefined;
+              const word = status === "paid" ? "จ่ายแล้ว" : status === "unpaid" ? "ยังไม่จ่าย" : "";
+              return (
+                <li key={name} className="grid justify-items-center gap-1.5">
+                  <Avatar name={name} status={status} size={i < 2 ? "lg" : i < 4 ? "md" : "sm"} />
+                  <span>
+                    {name}
+                    {word ? <span className="block text-ink-muted">{word}</span> : null}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </State>
+        <State label="stack · still · labelled (role img)">
+          <div className="flex items-center gap-4">
+            <AvatarStack>
+              {MEMBERS.map((name) => (
+                <Avatar key={name} name={name} size="sm" />
+              ))}
+            </AvatarStack>
+            <Avatar name="บอม" still label="บอม ยังไม่จ่าย" status="unpaid" />
+          </div>
+        </State>
+      </Block>
+
+      <Block id="glass" name="Glass">
+        <State label="always round, only over bold colour or type">
+          <GlassDemo />
+        </State>
+      </Block>
+
+      <Block id="toast" name="Toast">
+        <ToastDemo />
+      </Block>
+
+      <Block id="banner" name="Banner">
+        <div className="mt-3 grid gap-3">
+          <Banner title="เงินกองกลางขาด ฿1,580" body="แพรสำรองจ่ายไปก่อน เก็บเพิ่มได้ในหน้ากองกลาง" />
+          <Banner variant="info" title="รอแพรตรวจสลิป" body="ส่งไปแล้ว 4 เม.ย. 13:05" />
+          <Banner live="alert" title="กรอกให้ครบ 2 ช่อง" body="ดูข้อความใต้ช่องที่มีปัญหา" />
+        </div>
+      </Block>
+
+      <Block id="section" name="Section">
+        <Section title="รายจ่ายล่าสุด" link={{ href: "#section", label: "ดูทั้งหมด" }}>
+          <p className="m-0 mt-2 text-body text-ink-muted">เนื้อหาใต้เส้น 2px สีหมึก ไม่ใช่กล่อง</p>
+        </Section>
+      </Block>
+
+      <Block id="choice" name="Choice">
+        <ChoiceDemos />
+      </Block>
+
+      <Block id="reason" name="QuickPick + Reason">
+        <State label="the reject sheet: quick picks fill an editable sentence (open it in Sheet)">
+          <Reason name="แพร" text="ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย" />
+        </State>
+      </Block>
+
+      <Block id="celebration" name="Celebration">
+        <State label="plays once on mount; reduced motion shows the end frame">
+          <CelebrationDemo />
+        </State>
+      </Block>
+
+      <Block id="chat" name="ChatCard">
+        <State label="fixed light colours in both themes (LINE draws cards on white)">
+          <div className="bg-[#8CABD9] p-3">
+            <ChatCard theme="tomato" tripName={TRIP.name} title="เก็บเงินรอบที่ 1" action="จ่ายเลย">
+              <ChatKV k="ต่อคน">฿10,000</ChatKV>
+              <ChatKV k="ภายใน">15 ม.ค.</ChatKV>
+              <ChatKV k="จ่ายแล้ว">4 จาก 6 คน</ChatKV>
+            </ChatCard>
+          </div>
+        </State>
+      </Block>
+
+      <Block id="qr" name="PromptPayQR">
+        <State label="fixed light frame; the QR svg comes from the server (sample pattern here)">
+          <div className="flex justify-center">
+            <PromptPayQR svg={sampleQrSvg()} label="QR พร้อมเพย์ ฿10,000 ให้แพร (ตัวอย่าง)" satang={1000000} to="แพร · 08x-xxx-4821" />
+          </div>
+        </State>
+      </Block>
+
+      <Block id="offline" name="OfflineState">
+        <OfflineDemo />
+      </Block>
+
+      <Block id="themes" name="Trip themes">
+        <p className="m-0 mt-2 text-small text-ink-muted">
+          36 ธีม · ตัวเลข: ตัวหนังสือบนสี / ตัวย่อบนสี (ต้องได้ 4.5:1 / 3:1)
+        </p>
+        {THEME_FAMILIES.map((family) => (
+          <div key={family.id} className="mt-4">
+            <h3 className="m-0 text-label">{family.name}</h3>
+            <ul className="m-0 mt-2 grid list-none grid-cols-3 gap-2 p-0">
+              {TRIP_THEMES.filter((t) => t.family === family.id).map((t) => {
+                const text = contrastRatio(t.colors.bg, t.colors.fg);
+                const code = contrastRatio(t.colors.bg, t.colors.mg);
+                return (
+                  <li key={t.id} className="min-w-0">
+                    <div
+                      className="relative h-20 overflow-hidden border-2 border-ink bg-trip p-1.5 text-on-trip"
+                      style={tripStyle(t.id)}
+                    >
+                      <span aria-hidden="true" className="absolute -top-4 -right-4 size-10 rounded-full bg-trip-accent" />
+                      <span className="relative text-small font-semibold">{t.name}</span>
+                      <b aria-hidden="true" className="absolute -bottom-1 left-1.5 font-display text-[28px] leading-none tracking-[-0.04em] text-trip-code">
+                        Aa
+                      </b>
+                    </div>
+                    <p className="m-0 mt-1 text-[13px] leading-snug tabular-nums">
+                      <code>{t.id}</code>
+                      <br />
+                      {text.toFixed(1)} / {code.toFixed(1)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        <h3 className="m-0 mt-6 text-label">ผสมสีเอง</h3>
+        <MixerDemo />
+      </Block>
+    </main>
+  );
+}
