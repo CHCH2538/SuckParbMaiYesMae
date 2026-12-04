@@ -1,0 +1,24 @@
+/** A row ID as the data layer accepts it. A back link is built only from one of these, never a raw path. */
+const ROW_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/;
+
+export type MyPromptPayToast = "saved" | "changed" | "removed";
+
+/** The Trip whose Members screen (S16) opened this one, or undefined. Anything else is ignored. */
+export function fromTripOf(from: string | string[] | undefined): string | undefined {
+  return typeof from === "string" && ROW_ID.test(from) ? from : undefined;
+}
+
+/** Where the screen goes back to: that Trip's Members screen, else My Trips. */
+export function backHrefOf(fromTrip: string | undefined): string {
+  return fromTrip ? `/trips/${fromTrip}/members` : "/";
+}
+
+/** After a save or remove: back to the Members screen with the toast, else this screen with it. */
+export function doneHrefOf(fromTrip: string | undefined, toast: MyPromptPayToast): string {
+  return fromTrip ? `/trips/${fromTrip}/members?promptPay=${toast}` : `/account/promptpay?promptPay=${toast}`;
+}
+
+/** The toast a `?promptPay=` query asks for, or null. */
+export function toastOf(value: string | string[] | undefined): MyPromptPayToast | null {
+  return value === "saved" || value === "changed" || value === "removed" ? value : null;
+}

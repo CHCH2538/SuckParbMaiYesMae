@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { standingOf } from "@/domain/collections";
@@ -195,32 +196,96 @@ export async function creatorOfTrip(ctx: Ctx, tripId: string): Promise<TripRecor
   return trip && trip.creatorUserId === ctx.actor.userId ? trip : null;
 }
 
+/** Appwrite takes at most 100 values in one equal query. */
+const QUERY_VALUES = 100;
+
+/**
+ * A person creates at most this many Trips in any hour (SUC-40), counted from the Trips they created,
+ * Closed, archived or being deleted too: closing or deleting one does not free a create. One organiser
+ * rarely makes more than one or two at a sitting; 5 leaves room for mistakes and redoing one, and caps a
+ * script at 120 Trips a day, where the open-Trip cap alone would let it close and refill 20 again and again.
+ */
+export const MAX_TRIPS_CREATED_PER_HOUR = 5;
+
+const HOUR_MS = 60 * 60_000;
+
+/** How many Trips the person created after `since` (an ISO time), up to the hourly limit. */
+async function countTripsCreatedSince(db: Ctx["db"], userId: string, since: string): Promise<number> {
+  const { rows } = await db.listRows<TripRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.trips,
+    queries: [
+      Query.equal("creatorUserId", userId),
+      Query.greaterThan("$createdAt", since),
+      Query.select(["$id"]),
+      Query.limit(MAX_TRIPS_CREATED_PER_HOUR),
+    ],
+    total: false,
+  });
+  return rows.length;
+}
+
 /** A person can be a Member of at most this many Trips that are not Closed or archived. */
 export const MAX_OPEN_TRIPS = 20;
 
 export async function countOpenTrips(db: Ctx["db"], userId: string): Promise<number> {
-  const { rows: memberships } = await db.listRows<MemberRow>({
-    databaseId: DATABASE_ID,
-    tableId: TABLES.members,
-    queries: [Query.equal("userId", userId), Query.select(["tripId"]), Query.limit(100)],
-    total: false,
-  });
-  const tripIds = [...new Set(memberships.map((m) => m.tripId))];
-  if (tripIds.length === 0) return 0;
-  const { rows: trips } = await db.listRows<TripRow>({
-    databaseId: DATABASE_ID,
-    tableId: TABLES.trips,
-    queries: [
-      Query.equal("$id", tripIds),
-      Query.isNull("closedAt"),
-      Query.isNull("archivedAt"),
-      Query.isNull("deletingAt"),
-      Query.select(["$id", "closedAt", "archivedAt", "deletingAt"]),
-      Query.limit(MAX_OPEN_TRIPS),
-    ],
-    total: false,
-  });
-  return trips.filter((t) => !isBeingDeleted(t) && acceptsChanges(toRecordFlags(t))).length;
+  return (await readOpenTrips(db, userId)).openCount;
+}
+
+/**
+ * Every Trip the person is a Member of, and how many of those are open, read in full (SUC-40): the
+ * memberships a page of 100 at a time, and each page's Trips in one read (100 IDs, Appwrite's most).
+ */
+async function readOpenTrips(db: Ctx["db"], userId: string): Promise<{ tripIds: string[]; openCount: number }> {
+  const tripIds: string[] = [];
+  let openCount = 0;
+  for (let cursor: string | undefined; ; ) {
+    const { rows: memberships } = await db.listRows<MemberRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.members,
+      queries: [
+        Query.equal("userId", userId),
+        Query.select(["$id", "tripId"]),
+        Query.limit(QUERY_VALUES),
+        ...(cursor ? [Query.cursorAfter(cursor)] : []),
+      ],
+      total: false,
+    });
+    if (memberships.length === 0) break;
+    // One Member row per Trip and person (the unique index), so a page holds no Trip twice.
+    const pageTripIds = memberships.map((m) => m.tripId);
+    tripIds.push(...pageTripIds);
+    const { rows: trips } = await db.listRows<TripRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.trips,
+      queries: [
+        Query.equal("$id", pageTripIds),
+        Query.isNull("closedAt"),
+        Query.isNull("archivedAt"),
+        Query.isNull("deletingAt"),
+        Query.select(["$id", "closedAt", "archivedAt", "deletingAt"]),
+        Query.limit(QUERY_VALUES),
+      ],
+      total: false,
+    });
+    openCount += trips.filter((t) => !isBeingDeleted(t) && acceptsChanges(toRecordFlags(t))).length;
+    if (memberships.length < QUERY_VALUES) break;
+    cursor = memberships.at(-1)!.$id;
+  }
+  return { tripIds, openCount };
+}
+
+/**
+ * The row ID of a new Trip's first Change history row (SUC-40), from the creator and every Trip they
+ * were in when the create read them. Two creates at the same moment read the same Trips, get the same ID,
+ * and the second one's transaction fails on the taken ID and rolls back, so the open-Trip cap holds
+ * exactly. The next create reads the new Trip too, so its ID differs. The same Trips are only read again
+ * once the new Trip is deleted, and the delete job removes this row with it: the Trip creator is never
+ * removed from their own Trip.
+ */
+function createSlotId(userId: string, tripIds: string[]): string {
+  const digest = createHash("sha256").update(JSON.stringify([userId, tripIds.toSorted()])).digest("hex");
+  return `trip-${digest.slice(0, 31)}`;
 }
 
 // ---------------------------------------------------------------- reads
@@ -352,9 +417,6 @@ export async function listTripsFor(ctx: Ctx, today: string = bangkokToday()): Pr
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name, "th"));
 }
 
-/** Appwrite takes at most 100 values in one equal query. */
-const QUERY_VALUES = 100;
-
 /** The viewer's own amounts in these Collections, by Collection ID: one read per 100 Collections. */
 async function listOwnAmounts(db: Ctx["db"], collectionIds: string[], memberIds: string[]): Promise<Map<string, Satang>> {
   const chunks: string[][] = [];
@@ -383,10 +445,11 @@ export async function getTripFor(ctx: Ctx, tripId: string, today: string = bangk
 // ---------------------------------------------------------------- mutations
 
 /**
- * Any signed-in person can create a Trip, up to MAX_OPEN_TRIPS that are not Closed (refused as the
- * issue `trip` / `too_many_trips`). In one transaction: the Trip, the creator as its first Member,
- * its one Pool wallet with the creator as Money holder, its first Invite link, and the planned
- * Collections. All of them exist, or none do.
+ * Any signed-in person can create a Trip, up to MAX_OPEN_TRIPS that are not Closed or archived (refused
+ * as the issue `trip` / `too_many_trips`) and MAX_TRIPS_CREATED_PER_HOUR (`trip` / `rate_limited`).
+ * In one transaction: the Trip, the creator as its first Member, its one Pool wallet with the creator as
+ * Money holder, its first Invite link, and the planned Collections. All of them exist, or none do. Two
+ * creates at once by one person share a Change history row ID (createSlotId): the second rolls back.
  */
 export const createTrip = defineMutation({
   name: "createTrip",
@@ -394,8 +457,13 @@ export const createTrip = defineMutation({
   authorize: (ctx) => ctx.actor !== null,
   run: async ({ actor, db }, input): Promise<{ tripId: string }> => {
     const creator = actor!;
-    if ((await countOpenTrips(db, creator.userId)) >= MAX_OPEN_TRIPS) {
+    const { tripIds, openCount } = await readOpenTrips(db, creator.userId);
+    if (openCount >= MAX_OPEN_TRIPS) {
       throw new InvalidInputError("createTrip", [{ path: "trip", code: "too_many_trips" }]);
+    }
+    const since = new Date(Date.now() - HOUR_MS).toISOString();
+    if ((await countTripsCreatedSince(db, creator.userId, since)) >= MAX_TRIPS_CREATED_PER_HOUR) {
+      throw new InvalidInputError("createTrip", [{ path: "trip", code: "rate_limited" }]);
     }
     const tripId = ID.unique();
     const memberId = ID.unique();
@@ -426,6 +494,7 @@ export const createTrip = defineMutation({
       await addChange(
         db,
         {
+          rowId: createSlotId(creator.userId, tripIds),
           tripId,
           memberId,
           memberName: creator.name,

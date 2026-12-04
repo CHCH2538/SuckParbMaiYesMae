@@ -55,7 +55,7 @@ import { TripHomeDemos } from "./trip-home-demos";
 import { TripLifecycleDemos } from "./trip-lifecycle-demos";
 import { LeftMemberDemos } from "./left-member-demos";
 import { ItineraryDemos } from "./itinerary-demos";
-import { ReceivingAccountDemos } from "./receiving-account-demos";
+import { MyPromptPayDemos, ReceivingAccountDemos } from "./receiving-account-demos";
 import { SettlementDemos } from "./settlement-demos";
 import { ReceiptsDemos } from "./receipts-demos";
 import { LinkTripPicker } from "@/app/(app)/link-trip/_components/link-trip-picker";
@@ -639,6 +639,10 @@ export default function PreviewPage() {
 
       <Block id="receiving-account" name="Receiving account: upload own QR, change it (SUC-48)">
         <ReceivingAccountDemos />
+      </Block>
+
+      <Block id="my-promptpay" name="My PromptPay for the Settlement (SUC-38)">
+        <MyPromptPayDemos />
       </Block>
 
       <Block id="link-trip" name="ผูกทริป: pick the Trip to link (SUC-47)">

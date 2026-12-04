@@ -20,6 +20,7 @@ import {
   type FieldErrors,
   type FieldName,
   type CollectionDraft,
+  type TripRefusal,
 } from "./create-trip-steps";
 import { fieldErrorText } from "./field-error-text";
 import { MoneyStep } from "./money-step";
@@ -33,7 +34,7 @@ const EMPTY: CreateTripDraft = {
 };
 
 /** "fields" counts the field errors still showing, so the Banner keeps up as they are fixed. */
-type Problem = { kind: "fields" } | { kind: "failed" } | { kind: "tooManyTrips" };
+type Problem = { kind: "fields" } | { kind: "failed" } | { kind: TripRefusal };
 
 /**
  * S03 Create trip: details, look, money. Saves once, at the end, through createTripAction. `readQr`
@@ -136,7 +137,7 @@ export function CreateTripForm({
       showErrors(found.errors);
       // The server would not read the QR: the picture is gone, so the typed field comes back with the message.
       if (found.errors.promptPayId === "qr") setDraft((d) => ({ ...d, promptPay: emptyPromptPayEntry }));
-      if (found.tooManyTrips) setProblem({ kind: "tooManyTrips" });
+      if (found.tripRefusal) setProblem({ kind: found.tripRefusal });
       else if (Object.keys(found.errors).length === 0) setProblem({ kind: "failed" });
       stepHistory.back(stepIndex - STEPS.indexOf(found.step));
     });
@@ -165,9 +166,19 @@ export function CreateTripForm({
               ? format(t.fix, { count: errorCount })
               : problem.kind === "tooManyTrips"
                 ? format(t.tooManyTrips, { max: maxOpenTrips })
-                : t.failed
+                : problem.kind === "rateLimited"
+                  ? t.rateLimited
+                  : t.failed
           }
-          body={problem.kind === "fields" ? t.fixBody : problem.kind === "tooManyTrips" ? t.tooManyTripsBody : t.failedBody}
+          body={
+            problem.kind === "fields"
+              ? t.fixBody
+              : problem.kind === "tooManyTrips"
+                ? t.tooManyTripsBody
+                : problem.kind === "rateLimited"
+                  ? t.rateLimitedBody
+                  : t.failedBody
+          }
         />
       ) : null}
 
