@@ -2,6 +2,8 @@
 import type {
   ChangeEntry,
   CollectionPaymentEntry,
+  PoolExpenseEntry,
+  PoolLogCategoryRef,
   PoolLogCollectionRef,
   PoolLogEntry,
   PoolLogFilterOptions,
@@ -80,21 +82,97 @@ export const POOL_OPTIONS: PoolLogFilterOptions = {
   days: [...new Set(POOL_ENTRIES.map((e) => bangkokDay(e.at)))],
 };
 
+// ---------- Stage 2 (SUC-20): Pool expenses join the log ----------
+
+export const CATEGORIES: PoolLogCategoryRef[] = [
+  { categoryId: "food", name: "อาหาร" },
+  { categoryId: "stay", name: "ที่พัก" },
+  { categoryId: "transport", name: "เดินทาง" },
+  { categoryId: "shopping", name: "ช้อปปิ้ง" },
+];
+const [FOOD, STAY, TRANSPORT] = CATEGORIES as [PoolLogCategoryRef, PoolLogCategoryRef, PoolLogCategoryRef];
+
+const spend = (
+  entryId: string,
+  title: string,
+  category: PoolLogCategoryRef,
+  at: string,
+  satang: number,
+  shareCount = 6,
+  extra: Partial<PoolExpenseEntry> = {},
+): PoolExpenseEntry => ({
+  kind: "poolExpense",
+  entryId,
+  expenseId: entryId,
+  at,
+  satang,
+  title,
+  category,
+  shareCount,
+  isAdvance: false,
+  href: "/dev/preview#expenses",
+  ...extra,
+});
+
+/** ui-v1 S12: the trip days (3–4 เม.ย.) over the Collection payments. Newest first. */
+export const STAGE2_ENTRIES: PoolLogEntry[] = [
+  spend("x4", "ราเมนอิจิรัน", FOOD, "2027-04-04T05:40:00Z", 594_000),
+  spend("x3", "แท็กซี่ไปชิบูย่า", TRANSPORT, "2027-04-04T02:15:00Z", 384_000, 4, { isEdited: true }),
+  spend("x2", "ค่าโรงแรมคืนแรก", STAY, "2027-04-03T09:00:00Z", 2_400_000),
+  spend("x1", "รถไฟ Skyliner", TRANSPORT, "2027-04-03T01:30:00Z", 780_000),
+  ...POOL_ENTRIES,
+];
+
+const inOf = (entries: PoolLogEntry[]) => sum(entries.filter((e) => e.kind === "collectionPayment"));
+const outOf = (entries: PoolLogEntry[]) => sum(entries.filter((e) => e.kind === "poolExpense"));
+
+export const STAGE2_TOTALS: PoolLogTotals = {
+  inSatang: inOf(STAGE2_ENTRIES),
+  outSatang: outOf(STAGE2_ENTRIES),
+  poolSatang: Math.max(inOf(STAGE2_ENTRIES) - outOf(STAGE2_ENTRIES), 0),
+  shortfallSatang: Math.max(outOf(STAGE2_ENTRIES) - inOf(STAGE2_ENTRIES), 0),
+};
+
+export const STAGE2_OPTIONS: PoolLogFilterOptions = {
+  ...POOL_OPTIONS,
+  days: [...new Set(STAGE2_ENTRIES.map((e) => bangkokDay(e.at)))],
+  directions: ["in", "out"],
+  categories: CATEGORIES.slice(0, 3),
+};
+
+const has = (text: string, q: string) => text.normalize("NFC").toLowerCase().includes(q);
+
 /** What the server does: in-memory filtering, NFC case-insensitive substring search (dev-lead's rule). */
-export function filterPoolLog(filters: PoolLogFilters): { entries: PoolLogEntry[]; match: PoolLogMatch; total: number } {
+export function filterPoolLog(
+  filters: PoolLogFilters,
+  source: PoolLogEntry[] = POOL_ENTRIES,
+): { entries: PoolLogEntry[]; match: PoolLogMatch; total: number } {
   const q = filters.q?.normalize("NFC").toLowerCase();
-  const all = POOL_ENTRIES.filter(
-    (e) =>
-      (!filters.member || e.member.memberId === filters.member) &&
-      (!filters.collection || e.collection.collectionId === filters.collection) &&
-      (!filters.date || bangkokDay(e.at) === filters.date) &&
-      (!q ||
-        e.member.displayName.normalize("NFC").toLowerCase().includes(q) ||
-        e.collection.name.normalize("NFC").toLowerCase().includes(q)),
-  );
+  const all = source.filter((e) => {
+    if (filters.date && bangkokDay(e.at) !== filters.date) return false;
+    switch (e.kind) {
+      case "collectionPayment":
+        return (
+          filters.dir !== "out" &&
+          !filters.category &&
+          (!filters.member || e.member.memberId === filters.member) &&
+          (!filters.collection || e.collection.collectionId === filters.collection) &&
+          (!q || has(e.member.displayName, q) || has(e.collection.name, q))
+        );
+      case "poolExpense":
+        // A Member or Collection filter is about payments in this sample; dev decides the real rule.
+        return (
+          filters.dir !== "in" &&
+          !filters.member &&
+          !filters.collection &&
+          (!filters.category || e.category.categoryId === filters.category) &&
+          (!q || has(e.title, q) || has(e.category.name, q))
+        );
+    }
+  });
   return {
     entries: all.slice(0, filters.limit ?? 30),
-    match: { count: all.length, inSatang: sum(all), outSatang: 0 },
+    match: { count: all.length, inSatang: inOf(all), outSatang: outOf(all) },
     total: all.length,
   };
 }
@@ -177,6 +255,64 @@ export const CHANGES: ChangeEntry[] = [
     fields: [
       { field: "amount", after: 1_000_000 },
       { field: "dueDate", after: "2027-01-15" },
+    ],
+  },
+];
+
+/** Stage 2 Change history: Pool expenses created, edited (every new field) and deleted. Newest first. */
+export const EXPENSE_CHANGES: ChangeEntry[] = [
+  {
+    changeId: "x-h4",
+    at: "2027-04-04T12:10:00Z",
+    actor: PRAE,
+    action: "delete",
+    subject: { kind: "poolExpense", recordId: "x5", title: "ขนมที่ดองกิ" },
+    fields: [
+      { field: "amount", before: 86_000 },
+      { field: "title", before: "ขนมที่ดองกิ" },
+      { field: "category", before: "อาหาร" },
+      { field: "chargedTo", before: "all" },
+    ],
+    reason: "บันทึกซ้ำกับของบอม",
+  },
+  {
+    changeId: "x-h3",
+    at: "2027-04-04T09:30:00Z",
+    actor: TON,
+    action: "edit",
+    subject: { kind: "poolExpense", recordId: "x3", title: "แท็กซี่ไปชิบูย่า" },
+    fields: [
+      { field: "amount", before: 348_000, after: 384_000 },
+      { field: "title", before: "แท็กซี่", after: "แท็กซี่ไปชิบูย่า" },
+      { field: "category", before: "อื่นๆ", after: "เดินทาง" },
+      { field: "chargedTo", before: "all", after: ["นุ่น", "บอม", "กาย", "ต้น"] },
+      { field: "spentOn", before: "2027-04-03", after: "2027-04-04" },
+      { field: "note", after: "รวมทิปแล้ว" },
+    ],
+  },
+  {
+    changeId: "x-h2",
+    at: "2027-04-04T05:40:00Z",
+    actor: NUN,
+    action: "create",
+    subject: { kind: "poolExpense", recordId: "x4", title: "ราเมนอิจิรัน" },
+    fields: [
+      { field: "amount", after: 594_000 },
+      { field: "category", after: "อาหาร" },
+      { field: "chargedTo", after: "all" },
+      { field: "spentOn", after: "2027-04-04" },
+    ],
+  },
+  {
+    changeId: "x-h1",
+    at: "2027-04-04T02:15:00Z",
+    actor: MINT,
+    action: "create",
+    subject: { kind: "poolExpense", recordId: "x3", title: "แท็กซี่ไปชิบูย่า" },
+    fields: [
+      { field: "amount", after: 348_000 },
+      { field: "category", after: "อื่นๆ" },
+      { field: "chargedTo", after: "all" },
     ],
   },
 ];

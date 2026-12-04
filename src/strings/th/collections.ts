@@ -30,6 +30,8 @@ export const collections = {
     submit: "เริ่มเก็บเงิน",
     saving: "กำลังบันทึก…",
     errorSummary: "แก้ {count} ช่องก่อนเริ่มเก็บเงิน",
+    /** The Shortfall prompt (`?topUp=1`): the amount is prefilled with the Shortfall per Member. */
+    topUp: "เก็บเพิ่มเพื่อปิดยอดที่ขาด {amount}",
     issues: {
       amount: {
         required: "ใส่จำนวนเงินต่อคน",

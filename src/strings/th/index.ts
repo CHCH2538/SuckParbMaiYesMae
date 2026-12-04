@@ -12,6 +12,7 @@ import { botSlip } from "./bot-slip";
 import { collections } from "./collections";
 import { createTrip } from "./create-trip";
 import { errors } from "./errors";
+import { expenses } from "./expenses";
 import { home } from "./home";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
@@ -41,6 +42,7 @@ export const th = {
   slip,
   approvals,
   poolLog,
+  expenses,
   tripHome,
   balance,
   bot,

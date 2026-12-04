@@ -41,27 +41,32 @@ export type CollectionPaymentEntry = PoolLogEntryBase & {
   confirmedByName: string;
 };
 
-/*
- * Stage 2 (Pool expense and Advance, SUC-25 categories) joins the union; nothing else changes:
- *
- * export type PoolExpenseEntry = PoolLogEntryBase & {
- *   kind: "poolExpense";
- *   title: string;                 // "ราเมนอิจิรัน"
- *   categoryId: string;
- *   paidBy: PoolLogMemberRef;
- *   isAdvance: boolean;            // "สำรองจ่าย"
- *   shareCount: number;            // "หาร 6 คน"
- * };
- */
+/** A category as the Pool log names it ("อาหาร"). */
+export type PoolLogCategoryRef = { categoryId: string; name: string };
+
+/** Stage 2 (SUC-20): a Pool expense paid from the Pool wallet. Money out. */
+export type PoolExpenseEntry = PoolLogEntryBase & {
+  kind: "poolExpense";
+  /** Where the page points the row: the Expense detail. */
+  expenseId: string;
+  /** "ราเมนอิจิรัน". */
+  title: string;
+  category: PoolLogCategoryRef;
+  /** How many Members it is split across: "หาร 6 คน". */
+  shareCount: number;
+  /** Always false in Stage 2. SUC-22 (Advance) widens it to boolean and adds `paidBy`. */
+  isAdvance: false;
+};
 
 /** Every movement into or out of the Pool wallet. Renderers switch on `kind` exhaustively. */
-export type PoolLogEntry = CollectionPaymentEntry; // Stage 2: | PoolExpenseEntry
+export type PoolLogEntry = CollectionPaymentEntry | PoolExpenseEntry;
 
 export type PoolLogDirection = "in" | "out";
 
 /** Direction per kind, so totals and rows never read a flag. */
 export const ENTRY_DIRECTION = {
   collectionPayment: "in",
+  poolExpense: "out",
 } as const satisfies Record<PoolLogEntry["kind"], PoolLogDirection>;
 
 /** The whole Trip, never filtered. The data layer keeps poolSatang = inSatang − outSatang, floored at 0. */
@@ -84,9 +89,12 @@ export type PoolLogFilters = {
   collection?: string;
   /** "YYYY-MM-DD", one Bangkok day. */
   date?: string;
+  /** Money in or money out only. */
+  dir?: PoolLogDirection;
+  /** A categoryId: Pool expenses in that category (so money out only). */
+  category?: string;
   /** Entries shown: 30, plus 30 per "ดูเพิ่ม", up to 300. Absent means 30. */
   limit?: number;
-  // Stage 2: dir?: PoolLogDirection; category?: string;
 };
 
 export type PoolLogFilterOptions = {
@@ -96,6 +104,10 @@ export type PoolLogFilterOptions = {
   collections: PoolLogCollectionRef[];
   /** Bangkok days that have at least one entry, newest first. */
   days: string[];
+  /** Directions that have at least one entry. The เงินเข้า / เงินออก chips show only when both do. Stage 2. */
+  directions?: PoolLogDirection[];
+  /** Categories with at least one Pool expense, in Trip order. Stage 2. */
+  categories?: PoolLogCategoryRef[];
 };
 
 /** Only when a filter or search is on: every match, not just this page. */
@@ -105,7 +117,7 @@ export type PoolLogMatch = { count: number; inSatang: Satang; outSatang: Satang 
 
 export type ChangeAction = "create" | "edit" | "delete";
 
-/** What was changed. Stage 2 adds `| { kind: "poolExpense"; recordId: string; title: string }`. */
+/** What was changed. */
 export type ChangeSubject =
   | {
       kind: "collectionPayment";
@@ -116,7 +128,9 @@ export type ChangeSubject =
       /** A Slip-confirmed create reads "ยืนยันสลิปของนุ่น". */
       via: "slip" | "manual";
     }
-  | { kind: "collection"; recordId: string; collection: PoolLogCollectionRef };
+  | { kind: "collection"; recordId: string; collection: PoolLogCollectionRef }
+  /** A Pool expense, by its title now (a deleted one: its title when deleted). */
+  | { kind: "poolExpense"; recordId: string; title: string };
 
 /**
  * One changed field. create: `after` only. delete: `before` only. edit: changed fields only, both
@@ -128,9 +142,16 @@ export type ChangeField =
   /** A Collection: one Member's owed amount. */
   | { field: "memberAmount"; member: PoolLogMemberRef; before?: Satang; after?: Satang }
   /** "YYYY-MM-DD". */
-  | { field: "receivedDate" | "dueDate"; before?: string; after?: string }
+  | { field: "receivedDate" | "dueDate" | "spentOn"; before?: string; after?: string }
   | { field: "method"; before?: "transfer" | "cash"; after?: "transfer" | "cash" }
-  | { field: "name" | "note"; before?: string; after?: string };
+  | { field: "name" | "note" | "title"; before?: string; after?: string }
+  /** A Pool expense's category, by name. */
+  | { field: "category"; before?: string; after?: string }
+  /**
+   * Who a Pool expense is split with: display names in Trip order, or "all" while the stored list
+   * equals every Member ("ทุกคน").
+   */
+  | { field: "chargedTo"; before?: string[] | "all"; after?: string[] | "all" };
 
 export type ChangeEntry = {
   changeId: string;

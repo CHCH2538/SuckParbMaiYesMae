@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { C2, payment } from "./fixtures.test-data";
+import { C2, expense, payment } from "./fixtures.test-data";
 import { PoolLogList } from "./pool-log-list";
 
 afterEach(cleanup);
@@ -70,6 +70,26 @@ describe("PoolLogList", () => {
     expect(slip).toContain("20 ก.พ. · แพรยืนยันสลิป");
     // 18:30 UTC on the 19th is the 20th in Thailand.
     expect(manual).toContain("20 ก.พ. · แพรบันทึกเอง · เงินสด");
+  });
+
+  it("a Pool expense: its title, the category and how many share it, money out in sign and words", () => {
+    render(
+      <PoolLogList
+        entries={[
+          expense("x1", "ราเมนอิจิรัน", "2027-04-04T05:40:00Z", { href: "/trips/t1/expenses/x1" }),
+          expense("x2", "แท็กซี่ไปชิบูย่า", "2027-04-04T02:15:00Z", {
+            satang: 384_000,
+            shareCount: 4,
+            category: { categoryId: "transport", name: "เดินทาง" },
+            isEdited: true,
+          }),
+        ]}
+      />,
+    );
+    const [ramen, taxi] = rowTexts();
+    expect(ramen).toBe("ราเมนอิจิรันอาหาร · หาร 6 คน−฿5,940เงินออก");
+    expect(taxi).toBe("แท็กซี่ไปชิบูย่าเดินทาง · หาร 4 คน · แก้ไขแล้ว−฿3,840เงินออก");
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/trips/t1/expenses/x1");
   });
 
   it("renders nothing without entries", () => {

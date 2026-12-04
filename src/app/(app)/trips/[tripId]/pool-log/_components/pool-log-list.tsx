@@ -44,10 +44,16 @@ export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
       sub = join(day, customCollectionName(entry.collection), by, entry.isEdited && t.row.edited);
       break;
     }
+    case "poolExpense": {
+      // "อาหาร · หาร 6 คน". SUC-22 adds "สำรองจ่าย · <who paid>" for an Advance.
+      title = entry.title;
+      sub = join(day, entry.category.name, format(t.row.split, { count: entry.shareCount }), entry.isEdited && t.row.edited);
+      break;
+    }
     default: {
-      // A new kind (Stage 2) must be rendered here before it compiles.
-      const unhandled: never = entry.kind;
-      throw new Error(`Unknown Pool log entry: ${String(unhandled)}`);
+      // A new kind (SUC-22 Advance, SUC-23) must be rendered here before it compiles.
+      const unhandled: never = entry;
+      throw new Error(`Unknown Pool log entry: ${String((unhandled as { kind: unknown }).kind)}`);
     }
   }
 

@@ -9,8 +9,10 @@ import type { ChangeEntry, ChangeField, ChangeSubject } from "../../_components/
 
 type Strings = ReturnType<typeof getStrings>["poolLog"];
 
+type CollectionSubject = Extract<ChangeSubject, { collection: unknown }>;
+
 /** "เก็บเงินรอบที่ 2": the number names a Collection everywhere, its own name goes in the second line. */
-const collectionLabel = (subject: ChangeSubject, t: Strings) =>
+const collectionLabel = (subject: CollectionSubject, t: Strings) =>
   format(t.history.collection, { number: subject.collection.collectionNumber });
 
 /** "แพร ยืนยันสลิปของนุ่น", "ต้น แก้ไขเก็บเงินรอบที่ 2": who, the verb, and what. */
@@ -30,6 +32,8 @@ export function changeTitle(change: ChangeEntry, t: Strings = getStrings().poolL
     }
     case "collection":
       return format(t.history.collectionChange[change.action], { actor, collection: collectionLabel(subject, t) });
+    case "poolExpense":
+      return format(t.history.expense[change.action], { actor, title: subject.title });
   }
 }
 
@@ -40,6 +44,8 @@ export function subjectLabel(subject: ChangeSubject, t: Strings = getStrings().p
       return format(t.history.payment.subject, { member: memberName(subject.member, t), collection: collectionLabel(subject, t) });
     case "collection":
       return collectionLabel(subject, t);
+    case "poolExpense":
+      return format(t.history.expense.subject, { title: subject.title });
   }
 }
 
@@ -64,7 +70,8 @@ function side(field: ChangeField, value: "before" | "after", t: Strings): { node
       return { node: <Amount satang={satang} size="inline" />, text: formatBaht(satang) };
     }
     case "receivedDate":
-    case "dueDate": {
+    case "dueDate":
+    case "spentOn": {
       const day = field[value];
       if (!day) return null;
       const text = formatThaiDate(day);
@@ -77,9 +84,17 @@ function side(field: ChangeField, value: "before" | "after", t: Strings): { node
       return { node: text, text };
     }
     case "name":
-    case "note": {
+    case "note":
+    case "title":
+    case "category": {
       const text = field[value];
       if (!text) return null;
+      return { node: text, text };
+    }
+    case "chargedTo": {
+      const names = field[value];
+      if (!names || names.length === 0) return null;
+      const text = names === "all" ? t.history.chargedAll : names.join(t.history.nameSeparator);
       return { node: text, text };
     }
   }
@@ -137,7 +152,7 @@ export type ChangeRowProps = {
  */
 export function ChangeRow({ change, day }: ChangeRowProps) {
   const t = getStrings().poolLog;
-  const custom = customCollectionName(change.subject.collection);
+  const custom = "collection" in change.subject ? customCollectionName(change.subject.collection) : null;
   const sub = [custom, formatThaiTime(change.at, day ?? bangkokDay(change.at))].filter(Boolean).join(" · ");
 
   return (

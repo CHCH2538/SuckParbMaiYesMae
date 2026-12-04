@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { TopBar } from "@/components/tp";
 import { ChangeHistory } from "@/app/(app)/trips/[tripId]/pool-log/history/_components/change-history";
 import { isPreviewEnabled } from "../../enabled";
-import { CHANGES } from "../../pool-log-fixtures";
+import { CHANGES, EXPENSE_CHANGES } from "../../pool-log-fixtures";
+
+/** Stage 2: Pool expense changes (April) come after the Collection ones, so they lead. */
+const ALL_CHANGES = [...EXPENSE_CHANGES, ...CHANGES];
 
 export const metadata: Metadata = { title: "Change history preview", robots: { index: false, follow: false } };
 
@@ -15,11 +18,11 @@ const enabled = isPreviewEnabled({
 
 const HERE = "/dev/preview/pool-log/history";
 
-/** SUC-14 change history on sample data; `?record=c2` shows one record. Dev only. */
+/** Change history on sample data, Pool expenses included; `?record=c2` or `?record=x3` shows one record. Dev only. */
 export default async function ChangeHistoryPreview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!enabled) notFound();
   const { record } = await searchParams;
-  const changes = typeof record === "string" ? CHANGES.filter((c) => c.subject.recordId === record) : CHANGES;
+  const changes = typeof record === "string" ? ALL_CHANGES.filter((c) => c.subject.recordId === record) : ALL_CHANGES;
   const subject = changes[0]?.subject;
   return (
     <main className="pb-24">
