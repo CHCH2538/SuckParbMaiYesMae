@@ -78,18 +78,25 @@ describe("Pill", () => {
 });
 
 describe("Amount", () => {
-  it("formats baht with the sign first and comma thousands", () => {
-    expect(formatBaht(10000)).toBe("฿10,000");
-    expect(formatBaht(-770)).toBe("−฿770");
-    expect(formatBaht(1200, { plus: true })).toBe("+฿1,200");
-    expect(formatBaht(1234.5, { decimals: 2 })).toBe("฿1,234.50");
+  it("takes integer satang and divides by 100 only for display", () => {
+    expect(formatBaht(1000050)).toBe("฿10,000.50");
+    expect(formatBaht(1000000)).toBe("฿10,000"); // whole baht: no decimals
+    expect(formatBaht(-77000)).toBe("−฿770");
+    expect(formatBaht(120000, { plus: true })).toBe("+฿1,200");
+    expect(formatBaht(5)).toBe("฿0.05");
+    expect(formatBaht(0)).toBe("฿0");
+  });
+
+  it("refuses amounts that are not whole satang", () => {
+    expect(() => formatBaht(10.5)).toThrow(TypeError);
+    expect(() => formatBaht(Number.NaN)).toThrow(TypeError);
   });
 
   it("renders ฿10,000 and −฿770 with a true minus", () => {
     const { container } = render(
       <>
-        <Amount value={10000} size="lg" />
-        <Amount value={-770} size="sm" />
+        <Amount satang={1000000} size="lg" />
+        <Amount satang={-77000} size="sm" />
       </>,
     );
     const [big, small] = Array.from(container.querySelectorAll(".tp-amt"));

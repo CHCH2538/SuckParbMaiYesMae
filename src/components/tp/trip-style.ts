@@ -1,10 +1,14 @@
 import type { CSSProperties } from "react";
+import { resolveTripColors, type TripThemeKey } from "@/lib/trip-theme";
 
-import type { TripColors } from "@/lib/trip-theme";
+/** A stored Trip colour key: a theme id ("mint") or a mixer key ("mix-200-sod"). Never a raw colour. */
+export type TripThemeProp = TripThemeKey | (string & {});
 
-export type { TripColors };
-
-/** Sets a Trip's colours on a wrapper as --bg/--fg/--ac/--mg (utilities: bg-trip, text-on-trip...). */
-export function tripStyle(colors: TripColors): CSSProperties {
-  return { "--bg": colors.bg, "--fg": colors.fg, "--ac": colors.ac, "--mg": colors.mg } as CSSProperties;
+/**
+ * Sets a Trip's colours on a wrapper as --bg/--fg/--ac/--mg (utilities: bg-trip, text-on-trip...).
+ * Takes a palette key and resolves it in code; unknown keys fall back to tomato.
+ */
+export function tripStyle(theme: TripThemeProp): CSSProperties {
+  const c = resolveTripColors(theme);
+  return { "--bg": c.bg, "--fg": c.fg, "--ac": c.ac, "--mg": c.mg } as CSSProperties;
 }

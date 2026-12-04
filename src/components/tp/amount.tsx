@@ -4,24 +4,29 @@ import { cn } from "@/lib/utils";
 const MINUS = "−"; // a true minus sign, never a hyphen
 
 export type FormatBahtOptions = {
-  /** Decimal places. 0 unless the amount comes from a Slip that has them. */
-  decimals?: number;
   /** Show + on positive amounts (money in, being owed). */
   plus?: boolean;
 };
 
-function parts(value: number, { decimals = 0, plus = false }: FormatBahtOptions) {
-  const sign = value < 0 ? MINUS : plus && value > 0 ? "+" : "";
-  const digits = Math.abs(value).toLocaleString("en-US", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+/**
+ * Money is an integer number of satang everywhere (1 baht = 100 satang); only display divides by 100.
+ * Whole baht show no decimals (฿10,000); an amount with satang shows two (฿10,000.50, as on a Slip).
+ */
+function parts(satang: number, { plus = false }: FormatBahtOptions) {
+  if (!Number.isSafeInteger(satang)) {
+    throw new TypeError(`Amounts are whole satang; got ${satang}`);
+  }
+  const sign = satang < 0 ? MINUS : plus && satang > 0 ? "+" : "";
+  const abs = Math.abs(satang);
+  const baht = Math.trunc(abs / 100);
+  const rest = abs % 100;
+  const digits = baht.toLocaleString("en-US") + (rest ? `.${String(rest).padStart(2, "0")}` : "");
   return { sign, digits };
 }
 
-/** `฿10,000`, `−฿770`, `+฿1,200`: baht sign first, comma thousands. */
-export function formatBaht(value: number, options: FormatBahtOptions = {}): string {
-  const { sign, digits } = parts(value, options);
+/** `฿10,000`, `−฿770`, `+฿1,200`, `฿10,000.50`, from integer satang: baht sign first, comma thousands. */
+export function formatBaht(satang: number, options: FormatBahtOptions = {}): string {
+  const { sign, digits } = parts(satang, options);
   return `${sign}฿${digits}`;
 }
 
@@ -33,7 +38,8 @@ const sizes = {
 
 export type AmountProps = Omit<ComponentProps<"span">, "children"> &
   FormatBahtOptions & {
-    value: number;
+    /** The amount in integer satang (฿10,000 is 1000000). */
+    satang: number;
     /**
      * lg: the one big number on a screen. md: cards, sheets, chat cards. sm: the end of a list row.
      * inline: inside a pill, button or sentence, in the label font with the ฿ on the baseline.
@@ -42,8 +48,8 @@ export type AmountProps = Omit<ComponentProps<"span">, "children"> &
   };
 
 /** A money amount. Display sizes use Unbounded with a small raised ฿; inline sits in running text. */
-export function Amount({ value, size = "md", decimals, plus, className, ...props }: AmountProps) {
-  const { sign, digits } = parts(value, { decimals, plus });
+export function Amount({ satang, size = "md", plus, className, ...props }: AmountProps) {
+  const { sign, digits } = parts(satang, { plus });
   if (size === "inline") {
     return (
       <span className={cn("whitespace-nowrap tabular-nums", className)} {...props}>

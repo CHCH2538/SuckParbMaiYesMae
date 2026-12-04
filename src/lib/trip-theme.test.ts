@@ -8,7 +8,10 @@ import {
   contrastRatio,
   getTripTheme,
   hslToHex,
+  isTripThemeKey,
+  mixKey,
   mixTheme,
+  resolveTripColors,
   themeFromBackground,
   type Tone,
 } from "./trip-theme";
@@ -70,4 +73,20 @@ describe("themeFromBackground", () => {
     expect(themeFromBackground("#FFE89A").fg).toBe("#0A0F2C");
     expect(themeFromBackground("#111111").fg).toBe("#F4EFE6");
   });
+});
+
+describe("resolveTripColors", () => {
+  it("maps theme ids and mixer keys to colours computed in code", () => {
+    expect(resolveTripColors("mint")).toEqual(getTripTheme("mint").colors);
+    expect(resolveTripColors(mixKey(200, "sod"))).toEqual(mixTheme(200, "sod"));
+    expect(mixKey(-160, "khem")).toBe("mix-200-khem");
+  });
+
+  it.each(["#ff0000", "red; background:url(x)", "mix-400-sod", "mix-20-neon", "", "MINT"])(
+    "never passes a stored string through: %j falls back to tomato",
+    (key) => {
+      expect(isTripThemeKey(key)).toBe(false);
+      expect(resolveTripColors(key)).toEqual(getTripTheme("tomato").colors);
+    },
+  );
 });

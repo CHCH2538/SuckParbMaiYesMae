@@ -12,12 +12,13 @@ export type PromptPayQRProps = {
   label: string;
   /** The receiver's name and masked ID: "แพร · 08x-xxx-4821". */
   to?: string;
-  amount?: number;
+  /** The amount baked into the QR, in integer satang. */
+  satang?: number;
   className?: string;
 };
 
 /** The PromptPay QR, always on white with navy modules in both themes so bank apps can read it. */
-export function PromptPayQR({ svg, label, to, amount, className }: PromptPayQRProps) {
+export function PromptPayQR({ svg, label, to, satang, className }: PromptPayQRProps) {
   const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return (
     <div
@@ -29,7 +30,7 @@ export function PromptPayQR({ svg, label, to, amount, className }: PromptPayQRPr
       <span className="font-display text-[14px] leading-none font-extrabold tracking-[-0.01em]">PromptPay</span>
       {/* eslint-disable-next-line @next/next/no-img-element -- an inline data URI; next/image adds nothing here */}
       <img src={src} alt={label} width={196} height={196} className="block size-[196px]" />
-      {amount !== undefined ? <Amount value={amount} size="md" /> : null}
+      {satang !== undefined ? <Amount satang={satang} size="md" /> : null}
       {to ? <span className="text-[13px] leading-[1.4] font-medium text-[#4A4F66]">{to}</span> : null}
     </div>
   );

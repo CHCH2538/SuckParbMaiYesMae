@@ -29,4 +29,4 @@ export { TabBar, type TabBarProps, type TabItem } from "./tab-bar";
 export { Toast, type ToastProps } from "./toast";
 export { TopBar, type TopBarProps } from "./top-bar";
 export { AddTripTile, TripTile, TripTiles, type TripTileProps } from "./trip-tile";
-export { tripStyle, type TripColors } from "./trip-style";
+export { tripStyle, type TripThemeProp } from "./trip-style";

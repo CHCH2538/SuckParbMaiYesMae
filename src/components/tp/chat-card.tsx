@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { format, getStrings } from "@/strings";
 import { cn } from "@/lib/utils";
-import { tripStyle, type TripColors } from "./trip-style";
+import { tripStyle, type TripThemeProp } from "./trip-style";
 
 export type ChatCardProps = {
-  /** The Trip's colours for the head. */
-  colors: TripColors;
+  /** The Trip's stored colour key: "mint" or "mix-200-sod". */
+  theme: TripThemeProp;
   tripName: string;
   /** The news: "เก็บเงินรอบที่ 1". */
   title: ReactNode;
@@ -20,14 +20,14 @@ export type ChatCardProps = {
  * A preview of a LINE Flex message from the Trip Puan bot. LINE draws cards on white, so the colours
  * are fixed in both themes: copy these values when building the real Flex JSON.
  */
-export function ChatCard({ colors, tripName, title, children, action, className }: ChatCardProps) {
+export function ChatCard({ theme, tripName, title, children, action, className }: ChatCardProps) {
   return (
     <div
       className={cn(
         "w-full max-w-[268px] overflow-hidden rounded-[4px_18px_18px_18px] bg-white font-sans text-[#0A0F2C] shadow-[0_1px_2px_rgba(10,15,44,0.12)]",
         className,
       )}
-      style={tripStyle(colors)}
+      style={tripStyle(theme)}
     >
       <div className="relative overflow-hidden bg-trip px-4 py-3.5 text-on-trip">
         <span aria-hidden="true" className="absolute -top-6 -right-6 size-[84px] rounded-full bg-trip-accent" />

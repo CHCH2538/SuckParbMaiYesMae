@@ -7,6 +7,10 @@
  *   mg  the giant place code (display size, so large-text 3:1 applies)
  *   ac  accent discs and the primary button's offset block (decorative)
  * Source: docs/design/ui-v1.html (LOOK_TH, thv(), TONES). The rule is written up in docs/design/system/README.md.
+ *
+ * Store and pass a palette key, never a colour: a theme id ("mint") or a mixer key ("mix-200-sod").
+ * resolveTripColors() maps the key to colours computed here, so no colour string from data ever
+ * reaches a CSS variable or style attribute.
  */
 /** A Trip's four colours: field, text on it, accent discs and button shadow, the giant code. */
 export type TripColors = {
@@ -193,4 +197,34 @@ export function mixTheme(hue: number, tone: Tone): TripColors {
   const { s, l } = TONES[tone];
   const h = ((Math.round(hue) % 360) + 360) % 360;
   return themeFromBackground(hslToHex(h, s, l));
+}
+
+/** A stored Trip colour: a theme id, or a mixer key `mix-<hue 0–359>-<tone>`. */
+export type TripThemeKey = TripThemeId | `mix-${number}-${Tone}`;
+
+const MIX_KEY = /^mix-(\d{1,3})-(sod|pastel|khem)$/;
+
+/** The key to store for a mixer colour. */
+export function mixKey(hue: number, tone: Tone): TripThemeKey {
+  const h = ((Math.round(hue) % 360) + 360) % 360;
+  return `mix-${h}-${tone}`;
+}
+
+/** True when a stored string is a key this code knows. */
+export function isTripThemeKey(key: string): key is TripThemeKey {
+  if (BY_ID.has(key)) return true;
+  const match = MIX_KEY.exec(key);
+  return match !== null && Number(match[1]) < 360;
+}
+
+/**
+ * Colours for a stored key. Unknown or malformed keys fall back to tomato, so whatever is in the
+ * database, only colours computed in this file are ever rendered.
+ */
+export function resolveTripColors(key: string): TripColors {
+  const theme = BY_ID.get(key);
+  if (theme) return theme.colors;
+  const match = MIX_KEY.exec(key);
+  if (match && Number(match[1]) < 360) return mixTheme(Number(match[1]), match[2] as Tone);
+  return getTripTheme("tomato").colors;
 }

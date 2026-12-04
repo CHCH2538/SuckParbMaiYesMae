@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "./icon";
 import { Pill, type PillVariant } from "./pill";
 import { Sticker } from "./sticker";
-import { tripStyle, type TripColors } from "./trip-style";
+import { tripStyle, type TripThemeProp } from "./trip-style";
 
 /** Two tiles per row; a wide tile (the Trip in progress) takes the full row. */
 export function TripTiles({ className, ...props }: ComponentProps<"ul">) {
@@ -19,7 +19,8 @@ const tileBase =
 
 export type TripTileProps = {
   href: string;
-  colors: TripColors;
+  /** The Trip's stored colour key: "mint" or "mix-200-sod". */
+  theme: TripThemeProp;
   code: string;
   sticker: StickerId;
   name: string;
@@ -32,11 +33,11 @@ export type TripTileProps = {
 };
 
 /** One Trip on All trips: a cover in the Trip's colours, then name, meta and one status pill. */
-export function TripTile({ href, colors, code, sticker, name, meta, status, wide, closed }: TripTileProps) {
+export function TripTile({ href, theme, code, sticker, name, meta, status, wide, closed }: TripTileProps) {
   const label = [name, meta, status?.text].filter(Boolean).join(" · ");
   return (
     <li className={cn(wide && "col-span-2")}>
-      <Link href={href} aria-label={label} className={tileBase} style={tripStyle(colors)}>
+      <Link href={href} aria-label={label} className={tileBase} style={tripStyle(theme)}>
         <span
           aria-hidden="true"
           className={cn(

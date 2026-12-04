@@ -107,4 +107,6 @@ Members are blobatars (blobatar.dev, MIT): a blob face generated from the name, 
 
 - Tokens: `src/app/globals.css` (raw variables, mapped to Tailwind utilities such as `bg-surface`, `text-ink`, `shadow-offset`, `rounded-0`, `text-amount-lg`, `p-space-4`, `bg-trip`, `text-on-trip`).
 - Components: `src/components/tp` (import from `@/components/tp`). Strings: `src/strings/th.ts` under `tp`.
+- Trip colours are stored and passed as a palette key, never a colour: a theme id (`mint`) or a mixer key (`mix-200-sod`, from `mixKey()`). Components take `theme` and resolve it in code (`resolveTripColors()`); an unknown key shows tomato.
+- Amounts are integer satang everywhere (`<Amount satang={1000050} />` shows ฿10,000.50; `1000000` shows ฿10,000). Only display divides by 100.
 - Preview of every component and state, light and dark, and all 36 themes with their contrast: `/dev/preview`. It is on in development and returns 404 in production builds unless `NEXT_PUBLIC_SHOW_PREVIEW=1` is set at build time.

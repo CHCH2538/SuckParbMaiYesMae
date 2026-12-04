@@ -2,13 +2,15 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Amount } from "./amount";
 import { ProgressBar } from "./progress-bar";
-import { tripStyle, type TripColors } from "./trip-style";
+import { tripStyle, type TripThemeProp } from "./trip-style";
 
 export type PoolHeroProps = Omit<ComponentProps<"section">, "children"> & {
-  colors: TripColors;
+  /** The Trip's stored colour key: "mint" or "mix-200-sod". */
+  theme: TripThemeProp;
   /** "เงินกองกลาง" */
   label: ReactNode;
-  amount: number;
+  /** The Pool balance in integer satang. */
+  satang: number;
   /** A progress bar at 72% width, e.g. a Collection's progress. */
   progress?: { value: number; label: string };
   /** "เก็บแล้ว 4 จาก 6 คน" */
@@ -19,18 +21,18 @@ export type PoolHeroProps = Omit<ComponentProps<"section">, "children"> & {
  * The Pool wallet's one big number, on the Trip's own colour. One per screen.
  * Decor: an accent disc rising from the bottom-right and one outlined square (curve and straight).
  */
-export function PoolHero({ colors, label, amount, progress, sub, className, style, ...props }: PoolHeroProps) {
+export function PoolHero({ theme, label, satang, progress, sub, className, style, ...props }: PoolHeroProps) {
   return (
     <section
       className={cn("relative isolate overflow-hidden bg-trip px-5 pt-[18px] pb-5 text-on-trip", className)}
-      style={{ ...tripStyle(colors), ...style }}
+      style={{ ...tripStyle(theme), ...style }}
       {...props}
     >
       <span aria-hidden="true" className="absolute -right-12 -bottom-[84px] -z-10 size-[180px] rounded-full bg-trip-accent" />
       <span aria-hidden="true" className="absolute top-3.5 right-24 -z-10 size-[34px] border-2 border-current opacity-55" />
       <p className="m-0 text-label">{label}</p>
       <p className="m-0 mt-2">
-        <Amount value={amount} size="lg" />
+        <Amount satang={satang} size="lg" />
       </p>
       {progress ? (
         <ProgressBar

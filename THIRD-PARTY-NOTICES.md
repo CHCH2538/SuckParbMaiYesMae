@@ -14,6 +14,8 @@ https://github.com/microsoft/fluentui-emoji
 Member avatars are drawn by blobatar 2.7.0 and @blobatar/react 2.7.0, including its motion stylesheet.
 https://blobatar.dev · https://github.com/Alain00/blobatar
 
+Pinned to an exact version in `package.json` (no `^` or `~`). It has a single maintainer: read the published diff before any update.
+
 ```
 MIT License
 

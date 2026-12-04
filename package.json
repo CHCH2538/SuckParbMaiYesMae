@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "check": "npm run lint && npm run typecheck && npm run test"
   },
+  "//dependencies": "blobatar and @blobatar/react stay pinned to an exact version: they have a single maintainer, so read the published diff before any update.",
   "dependencies": {
     "@blobatar/react": "2.7.0",
     "blobatar": "2.7.0",
