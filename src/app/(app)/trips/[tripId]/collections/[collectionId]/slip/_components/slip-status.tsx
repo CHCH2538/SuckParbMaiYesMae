@@ -1,0 +1,129 @@
+// S10 sent, verified and rejected: the viewer's Slip as the server knows it. A server component
+// (client leaf: CelebrateOnce). SlipSender also renders it right after a Slip is sent.
+import Link from "next/link";
+import { Check, Clock, ScanLine, X } from "lucide-react";
+import { Amount, Icon, Pill, Reason, buttonVariants } from "@/components/tp";
+import { formatBaht } from "@/domain/money";
+import { format, getStrings } from "@/strings";
+import { CelebrateOnce } from "./celebrate-once";
+import { formatThaiTime } from "./format-time";
+import { SlipDetails, SlipGlyph, SlipResult, SlipThumb } from "./slip-result";
+import type { SlipContext, SlipState } from "./types";
+
+export type SlipStatusProps = SlipContext & {
+  slip: Exclude<SlipState, { status: "none" }>;
+  /** Rejected → "ส่งสลิปใหม่": this route with ?new=1. */
+  newSlipHref: string;
+  /** SlipSender only: the picked file's object URL, shown while the page has no imageSrc yet. */
+  localPreviewSrc?: string;
+};
+
+export function collectionLabel(collectionNumber: number, collectionName?: string): string {
+  return collectionName?.trim() || format(getStrings().slip.collection, { number: collectionNumber });
+}
+
+export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: SlipStatusProps) {
+  const t = getStrings().slip;
+  const holder = context.holder.displayName;
+  const collection = collectionLabel(context.collectionNumber, context.collectionName);
+  const backToTrip = (primary: boolean) => (
+    <Link href={context.tripHref} className={buttonVariants({ variant: primary ? "primary" : "secondary", block: true })}>
+      {t.backToTrip}
+    </Link>
+  );
+
+  if (slip.status === "waiting") {
+    const src = slip.imageSrc ?? localPreviewSrc;
+    return (
+      <SlipResult
+        visual={<SlipGlyph ring="dash" icon={Clock} />}
+        title={format(t.waitingTitle, { name: holder })}
+        body={format(t.waitingBody, { name: holder })}
+        actions={backToTrip(true)}
+      >
+        <div className="mt-2.5 flex justify-center">
+          <Pill variant="wait">{t.waitingPill}</Pill>
+        </div>
+        {slip.isUnchecked ? (
+          <p className="m-0 mt-4 flex items-start gap-2.5 border-2 border-ink bg-surface-raised px-3.5 py-3 text-[14px] leading-normal font-medium">
+            <Icon icon={ScanLine} className="mt-0.5" />
+            {format(t.unchecked, { name: holder })}
+          </p>
+        ) : null}
+        <SlipDetails
+          rows={[
+            { label: t.kvCollection, value: collection },
+            { label: t.kvSent, value: formatThaiTime(slip.sentAt, context.today) },
+            ...(src ? [{ label: t.kvSlip, value: <span className="flex justify-end"><SlipThumb src={src} alt={t.sentAlt} size="sm" /></span> }] : []),
+          ]}
+        />
+      </SlipResult>
+    );
+  }
+
+  if (slip.status === "confirmed") {
+    const isPaid = slip.remainingSatang <= 0;
+    return (
+      <SlipResult
+        visual={isPaid ? <CelebrateOnce slipId={slip.slipId} stamp={t.stamp} /> : <SlipGlyph ring="solid" icon={Check} />}
+        title={format(t.confirmedTitle, { name: holder })}
+        body={
+          <>
+            <Amount satang={slip.satang} size="inline" className="font-bold text-ink" />{" "}
+            {format(t.confirmedBody, { time: formatThaiTime(slip.confirmedAt, context.today) })}
+          </>
+        }
+        actions={
+          isPaid ? (
+            backToTrip(true)
+          ) : (
+            <>
+              <Link href={context.payHref} className={buttonVariants({ block: true })}>
+                {t.payRest}
+              </Link>
+              {backToTrip(false)}
+            </>
+          )
+        }
+      >
+        <SlipDetails
+          rows={[
+            { label: t.kvTo, value: format(t.holder, { name: holder }) },
+            { label: t.kvCollection, value: collection },
+            {
+              label: t.kvStatus,
+              value: isPaid ? (
+                <Pill variant="paid">{t.statusPaid}</Pill>
+              ) : (
+                <Pill variant="unpaid" className="h-auto min-h-7 py-1 whitespace-normal">
+                  {format(t.statusPartial, { amount: formatBaht(slip.remainingSatang) })}
+                </Pill>
+              ),
+            },
+          ]}
+        />
+      </SlipResult>
+    );
+  }
+
+  return (
+    <SlipResult
+      visual={<SlipGlyph tone="err" icon={X} />}
+      title={t.rejectedTitle}
+      body={format(t.rejectedBody, { name: holder, collection })}
+      actions={
+        <>
+          <Link href={newSlipHref} className={buttonVariants({ block: true })}>
+            {t.sendNew}
+          </Link>
+          {backToTrip(false)}
+        </>
+      }
+    >
+      <Reason name={holder} text={slip.reason} />
+      <p className="m-0 mt-2 text-small text-ink-muted">
+        {format(t.rejectedAt, { time: formatThaiTime(slip.rejectedAt, context.today) })}
+      </p>
+    </SlipResult>
+  );
+}

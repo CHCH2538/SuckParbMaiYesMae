@@ -1,0 +1,226 @@
+"use client";
+
+// SUC-12 Send a Slip in the preview (dev only): every S09 upload and S10 state, on the page's TopBar.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { RotateCcw } from "lucide-react";
+import { Button, TopBar } from "@/components/tp";
+import { tripStyle } from "@/components/tp/trip-style";
+import { resetCelebrateOnce } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/slip/_components/celebrate-once";
+import { SlipSender } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/slip/_components/slip-sender";
+import { SlipStatus } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/slip/_components/slip-status";
+import type {
+  SlipAction,
+  SlipContext,
+  SlipState,
+} from "@/app/(app)/trips/[tripId]/collections/[collectionId]/slip/_components/types";
+
+const HERE = "/dev/preview#slip";
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const now = () => new Date().toISOString();
+
+const CONTEXT: SlipContext = {
+  collectionNumber: 1,
+  satang: 1_000_000,
+  holder: { displayName: "แพร" },
+  today: "2027-01-15",
+  tripHref: HERE,
+  payHref: HERE,
+};
+
+/** A clearly fake bank Slip: no bank, no names, a made-up QR. */
+function fakeSlipSvg(seed = 11) {
+  let s = seed;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  let qr = "";
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (r() > 0.45 || (x < 2 && y < 2)) qr += `<rect x="${80 + x * 4}" y="${150 + y * 4}" width="4" height="4"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200"><rect x=".5" y=".5" width="119" height="199" rx="6" fill="#fff" stroke="#D9D2C4"/><path d="M6 .5h108a5.5 5.5 0 0 1 5.5 5.5v26H.5V6A5.5 5.5 0 0 1 6 .5z" fill="#0A0F2C"/><circle cx="60" cy="58" r="13" fill="#FFD84D"/><path d="M53.5 58.5l4.5 4.5 8.5-9" stroke="#0A0F2C" stroke-width="3" fill="none"/><text x="60" y="96" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="17" fill="#0A0F2C">฿10,000</text><g fill="#D9D2C4"><rect x="14" y="112" width="52" height="5"/><rect x="74" y="112" width="32" height="5"/><rect x="14" y="126" width="40" height="5"/></g><g fill="#0A0F2C">${qr}</g></svg>`;
+}
+const fakeSlipFile = (seed?: number) => new File([fakeSlipSvg(seed)], "slip.svg", { type: "image/svg+xml" });
+const fakeSlipSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(fakeSlipSvg(5))}`;
+
+/** One screen: the page's TopBar over the component, tall enough that the actions sit at the bottom. */
+function Screen({ label, onReplay, children }: { label: string; onReplay?: () => void; children: ReactNode }) {
+  return (
+    <div className="mt-6">
+      <div className="mb-2 flex items-center justify-between gap-2" lang="en">
+        <p className="m-0 text-small text-ink-muted">{label}</p>
+        {onReplay ? (
+          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={onReplay}>
+            Run again
+          </Button>
+        ) : null}
+      </div>
+      <div className="flex min-h-[680px] flex-col border-2 border-dashed border-line px-3 pb-4" style={tripStyle("tomato")}>
+        <TopBar as="h2" title="เก็บเงินรอบที่ 1" backHref={HERE} />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Picks a fake Slip into the first file input, the way the OS picker would. */
+function AutoPick({ seed, children }: { seed?: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const input = ref.current?.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) return;
+    const files = new DataTransfer();
+    files.items.add(fakeSlipFile(seed));
+    input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, [seed]);
+  return (
+    <div ref={ref} className="flex flex-1 flex-col">
+      {children}
+    </div>
+  );
+}
+
+type SenderDemo = { id: string; label: string; action: SlipAction; auto: boolean; rejected?: boolean };
+
+const sentAfter =
+  (ms: number): SlipAction =>
+  async () => {
+    await wait(ms);
+    return { ok: true, data: { outcome: "sent", sentAt: now() } };
+  };
+
+// Each picked file fails once; ลองอีกครั้ง sends the same File again, which then goes through.
+const failedFiles = new WeakSet<File>();
+const SENDER_DEMOS: SenderDemo[] = [
+  { id: "pick", label: "pick: pick any image; it is sent after 1.5 s", action: sentAfter(1500), auto: false },
+  { id: "pick-rejected", label: "pick after ส่งสลิปใหม่: the last reason above", action: sentAfter(1500), auto: false, rejected: true },
+  { id: "sending", label: "sending: thumbnail and spinner (4 s), then sent", action: sentAfter(4000), auto: true },
+  { id: "sent", label: "sent → S10 sent (waiting), with the picked Slip", action: sentAfter(600), auto: true },
+  {
+    id: "unreadable",
+    label: "unreadable: เลือกรูปใหม่ or ส่งให้แพรดูเอง (then sent, flagged)",
+    action: async (_state, formData) => {
+      await wait(600);
+      return formData.get("intent") === "send_unreadable"
+        ? { ok: true, data: { outcome: "sent", sentAt: now() } }
+        : { ok: true, data: { outcome: "unreadable", slipId: "demo-s9" } };
+    },
+    auto: true,
+  },
+  {
+    id: "used-here",
+    label: "used, in this Trip: says when",
+    action: async () => ({ ok: true, data: { outcome: "used", usedOn: "2027-01-03" } }),
+    auto: true,
+  },
+  {
+    id: "used-elsewhere",
+    label: "used, in another Trip: names nothing",
+    action: async () => ({ ok: true, data: { outcome: "used" } }),
+    auto: true,
+  },
+  {
+    id: "too-big",
+    label: "error: slip too_big, under the title, picker still there",
+    action: async () => ({ ok: false, error: "invalid", issues: [{ path: "slip", code: "too_big" }] }),
+    auto: true,
+  },
+  {
+    id: "already-waiting",
+    label: "error: slip already_waiting (the real page refreshes into waiting)",
+    action: async () => ({ ok: false, error: "invalid", issues: [{ path: "slip", code: "already_waiting" }] }),
+    auto: true,
+  },
+  {
+    id: "failed",
+    label: "failed (network): one line and ลองอีกครั้ง, which sends the same file",
+    action: async (_state, formData) => {
+      await wait(400);
+      const file = formData.get("slip");
+      if (file instanceof File && !failedFiles.has(file)) {
+        failedFiles.add(file);
+        throw new Error("network");
+      }
+      return { ok: true, data: { outcome: "sent", sentAt: now() } };
+    },
+    auto: true,
+  },
+];
+
+function SenderScreen({ demo }: { demo: SenderDemo }) {
+  const [run, setRun] = useState(0);
+  const sender = (
+    <SlipSender
+      {...CONTEXT}
+      action={demo.action}
+      previousRejection={demo.rejected ? { reason: "ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย" } : undefined}
+    />
+  );
+  return (
+    <Screen label={demo.label} onReplay={() => setRun((n) => n + 1)}>
+      {demo.auto ? (
+        <AutoPick key={run} seed={run + 3}>
+          {sender}
+        </AutoPick>
+      ) : (
+        <div key={run} className="flex flex-1 flex-col">
+          {sender}
+        </div>
+      )}
+    </Screen>
+  );
+}
+
+const STATUS_DEMOS: Array<{ label: string; slip: Exclude<SlipState, { status: "none" }> }> = [
+  { label: "waiting (S10 sent, from the page)", slip: { status: "waiting", sentAt: "2027-01-15T07:32:00Z", isUnchecked: false } },
+  {
+    label: "waiting: sent anyway (unchecked), with the image from the private route",
+    slip: { status: "waiting", sentAt: "2027-01-14T13:05:00Z", isUnchecked: true, imageSrc: fakeSlipSrc },
+  },
+  {
+    label: "confirmed, part: no celebration, จ่ายส่วนที่เหลือ",
+    slip: { status: "confirmed", slipId: "demo-part", confirmedAt: "2027-01-15T07:32:00Z", satang: 600_000, remainingSatang: 400_000 },
+  },
+  {
+    label: "rejected: the Money holder's reason, ส่งสลิปใหม่",
+    slip: {
+      status: "rejected",
+      rejectedAt: "2027-01-15T08:10:00Z",
+      reason: "ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย",
+    },
+  },
+];
+
+/** Confirmed plays once per phone; Run again forgets it so it plays again. */
+function ConfirmedScreen() {
+  const [run, setRun] = useState(0);
+  return (
+    <Screen
+      label="confirmed (S10 verified): celebration once per phone, then the end frame"
+      onReplay={() => {
+        window.localStorage.removeItem("tp:slip-celebrated:demo-paid");
+        resetCelebrateOnce();
+        setRun((n) => n + 1);
+      }}
+    >
+      <SlipStatus
+        key={run}
+        {...CONTEXT}
+        newSlipHref={HERE}
+        slip={{ status: "confirmed", slipId: "demo-paid", confirmedAt: "2027-01-15T07:32:00Z", satang: 1_000_000, remainingSatang: 0 }}
+      />
+    </Screen>
+  );
+}
+
+export function SlipDemos() {
+  return (
+    <>
+      {SENDER_DEMOS.map((demo) => (
+        <SenderScreen key={demo.id} demo={demo} />
+      ))}
+      <ConfirmedScreen />
+      {STATUS_DEMOS.map((demo) => (
+        <Screen key={demo.label} label={demo.label}>
+          <SlipStatus {...CONTEXT} newSlipHref={HERE} slip={demo.slip} />
+        </Screen>
+      ))}
+    </>
+  );
+}
