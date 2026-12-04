@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_COOKIE } from "@/server/auth/cookies";
 import { isPublicPath } from "@/server/auth/public-paths";
-
-const SESSION_COOKIE = "tp_session"; // same name as SESSION_COOKIE in src/server/auth/session.ts
 
 /**
  * Fast check only: no session cookie on a private page → sign-in, then back to the same URL

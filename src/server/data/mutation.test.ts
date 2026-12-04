@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import type { TablesDB } from "node-appwrite";
 import { z } from "zod";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 
-const member: MutationContext = { actor: { userId: "user-1", name: "แพร" } };
-const signedOut: MutationContext = { actor: null };
+const db = {} as TablesDB;
+const member: MutationContext = { actor: { userId: "user-1", name: "แพร" }, db };
+const signedOut: MutationContext = { actor: null, db };
 
 function renameTrip(run = vi.fn(async (_ctx: MutationContext, input: { tripId: string; name: string }) => input.name)) {
   return {
