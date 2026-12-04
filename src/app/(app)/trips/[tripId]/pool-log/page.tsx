@@ -6,7 +6,6 @@ import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { canRecordPoolExpenseFor, getNewPoolExpenseFor } from "@/server/data/pool-expenses";
 import { getPoolLogFor } from "@/server/data/pool-log";
-import { cn } from "@/lib/utils";
 import { getStrings } from "@/strings";
 import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { addExpenseCategoryAction, recordPoolExpenseAction } from "../expenses/actions";
@@ -50,7 +49,7 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
     <main className="flex flex-1 flex-col pb-8">
       <TopBar title={t.poolLog.title} backHref={tripPath} />
       {canRecord ? (
-        <Link href={addHref} scroll={false} className={cn(buttonVariants({ block: true }), "mt-space-2 mb-space-5")}>
+        <Link href={addHref} scroll={false} className={buttonVariants({ block: true })}>
           <Icon icon={Plus} />
           <span>{t.expenses.form.titleNew}</span>
         </Link>
