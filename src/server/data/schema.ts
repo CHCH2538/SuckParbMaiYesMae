@@ -35,6 +35,7 @@ export const TABLES = {
   sideExpenses: "side_expenses",
   sideExpenseShares: "side_expense_shares",
   deletedTrips: "deleted_trips",
+  itineraryItems: "itinerary_items",
 } as const;
 
 /**
@@ -538,5 +539,25 @@ export const SCHEMA: TableSpec[] = [
     name: "Deleted trips",
     columns: [{ key: "deletedAt", type: "datetime", required: true }],
     indexes: [],
+  },
+  {
+    // SUC-19: one item of a Trip's Itinerary. Only the Trip creator adds, edits, moves or deletes one;
+    // every Member reads them. A deleted item's row is gone: the Itinerary has no Change history.
+    id: TABLES.itineraryItems,
+    name: "Itinerary items",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // A calendar day of the Trip, YYYY-MM-DD. It may fall outside the Trip after its dates change.
+      { key: "date", type: "varchar", size: 10, required: true },
+      // HH:MM, 24-hour. Empty: no time.
+      { key: "time", type: "varchar", size: 5, required: false },
+      { key: "title", type: "varchar", size: 80, required: true },
+      { key: "note", type: "varchar", size: 300, required: false },
+      // An http(s) link, checked on the server. Empty: no link.
+      { key: "mapUrl", type: "varchar", size: 2000, required: false },
+      // The saved order, across the whole Trip: a new item goes last; a move swaps two items' positions.
+      { key: "position", type: "integer", required: true, min: 0, max: 1_000_000_000 },
+    ],
+    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },
 ];

@@ -1,0 +1,225 @@
+import "server-only";
+import { ID, Query, type Models } from "node-appwrite";
+import { z } from "zod";
+import { isMapUrl, MAP_URL_MAX, moveItem, NOTE_MAX, TITLE_MAX, type ItineraryEntry } from "@/domain/itinerary";
+import { bangkokToday, isCalendarDate } from "@/domain/trip-phase";
+import { choice, optionalName, requiredText } from "./fields";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+import { inTransaction } from "./pool-expenses";
+import { DATABASE_ID, TABLES } from "./schema";
+import { acceptsChanges, creatorOfOpenTrip, getTripRecord, isMember, rowId, type TripRecord } from "./trips";
+
+/**
+ * The Itinerary (SUC-19): a Trip's day-by-day list of planned items. Every Member reads it; only the
+ * Trip creator adds, edits, moves or deletes an item, and only while the Trip is not Closed or archived.
+ * No Change history: a deleted item is gone.
+ *
+ * Order: each item has a stored position, across the whole Trip. The screen shows each day with timed
+ * items first by time, then untimed ones in saved order (sortDay), so a move only ever swaps an item
+ * with its neighbour of the same day and the same time, or no time (moveItem).
+ */
+
+type Ctx = Pick<MutationContext, "actor" | "db">;
+
+export type ItineraryItemRow = Models.Row & {
+  tripId: string;
+  date: string;
+  time: string | null;
+  title: string;
+  note: string | null;
+  mapUrl: string | null;
+  position: number;
+};
+
+/** Enough for any Trip in v1. */
+const ROW_LIMIT = 5000;
+
+/** The Trip's items in saved order. Equal positions (two saves at once) fall back to when they were made. */
+async function listItemRows(db: Ctx["db"], tripId: string): Promise<ItineraryItemRow[]> {
+  const { rows } = await db.listRows<ItineraryItemRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.itineraryItems,
+    queries: [Query.equal("tripId", tripId), Query.limit(ROW_LIMIT)],
+    total: false,
+  });
+  return rows.toSorted((a, b) => a.position - b.position || a.$createdAt.localeCompare(b.$createdAt) || a.$id.localeCompare(b.$id));
+}
+
+/** An item of this Trip, or null (also for one of another Trip). */
+async function getItemRow(db: Ctx["db"], tripId: string, itemId: string): Promise<ItineraryItemRow | null> {
+  try {
+    const row = await db.getRow<ItineraryItemRow>({ databaseId: DATABASE_ID, tableId: TABLES.itineraryItems, rowId: itemId });
+    return row.tripId === tripId ? row : null;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+}
+
+const toEntry = (row: ItineraryItemRow): ItineraryEntry => ({
+  itemId: row.$id,
+  date: row.date,
+  ...(row.time ? { time: row.time } : {}),
+  title: row.title,
+  ...(row.note ? { note: row.note } : {}),
+  ...(row.mapUrl ? { mapUrl: row.mapUrl } : {}),
+});
+
+// ---------------------------------------------------------------- reads
+
+export type ItineraryView = {
+  /** The Trip's dates, YYYY-MM-DD. */
+  startDate: string;
+  endDate: string;
+  /** Bangkok's calendar day: the screen marks it วันนี้. */
+  today: string;
+  /** Every item, in saved order. */
+  items: ItineraryEntry[];
+  /** The viewer is the Trip creator and the Trip is not Closed or archived. */
+  canEdit: boolean;
+};
+
+/** A Trip's Itinerary, for its Members only (null for anyone else). */
+export async function getItineraryFor(ctx: Ctx, tripId: string, today: string = bangkokToday()): Promise<ItineraryView | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
+  const { userId } = ctx.actor;
+  const [trip, member, rows] = await Promise.all([getTripRecord(ctx.db, tripId), isMember(ctx.db, tripId, userId), listItemRows(ctx.db, tripId)]);
+  if (!trip || !member) return null;
+  return {
+    startDate: trip.startDate,
+    endDate: trip.endDate,
+    today,
+    items: rows.map(toEntry),
+    canEdit: trip.creatorUserId === userId && acceptsChanges(trip),
+  };
+}
+
+// ---------------------------------------------------------------- mutations
+
+function fail(ctx: z.RefinementCtx, code: string): typeof z.NEVER {
+  ctx.addIssue({ code: "custom", message: code, params: { code } });
+  return z.NEVER;
+}
+
+/** A calendar day. Whether it is a day of the Trip is checked in `run`, against the Trip as it is then. */
+const itemDate = z.string().transform((text, ctx) => {
+  if (!text) return fail(ctx, "required");
+  if (!isCalendarDate(text)) return fail(ctx, "out_of_range");
+  return text;
+});
+
+/** "HH:MM", 24-hour, or empty for no time (null). */
+const itemTime = z
+  .string()
+  .optional()
+  .transform((text, ctx) => {
+    const value = text?.trim() ?? "";
+    if (!value) return null;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return fail(ctx, "invalid");
+    return value;
+  });
+
+/** An http(s) link with a host, or empty for none (null). Never a javascript:, data: or other link. */
+const mapUrl = z
+  .string()
+  .optional()
+  .transform((text, ctx) => {
+    const value = text?.trim() ?? "";
+    if (!value) return null;
+    if (value.length > MAP_URL_MAX) return fail(ctx, "too_long");
+    if (!isMapUrl(value)) return fail(ctx, "invalid");
+    return value;
+  });
+
+const saveInput = z.object({
+  tripId: rowId,
+  /** Empty: a new item. */
+  itemId: z.union([z.literal("").transform(() => undefined), rowId]).optional(),
+  date: itemDate,
+  time: itemTime,
+  title: requiredText(TITLE_MAX),
+  note: optionalName(NOTE_MAX),
+  mapUrl,
+});
+
+/**
+ * The Trip when the actor is its Trip creator and it accepts changes, and the item (when one is named)
+ * is one of the Trip's. Null otherwise: nobody else changes the Itinerary, the Money holder included.
+ */
+async function creatorOfOpenTripItem(ctx: Ctx, tripId: string, itemId: string | undefined): Promise<{ trip: TripRecord; row: ItineraryItemRow | null } | null> {
+  const [trip, row] = await Promise.all([creatorOfOpenTrip(ctx, tripId), itemId ? getItemRow(ctx.db, tripId, itemId) : null]);
+  if (!trip || (itemId && !row)) return null;
+  return { trip, row };
+}
+
+const nextPosition = (rows: readonly ItineraryItemRow[]) => rows.reduce((max, r) => Math.max(max, r.position + 1), 0);
+
+/** The Trip creator adds an item (last in saved order) or changes one. */
+export const saveItineraryItem = defineMutation({
+  name: "saveItineraryItem",
+  input: saveInput,
+  authorize: async (ctx, input) => (await creatorOfOpenTripItem(ctx, input.tripId, input.itemId)) !== null,
+  run: async (ctx, input): Promise<{ itemId: string }> => {
+    const { db } = ctx;
+    // Re-read just before writing: the Trip may have closed, or the item gone, since authorize.
+    const [found, rows] = await Promise.all([creatorOfOpenTripItem(ctx, input.tripId, input.itemId), listItemRows(db, input.tripId)]);
+    if (!found) throw new ForbiddenError(saveItineraryItem.name);
+    const { trip, row: before } = found;
+    // A day of the Trip; an edit may keep the day it already has, even one the Trip no longer covers.
+    const inTrip = input.date >= trip.startDate && input.date <= trip.endDate;
+    if (!inTrip && input.date !== before?.date) throw new InvalidInputError(saveItineraryItem.name, [{ path: "date", code: "out_of_range" }]);
+
+    const data = { date: input.date, time: input.time, title: input.title, note: input.note, mapUrl: input.mapUrl };
+    if (!before) {
+      const itemId = ID.unique();
+      await db.createRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.itineraryItems,
+        rowId: itemId,
+        data: { tripId: input.tripId, ...data, position: nextPosition(rows) },
+      });
+      return { itemId };
+    }
+    // Moved to another day: it goes last there, as a new item would.
+    const position = input.date === before.date ? before.position : nextPosition(rows);
+    await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.itineraryItems, rowId: before.$id, data: { ...data, position } });
+    return { itemId: before.$id };
+  },
+});
+
+const itemInput = { tripId: rowId, itemId: rowId };
+
+/**
+ * The Trip creator moves an item one place up or down among the items it can swap with (moveItem):
+ * the two items trade positions, in one transaction. At an end it does nothing.
+ */
+export const moveItineraryItem = defineMutation({
+  name: "moveItineraryItem",
+  input: z.object({ ...itemInput, direction: choice(["up", "down"]) }),
+  authorize: async (ctx, input) => (await creatorOfOpenTripItem(ctx, input.tripId, input.itemId)) !== null,
+  run: async (ctx, input) => {
+    const { db } = ctx;
+    const [found, rows] = await Promise.all([creatorOfOpenTripItem(ctx, input.tripId, input.itemId), listItemRows(db, input.tripId)]);
+    if (!found) throw new ForbiddenError(moveItineraryItem.name);
+    const entries = rows.map(toEntry);
+    const moved = moveItem(entries, input.itemId, input.direction);
+    const swapped = moved.flatMap((entry, i) => (entry === entries[i] ? [] : [{ rowId: entry.itemId, position: rows[i]!.position }]));
+    if (swapped.length === 0) return;
+    await inTransaction(db, async (transactionId) => {
+      for (const { rowId, position } of swapped) {
+        await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.itineraryItems, rowId, data: { position }, transactionId });
+      }
+    });
+  },
+});
+
+/** The Trip creator deletes an item. It can't be brought back. */
+export const deleteItineraryItem = defineMutation({
+  name: "deleteItineraryItem",
+  input: z.object(itemInput),
+  authorize: async (ctx, input) => (await creatorOfOpenTripItem(ctx, input.tripId, input.itemId)) !== null,
+  run: async (ctx, input) => {
+    if (!(await creatorOfOpenTripItem(ctx, input.tripId, input.itemId))) throw new ForbiddenError(deleteItineraryItem.name);
+    await ctx.db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.itineraryItems, rowId: input.itemId });
+  },
+});

@@ -180,6 +180,7 @@ export const TRIP_TABLES: ReadonlyArray<{ tableId: string; files?: true }> = [
   { tableId: TABLES.poolWallets },
   { tableId: TABLES.remindersSent },
   { tableId: TABLES.celebrationsSent },
+  { tableId: TABLES.itineraryItems },
   { tableId: TABLES.changeHistory },
   { tableId: TABLES.members },
 ];
