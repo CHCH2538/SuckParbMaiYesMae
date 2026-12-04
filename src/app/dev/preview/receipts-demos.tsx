@@ -1,7 +1,7 @@
 "use client";
 
 // SUC-21 Receipts for the design system preview (dev only): the photo field, the full-screen view,
-// the waiver (sheet, line, undo) and the "ขาดใบเสร็จ" mark, each in the S11 and S13 slots it fills.
+// the waiver (sheet and line; no undo in SUC-21) and the "ขาดใบเสร็จ" mark, each in the S11 and S13 slots it fills.
 // Uploads are fake: pick any photo; the next upload succeeds or fails as chosen below.
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -149,7 +149,6 @@ function Detail({ receipt, manager }: { receipt: ReceiptState; manager?: boolean
             expenseTitle={DINNER.title}
             attachHref={manager ? sheetHref("add") : undefined}
             waive={manager && receipt.kind === "missing" ? WAIVE : undefined}
-            undo={manager && receipt.kind === "waived" ? { tripId: "t1", expenseId: "r1", action: ok } : undefined}
           />
         }
       />
@@ -334,7 +333,7 @@ export function ReceiptsDemos() {
       <State label="S13 receiptSlot, waived, Member view">
         <Detail receipt={{ kind: "waived", by: TON, at: "2027-04-12T13:05:00Z" }} />
       </State>
-      <State label="S13 receiptSlot, waived by themself, Trip creator view: undo, and a photo can still be attached">
+      <State label="S13 receiptSlot, waived by themself, Trip creator view: no undo (SUC-21 has none), a photo can still be attached">
         <Detail receipt={{ kind: "waived", by: { ...PRAE, isViewer: true }, at: "2027-04-12T13:05:00Z" }} manager />
       </State>
       <State label="S13 receiptSlot, Side expense with no photo: never marked">

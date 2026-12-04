@@ -234,9 +234,8 @@ describe("WaiveReceiptSheet", () => {
     renderSheet(vi.fn());
     expect(screen.getByRole("dialog", { name: "ยกเว้นใบเสร็จรายการนี้?" })).toBeTruthy();
     expect(screen.getByText("ไม่มีใบเสร็จ · ต้น ยกเว้นให้")).toBeTruthy();
-    // SUC-21 has no undo: the sheet only promises that a Receipt can still be attached later.
-    expect(screen.queryByText(/ยกเลิกการยกเว้น/)).toBeNull();
-    expect(screen.getByText(/แนบรูปทีหลังได้/)).toBeTruthy();
+    // SUC-21 has no undo: the sheet says so before it happens, and that a Receipt can still come later.
+    expect(screen.getByText("ยกเลิกการยกเว้นไม่ได้ แต่ยังแนบรูปใบเสร็จทีหลังได้")).toBeTruthy();
   });
 
   it("posts tripId and expenseId, then closes", async () => {
