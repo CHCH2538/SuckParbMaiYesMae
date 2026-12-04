@@ -7,7 +7,6 @@ import type { ActionResult } from "@/lib/action-result";
 import type { MembersPage } from "@/server/data/members";
 import { format, getStrings } from "@/strings";
 import { approveClaimAction, rejectClaimAction } from "../actions";
-import { TOAST_REGION } from "./toast-region";
 
 type Props = { tripId: string; claims: MembersPage["pendingClaims"] };
 
@@ -88,7 +87,7 @@ export function PendingClaims({ tripId, claims }: Props) {
           </List>
         </Section>
       ) : null}
-      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
+      <Toast message={toast} onDismiss={() => setToast("")} />
     </>
   );
 }

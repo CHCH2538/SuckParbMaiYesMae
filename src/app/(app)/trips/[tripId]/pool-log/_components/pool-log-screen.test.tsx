@@ -76,17 +76,51 @@ describe("PoolLogScreen", () => {
     expect(screen.getByRole("button", { name: /สมาชิก: นุ่น \(ฉัน\)/ })).toBeTruthy();
   });
 
-  it("filtered-empty: says nothing matched and offers to clear, keeping search and filters", () => {
+  it("filtered-empty: says nothing matched once on screen, with one clear control (C-12)", () => {
     renderScreen({ filters: { member: "m2", date: "2027-01-15" }, entries: [], match: { count: 0, inSatang: 0, outSatang: 0 } });
-    expect(screen.getByRole("status").textContent).toContain("ไม่พบรายการ");
-    expect(screen.getByText("ไม่พบรายการที่ตรงกัน")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "ล้างตัวกรอง" })).toHaveLength(2);
+    // The live region still says it, for screen readers only; the block below says it on screen.
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("ไม่พบรายการ");
+    expect(status.className).toContain("sr-only");
+    expect(screen.getByRole("heading", { level: 2, name: "ไม่พบรายการที่ตรงกัน" })).toBeTruthy();
+    expect(screen.getByText("ลองล้างตัวกรองหรือเปลี่ยนคำค้น")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "ล้างตัวกรอง" })).toHaveLength(1);
     expect(screen.getByRole("searchbox")).toBeTruthy();
   });
 
-  it("search with no match names the search", () => {
+  it("search with no match names the search, and clears the search, not filters (C-12)", () => {
     renderScreen({ filters: { q: "บอม" }, entries: [], match: { count: 0, inSatang: 0, outSatang: 0 } });
-    expect(screen.getByText("ไม่พบ “บอม”")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "ไม่พบ “บอม”" })).toBeTruthy();
+    expect(screen.getByText("ลองค้นด้วยคำอื่น")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "ล้างตัวกรอง" })).toBeNull();
+    // One in the search field (the ✕) and one under the result.
+    expect(screen.getAllByRole("link", { name: "ล้างคำค้น" }).map((a) => a.getAttribute("href"))).toContain(BASE);
+  });
+
+  it("search with matches: the clear link next to the count says ล้างคำค้น", () => {
+    renderScreen({ filters: { q: "นุ่น" }, entries: entries.slice(0, 1), match: { count: 1, inSatang: 1_000_000, outSatang: 0 } });
+    expect(screen.getByRole("status").textContent).toContain("1 รายการ");
+    expect(screen.queryByRole("link", { name: "ล้างตัวกรอง" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "ล้างคำค้น" })).toHaveLength(2);
+  });
+
+  it("keeps one live region for the count from the first render, so a search announces it (C-26)", () => {
+    const { rerender } = renderScreen();
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    rerender(
+      <PoolLogScreen
+        totals={{ inSatang: 2_000_000, outSatang: 0, poolSatang: 2_000_000, shortfallSatang: 0 }}
+        entries={entries.slice(0, 1)}
+        filters={{ q: "นุ่น" }}
+        filterOptions={{ members: [], collections: [], days: [] }}
+        match={{ count: 1, inSatang: 1_000_000, outSatang: 0 }}
+        basePath={BASE}
+        historyHref={`${BASE}/history`}
+      />,
+    );
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status.textContent).toContain("1 รายการ");
   });
 });
 

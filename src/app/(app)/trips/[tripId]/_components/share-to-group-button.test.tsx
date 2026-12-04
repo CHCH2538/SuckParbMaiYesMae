@@ -53,6 +53,24 @@ describe("ShareToGroupButton", () => {
     expect(screen.getByRole("button", { name: "แชร์ในกลุ่ม" })).toBeTruthy();
   });
 
+  it("with onResult: hands the result to the screen's toast and shows none of its own (A-30)", async () => {
+    liff.canShareToLine.mockResolvedValue(true);
+    liff.shareToLine.mockResolvedValue("cancelled");
+    const onResult = vi.fn();
+    render(<ShareToGroupButton {...props} onResult={onResult} />);
+    fireEvent.click(await screen.findByRole("button", { name: "แชร์ในกลุ่ม" }));
+    await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith({ message: t.cancelled, isSent: false }));
+    expect(screen.queryByText(t.cancelled)).toBeNull();
+  });
+
+  it("its own toast sits clear of the home indicator", async () => {
+    liff.canShareToLine.mockResolvedValue(true);
+    render(<ShareToGroupButton {...props} />);
+    fireEvent.click(await screen.findByRole("button", { name: "แชร์ในกลุ่ม" }));
+    const toast = (await screen.findByText(t.sent)).closest("[aria-live]");
+    expect(toast?.className).toContain("bottom-[calc(24px+env(safe-area-inset-bottom))]");
+  });
+
   it("when the picker fails: says nothing was shared and falls back to the share link", async () => {
     liff.canShareToLine.mockResolvedValue(true);
     liff.shareToLine.mockResolvedValue("unavailable");

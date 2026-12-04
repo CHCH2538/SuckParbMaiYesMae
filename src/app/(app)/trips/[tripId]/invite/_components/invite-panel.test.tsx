@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { format, getStrings } from "@/strings";
+
+// Outside LINE by default: the share button is LINE's share link.
+const liff = vi.hoisted(() => ({ canShareToLine: vi.fn(), shareToLine: vi.fn() }));
+vi.mock("@/lib/liff", () => liff);
+beforeEach(() => {
+  liff.canShareToLine.mockResolvedValue(false);
+  liff.shareToLine.mockResolvedValue("sent");
+});
 
 const turnOffInviteLinkAction = vi.fn(async () => ({ ok: true as const }));
 const createInviteLinkAction = vi.fn(async () => ({ ok: true as const }));
@@ -34,6 +42,24 @@ describe("InvitePanel", () => {
     expect(screen.queryByRole("button", { name: t.turnOff })).toBeNull();
     // No link on screen yet, so no line about who can see it.
     expect(screen.queryByText(t.seesMembers)).toBeNull();
+  });
+
+  it("shows the share result in the screen's one toast, never a second one on top (A-30)", async () => {
+    liff.canShareToLine.mockResolvedValue(true);
+    render(<InvitePanel tripId="t1" state="on" link={link} />);
+    const share = await screen.findByRole("button", { name: t.share });
+    await act(async () => fireEvent.click(share));
+    const toasts = screen.getAllByRole("status").filter((r) => r.getAttribute("aria-live") === "polite" && r.className.includes("fixed"));
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0]?.textContent).toBe(getStrings().share.sent);
+  });
+
+  it("turns the link off with the danger button: tomato, not the ink primary (A-36)", () => {
+    render(<InvitePanel tripId="t1" state="on" link={link} />);
+    fireEvent.click(screen.getByRole("button", { name: t.turnOff }));
+    const confirm = screen.getByRole("button", { name: t.confirmOff });
+    expect(confirm.className).toContain("bg-tomato");
+    expect(confirm.className).not.toContain("bg-ink");
   });
 
   it("manage view: shows the link with turn off", () => {

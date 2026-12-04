@@ -213,7 +213,7 @@ export function ToastDemo() {
         <span aria-hidden="true" className="absolute bottom-0 left-2 -z-10 font-display text-[64px] leading-[0.86] font-extrabold text-sun">
           HND
         </span>
-        <Toast message={message} onDismiss={() => setMessage("")} />
+        <Toast message={message} onDismiss={() => setMessage("")} atBottom={false} />
         {!message ? <p className="m-0 text-center text-small">toast จะลอยอยู่ตรงนี้ 3 วินาที</p> : null}
       </div>
     </div>

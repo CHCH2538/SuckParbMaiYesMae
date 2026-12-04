@@ -76,6 +76,7 @@ export function PaySheet({
         icon={notice && !notice.ok ? TriangleAlert : undefined}
         duration={6000}
         onDismiss={() => setNotice(null)}
+        atBottom={false}
         className="absolute inset-x-0 bottom-full mb-3 px-0"
       />
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">

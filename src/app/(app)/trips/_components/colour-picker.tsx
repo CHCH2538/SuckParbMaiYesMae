@@ -15,11 +15,35 @@ type Mix = Extract<Theme, { kind: "mix" }>;
 
 const TONE_IDS = Object.keys(TONES) as Tone[];
 
-// The hue slider's track: the mixer's whole colour wheel at สด.
-const hueTrack =
-  "bg-[linear-gradient(90deg,hsl(0_90%_55%),hsl(60_90%_55%),hsl(120_90%_45%),hsl(180_90%_45%),hsl(240_90%_60%),hsl(300_90%_55%),hsl(360_90%_55%))]";
+type HueBand = keyof ReturnType<typeof getStrings>["tripThemes"]["hues"];
+
+/** Hue bands for the slider's spoken value, by the last hue in each (0–359; red wraps round). */
+const HUE_BANDS: ReadonlyArray<readonly [last: number, band: HueBand]> = [
+  [14, "red"],
+  [44, "orange"],
+  [69, "yellow"],
+  [164, "green"],
+  [194, "teal"],
+  [224, "sky"],
+  [254, "blue"],
+  [289, "purple"],
+  [334, "pink"],
+  [359, "red"],
+];
+
+export function hueBand(hue: number): HueBand {
+  return HUE_BANDS.find(([last]) => hue <= last)?.[1] ?? "red";
+}
+
+// The hue slider is 44px tall to touch (A-24); its visible track is the 28px band in the middle:
+// the mixer's whole colour wheel at สด, drawn on the track pseudo-element, not the input's box.
+// Written out in full for each engine: Tailwind only finds class names that appear whole in the source.
+const track =
+  "[&::-webkit-slider-runnable-track]:box-border [&::-webkit-slider-runnable-track]:h-7 [&::-webkit-slider-runnable-track]:border-2 [&::-webkit-slider-runnable-track]:border-ink [&::-webkit-slider-runnable-track]:bg-[linear-gradient(90deg,hsl(0_90%_55%),hsl(60_90%_55%),hsl(120_90%_45%),hsl(180_90%_45%),hsl(240_90%_60%),hsl(300_90%_55%),hsl(360_90%_55%))] " +
+  "[&::-moz-range-track]:box-border [&::-moz-range-track]:h-7 [&::-moz-range-track]:border-2 [&::-moz-range-track]:border-ink [&::-moz-range-track]:bg-[linear-gradient(90deg,hsl(0_90%_55%),hsl(60_90%_55%),hsl(120_90%_45%),hsl(180_90%_45%),hsl(240_90%_60%),hsl(300_90%_55%),hsl(360_90%_55%))]";
+// WebKit puts the thumb's top on the track's content box (24px tall): pull the 30px thumb up 3px to centre it.
 const thumb =
-  "[&::-webkit-slider-thumb]:size-[30px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-3 [&::-webkit-slider-thumb]:border-ink [&::-webkit-slider-thumb]:bg-surface-raised [&::-moz-range-thumb]:size-[26px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-3 [&::-moz-range-thumb]:border-ink [&::-moz-range-thumb]:bg-surface-raised";
+  "[&::-webkit-slider-thumb]:-mt-[3px] [&::-webkit-slider-thumb]:size-[30px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-3 [&::-webkit-slider-thumb]:border-ink [&::-webkit-slider-thumb]:bg-surface-raised [&::-moz-range-thumb]:size-[26px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-3 [&::-moz-range-thumb]:border-ink [&::-moz-range-thumb]:bg-surface-raised";
 
 /** A square in a Trip colour: the field, a disc cut by the corner and "Aa" in the code colour. */
 function Swatch({ theme, chosen }: { theme: TripThemeProp; chosen: boolean }) {
@@ -107,10 +131,15 @@ export function ColourPicker({ theme, onChange, onShuffle }: { theme: Theme; onC
             max={359}
             value={mix.hue}
             aria-label={t.createTrip.look.hue}
+            aria-valuetext={format(t.createTrip.look.hueValue, {
+              hue: t.tripThemes.hues[hueBand(mix.hue)],
+              tone: t.tripThemes.tones[mix.tone],
+            })}
             onChange={(e) => pickMix({ ...mix, hue: Number(e.target.value) })}
+            // The ring sits 3px out from the visible track, inside the 44px box (8px above and below it).
             className={cn(
-              "h-7 w-full cursor-pointer appearance-none border-2 border-ink focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus",
-              hueTrack,
+              "h-11 w-full cursor-pointer appearance-none bg-transparent focus-visible:outline-3 focus-visible:outline-offset-[-5px] focus-visible:outline-focus",
+              track,
               thumb,
             )}
           />

@@ -79,11 +79,23 @@ describe("Trip settings (S17)", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: strings.trip.settings.save })));
     expect(screen.getByText(strings.createTrip.errors.code)).toBeTruthy();
     expect(updateTripLookAction).not.toHaveBeenCalled();
+    // Focus goes to the code field, where the error is (C-22).
+    expect(document.activeElement).toBe(screen.getByLabelText(strings.createTrip.look.code));
 
     fireEvent.change(screen.getByLabelText(strings.createTrip.look.code), { target: { value: "NRT" } });
     updateTripLookAction.mockResolvedValueOnce({ ok: false, error: "forbidden" });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: strings.trip.settings.save })));
     expect(screen.getByRole("alert").textContent).toContain(strings.trip.settings.failed);
+  });
+
+  it("moves focus to the code field when the server turns the code down", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    render(await open());
+    updateTripLookAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "look.code", code: "invalid" }] } as ActionResult);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: strings.trip.settings.save })));
+    const code = screen.getByLabelText(strings.createTrip.look.code);
+    expect(code.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(code);
   });
 
   it("links to ผูกกลุ่ม LINE (SUC-16)", async () => {

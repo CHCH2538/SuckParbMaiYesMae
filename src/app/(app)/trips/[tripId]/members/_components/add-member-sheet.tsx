@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useState, useTransition, type FormEvent } from "react";
+import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Link as LinkIcon, Plus, Users } from "lucide-react";
 import { Banner, Button, Field, Icon, Sheet, Toast } from "@/components/tp";
 import { format, getStrings } from "@/strings";
 import { addNameOnlyMemberAction } from "../actions";
-import { TOAST_REGION } from "./toast-region";
 
 /** S16 "add": the Trip creator adds a name-only Member. */
 export function AddMemberSheet({ tripId }: { tripId: string }) {
@@ -18,6 +18,7 @@ export function AddMemberSheet({ tripId }: { tripId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [pending, startTransition] = useTransition();
+  const formRef = useRef<HTMLFormElement>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -32,8 +33,12 @@ export function AddMemberSheet({ tripId }: { tripId: string }) {
         return;
       }
       if (result.error === "invalid") {
-        setNameError(t.add.nameError);
-        setError(null);
+        // The submit button is in the sheet's footer: move focus to the field the error is under (C-22).
+        flushSync(() => {
+          setNameError(t.add.nameError);
+          setError(null);
+        });
+        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       } else {
         setNameError(null);
         setError(result.error === "forbidden" ? t.errors.forbidden : t.errors.failed);
@@ -65,7 +70,7 @@ export function AddMemberSheet({ tripId }: { tripId: string }) {
         }
       >
         {error ? <Banner live="alert" title={error} className="mt-3" /> : null}
-        <form id={formId} onSubmit={submit} noValidate>
+        <form ref={formRef} id={formId} onSubmit={submit} noValidate>
           <Field
             label={t.add.name}
             help={t.add.nameHelp}
@@ -86,7 +91,7 @@ export function AddMemberSheet({ tripId }: { tripId: string }) {
           </p>
         </form>
       </Sheet>
-      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
+      <Toast message={toast} onDismiss={() => setToast("")} />
     </>
   );
 }

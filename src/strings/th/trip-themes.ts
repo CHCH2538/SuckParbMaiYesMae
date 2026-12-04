@@ -48,6 +48,18 @@ export const tripThemes = {
     silver: "เงิน",
     cream: "ครีม",
   } satisfies Record<TripThemeId, string>,
+  /** The mixer's hue slider, read out by band instead of a bare number (A-24). Bands: colour-picker.tsx. */
+  hues: {
+    red: "แดง",
+    orange: "ส้ม",
+    yellow: "เหลือง",
+    green: "เขียว",
+    teal: "ฟ้าอมเขียว",
+    sky: "ฟ้า",
+    blue: "น้ำเงิน",
+    purple: "ม่วง",
+    pink: "ชมพู",
+  },
   tones: {
     sod: "สด",
     pastel: "พาสเทล",

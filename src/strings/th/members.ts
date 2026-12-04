@@ -100,7 +100,8 @@ export const members = {
     /** The link's help after a new link replaced a turned-off one (stays, unlike the toast). */
     renewedHelp: "ลิงก์ใหม่ ลิงก์เก่าใช้ไม่ได้แล้ว",
     createdTitle: "สร้างทริปแล้ว",
-    createdBody: "{name}พร้อมแล้ว ชวนเพื่อนในกลุ่มเข้ามาเลย",
+    /** Word joiners (U+2060) keep เข้ามาเลย on one line, so มาเลย is never left alone (A-41). */
+    createdBody: "{name}พร้อมแล้ว ชวนเพื่อนในกลุ่มเข้า\u2060มา\u2060เลย",
     goToTrip: "ไปหน้าทริป",
     toMembers: "ดูสมาชิก",
   },
@@ -124,7 +125,8 @@ export const members = {
     invalidTitle: "ลิงก์เชิญใช้ไม่ได้แล้ว",
     invalidBody: "ขอลิงก์ใหม่จากคนสร้างทริปในกลุ่ม LINE",
     closedTitle: "ทริปนี้ปิดไปแล้ว",
-    closedBody: "{name}เคลียร์เงินและปิดทริปแล้ว เข้าร่วมไม่ได้",
+    /** A word joiner (U+2060) keeps เข้าร่วม whole: the line never breaks as เข้า|ร่วม (A-41). */
+    closedBody: "{name}เคลียร์เงินและปิดทริปแล้ว เข้า\u2060ร่วมไม่ได้",
     toMyTrips: "ไปที่ทริปของฉัน",
     tooManyTrips: "มีทริปที่ยังไม่ปิดครบ {max} ทริปแล้ว เข้าร่วมได้เมื่อมีทริปปิดไป",
     claimTaken: "มีคนเลือกชื่อนี้ไปแล้ว เลือกชื่ออื่นหรือเข้าร่วมเป็นคนใหม่",

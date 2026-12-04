@@ -92,7 +92,7 @@ export function LineGroupPanel({ tripId, isLinked, code }: Props) {
           </Button>
         </div>
       ) : null}
-      <Toast message={toast} onDismiss={() => setToast("")} className="fixed inset-x-0 bottom-6 z-50" />
+      <Toast message={toast} onDismiss={() => setToast("")} />
     </>
   );
 }
