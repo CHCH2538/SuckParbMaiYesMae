@@ -234,6 +234,34 @@ describe("in a linked group", () => {
     expect(json()).not.toContain("จ่ายแล้ว 2 คน");
   });
 
+  it("pool with one payer and the Pool short: no Shortfall, and no figure that is or gives away the payment (SUC-50)", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    // กาย alone has paid: ฿1,000. ฿1,750 spent from the Pool, so it is ฿750 short.
+    await pay(tripId, collectionId, "กาย", "1,000");
+    const expense = { tripId, note: "", chargedTo: "all", spentOn: "2027-01-02" };
+    await recordPoolExpense.execute(as(TON), { ...expense, title: "ราเมน", amount: "300", categoryId: "food" });
+    await recordPoolExpense.execute(as(TON), { ...expense, title: "ที่พัก", amount: "1,450", categoryId: "stay" });
+
+    for (const asker of [MINT, TON, GUY]) {
+      await say("กองกลาง", { userId: asker.userId, groupId: GROUP });
+      const card = `${json()} ${altText()}`;
+      expect(card).toContain("จ่ายแล้ว 1 คน");
+      expect(card).not.toContain("เงินกองกลางขาด");
+      expect(card).not.toContain("คนถือเงินออกเงินตัวเองไปก่อน");
+      // The only amounts are the spending (shared costs, the same whatever was paid): never the payment,
+      // the Pool or its Shortfall (฿750), not even ฿0, which with the spending says how little was paid.
+      expect(new Set(card.match(/฿[\d,.]+/g))).toEqual(new Set(["฿300", "฿1,450", "฿1,750"]));
+      expect(card).not.toMatch(/(?<![\d,])(1,000|750)(?!\d)|-฿|−฿/);
+    }
+
+    // A second payer: the Pool amount is no longer one Member's payment, so the head shows it.
+    await pay(tripId, collectionId, "มิ้นท์", "500");
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(json()).not.toContain("จ่ายแล้ว 1 คน");
+    expect(altText()).toMatch(/กองกลาง(เหลือ|ขาด) ฿/);
+  });
+
   it("pool in 1:1 is unchanged with one payer: the Member sees the total and the amounts", async () => {
     const { tripId, collectionId } = await newTrip();
     await linkTo(tripId);

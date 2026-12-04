@@ -15,6 +15,7 @@ import {
   stranger,
   ton,
   GUY,
+  TON,
 } from "@/test/slip-trip";
 import { createCollection } from "./collections";
 import { createGroupLinkCode, linkGroup } from "./group-links";
@@ -268,6 +269,76 @@ describe("delete", () => {
     await expect(finishTripDeletion(fake.db, tripFiles(), tripId)).rejects.toThrow("not being deleted");
     expect(await finishPendingTripDeletions(fake.db, tripFiles())).toBe(0);
     expect(rowsOf(tripId)).toHaveLength(before);
+  });
+
+  it("with a record in every table and late writes in every table, nothing with the Trip's ID is left anywhere, and a re-run changes nothing (SUC-50)", async () => {
+    const { tripId } = await fullTrip();
+    const other = await othersTrip();
+    const othersRows = rowsOf(other).length;
+    // Every kind of record: a row in each table the job empties (Claims, Advances, Side expenses and the
+    // rest that fullTrip's mutations don't write are seeded as the bot or a mutation would leave them).
+    for (const { tableId, files } of JOB_TABLES) {
+      if (fake.tables(tableId).some((row) => row.tripId === tripId)) continue;
+      fake.tables(tableId).push({ $id: `seed-${tableId}`, tripId });
+      if (files) await bucket.images.put(`seed-${tableId}`, new Uint8Array([3]));
+    }
+    for (const { tableId } of JOB_TABLES) expect(fake.tables(tableId).some((row) => row.tripId === tripId)).toBe(true);
+
+    await deleteTrip().execute(ton(), { tripId, name: TRIP_NAME });
+    // Writes authorised just before the mark land after the first sweep, in every table at once.
+    for (const { tableId, files } of JOB_TABLES) {
+      fake.tables(tableId).push({ $id: `late-${tableId}`, tripId });
+      if (files) await bucket.images.put(`late-${tableId}`, new Uint8Array([4]));
+    }
+    // The Trip row stayed, so the cron finds the Trip and sweeps every table again before removing it.
+    expect(await settleAndRunCron()).toBe(1);
+
+    // Re-run: the cron, the job itself, and the creator's delete again.
+    expect(await finishPendingTripDeletions(fake.db, tripFiles())).toBe(0);
+    await finishTripDeletion(fake.db, tripFiles(), tripId);
+    await expect(deleteTrip().execute(ton(), { tripId, name: TRIP_NAME })).rejects.toBeInstanceOf(ForbiddenError);
+
+    // Every table, not only those with a tripId: no row whose ID or any value carries the Trip's ID,
+    // but the tombstone (its ID and a time only).
+    const carriesTrip = (row: Record<string, unknown>) => Object.values(row).some((value) => typeof value === "string" && value.includes(tripId));
+    const left = SCHEMA.flatMap((table) => fake.tables(table.id).filter(carriesTrip).map((row) => `${table.id}/${row.$id}`));
+    expect(left).toEqual([`${TABLES.deletedTrips}/${tripId}`]);
+    expect(Object.keys(fake.tables(TABLES.deletedTrips)[0]!).filter((key) => !key.startsWith("$"))).toEqual(["deletedAt"]);
+    expect([...bucket.files.keys()].filter((id) => id.startsWith("seed-") || id.startsWith("late-"))).toEqual([]);
+    expect(rowsOf(other)).toHaveLength(othersRows);
+  });
+
+  it("logs on the archive and delete path name the Trip ID and the creator's hash only: no LINE user ID, name or amount (SUC-50)", async () => {
+    const logged = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
+    const { tripId } = await fullTrip();
+    const other = await othersTrip();
+    await archiveTrip.execute(ton(), { tripId });
+    await unarchiveTrip.execute(ton(), { tripId });
+
+    // A delete cut off part-way, by an error whose message carries a person's data (as a database error
+    // could echo a row): the mutation logs it, then the cron meets the same error on this Trip.
+    const leaky = Object.assign(new Error(`row rejected: userId=${TON} name=ต้น amountSatang=1000000`), { code: 500 });
+    const deleteRow = fake.db.deleteRow.bind(fake.db);
+    vi.spyOn(fake.db, "deleteRow").mockImplementation(async (params) => {
+      const { tableId, rowId } = params as unknown as { tableId: string; rowId: string };
+      if (tableId === "collections" && fake.tables(tableId).some((row) => row.$id === rowId && row.tripId === tripId)) throw leaky;
+      return deleteRow(params as never);
+    });
+    await deleteTrip().execute(ton(), { tripId, name: TRIP_NAME });
+    await deleteTrip().execute(guy(), { tripId: other, name: "เชียงใหม่" });
+    // The cron carries on past the Trip it can't finish, and says which by its ID only.
+    await expect(settleAndRunCron()).resolves.toBe(2);
+    expect(rowsOf(other)).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith(`Trip delete unfinished, left for the next run: trip=${tripId}`, "Error");
+    vi.mocked(fake.db.deleteRow).mockRestore();
+    await settleAndRunCron();
+    expect(rowsOf(tripId)).toEqual([]);
+
+    const lines = JSON.stringify(logged.flatMap((spy) => spy.mock.calls));
+    expect(lines).toContain(`trip=${tripId}`);
+    expect(lines).not.toMatch(/U[0-9a-f]{32}/);
+    for (const name of [TRIP_NAME, "เชียงใหม่", "ต้น", "แพร", "กาย", "มิ้นท์", "น้อง"]) expect(lines).not.toContain(name);
+    for (const amount of ["฿", "10,000", "10000", "1000000", "1,000"]) expect(lines).not.toContain(amount);
   });
 
   it("a Member of a deleted Trip keeps their other Trips", async () => {

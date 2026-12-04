@@ -247,7 +247,11 @@ async function deleteRowIfThere(db: Db, tableId: string, rowId: string): Promise
   }
 }
 
-/** Daily cron: finishes any delete that was cut off (a timeout, a failed call). A few per run. */
+/**
+ * Daily cron: finishes any delete that was cut off (a timeout, a failed call). A few per run. A Trip it
+ * can't finish is logged by its ID and the error's name only (SUC-50: never the error itself, which could
+ * echo a row) and left for the next run; the others still go.
+ */
 export async function finishPendingTripDeletions(db: Db, images: TripFiles): Promise<number> {
   const { rows } = await db.listRows<Models.Row & { deletingAt?: string | null }>({
     databaseId: DATABASE_ID,
@@ -256,6 +260,12 @@ export async function finishPendingTripDeletions(db: Db, images: TripFiles): Pro
     total: false,
   });
   const pending = rows.filter((row) => row.deletingAt);
-  for (const row of pending) await finishTripDeletion(db, images, row.$id);
+  for (const row of pending) {
+    try {
+      await finishTripDeletion(db, images, row.$id);
+    } catch (error) {
+      console.error(`Trip delete unfinished, left for the next run: trip=${row.$id}`, error instanceof Error ? error.name : "unknown error");
+    }
+  }
   return pending.length;
 }
