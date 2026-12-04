@@ -3,7 +3,7 @@ import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { isPayingEarly } from "@/domain/collections";
 import type { Satang } from "@/domain/money";
-import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
+import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
 import { bangkokToday } from "@/domain/trip-phase";
 import { addChange } from "./change-history";
@@ -144,7 +144,7 @@ export async function getPayFor(ctx: Ctx, tripId: string, collectionId: string, 
   ]);
   const wallet = wallets[0];
   if (wallet?.pendingHolderMemberId) return { state: "holder_changing" };
-  const promptPayId = wallet ? parsePromptPayId(wallet.promptPayId) : null;
+  const promptPayId = wallet ? parseStoredPromptPayId(wallet.promptPayId) : null;
   const holder = wallet ? members.find((m) => m.$id === wallet.moneyHolderMemberId) : undefined;
   if (!promptPayId || !holder) throw new Error("Pool wallet has no usable PromptPay ID");
 
