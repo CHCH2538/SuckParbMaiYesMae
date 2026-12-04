@@ -19,8 +19,10 @@ vi.mock("@/server/data/pool-expenses", () => ({
 }));
 vi.mock("../actions", () => ({
   addExpenseCategoryAction: async () => null,
+  attachReceiptAction: async () => null,
   deletePoolExpenseAction: async () => null,
   updatePoolExpenseAction: async () => null,
+  waiveReceiptAction: async () => null,
 }));
 
 const { default: ExpensePage } = await import("./page");
@@ -62,6 +64,13 @@ const view = (manage: boolean): PoolExpenseView => ({
         initial: { title: "ราเมน", satang: 10_000, spentOn: "2027-01-01", categoryId: "food", chargedTo: "all" },
       }
     : null,
+});
+
+/** The same view with other Receipt facts or permissions. */
+const withReceipt = (base: PoolExpenseView, expense: Partial<PoolExpenseView["expense"]>, rights: Partial<PoolExpenseView> = {}): PoolExpenseView => ({
+  ...base,
+  ...rights,
+  expense: { ...base.expense, ...expense },
 });
 
 const props = (query: Record<string, string> = {}) =>
@@ -129,6 +138,80 @@ describe("Expense page (S13)", () => {
     cleanup();
     render(await ExpensePage(props({ from: "balance", member: "../x" })));
     expect(backOf()).toBe("/trips/t1/pool-log");
+  });
+
+  describe("Receipt (SUC-21)", () => {
+    const attachLink = () => screen.queryByRole("link", { name: /แนบรูปใบเสร็จ/ });
+    const waiveLink = () => screen.queryByRole("link", { name: /ยกเว้นใบเสร็จ/ });
+
+    it("marks an expense with neither a Receipt nor a waiver for every Member, with no actions, even from the URL", async () => {
+      getPoolExpenseFor.mockResolvedValue(view(false));
+      render(await ExpensePage(props({ receipt: "1", waive: "1" })));
+      expect(screen.getByText("ขาดใบเสร็จ")).toBeTruthy();
+      expect(screen.getByText("รายการนี้ยังไม่ครบ")).toBeTruthy();
+      expect(attachLink()).toBeNull();
+      expect(waiveLink()).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("offers attach only when canAttachReceipt, through ?receipt=1", async () => {
+      getPoolExpenseFor.mockResolvedValue(withReceipt(view(false), {}, { canAttachReceipt: true }));
+      render(await ExpensePage(props({ from: "home" })));
+      expect(attachLink()?.getAttribute("href")).toBe("/trips/t1/expenses/x1?from=home&receipt=1");
+      expect(waiveLink()).toBeNull();
+      cleanup();
+
+      render(await ExpensePage(props({ receipt: "1" })));
+      const sheet = screen.getByRole("dialog", { name: "แนบรูปใบเสร็จ" });
+      expect(sheet.querySelector('input[type="file"][accept="image/*"]')).toBeTruthy();
+      expect(screen.getByRole("link", { name: "ปิด" }).getAttribute("href")).toBe("/trips/t1/expenses/x1");
+    });
+
+    it("offers waive only when canWaiveReceipt; ?waive=1 opens the confirm with the viewer's name", async () => {
+      getPoolExpenseFor.mockResolvedValue(withReceipt(view(true), {}, { canWaiveReceipt: false }));
+      render(await ExpensePage(props({ waive: "1" })));
+      expect(waiveLink()).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      cleanup();
+
+      getPoolExpenseFor.mockResolvedValue(view(true));
+      render(await ExpensePage(props()));
+      const link = waiveLink()!;
+      expect(link.getAttribute("href")).toBe("/trips/t1/expenses/x1?waive=1");
+      expect(link.id).toBeTruthy();
+      cleanup();
+
+      render(await ExpensePage(props({ waive: "1" })));
+      expect(screen.getByRole("dialog", { name: "ยกเว้นใบเสร็จรายการนี้?" })).toBeTruthy();
+      expect(screen.getByText("ไม่มีใบเสร็จ · ต้น ยกเว้นให้")).toBeTruthy();
+    });
+
+    it("shows an attached Receipt from the Members-only image route, and no mark", async () => {
+      getPoolExpenseFor.mockResolvedValue(
+        withReceipt(view(false), { receipt: { imageSrc: "/api/trips/t1/expenses/x1/receipt" }, isIncomplete: false }),
+      );
+      render(await ExpensePage(props()));
+      const thumb = screen.getByRole("button", { name: "ดูรูปใบเสร็จเต็มจอ" });
+      expect(thumb.querySelector("img")?.getAttribute("src")).toBe("/api/trips/t1/expenses/x1/receipt");
+      expect(screen.queryByText("ขาดใบเสร็จ")).toBeNull();
+    });
+
+    it("shows who waived it, with no undo", async () => {
+      getPoolExpenseFor.mockResolvedValue(
+        withReceipt(view(true), { receiptWaiver: { byName: "แพร", at: "2027-01-01T05:00:00.000Z" }, isIncomplete: false }, { canWaiveReceipt: false }),
+      );
+      render(await ExpensePage(props()));
+      expect(screen.getByText("ไม่มีใบเสร็จ · แพร ยกเว้นให้")).toBeTruthy();
+      expect(screen.queryByText("ขาดใบเสร็จ")).toBeNull();
+      expect(screen.queryByRole("button", { name: /ยกเลิกการยกเว้น/ })).toBeNull();
+    });
+
+    it("puts the Receipt field in the edit sheet", async () => {
+      getPoolExpenseFor.mockResolvedValue(view(true));
+      render(await ExpensePage(props({ edit: "1" })));
+      const sheet = screen.getByRole("dialog", { name: "แก้ไขรายจ่าย" });
+      expect(sheet.querySelector('[role="group"] input[type="file"]')).toBeTruthy();
+    });
   });
 
   it("says the edit was saved, once", async () => {

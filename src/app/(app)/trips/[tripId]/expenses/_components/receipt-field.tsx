@@ -24,8 +24,11 @@ export type ReceiptFieldProps = {
   onPick: (file: File) => void;
   /** "ลองอีกครั้ง" after a failed upload: the same file again. Leave out and the field picks a new one. */
   onRetry?: (file: File) => void;
-  /** "เอารูปออก": drop the photo (and cancel an upload in flight). */
-  onRemove: () => void;
+  /**
+   * "เอารูปออก": drop the photo (and cancel an upload in flight). Leave out to offer no removal: an
+   * attached Receipt can then only be replaced (SUC-21 has no detach).
+   */
+  onRemove?: () => void;
   /** Pool expense or Advance (needed to be complete), or Side expense ("ไม่ใส่ก็ได้"). */
   need: "pool" | "side";
   /** The expense's title so far, for the full-screen image's alt. */
@@ -93,7 +96,7 @@ export function ReceiptField({
   const remove = () => {
     setPicked(null);
     refocus(addRef);
-    onRemove();
+    onRemove?.();
   };
   const retry = () => {
     if (!picked || !onRetry) return open();
@@ -170,9 +173,11 @@ export function ReceiptField({
               >
                 {t.field.replace}
               </Button>
-              <Button size="sm" variant="ghost" onClick={remove}>
-                {t.field.remove}
-              </Button>
+              {onRemove ? (
+                <Button size="sm" variant="ghost" onClick={remove}>
+                  {t.field.remove}
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>

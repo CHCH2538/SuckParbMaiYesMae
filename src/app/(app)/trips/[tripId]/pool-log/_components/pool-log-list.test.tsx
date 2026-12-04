@@ -92,6 +92,20 @@ describe("PoolLogList", () => {
     expect(screen.getByRole("link").getAttribute("href")).toBe("/trips/t1/expenses/x1");
   });
 
+  it("marks a Pool expense with neither a Receipt nor a waiver ขาดใบเสร็จ, after its title (SUC-21)", () => {
+    render(
+      <PoolLogList
+        entries={[
+          expense("x1", "ราเมนอิจิรัน", "2027-04-04T05:40:00Z", { isIncomplete: true }),
+          expense("x2", "แท็กซี่", "2027-04-04T02:15:00Z", { isIncomplete: false }),
+        ]}
+      />,
+    );
+    const [ramen, taxi] = rowTexts();
+    expect(ramen).toContain("ราเมนอิจิรัน ขาดใบเสร็จ");
+    expect(taxi).not.toContain("ขาดใบเสร็จ");
+  });
+
   it("renders nothing without entries", () => {
     const { container } = render(<PoolLogList entries={[]} />);
     expect(container.innerHTML).toBe("");

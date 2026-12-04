@@ -2,6 +2,12 @@
 // JPEG at quality 0.85, so a Slip screenshot is about 200–600 KB. Drawing on a canvas also drops the
 // photo's EXIF. The server still checks the bytes and re-encodes (src/server/slip-image.ts).
 
+/**
+ * The largest photo the browser takes before shrinking it (a Slip, or a Receipt in SUC-21): too_big
+ * above this. What reaches the server is the shrunk JPEG, capped at SLIP_MAX_BYTES there.
+ */
+export const PICKED_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+
 const MAX_EDGE = 2000;
 const QUALITY = 0.85;
 

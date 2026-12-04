@@ -94,6 +94,13 @@ describe("ReceiptField", () => {
     expect(screen.getByRole("button", { name: /แนบรูปใบเสร็จ/ })).toBeTruthy();
   });
 
+  it("offers no เอารูปออก without onRemove: an attached Receipt can only be replaced", () => {
+    render(<ReceiptField need="pool" src="/api/receipts/r1" onPick={vi.fn()} />);
+    expect(screen.getByRole("status").textContent).toContain("แนบรูปแล้ว");
+    expect(screen.getByRole("button", { name: "เปลี่ยนรูป" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "เอารูปออก" })).toBeNull();
+  });
+
   it("revokes the object URL when the field goes", async () => {
     const revoke = vi.fn();
     Object.assign(URL, { createObjectURL: () => "blob:http://localhost/two", revokeObjectURL: revoke });
@@ -227,7 +234,9 @@ describe("WaiveReceiptSheet", () => {
     renderSheet(vi.fn());
     expect(screen.getByRole("dialog", { name: "ยกเว้นใบเสร็จรายการนี้?" })).toBeTruthy();
     expect(screen.getByText("ไม่มีใบเสร็จ · ต้น ยกเว้นให้")).toBeTruthy();
-    expect(screen.getByText(/ยกเลิกการยกเว้นได้ทุกเมื่อ/)).toBeTruthy();
+    // SUC-21 has no undo: the sheet only promises that a Receipt can still be attached later.
+    expect(screen.queryByText(/ยกเลิกการยกเว้น/)).toBeNull();
+    expect(screen.getByText(/แนบรูปทีหลังได้/)).toBeTruthy();
   });
 
   it("posts tripId and expenseId, then closes", async () => {
