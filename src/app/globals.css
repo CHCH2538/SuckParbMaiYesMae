@@ -45,7 +45,10 @@
   --navy: #0a0f2c;
   --cream: #f4efe6;
   --line-green: #06c755;
-  --on-line-green: #ffffff;
+  /* Navy on LINE green: 8.33:1. Same in both themes, like the green. */
+  --on-line-green: #0a0f2c;
+  /* White on LINE green: 2.26:1. Only the official Log in with LINE button (ADR 0004). */
+  --on-line-green-brand: #ffffff;
   --focus: #1f4bff;
   --scrim: rgba(10, 15, 44, 0.45);
 }
@@ -183,6 +186,7 @@
   --color-cream: var(--cream);
   --color-line-green: var(--line-green);
   --color-on-line-green: var(--on-line-green);
+  --color-on-line-green-brand: var(--on-line-green-brand);
   --color-focus: var(--focus);
   --color-scrim: var(--scrim);
 

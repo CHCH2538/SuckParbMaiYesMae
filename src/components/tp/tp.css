@@ -61,9 +61,15 @@
       linear-gradient(#000 0 0) content-box exclude,
       linear-gradient(#000 0 0);
   }
-  /* Text on glass (toast) needs a denser lens to stay readable. */
+  /* Text on glass (toast, tab bar) needs a denser lens to stay readable over whatever scrolls under it. */
   .tp-glass--dense {
     background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+  }
+
+  /* On a Trip colour the app's focus colour can vanish (cobalt on cobalt, sun on sun). Inside a Trip-coloured
+     area the ring takes the Trip's text colour, which is at least 4.5:1 on the field in every theme. */
+  .tp-on-trip {
+    --focus: var(--fg);
   }
 
   /* Avatar (blobatar 2.7.0). --h head, --e eyes. Unpaid: an ink outline with no fill. */

@@ -27,6 +27,9 @@ function currentWithoutToastQuery(): string {
  * swaps the URL for `clearHref` with history.replaceState, which the App Router syncs without a
  * server render: the toast keeps showing, and a reload or Back never brings it back. The history
  * state is null, so nothing from a form goes into history.
+ *
+ * The message arrives with the page, so Toast mounts its live region empty and puts the words in
+ * after mount: screen readers announce them (C-6).
  */
 export function SavedToast({ message, clearHref, aboveTabBar }: SavedToastProps) {
   const [shown, setShown] = useState(message);
@@ -48,7 +51,7 @@ export function SavedToast({ message, clearHref, aboveTabBar }: SavedToastProps)
       message={shown}
       onDismiss={dismiss}
       aboveTabBar={aboveTabBar}
-      className={aboveTabBar ? undefined : "fixed inset-x-0 bottom-6 z-50"}
+      atBottom={!aboveTabBar}
     />
   );
 }

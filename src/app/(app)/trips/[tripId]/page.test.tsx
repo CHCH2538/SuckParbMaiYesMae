@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TOAST_ANNOUNCE_DELAY } from "@/components/tp/toast";
 import type { TripHomeView } from "@/server/data/trip-home";
 import { getStrings } from "@/strings";
 
@@ -161,12 +162,14 @@ describe("Trip home page (S06)", () => {
   it("confirms a deleted Collection once, only for a real Collection number", async () => {
     getTripHomeFor.mockResolvedValueOnce(home());
     render(await TripPage(props({ deleted: "2" })));
-    expect(screen.getByRole("status").textContent).toContain("ลบเก็บเงินรอบที่ 2 แล้ว");
+    // The toast arrives with the page, so its words go in just after mount (Toast, C-6).
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("ลบเก็บเงินรอบที่ 2 แล้ว"));
     cleanup();
 
     for (const deleted of ["0", "-1", "2.5", "<b>x</b>", "99999"]) {
       getTripHomeFor.mockResolvedValueOnce(home());
       render(await TripPage(props({ deleted })));
+      await new Promise((resolve) => setTimeout(resolve, TOAST_ANNOUNCE_DELAY + 20));
       expect(screen.queryByText(/ลบเก็บเงินรอบที่/)).toBeNull();
       cleanup();
     }

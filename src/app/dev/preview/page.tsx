@@ -44,6 +44,7 @@ import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
 import { SlipDemos } from "./slip-demos";
+import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
 import {
@@ -122,6 +123,7 @@ const BLOCKS = [
   ["paysheet", "PaySheet (S09)"],
   ["result", "ResultState"],
   ["offline", "OfflineState"],
+  ["states", "Not found, error and loading (S19, S20)"],
   ["collections", "Collections (SUC-10)"],
   ["slip", "Slip (SUC-12)"],
   ["poollog", "Pool log + change history (SUC-14)"],
@@ -538,6 +540,10 @@ export default function PreviewPage() {
 
       <Block id="offline" name="OfflineState">
         <OfflineDemo />
+      </Block>
+
+      <Block id="states" name="Not found, error and loading (S19, S20)">
+        <StatesDemos />
       </Block>
 
       <Block id="collections" name="Collections (SUC-10)">
