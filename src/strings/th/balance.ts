@@ -69,7 +69,6 @@ export const balance = {
     /** Added to `help` when some rows have no share yet. */
     helpPaidOnly: "ยอดที่ไม่มี + หรือ − คือเงินที่จ่ายเข้า ยังไม่มีรายจ่ายที่หารกับคนนั้น",
     nothingRecorded: "ยังไม่มีรายการเงิน",
-    left: "ออกจากทริปแล้ว",
     pool: "เงินในกองกลาง",
     poolSub: "ยอดทุกคนรวมกันเท่ากับเงินที่เหลือในกองกลาง",
     shortfall: "เงินกองกลางขาด",

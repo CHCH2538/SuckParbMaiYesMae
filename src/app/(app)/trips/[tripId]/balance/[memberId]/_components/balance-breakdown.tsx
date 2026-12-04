@@ -27,6 +27,8 @@ import {
   groupByDay,
   ResultBlock,
 } from "../../../pool-log/_components/day-group";
+import { LeftMemberBanner } from "../../../../_components/left-member-banner";
+import { LeftPill } from "../../../../_components/left-pill";
 import { customCollectionName } from "../../../pool-log/_components/pool-log-list";
 import { balanceWord, type BalanceWord } from "./balance-word";
 import {
@@ -244,6 +246,7 @@ export function BalanceBreakdown({
   return (
     <div>
       <TopBar title={title} backHref={hrefs.back} />
+      {member.isLeft ? isViewer ? <LeftMemberBanner className="mb-3" /> : <LeftPill className="mb-3" /> : null}
       <BalanceHero balanceSatang={balanceSatang} totals={totals} t={t} />
       <p className="m-0 mt-2 text-small text-ink-muted">
         {phaseNote(phase, t)}

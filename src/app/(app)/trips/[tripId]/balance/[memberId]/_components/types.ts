@@ -65,7 +65,8 @@ export const BALANCE_EFFECT = {
 } as const satisfies Record<BalanceItem["kind"], BalanceEffect>;
 
 export type BalanceBreakdownProps = {
-  member: { memberId: string; displayName: string };
+  /** `isLeft` (SUC-26): a Left member. Their own screen gets the Left member banner, anyone else's the pill. */
+  member: { memberId: string; displayName: string; isLeft?: boolean };
   /** The signed-in person's own screen: the title is "ยอดของฉัน" instead of "ยอดของ{name}". */
   isViewer: boolean;
   /** Calculated from the items on the server. Never stored. + is owed money, − owes. */

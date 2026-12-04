@@ -6,6 +6,7 @@ import { Avatar, Banner, Button, Field, Icon } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
+import { joinNames } from "../../../../_components/left-pill";
 import { DueHelp } from "../../_components/due-help";
 import { formErrors } from "../../_components/issues";
 import type { FormAction } from "../../_components/types";
@@ -13,8 +14,10 @@ import type { FormAction } from "../../_components/types";
 export type NewCollectionMember = { memberId: string; displayName: string };
 
 export type NewCollectionFormProps = {
-  /** Every Member, in Trip order. */
+  /** Every Member who is asked to pay, in Trip order: Left members out (SUC-26). */
   members: NewCollectionMember[];
+  /** SUC-26: the Left members, in Trip order. Named under the per-Member list, so nobody wonders where they went. */
+  leftMembers?: NewCollectionMember[];
   /** This Collection's number: the default name is "เก็บเงินรอบที่ {n}". */
   collectionNumber: number;
   /** "YYYY-MM-DD". */
@@ -56,7 +59,7 @@ function previewTotal(members: NewCollectionMember[], amount: string, overrides:
 }
 
 /** S07: start a Collection. Same amount for everyone, with an optional per-Member override list. */
-export function NewCollectionForm({ members, collectionNumber, defaultDueDate, today, topUp, action }: NewCollectionFormProps) {
+export function NewCollectionForm({ members, leftMembers = [], collectionNumber, defaultDueDate, today, topUp, action }: NewCollectionFormProps) {
   const t = getStrings().collections;
   const [state, formAction, isPending] = useActionState(action, null);
   // Controlled fields: React resets uncontrolled ones after every submit, and an error must keep them.
@@ -170,6 +173,11 @@ export function NewCollectionForm({ members, collectionNumber, defaultDueDate, t
           </ul>
         </div>
       </div>
+      {leftMembers.length > 0 ? (
+        <p className="m-0 mt-2 text-small text-ink-muted">
+          {format(getStrings().leftMember.newCollectionNote, { names: joinNames(leftMembers.map((m) => m.displayName)) })}
+        </p>
+      ) : null}
 
       <Field
         label={t.new.dueLabel}

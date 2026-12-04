@@ -53,6 +53,7 @@ import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
 import { TripLifecycleDemos } from "./trip-lifecycle-demos";
+import { LeftMemberDemos } from "./left-member-demos";
 import { ItineraryDemos } from "./itinerary-demos";
 import { ReceivingAccountDemos } from "./receiving-account-demos";
 import { ReceiptsDemos } from "./receipts-demos";
@@ -145,6 +146,7 @@ const BLOCKS = [
   ["receipts", "Receipts (SUC-21)"],
   ["side-expenses", "Side expenses (SUC-23)"],
   ["triphome", "Trip home (SUC-15)"],
+  ["left-member", "Left member (SUC-26)"],
   ["itinerary", "Itinerary (SUC-19)"],
   ["spending", "Spending charts (SUC-25)"],
   ["create-trip", "Create trip (SUC-8)"],
@@ -615,6 +617,10 @@ export default function PreviewPage() {
 
       <Block id="triphome" name="Trip home (SUC-15)">
         <TripHomeDemos />
+      </Block>
+
+      <Block id="left-member" name="Left member (SUC-26)">
+        <LeftMemberDemos />
       </Block>
 
       <Block id="itinerary" name="Itinerary (SUC-19)">
