@@ -1,0 +1,91 @@
+/* Trip Puan — tokens, compiled from tokens.json for local use */
+:root, [data-theme="light"] {
+  --surface: #F4EFE6;
+  --surface-raised: #FFFFFF;
+  --ink: #0A0F2C;
+  --ink-muted: #4A4F66;
+  --line: #D9D2C4;
+  --cobalt: #1F4BFF;
+  --on-cobalt: #FFFFFF;
+  --cobalt-text: #1F4BFF;
+  --sun: #FFD84D;
+  --on-sun: #0A0F2C;
+  --tomato: #FF5A3C;
+  --on-tomato: #0A0F2C;
+  --navy: #0A0F2C;
+  --cream: #F4EFE6;
+  --line-green: #06C755;
+  --on-line-green: #FFFFFF;
+  --focus: #1F4BFF;
+  --scrim: rgba(10,15,44,0.45);
+  --shadow-offset: 6px 6px 0 #FFD84D;
+  --shadow-hard: 4px 4px 0 #0A0F2C;
+  --shadow-glass: inset 0 -1px 1.5px rgba(10,15,44,0.12), 0 12px 26px -16px rgba(10,15,44,0.6);
+  --shadow-sheet: 0 -12px 40px -20px rgba(10,15,44,0.5);
+}
+[data-theme="dark"] {
+  --surface: #0A0F2C;
+  --surface-raised: #161C3F;
+  --ink: #F4EFE6;
+  --ink-muted: #B4B8CC;
+  --line: #2A3058;
+  --cobalt: #3358FF;
+  --on-cobalt: #FFFFFF;
+  --cobalt-text: #7D96FF;
+  --sun: #FFD84D;
+  --on-sun: #0A0F2C;
+  --tomato: #FF6B50;
+  --on-tomato: #0A0F2C;
+  --navy: #0A0F2C;
+  --cream: #F4EFE6;
+  --line-green: #06C755;
+  --on-line-green: #FFFFFF;
+  --focus: #FFD84D;
+  --scrim: rgba(0,0,0,0.6);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #0A0F2C;
+    --surface-raised: #161C3F;
+    --ink: #F4EFE6;
+    --ink-muted: #B4B8CC;
+    --line: #2A3058;
+    --cobalt: #3358FF;
+    --on-cobalt: #FFFFFF;
+    --cobalt-text: #7D96FF;
+    --sun: #FFD84D;
+    --on-sun: #0A0F2C;
+    --tomato: #FF6B50;
+    --on-tomato: #0A0F2C;
+    --navy: #0A0F2C;
+    --cream: #F4EFE6;
+    --line-green: #06C755;
+    --on-line-green: #FFFFFF;
+    --focus: #FFD84D;
+    --scrim: rgba(0,0,0,0.6);
+  }
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-0: 0px;
+  --radius-sm: 8px;
+  --radius-lg: 28px;
+  --radius-full: 999px;
+  --font-display: Unbounded, Anuphan, system-ui, sans-serif;
+  --font-text: Anuphan, system-ui, sans-serif;
+}
+.code-xl { font-family: var(--font-display); font-size: 72px; line-height: 0.86; font-weight: 800; letter-spacing: -0.045em; }
+.amount-lg { font-family: var(--font-display); font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; }
+.amount-md { font-family: var(--font-display); font-size: 26px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.amount-sm { font-family: var(--font-display); font-size: 17px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+.title { font-family: var(--font-text); font-size: 24px; line-height: 1.25; font-weight: 700; }
+.heading { font-family: var(--font-text); font-size: 18px; line-height: 1.35; font-weight: 700; }
+.body { font-family: var(--font-text); font-size: 16px; line-height: 1.6; font-weight: 400; }
+.label { font-family: var(--font-text); font-size: 14px; line-height: 1.4; font-weight: 600; }
+.small { font-family: var(--font-text); font-size: 13px; line-height: 1.45; font-weight: 500; }

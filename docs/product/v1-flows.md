@@ -5,7 +5,7 @@ Approved 2026-12-04. Scope: [v1-scope.md](v1-scope.md). Roles: Trip creator, Mem
 ## Setup
 
 1. **Sign in.** LIFF signs the person in automatically. On the website: "Sign in with LINE" → back to the page they came from.
-2. **Create a Trip** (Trip creator). All trips → Create → name, destination, start and end dates, Money holder (defaults to self) and the holder's PromptPay ID → invite link ready.
+2. **Create a Trip** (Trip creator). All trips → Create → name, destination, start and end dates → the Trip's look (3-letter code suggested from the destination, colour theme, sticker, with a live preview) → Money holder (defaults to self), the holder's PromptPay ID, and the Collections per person, one row per round with its amount and due date (optional, can be added later) → invite link ready.
 3. **Invite and join.** The creator shares the invite into the LINE group → a Member taps it → the LIFF app opens a Trip preview → Join → the Member lands on the Trip home.
 
 ## Pre-trip

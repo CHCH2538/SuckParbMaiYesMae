@@ -10,9 +10,10 @@ Decided 2026-12-04. Terms follow [GLOSSARY.md](../../GLOSSARY.md).
 ## In v1
 
 - All trips page and Create trip page
+- Each Trip's look, chosen at creation and editable later: a 3-letter code, one of 36 colour themes or a mixed colour, and one of 84 stickers in 6 categories, with a shuffle button
 - Several Trips per person, with a switcher
 - Trip phases (Pre-trip, Trip, Settling) and Closed, which decide what the Trip home shows
-- Collections with the same amount for every Member
+- Collections with the same amount for every Member, planned as several rounds when the Trip is created (for example ฿2,000 then ฿3,000, ฿5,000 per person in total), with more added later
 - Payment by PromptPay QR, with the Slip checked through SlipOK
 - Pool expenses, split across all Members or a chosen subset
 - Advances, approved by the Money holder

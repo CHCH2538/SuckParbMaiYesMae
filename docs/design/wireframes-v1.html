@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip Puan wireframes</title>
+<meta name="description" content="Low-fidelity, clickable greyscale wireframes for Trip Puan (ทริปป่วน) v1: 20 screens, their states, 9 flows and 7 LINE chat cards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ---------- Tokens: primitive -> semantic ---------- */
+:root{
+  --g-0:#ffffff; --g-50:#f6f6f6; --g-100:#ededed; --g-150:#e4e4e4; --g-200:#d6d6d6; --g-300:#bdbdbd;
+  --g-400:#8f8f8f; --g-500:#6f6f6f; --g-600:#575757; --g-700:#3b3b3b; --g-800:#272727; --g-850:#1f1f1f;
+  --g-900:#171717; --g-950:#0e0e0e;
+
+  --page:var(--g-100); --panel:var(--g-0); --ink:var(--g-900); --ink-2:var(--g-600);
+  --line:var(--g-200); --line-strong:var(--g-500); --fill:var(--g-50); --fill-2:var(--g-150);
+  --accent:var(--g-900); --on-accent:var(--g-0); --focus:var(--g-900);
+  --phone-bg:var(--g-0); --phone-chrome:var(--g-50); --frame:var(--g-700); --chat-bg:var(--g-150);
+  --scrim:rgba(0,0,0,.5);
+
+  --font:"Anuphan", "Noto Sans Thai", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r-sm:6px; --r-md:10px; --r-lg:16px; --r-phone:30px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --page:var(--g-950); --panel:var(--g-900); --ink:var(--g-50); --ink-2:var(--g-300);
+    --line:var(--g-700); --line-strong:var(--g-400); --fill:var(--g-850); --fill-2:var(--g-800);
+    --accent:var(--g-50); --on-accent:var(--g-900); --focus:var(--g-50);
+    --phone-bg:var(--g-900); --phone-chrome:var(--g-850); --frame:var(--g-500); --chat-bg:var(--g-950);
+    --scrim:rgba(0,0,0,.65);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --page:var(--g-950); --panel:var(--g-900); --ink:var(--g-50); --ink-2:var(--g-300);
+  --line:var(--g-700); --line-strong:var(--g-400); --fill:var(--g-850); --fill-2:var(--g-800);
+  --accent:var(--g-50); --on-accent:var(--g-900); --focus:var(--g-50);
+  --phone-bg:var(--g-900); --phone-chrome:var(--g-850); --frame:var(--g-500); --chat-bg:var(--g-950);
+  --scrim:rgba(0,0,0,.65);
+  color-scheme:dark;
+}
+
+/* ---------- Page ---------- */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 var(--font);overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.skip{position:absolute;left:16px;top:-60px;background:var(--panel);padding:10px 14px;border:2px solid var(--ink);border-radius:var(--r-sm);z-index:10}
+.skip:focus{top:12px}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mono{font-family:var(--mono);font-size:.92em}
+
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font-weight:700;font-size:16px;margin:0;margin-right:auto}
+.brand small{display:block;font-weight:400;font-size:12px;color:var(--ink-2)}
+.top nav{display:flex;gap:6px;flex-wrap:wrap}
+.tbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);background:transparent;color:var(--ink);font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
+.tbtn[aria-current="page"],.tbtn[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+
+.layout{display:grid;grid-template-columns:1fr;min-width:0}
+.index{display:none}
+.jump{padding:12px 16px 0}
+.jump label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.jump select{width:100%;min-height:44px;font:inherit;padding:8px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);background:var(--panel);color:var(--ink)}
+@media (min-width:1024px){
+  .layout{grid-template-columns:260px minmax(0,1fr)}
+  .index{display:block;position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:12px 8px 40px}
+  .jump{display:none}
+}
+.index h2{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin:16px 8px 4px}
+.index ul{list-style:none;margin:0;padding:0}
+.index a{display:flex;gap:8px;align-items:baseline;padding:6px 8px;border-radius:var(--r-sm);text-decoration:none;font-size:14px;min-height:32px}
+.index a:hover{background:var(--fill)}
+.index a[aria-current="page"]{background:var(--fill-2);font-weight:600;box-shadow:inset 3px 0 0 var(--ink)}
+.index .id{font-family:var(--mono);font-size:12px;color:var(--ink-2);min-width:34px}
+
+main{padding:20px 16px 64px;min-width:0}
+.page{max-width:1080px;margin:0 auto}
+.sp{display:grid;grid-template-columns:1fr;gap:20px;align-items:start}
+@media (min-width:780px){ .sp{grid-template-columns:auto minmax(0,1fr)} .sp .notes{order:2} }
+.head h1{margin:0;font-size:22px;line-height:1.3}
+.head h1 .mono{font-size:15px;color:var(--ink-2);margin-right:8px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;border:1px solid var(--line-strong);border-radius:999px}
+.tag-strong{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.tag a{text-decoration:underline;text-underline-offset:2px}
+
+.states{margin:16px 0 0}
+.states h2,.notes h2{font-size:13px;margin:0 0 6px;color:var(--ink-2);font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs a{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);text-decoration:none;font-size:14px;background:var(--panel)}
+.tabs a:hover{background:var(--fill)}
+.tabs a[aria-current="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:600}
+
+.flowbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0;padding:10px 12px;border:1.5px dashed var(--line-strong);border-radius:var(--r-md);background:var(--panel);font-size:14px}
+.flowbar strong{margin-right:auto}
+.flowbar a{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);text-decoration:none}
+.flowbar a[aria-disabled="true"]{opacity:.45;pointer-events:none}
+
+.notes{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px;min-width:0;overflow-wrap:anywhere}
+.notes section+section{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.notes p{margin:0 0 6px}
+.notes ul{margin:0;padding-left:18px}
+.notes li{margin:2px 0}
+.notes .pn{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.notes .pn a{font-size:14px}
+
+/* hotspot highlight */
+body.hot .phone a{outline:2px dashed var(--ink-2);outline-offset:1px}
+
+/* ---------- Phone ---------- */
+.phonewrap{display:flex;justify-content:center;min-width:0}
+.phone{position:relative;width:360px;max-width:100%;height:740px;border:3px solid var(--frame);border-radius:var(--r-phone);background:var(--phone-bg);overflow:hidden;display:flex;flex-direction:column;font-size:15px;line-height:1.6}
+.sb{display:flex;justify-content:space-between;align-items:center;height:26px;padding:0 20px;font-size:12px;font-weight:600;flex:none}
+.sb .sbi{display:flex;gap:4px}
+.sb .sbi i{display:block;width:16px;height:9px;border:1.5px solid var(--ink);border-radius:2px}
+.chrome{flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:46px;background:var(--phone-chrome);border-bottom:1px solid var(--line);font-size:13px}
+.chrome .c{text-align:center;line-height:1.25;min-width:0}
+.chrome .c b{display:block;font-size:14px}
+.chrome .c span{color:var(--ink-2);font-size:11px}
+.chrome .ic{display:flex;justify-content:center}
+.urlbar{grid-column:1/-1;margin:0 10px;display:flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;background:var(--fill-2);font-size:13px;color:var(--ink-2);overflow:hidden;white-space:nowrap}
+.vp{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.app{flex:1;min-height:0;overflow:auto;padding:14px 16px 24px}
+.dock{flex:none;border-top:1px solid var(--line);background:var(--phone-bg);padding:10px 12px;display:grid;gap:8px}
+.dock.navonly{padding:0}
+.tnav{display:grid;grid-template-columns:repeat(3,1fr)}
+.tnav a,.tnav span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;font-size:12px;text-decoration:none;color:var(--ink-2);position:relative}
+.tnav [aria-current="page"]{color:var(--ink);font-weight:700}
+.tnav [aria-current="page"]::before{content:"";position:absolute;top:0;left:25%;right:25%;height:3px;background:var(--ink)}
+.cnt{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--ink);color:var(--phone-bg);font-size:11px;line-height:18px;text-align:center;font-weight:700}
+
+.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i-lg{width:44px;height:44px;stroke-width:1.6}
+.i-sm{width:16px;height:16px}
+
+/* type */
+.app h3,.sheet h3{font-size:20px;line-height:1.35;margin:0 0 4px}
+.h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;font-weight:700;margin:20px 0 6px}
+.h2 a{font-size:14px;font-weight:500}
+.muted{color:var(--ink-2)}
+.small{font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.big{font-size:32px;font-weight:700;line-height:1.2;margin:2px 0}
+.mid{font-size:22px;font-weight:700;line-height:1.3}
+.center{text-align:center}
+.stack{display:grid;gap:8px}
+.sp-8{height:8px}.sp-16{height:16px}
+
+/* blocks */
+.topbar{display:flex;align-items:center;gap:4px;margin:-6px -8px 10px;min-height:44px}
+.topbar .t{font-weight:700;font-size:17px;flex:1;min-width:0}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--r-sm);text-decoration:none;flex:none}
+.trip{margin-bottom:12px}
+.trip .row1{display:flex;align-items:center;gap:4px}
+.switch{display:inline-flex;align-items:center;gap:4px;font-size:20px;font-weight:700;text-decoration:none;min-height:44px;margin-right:auto}
+.trip .meta{margin:0;font-size:13px;color:var(--ink-2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hero{background:var(--fill);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.hero .lbl{margin:0;font-size:13px;color:var(--ink-2)}
+.hero .sub{margin:6px 0 0;font-size:13px;color:var(--ink-2)}
+.card{border:1.5px solid var(--line-strong);border-radius:12px;padding:14px 16px;margin-top:12px}
+.card .lbl{margin:0;font-size:13px;color:var(--ink-2)}
+.bar{height:10px;border:1px solid var(--line-strong);border-radius:5px;background:var(--fill-2);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--ink)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--ink-2)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat p{margin:0}
+.stat .v{font-weight:700;font-size:18px}
+.sum3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 8px}
+.sum3 div{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.sum3 p{margin:0;font-size:12px;color:var(--ink-2)}
+.sum3 b{display:block;font-size:15px}
+
+/* rows */
+.list{margin:0;padding:0;list-style:none}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+a.row:hover{background:var(--fill)}
+.row .tx{flex:1;min-width:0;line-height:1.4}
+.row .tx b{display:block;font-weight:600}
+.row .tx span{font-size:13px;color:var(--ink-2)}
+.row .tr{text-align:right;flex:none;line-height:1.35}
+.row .tr b{display:block}
+.dgroup{font-size:13px;color:var(--ink-2);margin:14px 0 0;font-weight:600}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 0;padding:0;list-style:none}
+.tiles .wide{grid-column:1/-1}
+.tile{display:flex;flex-direction:column;gap:4px;height:100%;border:1.5px solid var(--line-strong);border-radius:12px;padding:8px 8px 10px;text-decoration:none;color:inherit}
+.tile .ph{margin-bottom:4px}
+.tile b{font-weight:600;line-height:1.3}
+.tile .s{font-size:13px;color:var(--ink-2);line-height:1.35}
+.tile .pl{align-self:flex-start;margin-top:auto}
+.tile.add{border-style:dashed;align-items:center;justify-content:center;gap:6px;min-height:150px;font-weight:600;text-align:center}
+.av{width:36px;height:36px;border-radius:50%;background:var(--fill-2);border:1.5px solid var(--line-strong);display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none;position:relative}
+.av-lg{width:72px;height:72px;font-size:26px}
+.av .mk{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:var(--phone-bg);border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center}
+.av .mk .i{width:12px;height:12px;stroke-width:3}
+.av .mk.no{border-style:dashed;border-color:var(--ink-2)}
+.who{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px;text-align:center}
+.who div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;line-height:1.2}
+
+/* pills */
+.pl{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;padding:2px 10px 2px 8px;border-radius:999px;white-space:nowrap;line-height:1.5}
+.pl .i{width:14px;height:14px;stroke-width:2.6}
+.pl-solid{background:var(--ink);color:var(--phone-bg)}
+.pl-line{border:1.5px solid var(--ink)}
+.pl-dash{border:1.5px dashed var(--ink-2)}
+
+/* buttons */
+.b{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:var(--r-md);font-weight:600;font-size:16px;text-decoration:none;text-align:center;line-height:1.3;cursor:pointer}
+.b-p{background:var(--accent);color:var(--on-accent);border:2px solid var(--accent)}
+.b-s{border:2px solid var(--ink);color:var(--ink)}
+.b-g{color:var(--ink);text-decoration:underline;text-underline-offset:3px;min-height:44px}
+.b-sm{min-height:40px;font-size:14px;padding:0 12px;display:inline-flex}
+.b.is-busy{opacity:.75;cursor:progress}
+.is-static{cursor:default}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.spin{width:18px;height:18px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;flex:none}
+@media (prefers-reduced-motion:no-preference){ .spin{animation:sp 1s linear infinite} @keyframes sp{to{transform:rotate(360deg)}} }
+.spin-lg{width:44px;height:44px;border-width:4px;margin:0 auto}
+
+/* forms */
+.f{margin-top:14px}
+.f>label,.f>.lb{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.in{display:flex;align-items:center;gap:8px;min-height:48px;border:1.5px solid var(--line-strong);border-radius:8px;padding:8px 12px;background:var(--phone-bg)}
+.in .pre{color:var(--ink-2)}
+.in .val{flex:1;min-width:0}
+.in.empty .val{color:var(--ink-2)}
+.in.focus{border:2.5px solid var(--ink)}
+.in.focus .val::after{content:"";display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:text-bottom;margin-left:1px}
+.in.err{border:2.5px dashed var(--ink)}
+.help{font-size:13px;color:var(--ink-2);margin:4px 0 0}
+.emsg{display:flex;gap:6px;align-items:flex-start;font-size:13px;font-weight:600;margin:6px 0 0}
+.emsg .i{width:16px;height:16px;margin-top:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg a,.seg span{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:6px 8px;border:1.5px solid var(--line-strong);border-radius:8px;text-decoration:none;font-size:14px;text-align:center;line-height:1.3}
+.seg [aria-current="true"]{border:2.5px solid var(--ink);font-weight:700;background:var(--fill)}
+.cb{display:flex;align-items:center;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}
+.box{width:22px;height:22px;border:2px solid var(--ink);border-radius:4px;display:flex;align-items:center;justify-content:center;flex:none}
+.box.on{background:var(--ink);color:var(--phone-bg)}
+.box .i{width:14px;height:14px;stroke-width:3}
+.steps{display:flex;gap:6px;margin:0 0 6px}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--fill-2);border:1px solid var(--line-strong)}
+.steps i.on{background:var(--ink);border-color:var(--ink)}
+
+/* feedback */
+.bn{display:flex;gap:10px;align-items:flex-start;border:2px solid var(--ink);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;line-height:1.45}
+.bn b{display:block}
+.bn a{font-weight:600}
+.toast{display:flex;gap:8px;align-items:flex-start;background:var(--ink);color:var(--phone-bg);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;line-height:1.45}
+.res{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 8px 8px;gap:6px}
+.res h3{margin-top:8px}
+.res p{margin:0;color:var(--ink-2);max-width:28ch}
+.ring{width:84px;height:84px;border-radius:50%;border:2.5px solid var(--ink);display:flex;align-items:center;justify-content:center}
+.ring.solid{background:var(--ink);color:var(--phone-bg)}
+.ring.dash{border-style:dashed}
+
+/* placeholders */
+.ph{position:relative;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--line-strong);border-radius:8px;color:var(--ink-2);font-size:12px;font-family:var(--mono);text-align:center;padding:4px;
+  background:
+   linear-gradient(to top right,transparent calc(50% - 1px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + 1px)),
+   linear-gradient(to bottom right,transparent calc(50% - 1px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + 1px)),
+   var(--fill)}
+.ph span{background:var(--fill);padding:2px 6px;border-radius:4px}
+.qr{width:196px;height:196px;margin:12px auto}
+.qr::before,.qr::after,.qr i{content:"";position:absolute;width:40px;height:40px;border:7px solid var(--ink-2);border-radius:4px}
+.qr::before{top:10px;left:10px}.qr::after{top:10px;right:10px}.qr i{bottom:10px;left:10px}
+.anno{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;line-height:1.35;color:var(--ink-2);border:1.5px dashed var(--ink-2);border-radius:6px;padding:6px 10px;text-decoration:none;min-height:32px}
+a.anno:hover{background:var(--fill)}
+.annos{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;justify-content:center}
+.confetti{position:relative;height:96px;border:1.5px dashed var(--ink-2);border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden;width:100%}
+.confetti i{position:absolute;width:10px;height:10px;border:2px solid var(--ink-2)}
+.confetti i:nth-child(2n){border-radius:50%}
+.confetti span{font-family:var(--mono);font-size:12px;color:var(--ink-2);background:var(--phone-bg);padding:2px 6px;position:relative}
+.skel{height:14px;border-radius:4px;background:var(--fill-2);margin:6px 0}
+
+/* sheet */
+.base{position:absolute;inset:0;display:flex;flex-direction:column}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:90%;display:flex;flex-direction:column;background:var(--phone-bg);border-radius:18px 18px 0 0;border-top:2px solid var(--line-strong)}
+.sheet .hd{flex:none;padding:6px 8px 0 16px}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--line-strong);margin:2px auto 4px}
+.sheet .hdr{display:flex;align-items:center;gap:8px}
+.sheet .hdr h3{flex:1;margin:0;font-size:18px}
+.sheet .bd{flex:1;min-height:0;overflow:auto;padding:4px 16px 16px}
+.sheet .ft{flex:none;padding:10px 16px 14px;border-top:1px solid var(--line);display:grid;gap:8px}
+.sheet.sub{max-height:none;z-index:3}
+.scrim.sub{z-index:2}
+.full{position:absolute;inset:0;background:var(--phone-bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:10px;text-align:center}
+
+/* LINE chat */
+.chatvp .app{padding:0;background:var(--chat-bg)}
+.chat{background:var(--chat-bg);padding:12px 12px 20px;min-height:100%}
+.day{text-align:center;font-size:12px;margin:0 0 10px}
+.day span{background:var(--fill-2);border-radius:999px;padding:2px 10px;color:var(--ink)}
+.msg{display:flex;gap:8px;align-items:flex-start;margin:10px 0}
+.msg .nm{font-size:12px;color:var(--ink);margin:0 0 2px}
+.bub{background:var(--phone-bg);border:1px solid var(--line);border-radius:4px 16px 16px 16px;padding:8px 12px;max-width:220px;font-size:14px;line-height:1.45}
+.msg.me{justify-content:flex-end}
+.msg.me .bub{border-radius:16px 4px 16px 16px;background:var(--fill-2)}
+.flexc{width:236px;background:var(--phone-bg);border:1.5px solid var(--line-strong);border-radius:4px 16px 16px 16px;overflow:hidden}
+.flexc .fh{padding:8px 12px;font-size:12px;border-bottom:1px solid var(--line);background:var(--fill)}
+.flexc .fb{padding:10px 12px 12px}
+.flexc .ft2{font-size:17px;font-weight:700;line-height:1.35;margin:0 0 6px}
+.flexc .kv{font-size:13px;padding:5px 0}
+.flexc .b{margin-top:10px}
+.inputbar{display:flex;align-items:center;gap:8px}
+.inputbar .pill{flex:1;min-height:36px;border-radius:999px;background:var(--fill-2);display:flex;align-items:center;padding:0 14px;color:var(--ink-2);font-size:14px}
+
+/* flows view */
+.fl h1{font-size:22px;margin:0 0 4px}
+.fl .lead{color:var(--ink-2);margin:0 0 16px;max-width:70ch}
+.fgroup{margin-top:24px}
+.fgroup>h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-2);margin:0 0 8px}
+.flow{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px;margin-bottom:12px;scroll-margin-top:16px}
+.flow.focus{border:2px solid var(--ink)}
+.flow h3{margin:0;font-size:17px}
+.flow .role{font-size:13px;color:var(--ink-2);margin:2px 0 10px}
+.steps-l{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;counter-reset:s}
+.steps-l li{display:flex;align-items:center;gap:6px;counter-increment:s}
+.steps-l li+li::before{content:"→";color:var(--ink-2)}
+.steps-l a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 10px;border:1.5px solid var(--line-strong);border-radius:var(--r-sm);text-decoration:none;font-size:14px;background:var(--panel)}
+.steps-l a:hover{background:var(--fill)}
+.steps-l a .mono{color:var(--ink-2);font-size:12px}
+.branch{margin-top:10px;font-size:14px}
+.branch ul{list-style:none;padding:0;margin:4px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.branch a{display:inline-flex;gap:6px;min-height:36px;align-items:center;padding:2px 8px;border:1px dashed var(--line-strong);border-radius:var(--r-sm);text-decoration:none}
+.walk{display:inline-flex;margin-top:10px}
+table.terms{border-collapse:collapse;width:100%;background:var(--panel);font-size:14px}
+table.terms th,table.terms td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+table.terms th{background:var(--fill)}
+.tablewrap{overflow-x:auto;max-width:100%}
+.dec{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 16px 12px 32px;margin:0}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <p class="brand">Trip Puan wireframes <small>ทริปป่วน v1 · low fidelity · <span id="counts"></span></small></p>
+  <nav aria-label="Views">
+    <a class="tbtn" id="nav-flows" href="#flows">Flows</a>
+    <a class="tbtn" id="nav-screens" href="#S01">Screens</a>
+    <button class="tbtn" id="hot" type="button" aria-pressed="false">Show clickable areas</button>
+    <button class="tbtn" id="theme" type="button">Theme: auto</button>
+  </nav>
+</header>
+<div class="layout">
+  <nav class="index" id="index" aria-label="Screen index"></nav>
+  <div>
+    <div class="jump"><label for="jump">Go to screen</label><select id="jump"></select></div>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+
+<script>
+/* ================= Icons ================= */
+const P = {
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  chev:'<path d="M9 6l6 6-6 6"/>',
+  back:'<path d="M15 6l-6 6 6 6"/>',
+  down:'<path d="M6 9l6 6 6-6"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert:'<path d="M12 3.5l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.5"/>',
+  circle:'<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  home:'<path d="M3.5 11L12 4l8.5 7v9h-17z"/><path d="M9.5 20v-5h5v5"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14c2 .7 3.2 2.6 3.5 6"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',
+  share:'<path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/>',
+  image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
+  camera:'<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/>',
+  download:'<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>',
+  more:'<path d="M5 12h.5M12 12h.5M19 12h.5" stroke-width="3.5"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
+  off:'<path d="M2 8.5a15 15 0 0120 0M5 12a10 10 0 0114 0M8.5 15.5a5 5 0 017 0M12 19h.01M3 3l18 18"/>',
+  link:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  send:'<path d="M4 12l16-8-6 16-3-7z"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  slip:'<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>'
+};
+const I = (n, c='') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+
+/* ================= Sample data ================= */
+const TRIP = {name:'โตเกียว 5 วัน', route:'BKK → HND', dates:'3–7 เม.ย.', n:6};
+const B = n => (n < 0 ? '−' : '') + '฿' + Math.abs(n).toLocaleString('en-US');
+
+/* ================= Phone building blocks ================= */
+function lnk(go, inner, cls = '', extra = '') {
+  return go ? `<a class="${cls}" href="#${go}" ${extra}>${inner}</a>` : `<span class="${cls} is-static" ${extra}>${inner}</span>`;
+}
+function btn(label, go, k = 'p', o = {}) {
+  const c = `b b-${k}${o.sm ? ' b-sm' : ''}${o.busy ? ' is-busy' : ''}`;
+  const inner = (o.busy ? '<span class="spin" aria-hidden="true"></span>' : '') + (o.icon ? I(o.icon) : '') + `<span>${label}</span>`;
+  if (o.busy) return `<span class="${c}" role="status" aria-disabled="true">${inner}</span>`;
+  return lnk(go, inner, c);
+}
+const pl = (text, icon, style = 'line') => `<span class="pl pl-${style}">${icon ? I(icon) : ''}${text}</span>`;
+const PAID = (t = 'จ่ายแล้ว') => pl(t, 'check', 'solid');
+const UNPAID = (t = 'ยังไม่จ่าย') => pl(t, 'circle', 'dash');
+const WAIT = t => pl(t, 'clock', 'line');
+function av(name, o = {}) {
+  const mk = o.mark === 'yes' ? `<span class="mk">${I('check')}</span>` : o.mark === 'no' ? `<span class="mk no"></span>` : '';
+  return `<span class="av${o.lg ? ' av-lg' : ''}" aria-hidden="true">${name[0]}${mk}</span>`;
+}
+function row({lead = '', title, sub = '', trail = '', go = null, chev = false}) {
+  const inner = `${lead}<span class="tx"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</span>${trail ? `<span class="tr">${trail}</span>` : ''}${chev ? I('chev') : ''}`;
+  return go ? `<li><a class="row" href="#${go}">${inner}</a></li>` : `<li><div class="row">${inner}</div></li>`;
+}
+const list = rows => `<ul class="list">${rows.join('')}</ul>`;
+const tile = ({title, sub, trail = '', go, wide = false, cover = ''}) => `<li${wide ? ' class="wide"' : ''}><a class="tile" href="#${go}" aria-label="${title} · ${sub} · ${trail.replace(/<[^>]*>/g, '')}"><span aria-hidden="true">${ph(cover, '100%', wide ? '112px' : '76px')}</span><b>${title}</b><span class="s">${sub}</span>${trail}</a></li>`;
+const tiles = t => `<ul class="tiles">${t.join('')}</ul>`;
+const addTile = `<li><a class="tile add" href="#S03/details">${I('plus')}<span>สร้างทริป</span></a></li>`;
+const bar = pct => `<div class="bar" role="img" aria-label="${pct}%"><i style="width:${Math.min(pct, 100)}%"></i></div>`;
+function field(label, val, o = {}) {
+  const cls = ['in', o.focus && 'focus', o.err && 'err', !val && 'empty'].filter(Boolean).join(' ');
+  return `<div class="f"><span class="lb">${label}</span><div class="${cls}">${o.pre ? `<span class="pre">${o.pre}</span>` : ''}<span class="val">${val || o.ph || ''}</span>${o.icon ? I(o.icon) : ''}</div>${o.err ? `<p class="emsg">${I('alert')}${o.err}</p>` : ''}${o.help ? `<p class="help">${o.help}</p>` : ''}</div>`;
+}
+const auto = (go, label) => `<a class="anno" href="#${go}">${I('arrow', 'i-sm')}${label}</a>`;
+const annos = (...a) => `<div class="annos">${a.join('')}</div>`;
+const ph = (label, w, h, extra = '') => `<div class="ph" style="width:${w};height:${h};${extra}"><span>${label}</span></div>`;
+const qr = () => `<div class="ph qr" role="img" aria-label="PromptPay QR"><i></i><span>PromptPay QR</span></div>`;
+function confetti(label = 'celebration plays') {
+  const pos = [[8,20],[22,64],[40,14],[58,70],[74,26],[88,58],[14,80],[66,8],[48,82],[92,12],[30,40],[80,84]];
+  return `<div class="confetti" aria-hidden="true">${pos.map(([x,y],i) => `<i style="left:${x}%;top:${y}%;transform:rotate(${i*23}deg)"></i>`).join('')}<span>${label}</span></div>`;
+}
+function result({ring = 'line', icon, title, body = '', extra = '', spin = false}) {
+  const r = spin ? `<span class="spin spin-lg" aria-hidden="true"></span>` : `<span class="ring ${ring}">${I(icon, 'i-lg')}</span>`;
+  return `<div class="res">${r}<h3>${title}</h3>${body ? `<p>${body}</p>` : ''}${extra}</div>`;
+}
+function topbar(title, back, right = '') {
+  return `<div class="topbar">${back ? `<a class="iconbtn" href="#${back}" aria-label="ย้อนกลับ">${I('back')}</a>` : ''}<span class="t">${title}</span>${right}</div>`;
+}
+function tripHead({chip, gear = false, badge = ''}) {
+  return `<div class="trip"><div class="row1"><a class="switch" href="#S02/list" aria-label="สลับทริป ตอนนี้: ${TRIP.name}">${TRIP.name}${I('down')}</a>${gear ? `<a class="iconbtn" href="#S17/edit" aria-label="ตั้งค่าทริป">${I('gear')}</a>` : ''}</div>
+  <p class="meta">${TRIP.route} · ${TRIP.dates} · ${TRIP.n} คน</p><div class="chips">${chip}${badge}</div></div>`;
+}
+function tnav(active, home, count = 0) {
+  const it = (k, label, icon, go) => {
+    const cur = k === active ? ' aria-current="page"' : '';
+    return `<a href="#${go}"${cur}>${I(icon)}<span>${label}</span>${k === 'home' && count ? `<span class="cnt" aria-label="${count} รายการรออนุมัติ">${count}</span>` : ''}</a>`;
+  };
+  return `<nav class="tnav" aria-label="เมนูทริป">${it('home', 'หน้าทริป', 'home', home)}${it('log', 'กองกลาง', 'list', 'S12/list')}${it('members', 'สมาชิก', 'users', 'S16/list')}</nav>`;
+}
+const scr = (b, d = '', navonly = false) => ({b, d, navonly});
+
+/* who has paid, Collection 1 */
+const C1PAID = {'ต้น':1,'คุณ':0,'นุ่น':0,'มิ้นท์':1,'บอม':1,'แพร':1};
+function whoGrid(me = 0) {
+  const m = Object.entries(C1PAID).map(([n, p]) => [n, n === 'นุ่น' ? me : p]);
+  return `<div class="who">${m.map(([n, p]) => `<div>${av(n, {mark: p ? 'yes' : 'no'})}<span>${n}${n === 'นุ่น' ? ' (ฉัน)' : ''}<span class="vh">${p ? ' จ่ายแล้ว' : ' ยังไม่จ่าย'}</span></span></div>`).join('')}</div>`;
+}
+const PRE_CHIP = pl('ก่อนเดินทาง · อีก 120 วัน', 'cal', 'line');
+const TRIP_CHIP = (d = 2) => pl(`ระหว่างทริป · วันที่ ${d} จาก 5`, 'cal', 'line');
+const SETTLE_CHIP = pl('ช่วงเคลียร์เงิน', 'clock', 'line');
+const CLOSED_CHIP = pl('ปิดทริปแล้ว', 'lock', 'solid');
+const HOLDER_BADGE = pl('คนถือเงิน', '', 'solid');
+
+const EXP = [
+  {t:'ราเมนอิจิรัน', a:5940, s:'หาร 6 คน · จ่ายจากกองกลาง · มิ้นท์', d:'4 เม.ย.'},
+  {t:'แท็กซี่ไปชิบูย่า', a:3840, s:'หาร 4 คน · สำรองจ่าย · บอม', d:'4 เม.ย.'},
+  {t:'ค่าโรงแรมคืนแรก', a:24000, s:'หาร 6 คน · จ่ายจากกองกลาง · แพร', d:'3 เม.ย.'},
+  {t:'รถไฟ Skyliner', a:7800, s:'หาร 6 คน · จ่ายจากกองกลาง · ต้น', d:'3 เม.ย.'}
+];
+const expRows = arr => arr.map(e => row({title: e.t, sub: e.s, trail: `<b class="num">−${B(e.a)}</b><span class="small muted">ออก</span>`, go: 'S13/approved'}));
+
+/* ================= Screens ================= */
+const SC = {};
+const G = {setup:'Setup', home:'Trip home', money:'Money', people:'People and settings', shared:'Shared states', cards:'LINE chat cards'};
+const def = (id, o) => { SC[id] = Object.assign({id}, o); };
+
+/* ---------- S01 Sign in ---------- */
+def('S01', {name:'Sign in', group:'setup', surface:'web', url:'trippuan.app/signin', flows:[1], as:'Signed-out visitor',
+  notes:'Website only. In LIFF, LINE signs the person in automatically, so this screen never shows there. After sign-in the person returns to the page they came from.',
+  states:[
+  {k:'default', label:'Default', n:'One primary action. The privacy line answers "what do you get from my LINE?" before they tap.',
+   r:() => scr(`<div class="res" style="padding-top:56px">${ph('logo', '96px', '96px')}<h3 style="font-size:26px">ทริปป่วน</h3><p>ไปไหนก็ได้ เรื่องเงินเคลียร์จบ</p></div>
+     <div class="stack" style="margin-top:40px">${btn('เข้าสู่ระบบด้วย LINE', 'S01/signing')}<p class="small muted center">เราใช้แค่ชื่อและรูปโปรไฟล์ LINE ของคุณ</p></div>`)},
+  {k:'signing', label:'Signing in', n:'Button shows progress and cannot be pressed twice. LINE Login runs, then returns here.',
+   r:() => scr(`<div class="res" style="padding-top:56px">${ph('logo', '96px', '96px')}<h3 style="font-size:26px">ทริปป่วน</h3><p>ไปไหนก็ได้ เรื่องเงินเคลียร์จบ</p></div>
+     <div class="stack" style="margin-top:40px">${btn('กำลังเข้าสู่ระบบ…', null, 'p', {busy:true})}${annos(auto('S02/list', 'success → S02 All trips (or the page they came from)'), auto('S01/failed', 'LINE Login fails → failed'))}</div>`)},
+  {k:'failed', label:'Sign-in failed', n:'Error explains what to do next, keeps the same single action.',
+   r:() => scr(`<div class="res" style="padding-top:56px">${ph('logo', '96px', '96px')}<h3 style="font-size:26px">ทริปป่วน</h3></div>
+     <div class="bn" role="alert">${I('alert')}<span><b>เข้าสู่ระบบไม่สำเร็จ</b>ลองอีกครั้ง หรือเปิดทริปจากแชท LINE ของกลุ่ม</span></div>
+     ${btn('ลองอีกครั้ง', 'S01/signing')}`)}
+]});
+
+/* ---------- S02 All trips ---------- */
+def('S02', {name:'All trips', group:'setup', surface:'both', flows:[2], as:'นุ่น (Member)',
+  notes:'Also the Trip switcher: the Trip name on every Trip home opens this screen. The account avatar exists on the website only (opens S18).',
+  states:[
+  {k:'empty', label:'First time (empty)', n:'Empty state with one call to action: Create trip.',
+   r:() => scr(`${topbar('ทริปของฉัน', null, `<a class="iconbtn" href="#S18/profile" aria-label="บัญชี (เว็บไซต์)">${av('นุ่น')}</a>`)}
+     <div class="res">${ph('illustration', '160px', '120px')}<h3>ยังไม่มีทริป</h3><p>สร้างทริปแล้วชวนเพื่อนในกลุ่ม LINE มาร่วม หรือกดลิงก์เชิญที่เพื่อนส่งมา</p></div>
+     <div style="margin-top:20px">${btn('สร้างทริป', 'S03/details', 'p', {icon:'plus'})}</div>`)},
+  {k:'list', label:'Tiles (current / upcoming / closed)', n:'Tiles, two per row, grouped by phase. The trip in progress gets a full-width tile. Each tile shows what needs doing for me (e.g. unpaid amount), not just dates. Create trip is the dashed tile.',
+   r:() => scr(`${topbar('ทริปของฉัน', null, `<a class="iconbtn" href="#S18/profile" aria-label="บัญชี (เว็บไซต์)">${av('นุ่น')}</a>`)}
+     <p class="dgroup">กำลังเที่ยว</p>${tiles([tile({wide:true, cover:'cover', title:'น่าน ขับรถเที่ยว', sub:'2–6 ธ.ค. · 4 คน', trail:pl('ระหว่างทริป', '', 'line'), go:'S06b/recent'})])}
+     <p class="dgroup">กำลังจะไป</p>${tiles([
+       tile({title:TRIP.name, sub:`${TRIP.dates} · 6 คน`, trail:UNPAID(`ต้องจ่าย ${B(10000)}`), go:'S06a/owe'}),
+       tile({title:'เกาะกูด 4 วัน 3 คืน', sub:'14–17 ก.พ. · 8 คน', trail:PAID(), go:'S06a/paid'}),
+       addTile])}
+     <p class="dgroup">ปิดทริปแล้ว</p>${tiles([tile({title:'เชียงใหม่ 3 วัน', sub:'ต.ค. · 5 คน', trail:pl('ปิดแล้ว', 'lock', 'line'), go:'S06d/summary'})])}`)},
+  {k:'loading', label:'Loading', n:'Skeleton tiles keep the layout stable; no spinner over the whole screen.',
+   r:() => scr(`${topbar('ทริปของฉัน')}<div role="status" aria-label="กำลังโหลด"><ul class="tiles">${[1,2,3,4].map((_, i) => `<li${i ? '' : ' class="wide"'}><div class="tile"><div class="skel" style="height:${i ? 76 : 112}px;border-radius:8px"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:45%"></div></div></li>`).join('')}</ul></div>`)}
+]});
+
+/* ---------- S03 Create trip ---------- */
+const s03details = (err) => `${topbar('สร้างทริป', 'S02/list')}<div class="steps" aria-hidden="true"><i class="on"></i><i></i></div><p class="small muted">ขั้นที่ 1 จาก 2 · รายละเอียด</p>
+  ${err ? `<div class="bn" role="alert">${I('alert')}<span><b>กรอกให้ครบ 2 ช่อง</b>ดูข้อความใต้ช่องที่มีปัญหา</span></div>` : ''}
+  ${field('ชื่อทริป', err ? '' : TRIP.name, err ? {err:'ใส่ชื่อทริป', ph:'เช่น โตเกียว 5 วัน'} : {})}
+  ${field('ไปที่ไหน', 'โตเกียว ญี่ปุ่น')}
+  ${field('วันเริ่ม', '3 เม.ย. 2570', {icon:'cal'})}
+  ${field('วันกลับ', err ? '1 เม.ย. 2570' : '7 เม.ย. 2570', err ? {icon:'cal', err:'วันกลับต้องไม่ก่อนวันเริ่ม'} : {icon:'cal'})}`;
+const s03round = (n, amt, due) => `<div class="card" style="margin-top:8px;padding:8px 12px 12px"><div style="display:flex;justify-content:space-between;align-items:center;margin:-4px -8px 0 0"><b>รอบที่ ${n}</b><a class="iconbtn" href="#S03/money" aria-label="ลบรอบที่ ${n}">${I('x')}</a></div><div class="grid2" style="margin-top:0">${field('ต่อคน', amt, {pre:'฿'})}${field('ภายใน', due, {icon:'cal'})}</div></div>`;
+const s03money = () => `${topbar('สร้างทริป', 'S03/details')}<div class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i></div><p class="small muted">ขั้นที่ 2 จาก 2 · เงิน</p>
+  ${field('คนถือเงิน', 'ต้น (ฉัน)', {icon:'down', help:'คนที่รับเงินกองกลางเข้าบัญชีตัวเอง เปลี่ยนได้ภายหลังในตั้งค่าทริป'})}
+  ${field('พร้อมเพย์ของคนถือเงิน', '08x-xxx-4821', {help:'เบอร์มือถือหรือเลขบัตรประชาชนที่ผูกพร้อมเพย์ ใช้สร้าง QR ตอนเพื่อนจ่าย'})}
+  <p class="dgroup" style="margin-top:20px">เก็บเงินต่อคน</p>
+  ${s03round(1, '10,000', '15 ม.ค.')}${s03round(2, '5,000', '1 มี.ค.')}
+  <div style="margin-top:8px">${btn('เพิ่มรอบ', 'S03/money', 's', {icon:'plus', sm:true})}</div>
+  <div class="kv" style="border-top:1.5px solid var(--line-strong);border-bottom:0;margin-top:8px"><span>รวมต่อคน</span><b class="num">${B(15000)}</b></div>
+  <p class="help" style="margin:0">ทุกคนจ่ายเท่ากัน เพื่อนเห็นทุกรอบตอนเข้าร่วม บอทเตือนก่อนครบกำหนดแต่ละรอบ ข้ามไปก่อนแล้วเพิ่มทีหลังในหน้าทริปก็ได้</p>`;
+def('S03', {name:'Create trip', group:'setup', surface:'both', flows:[2], as:'ต้น (Trip creator)',
+  notes:'Two short steps so the money question gets its own screen. The Money holder defaults to the creator; at creation nobody else has joined yet.',
+  states:[
+  {k:'details', label:'Details step', n:'Name, destination, start and end dates.', r:() => scr(s03details(false), btn('ต่อไป', 'S03/money'))},
+  {k:'money', label:'Money step', n:'Money holder (defaults to self), the holder\'s PromptPay ID, and the Collections planned per person: one row per round (amount and due date), Add round, and the per-person total. Optional: can be skipped and added later from the Trip home (S07).', r:() => scr(s03money(), btn('สร้างทริป', 'S03/saving'))},
+  {k:'errors', label:'Field errors', n:'Summary at the top, message under each field, border change plus icon (not colour alone).', r:() => scr(s03details(true), btn('ต่อไป', 'S03/details'))},
+  {k:'saving', label:'Saving', n:'Busy button; fields stay visible.', r:() => scr(s03money() + annos(auto('S04/created', 'saved → S04 Invite (just created)')), btn('กำลังสร้างทริป…', null, 'p', {busy:true}))}
+]});
+
+/* ---------- S04 Invite ---------- */
+const inviteBody = (toast) => `${topbar('ชวนเพื่อน', 'S06a/none')}${toast ? `<div class="toast" role="status">${I('check')}คัดลอกลิงก์แล้ว วางในแชทไหนก็ได้</div>` : ''}
+  <div class="card" style="margin-top:0">${ph('trip cover', '100%', '96px')}<p class="mid" style="margin-top:10px">${TRIP.name}</p><p class="small muted" style="margin:0">${TRIP.route} · ${TRIP.dates}</p></div>
+  <div class="f"><span class="lb">ลิงก์เชิญ</span><div class="in">${I('link')}<span class="val mono">liff.line.me/…/j/K7Q2</span></div></div>`;
+def('S04', {name:'Invite', group:'setup', surface:'both', flows:[3], as:'ต้น (Trip creator)',
+  notes:'Primary action is sharing into the LINE group (LIFF share target picker); copy link is the fallback for the website.',
+  states:[
+  {k:'created', label:'Just created (first view)', n:'Confirms the Trip exists and points straight at the next job: invite the group.',
+   r:() => scr(`${result({ring:'solid', icon:'check', title:'สร้างทริปแล้ว', body:`${TRIP.name} พร้อมแล้ว ชวนเพื่อนในกลุ่มเข้ามาเลย`})}
+     <div class="stack" style="margin-top:24px">${btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'p', {icon:'share'})}${btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'})}${btn('ไปหน้าทริป', 'S06a/none', 'g')}</div>`)},
+  {k:'share', label:'Share to LINE', n:'LINE\'s own share target picker (system UI, shown for context). Sending posts card C1 in the group.',
+   r:() => scr(`<p class="small muted" style="margin:0 0 6px">${I('send','i-sm')} LINE share target picker</p>${topbar('ส่งให้', 'S04/created')}
+     ${field('', '', {ph:'ค้นหาเพื่อนหรือกลุ่ม', icon:'search'})}
+     <p class="dgroup">กลุ่ม</p>${list([
+       row({lead:`<span class="box on">${I('check')}</span>`, title:'แก๊งญี่ปุ่น 2570', sub:'6 คน'}),
+       row({lead:'<span class="box"></span>', title:'ครอบครัว', sub:'4 คน'}),
+       row({lead:'<span class="box"></span>', title:'ทีมงาน', sub:'12 คน'})])}`, btn('ส่ง (1)', 'C1/card'))},
+  {k:'copy', label:'Copy link', n:'Toast confirms the copy; the share button stays the primary action.',
+   r:() => scr(inviteBody(true), `${btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'p', {icon:'share'})}${btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'})}`)}
+]});
+
+/* ---------- S05 Join trip ---------- */
+def('S05', {name:'Join trip (preview)', group:'setup', surface:'both', flows:[3], as:'คุณ (invited, not yet a Member)',
+  notes:'Opened from card C1 in the group. Shows enough to trust the invite: who invited, where, when, who is in.',
+  states:[
+  {k:'preview', label:'Preview with Join', n:'One primary: Join. Lands on the Trip home.',
+   r:() => scr(`${ph('trip cover', '100%', '140px')}<p class="small muted" style="margin:12px 0 0">ต้นชวนเข้าทริปนี้</p><h3>${TRIP.name}</h3><p class="muted" style="margin:0">${TRIP.route} · ${TRIP.dates}</p>
+     <div class="card"><p class="lbl">สมาชิกตอนนี้ 5 คน</p><div class="who" style="grid-template-columns:repeat(5,1fr)">${['ต้น','นุ่น','มิ้นท์','บอม','แพร'].map(n => `<div>${av(n)}<span>${n}</span></div>`).join('')}</div></div>
+     <p class="small muted" style="margin-top:12px">เข้าร่วมแล้วจะเห็นรอบเก็บเงิน กองกลาง และยอดของทุกคนในทริป</p>`, btn('เข้าร่วมทริป', 'S06a/owe'))},
+  {k:'member', label:'Already a Member', n:'No Join button; forwards to the Trip home.',
+   r:() => scr(`${result({spin:true, title:'เป็นสมาชิกทริปนี้แล้ว', body:'กำลังพาไปหน้าทริป…'})}${annos(auto('S06a/owe', 'auto → S06a Trip home'))}`)},
+  {k:'invalid', label:'Invite invalid', n:'Says what to do: ask for a new link.',
+   r:() => scr(result({icon:'link', title:'ลิงก์เชิญใช้ไม่ได้แล้ว', body:'ขอลิงก์ใหม่จากคนสร้างทริปในกลุ่ม LINE'}), btn('ไปที่ทริปของฉัน', 'S02/list'))},
+  {k:'closed', label:'Trip closed', n:'Closed Trips cannot take new Members.',
+   r:() => scr(result({icon:'lock', title:'ทริปนี้ปิดไปแล้ว', body:`${TRIP.name} เคลียร์เงินและปิดทริปแล้ว เข้าร่วมไม่ได้`}), btn('ไปที่ทริปของฉัน', 'S02/list'))}
+]});
+
+/* ---------- S06a Trip home, Pre-trip ---------- */
+const c1card = (paid) => `<div class="card"><p class="lbl">เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.</p>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><span><span class="small muted">ของฉัน</span><span class="mid num" style="display:block">${B(10000)}</span></span>${paid ? PAID() : UNPAID()}</div>
+  ${paid ? `<p class="small muted" style="margin:6px 0 0">ตรวจสลิปแล้ว 14:32 น.</p>` : `<div style="margin-top:12px">${btn(`จ่าย ${B(10000)}`, 'S09/qr')}</div>`}</div>`;
+const whoBlock = (me) => `<div class="h2"><span>ใครจ่ายแล้ว · ${me ? 5 : 4} จาก 6</span><a href="#S08/paid">ดูทั้งหมด</a></div>${whoGrid(me)}`;
+def('S06a', {name:'Trip home · Pre-trip', group:'home', surface:'both', flows:[4,5], as:'นุ่น (Member)',
+  notes:'Before the start date the home is about collecting: Pool wallet progress, my amount due, who has paid. Who-paid marks use a check vs. a dashed empty circle plus hidden text, not colour.',
+  states:[
+  {k:'none', label:'No Collection yet', as:'ต้น (Trip creator)', n:'Trip creator / Money holder view: the one action is starting the first Collection. Gear opens Trip settings (creator only).',
+   r:() => scr(`${tripHead({chip:PRE_CHIP, gear:true})}<div class="hero"><p class="lbl">กองกลาง</p><p class="big num">${B(0)}</p><p class="sub">ยังไม่มีเงินเข้า</p></div>
+     <div class="res" style="padding-top:20px">${ph('empty', '120px', '72px')}<h3 style="font-size:17px">ยังไม่มีรอบเก็บเงิน</h3><p>เริ่มเก็บเงินเข้ากองกลาง แล้วบอทจะแจ้งในกลุ่ม LINE ให้</p></div>
+     <div class="stack" style="margin-top:12px">${btn('เริ่มเก็บเงิน', 'S07/amount', 'p', {icon:'plus'})}${btn('ชวนเพื่อน', 'S04/copy', 's')}</div>`, tnav('home', 'S06a/none'), true)},
+  {k:'open', label:'Open Collections, who has paid', n:'A Trip can have several open Collections (decision). Each card shows my status and the who-paid strip.',
+   r:() => scr(`${tripHead({chip:PRE_CHIP})}<div class="hero"><p class="lbl">เข้ากองกลางแล้ว</p><p class="big num">${B(46400)}</p><p class="sub">จาก 2 รอบเก็บเงินที่เปิดอยู่</p></div>
+     ${c1card(false)}${whoBlock(0)}
+     <div class="card"><p class="lbl">เก็บเงินรอบที่ 2 · ภายใน 1 มี.ค.</p><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><span><span class="small muted">ของฉัน</span><span class="mid num" style="display:block">${B(5000)}</span></span>${PAID()}</div>
+     <a class="row" href="#S08/paid" style="border:0;min-height:44px"><span class="tx"><span>จ่ายแล้ว 2 จาก 6 คน</span></span>${I('chev')}</a></div>`, tnav('home', 'S06a/open'), true)},
+  {k:'owe', label:'You owe', n:'My amount and due date are the biggest thing on screen; Pay is the only primary.',
+   r:() => scr(`${tripHead({chip:PRE_CHIP})}<div class="hero"><p class="lbl">กองกลาง</p><p class="big num">${B(40000)}</p>${bar(67)}<p class="sub">จากรอบที่ 1 ${B(60000)}</p></div>${c1card(false)}${whoBlock(0)}`, tnav('home', 'S06a/owe'), true)},
+  {k:'paid', label:'You paid', n:'Paid state says how it was confirmed (Slip checked) and when.',
+   r:() => scr(`${tripHead({chip:PRE_CHIP})}<div class="hero"><p class="lbl">กองกลาง</p><p class="big num">${B(50000)}</p>${bar(83)}<p class="sub">จากรอบที่ 1 ${B(60000)}</p></div>${c1card(true)}${whoBlock(1)}`, tnav('home', 'S06a/paid'), true)}
+]});
+
+/* ---------- S06b Trip home, Trip ---------- */
+const tripDock = (home, count = 0) => `<div style="padding:10px 12px 0">${btn('เพิ่มรายจ่าย', 'S11/pool', 'p', {icon:'plus'})}</div>${tnav('home', home, count)}`;
+def('S06b', {name:'Trip home · Trip', group:'home', surface:'both', flows:[6,7], as:'นุ่น (Member)',
+  notes:'During the Trip the home is about the Pool wallet: what is left, what was spent. "Add expense" is always one tap away above the tab bar.',
+  states:[
+  {k:'balance', label:'Pool wallet balance', n:'Day 1: everything collected, nothing spent yet.',
+   r:() => scr(`${tripHead({chip:TRIP_CHIP(1)})}<div class="hero"><p class="lbl">กองกลางเหลือ</p><p class="big num">${B(60000)}</p>${bar(0)}<p class="sub">ใช้ไป ${B(0)} จาก ${B(60000)}</p></div>
+     <div class="h2"><span>รายจ่ายล่าสุด</span></div><div class="res" style="padding-top:8px"><p>ยังไม่มีรายจ่าย กด “เพิ่มรายจ่าย” เมื่อจ่ายจากกองกลางหรือสำรองจ่าย</p></div>`, tripDock('S06b/balance'), true)},
+  {k:'recent', label:'Recent expenses', n:'Most recent first; Advances are labelled "สำรองจ่าย" with who paid. My Balance is one line under the hero.',
+   r:() => scr(`${tripHead({chip:TRIP_CHIP(2)})}<div class="hero"><p class="lbl">กองกลางเหลือ</p><p class="big num">${B(18420)}</p>${bar(69)}<p class="sub">ใช้ไป ${B(41580)} จาก ${B(60000)}</p></div>
+     ${list([row({title:'ยอดของฉัน', sub:'จ่ายเข้า − ส่วนที่ต้องหาร', trail:`<b class="num">+${B(2750)}</b><span class="small muted">ได้คืน</span>`, go:'S16/list', chev:true})])}
+     <div class="h2"><span>รายจ่ายล่าสุด</span><a href="#S12/list">ดูทั้งหมด</a></div>${list(expRows(EXP))}`, tripDock('S06b/recent'), true)},
+  {k:'shortfall', label:'Shortfall banner', n:'Display only. States the amount and who is covering it; words and an icon carry it, not colour.',
+   r:() => scr(`${tripHead({chip:TRIP_CHIP(4)})}<div class="bn" role="status">${I('alert')}<span><b>เงินกองกลางขาด ${B(3240)}</b>ใช้ไปมากกว่าที่เก็บ แพร (คนถือเงิน) ออกเงินตัวเองไปก่อน จะเคลียร์ตอนจบทริป</span></div>
+     <div class="hero"><p class="lbl">กองกลางเหลือ</p><p class="big num">${B(0)}</p>${bar(100)}<p class="sub">ใช้ไป ${B(63240)} จาก ${B(60000)} · ขาด ${B(3240)}</p></div>
+     <div class="h2"><span>รายจ่ายล่าสุด</span><a href="#S12/list">ดูทั้งหมด</a></div>${list(expRows([{t:'ค่าโรงแรมคืนที่ 2', a:21660, s:'หาร 6 คน · จ่ายจากกองกลาง · แพร', d:''}, ...EXP.slice(0,2)]))}`, tripDock('S06b/shortfall'), true)},
+  {k:'approval', label:'Waiting for approval (Money holder)', as:'แพร (Money holder)', n:'Money holder sees a badge and a count; the approvals card comes before everything else.',
+   r:() => scr(`${tripHead({chip:TRIP_CHIP(2), badge:HOLDER_BADGE})}
+     <div class="card" style="margin-top:0;border-width:2px;border-color:var(--ink)"><p class="lbl">${I('clock','i-sm')} รออนุมัติ 2 รายการ</p>${list([
+       row({lead:av('บอม'), title:'แท็กซี่ไปชิบูย่า', sub:'บอม · สำรองจ่าย', trail:`<b class="num">${B(3840)}</b>`}),
+       row({lead:av('มิ้นท์'), title:'ขนมที่ดองกิ', sub:'มิ้นท์ · จ่ายจากกองกลาง', trail:`<b class="num">${B(860)}</b>`})])}
+       <div style="margin-top:12px">${btn('ตรวจรายการ', 'S14/items')}</div></div>
+     <div class="hero" style="margin-top:12px"><p class="lbl">กองกลางเหลือ</p><p class="big num">${B(18420)}</p><p class="sub">ใช้ไป ${B(41580)} จาก ${B(60000)}</p></div>
+     <div class="h2"><span>รายจ่ายล่าสุด</span><a href="#S12/list">ดูทั้งหมด</a></div>${list(expRows(EXP.slice(0,2)))}`, tnav('home', 'S06b/approval', 2), true)}
+]});
+
+/* ---------- S06c Trip home, Settling ---------- */
+const TRANSFERS = [
+  {f:'บอม', t:'แพร', a:420, s:'done'}, {f:'มิ้นท์', t:'แพร', a:380, s:'done'},
+  {f:'นุ่น', t:'ต้น', a:770, s:'done'}, {f:'คุณ', t:'ต้น', a:310, s:'todo'}];
+const tStatus = s => s === 'done' ? PAID('ได้รับแล้ว') : s === 'sent' ? WAIT('รอยืนยัน') : UNPAID('ยังไม่โอน');
+def('S06c', {name:'Trip home · Settling', group:'home', surface:'both', flows:[8], as:'นุ่น (Member)',
+  notes:'After the end date the home switches to Settlement. A Member normally only pays or only receives; receivers see "รับจาก …" rows that open S15 in receive mode.',
+  states:[
+  {k:'transfers', label:'Your transfers to pay or receive', n:'My Balance with sign and word (−, ต้องจ่าย), then the transfer to make. One primary: transfer.',
+   r:() => scr(`${tripHead({chip:SETTLE_CHIP})}<div class="hero"><p class="lbl">ยอดของฉัน</p><p class="big num">${B(-770)}</p><p class="sub">ต้องจ่าย · โอน 1 รายการแล้วจบ</p></div>
+     <div class="h2"><span>ที่ฉันต้องโอน</span></div>${list([row({lead:av('ต้น'), title:'โอนให้ ต้น', sub:'พร้อมเพย์ · ต้นเป็นคนยืนยัน', trail:`<b class="num">${B(770)}</b>${UNPAID('ยังไม่โอน')}`, go:'S15/pay'})])}
+     <div style="margin-top:12px">${btn(`โอน ${B(770)}`, 'S15/pay')}</div>
+     <div class="h2"><span>ทั้งทริป</span><a href="#S06c/progress">ดูความคืบหน้า</a></div><p class="small muted" style="margin:0">เคลียร์แล้ว 2 จาก 4 รายการ</p>${bar(50)}`, tnav('home', 'S06c/transfers'), true)},
+  {k:'progress', label:'Overall progress', n:'Every transfer and its state, visible to everyone (decision: every Member sees every Balance). The Trip closes itself at zero.',
+   r:() => scr(`${tripHead({chip:SETTLE_CHIP})}<div class="hero"><p class="lbl">เคลียร์แล้ว</p><p class="big num">3 จาก 4 รายการ</p>${bar(75)}<p class="sub">เมื่อทุกคนเหลือ ฿0 ทริปจะปิดเอง</p></div>
+     <div class="h2"><span>รายการโอนทั้งหมด</span></div>${list(TRANSFERS.map(t => row({title:`${t.f} → ${t.t}${t.f === 'นุ่น' ? ' (ฉัน)' : ''}`, trail:`<b class="num">${B(t.a)}</b>${tStatus(t.s)}`})))}
+     ${annos(auto('C7/closed', 'last transfer confirmed → C7 Trip closed'))}`, tnav('home', 'S06c/progress'), true)}
+]});
+
+/* ---------- S06d Trip home, Closed ---------- */
+const closedBody = () => `${tripHead({chip:CLOSED_CHIP})}<div class="hero"><p class="lbl">ปิดทริปแล้ว 12 เม.ย.</p><p class="big">ทุกคนเหลือ ฿0</p></div>
+  <div class="grid2"><div class="stat"><p class="small muted">ใช้ไปทั้งหมด</p><p class="v num">${B(63240)}</p></div><div class="stat"><p class="small muted">เฉลี่ยต่อคน</p><p class="v num">${B(10540)}</p></div>
+  <div class="stat"><p class="small muted">เก็บเข้ากองกลาง</p><p class="v num">${B(60000)}</p></div><div class="stat"><p class="small muted">รายการโอนเคลียร์</p><p class="v">4 รายการ</p></div></div>
+  ${list([row({lead:I('list'), title:'บันทึกกองกลาง', sub:'ดูได้อย่างเดียว', go:'S12/list', chev:true}), row({lead:I('users'), title:'สมาชิกและยอด', sub:'6 คน', go:'S16/list', chev:true})])}
+  <p class="small muted" style="margin-top:12px">${I('lock','i-sm')} ทริปปิดแล้ว แก้ไขข้อมูลไม่ได้</p>
+  <div style="margin-top:12px">${btn('ไปที่ทริปของฉัน', 'S02/list', 's')}</div>`;
+def('S06d', {name:'Trip home · Closed', group:'home', surface:'both', flows:[9], as:'นุ่น (Member)',
+  notes:'Read-only. The Trip stays in All trips under "ปิดทริปแล้ว".',
+  states:[
+  {k:'summary', label:'Read-only summary', n:'Totals and links to the read-only Pool log and Members. No add/edit actions anywhere.',
+   r:() => scr(closedBody(), tnav('home', 'S06d/summary'), true)},
+  {k:'celebrate', label:'Celebration (first view after closing)', n:'Plays once per Member, on the first open after the Trip closes. Respects reduced motion (static frame).',
+   overlay:'S06d/summary',
+   r:() => ({full:`${confetti('celebration plays (once)')}<span class="ring solid">${I('check','i-lg')}</span><h3 style="margin:6px 0 0">เคลียร์ครบ ปิดทริป</h3><p class="muted" style="margin:0">${TRIP.name} · ทุกคนเหลือ ฿0</p><div style="width:100%;margin-top:12px">${btn('ดูสรุปทริป', 'S06d/summary')}</div>`})}
+]});
+
+/* ---------- S07 New Collection (sheet) ---------- */
+const s07 = (o = {}) => `${o.err ? `<div class="bn" role="alert">${I('alert')}<span><b>แก้ 2 ช่องก่อนเริ่มเก็บเงิน</b></span></div>` : ''}
+  <p class="small muted" style="margin:0">เก็บเงินรอบที่ 1 · ทุกคนจ่ายเท่ากัน</p>
+  ${field('จำนวนต่อคน', o.err ? '0' : '10,000', {pre:'฿', focus:o.focus === 'amt', err:o.err ? 'ใส่จำนวนเงินมากกว่า ฿0' : '', help:o.err ? '' : `รวม ${B(60000)} จาก ${TRIP.n} คน`})}
+  ${field('ครบกำหนด', o.err ? '2 ธ.ค. 2569' : '15 ม.ค. 2570', {icon:'cal', focus:o.focus === 'due', err:o.err ? 'วันครบกำหนดต้องเป็นวันนี้หรือหลังจากนี้' : '', help:o.err ? '' : 'บอทจะเตือนคนที่ยังไม่จ่ายก่อนถึงวันนี้'})}
+  ${o.pad === 'num' ? `<div class="sp-16"></div>${ph('numeric keypad', '100%', '150px')}` : ''}
+  ${o.pad === 'cal' ? `<div class="sp-16"></div>${ph('date picker · ม.ค. 2570', '100%', '170px')}` : ''}`;
+def('S07', {name:'New Collection', group:'money', surface:'both', sheet:true, flows:[4], as:'ต้น (Trip creator)', base:'S06a/none', title:'เริ่มเก็บเงิน',
+  notes:'Sheet over the Trip home. Same amount for every Member in v1. Saving makes the bot post C2 in the group.',
+  states:[
+  {k:'amount', label:'Amount', n:'Amount field focused, numeric keypad up. Helper shows the total so the creator can sanity-check.', r:() => scr(s07({focus:'amt', pad:'num'}), btn('เริ่มเก็บเงิน', 'S07/saving'))},
+  {k:'due', label:'Due date', n:'Date picker open for the due date.', r:() => scr(s07({focus:'due', pad:'cal'}), btn('เริ่มเก็บเงิน', 'S07/saving'))},
+  {k:'errors', label:'Field errors', n:'Errors under each field plus a short summary.', r:() => scr(s07({err:true}), btn('เริ่มเก็บเงิน', 'S07/errors'))},
+  {k:'saving', label:'Saving', n:'Busy button. On success: sheet closes to Collection detail and the bot posts C2.', r:() => scr(s07() + annos(auto('S08/paid', 'saved → S08 Collection detail'), auto('C2/card', 'bot posts → C2')), btn('กำลังบันทึก…', null, 'p', {busy:true}))}
+]});
+
+/* ---------- S08 Collection detail ---------- */
+const s08rows = (overdue) => {
+  const st = overdue ? pl('เลยกำหนด', 'alert', 'line') : UNPAID();
+  return `<p class="dgroup">ยังไม่จ่าย (2)</p>${list([row({lead:av('คุณ'), title:'คุณ', sub:overdue ? 'เลยกำหนด 2 วัน' : 'ยังไม่ส่งสลิป', trail:st}), row({lead:av('นุ่น'), title:'นุ่น (ฉัน)', sub:overdue ? 'เลยกำหนด 2 วัน' : 'ยังไม่ส่งสลิป', trail:st})])}
+   <p class="dgroup">จ่ายแล้ว (4)</p>${list([['ต้น','3 ม.ค.'],['มิ้นท์','3 ม.ค.'],['บอม','5 ม.ค.'],['แพร','3 ม.ค.']].map(([n,d]) => row({lead:av(n), title:n + (n === 'แพร' ? ' · คนถือเงิน' : ''), sub:`ตรวจสลิปแล้ว ${d}`, trail:PAID()})))}`;
+};
+def('S08', {name:'Collection detail', group:'money', surface:'both', flows:[4,5], as:'นุ่น (Member)',
+  notes:'Unpaid Members listed first, since that is what people open this to check.',
+  states:[
+  {k:'paid', label:'Paid / not yet per Member', n:'Each row: name, how it was confirmed, status pill (filled check vs. dashed circle).',
+   r:() => scr(`${topbar('เก็บเงินรอบที่ 1', 'S06a/owe')}<div class="hero"><p class="lbl">${B(10000)} ต่อคน · ภายใน 15 ม.ค.</p><p class="big num">${B(40000)}</p>${bar(67)}<p class="sub">เข้ากองกลางแล้ว จาก ${B(60000)} · 4 จาก 6 คน</p></div>${s08rows(false)}`, btn(`จ่าย ${B(10000)}`, 'S09/qr'))},
+  {k:'overdue', label:'Overdue', n:'Banner names the due date; overdue rows get a warning icon and the word "เลยกำหนด".',
+   r:() => scr(`${topbar('เก็บเงินรอบที่ 1', 'S06a/owe')}<div class="bn" role="status">${I('alert')}<span><b>เลยกำหนดแล้ว 2 วัน</b>ครบกำหนด 15 ม.ค. ยังไม่จ่าย 2 คน</span></div><div class="hero"><p class="lbl">${B(10000)} ต่อคน</p><p class="big num">${B(40000)}</p>${bar(67)}<p class="sub">จาก ${B(60000)} · 4 จาก 6 คน</p></div>${s08rows(true)}`, btn(`จ่าย ${B(10000)}`, 'S09/qr'))}
+]});
+
+/* ---------- S09 Pay (sheet) ---------- */
+const s09 = (toast) => `${toast ? `<div class="toast" role="status">${I('check')}บันทึกรูป QR แล้ว เปิดแอปธนาคาร แล้วเลือกสแกนจากรูป</div>` : ''}
+  <p class="small muted center" style="margin:0">เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.</p><p class="big num center">${B(10000)}</p>${qr()}
+  <p class="center" style="margin:0"><b>พร้อมเพย์ แพร (คนถือเงิน)</b></p><p class="small muted center" style="margin:0">08x-xxx-4821 · ยอดเงินอยู่ใน QR แล้ว</p>
+  <p class="small center" style="margin:12px 0 0">สแกน → โอน → ส่งสลิป</p>`;
+def('S09', {name:'Pay', group:'money', surface:'both', sheet:true, flows:[5], as:'นุ่น (Member)', base:'S06a/owe', title:'จ่ายเข้ากองกลาง',
+  notes:'Sheet over the Trip home. QR carries the Money holder\'s PromptPay ID and the exact amount. Inside LINE, paying from the same phone means saving the QR and scanning it from the bank app.',
+  states:[
+  {k:'qr', label:'PromptPay QR with amount', n:'Primary is "I\'ve paid, send slip"; save QR is secondary.',
+   r:() => scr(s09(false), `<div class="btnrow">${btn('บันทึก QR', 'S09/save', 's', {icon:'download'})}${btn('โอนแล้ว ส่งสลิป', 'S09/upload')}</div>`)},
+  {k:'save', label:'Save QR', n:'Toast confirms and tells them the next step in the bank app.',
+   r:() => scr(s09(true), `<div class="btnrow">${btn('บันทึก QR', 'S09/save', 's', {icon:'download'})}${btn('โอนแล้ว ส่งสลิป', 'S09/upload')}</div>`)},
+  {k:'upload', label:'"I\'ve paid, upload slip"', n:'Opens the system image picker (shown as a second sheet). Picking a Slip goes to Slip check.',
+   sub:() => `<p class="small muted center" style="margin:0">system image picker</p>${list([row({lead:I('image'), title:'เลือกสลิปจากคลังรูปภาพ', go:'S10/uploading'}), row({lead:I('camera'), title:'ถ่ายรูปสลิป', go:'S10/uploading'})])}<div style="margin-top:8px">${btn('ยกเลิก', 'S09/qr', 's')}</div>`,
+   r:() => scr(s09(false), `<div class="btnrow">${btn('บันทึก QR', 'S09/save', 's', {icon:'download'})}${btn('โอนแล้ว ส่งสลิป', 'S09/upload')}</div>`)}
+]});
+
+/* ---------- S10 Slip check ---------- */
+def('S10', {name:'Slip check', group:'money', surface:'both', flows:[5], as:'นุ่น (Member)',
+  notes:'SlipOK checks the amount and the receiver. Match: paid + celebration + C4. No match: goes to the Money holder (C5). Every outcome ends with a clear next step.',
+  states:[
+  {k:'uploading', label:'Uploading', n:'Shows the chosen Slip and upload progress.',
+   r:() => scr(`<div class="res">${ph('slip', '120px', '200px')}<h3>กำลังอัปโหลดสลิป</h3><div style="width:200px" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" aria-label="อัปโหลดสลิป">${bar(60)}</div><p>60%</p></div>${annos(auto('S10/checking', 'auto → checking'))}`)},
+  {k:'checking', label:'Checking', n:'Says what is being checked. Outcome links below let you walk each branch.',
+   r:() => scr(`${result({spin:true, title:'กำลังตรวจสลิป', body:'เช็กยอดเงินและบัญชีคนรับ ใช้เวลาไม่กี่วินาที'})}${annos(auto('S10/verified', 'match → verified'), auto('S10/sent', 'no match → sent to Money holder'), auto('S10/unreadable', 'unreadable'), auto('S10/used', 'already used'))}`)},
+  {k:'verified', label:'Verified (celebration)', n:'Celebration plays once. Amount, time and where the money went are restated.',
+   r:() => scr(`${confetti()}${result({ring:'solid', icon:'check', title:'ตรวจสลิปแล้ว', body:`${B(10000)} เข้ากองกลาง 14:32 น.`})}
+     <div class="card">${['โอนเข้า|แพร (คนถือเงิน)', 'รอบ|เก็บเงินรอบที่ 1', 'สถานะ|จ่ายแล้ว'].map(x => { const [k,v] = x.split('|'); return `<div class="kv"><span>${k}</span><span>${v}</span></div>`; }).join('')}</div>
+     ${annos(auto('C4/card', 'bot posts → C4 Slip confirmed'))}`, btn('กลับหน้าทริป', 'S06a/paid'))},
+  {k:'sent', label:'Sent to Money holder', n:'Not a failure from the Member\'s side: it is waiting for a person. Says who and how they will hear back.',
+   r:() => scr(`${result({ring:'dash', icon:'clock', title:'ส่งให้คนถือเงินตรวจแล้ว', body:'ยอดหรือบัญชีในสลิปไม่ตรงกับ QR แพรจะตรวจเองแล้วแจ้งผลในแชท', extra:`<div style="margin-top:8px">${WAIT('รอคนถือเงินตรวจ')}</div>`})}${annos(auto('C5/card', 'Money holder gets → C5'))}`, btn('กลับหน้าทริป', 'S06a/owe'))},
+  {k:'unreadable', label:'Unreadable', n:'Offers a retake first, and a manual check as the fallback.',
+   r:() => scr(result({icon:'alert', title:'อ่านสลิปไม่ได้', body:'รูปอาจเบลอ หรือ QR ในสลิปถูกตัด ลองเลือกรูปสลิปตัวเต็มอีกครั้ง'}), `${btn('เลือกรูปใหม่', 'S09/upload')}${btn('ส่งให้คนถือเงินตรวจ', 'S10/sent', 's')}`)},
+  {k:'used', label:'Already used', n:'The same Slip cannot pay twice. Says when it was used.',
+   r:() => scr(result({icon:'x', title:'สลิปนี้ใช้ไปแล้ว', body:'สลิปนี้เคยส่งเข้าทริปนี้เมื่อ 3 ม.ค. ใช้ซ้ำไม่ได้'}), `${btn('เลือกสลิปอื่น', 'S09/upload')}${btn('กลับหน้าทริป', 'S06a/owe', 's')}`)}
+]});
+
+/* ---------- S11 Add expense (sheet) ---------- */
+const s11 = (o = {}) => {
+  const adv = o.mode === 'adv';
+  const seg = `<div class="f"><span class="lb">ใครจ่าย</span><div class="seg">${lnk('S11/pool', `${!adv ? I('check','i-sm') : ''}จ่ายจากกองกลาง`, '', !adv ? 'aria-current="true"' : '')}${lnk('S11/advance', `${adv ? I('check','i-sm') : ''}ฉันจ่ายเงินตัวเองไปก่อน`, '', adv ? 'aria-current="true"' : '')}</div>
+    ${adv ? `<p class="help">เป็นการสำรองจ่าย หลังคนถือเงินอนุมัติ กองกลางจะคืนเงินให้ผ่านยอดของฉัน</p>` : ''}</div>`;
+  const amt = adv ? '3,840' : '5,940', title = adv ? 'แท็กซี่ไปชิบูย่า' : 'ราเมนอิจิรัน';
+  const split = `<div class="f"><span class="lb">หารกับ</span><div class="seg">${lnk('S11/pool', `${!o.chosen ? I('check','i-sm') : ''}ทุกคน (6)`, '', !o.chosen ? 'aria-current="true"' : '')}${lnk('S11/chosen', `${o.chosen ? I('check','i-sm') : ''}เลือกคน`, '', o.chosen ? 'aria-current="true"' : '')}</div>
+    ${o.chosen ? `<div style="margin-top:4px">${[['ต้น',1],['คุณ',0],['นุ่น (ฉัน)',1],['มิ้นท์',1],['บอม',1],['แพร',0]].map(([n,c]) => `<div class="cb"><span class="box${c ? ' on' : ''}">${c ? I('check') : ''}</span>${n}</div>`).join('')}</div><p class="help">4 คน · คนละ ${B(1485)}</p>` : `<p class="help">คนละ ${B(adv ? 640 : 990)}</p>`}
+    ${o.err ? `<p class="emsg">${I('alert')}เลือกอย่างน้อย 1 คน</p>` : ''}</div>`;
+  return `${o.err ? `<div class="bn" role="alert">${I('alert')}<span><b>กรอกให้ครบก่อนบันทึก</b>มี 3 ช่องที่ต้องแก้</span></div>` : ''}${seg}
+    ${field('จำนวนเงิน', o.err ? '' : amt, {pre:'฿', err:o.err ? 'ใส่จำนวนเงิน' : '', ph:'0'})}
+    ${field('รายการ', o.err ? '' : title, {err:o.err ? 'ใส่ชื่อรายการ' : '', ph:'เช่น ค่าอาหารเย็น'})}${split}
+    <p class="small" style="margin:14px 0 0;display:flex;gap:6px">${I('clock','i-sm')}แพร (คนถือเงิน) ต้องอนุมัติก่อนจะนับเข้ากองกลาง</p>`;
+};
+def('S11', {name:'Add expense', group:'money', surface:'both', sheet:true, flows:[6,7], as:'นุ่น (Member)', base:'S06b/recent', title:'เพิ่มรายจ่าย',
+  notes:'One form for both Pool expenses and Advances; the "who paid" switch is first because it changes what happens after saving. When the recorder is the Money holder, the approval line disappears.',
+  states:[
+  {k:'pool', label:'From Pool wallet, split across all', n:'Default: paid from the Pool wallet, split across all Members.', r:() => scr(s11({}), btn('บันทึก', 'S11/saving'))},
+  {k:'advance', label:'"I paid with my own money" (Advance)', n:'Advance: helper explains the Pool wallet owes it back once approved.', r:() => scr(s11({mode:'adv'}), btn('บันทึก', 'S11/saving'))},
+  {k:'chosen', label:'Split across chosen Members', n:'Checklist of Members; per-person share updates.', r:() => scr(s11({chosen:true}), btn('บันทึก', 'S11/saving'))},
+  {k:'errors', label:'Field errors', n:'Message under each field, summary on top.', r:() => scr(s11({err:true, chosen:true}), btn('บันทึก', 'S11/errors'))},
+  {k:'saving', label:'Saving', n:'Busy button, then Expense detail in "waiting for approval".', r:() => scr(s11({}) + annos(auto('S13/waiting', 'saved → S13 waiting for approval'), auto('C5/card', 'Money holder gets → C5')), btn('กำลังบันทึก…', null, 'p', {busy:true}))}
+]});
+
+/* ---------- S12 Pool log ---------- */
+const logRows = (onlyOut) => {
+  const out = (t, a, s) => row({title:t, sub:s, trail:`<b class="num">−${B(a)}</b><span class="small muted">เงินออก</span>`, go:'S13/approved'});
+  const inn = (t, a, s) => row({title:t, sub:s, trail:`<b class="num">+${B(a)}</b><span class="small muted">เงินเข้า</span>`});
+  let h = `<p class="dgroup">4 เม.ย.</p>${list([out('ราเมนอิจิรัน', 5940, 'มิ้นท์ · หาร 6 คน'), out('แท็กซี่ไปชิบูย่า', 3840, 'สำรองจ่าย · บอม · หาร 4 คน')])}
+    <p class="dgroup">3 เม.ย.</p>${list([out('ค่าโรงแรมคืนแรก', 24000, 'แพร · หาร 6 คน'), out('รถไฟ Skyliner', 7800, 'ต้น · หาร 6 คน')])}`;
+  if (!onlyOut) h += `<p class="dgroup">15 ม.ค.</p>${list([inn('นุ่น จ่ายรอบที่ 1', 10000, 'ตรวจสลิปแล้ว'), inn('คุณ จ่ายรอบที่ 1', 10000, 'คนถือเงินยืนยัน')])}
+    <p class="dgroup">3 ม.ค.</p>${list([inn('ต้น จ่ายรอบที่ 1', 10000, 'ตรวจสลิปแล้ว'), inn('มิ้นท์ จ่ายรอบที่ 1', 10000, 'ตรวจสลิปแล้ว')])}<p class="small muted center">… อีก 2 รายการ</p>`;
+  return h;
+};
+const chips = (cur) => `<div class="seg" style="grid-template-columns:repeat(3,1fr);margin-bottom:4px" role="group" aria-label="ตัวกรอง">${[['all','ทั้งหมด','S12/list'],['in','เงินเข้า',null],['out','เงินออก','S12/filtered']].map(([k,l,g]) => lnk(g, `${cur === k ? I('check','i-sm') : ''}${l}`, '', cur === k ? 'aria-current="true"' : '')).join('')}</div>`;
+def('S12', {name:'Pool log', group:'money', surface:'both', flows:[6,7], as:'นุ่น (Member)',
+  notes:'Dated list of every movement into and out of the Pool wallet. Direction is carried by sign and the words เงินเข้า / เงินออก.',
+  states:[
+  {k:'list', label:'List of money in and out', n:'Totals on top, grouped by date, newest first.',
+   r:() => scr(`${topbar('บันทึกกองกลาง')}<div class="sum3"><div><p>เข้า</p><b class="num">${B(60000)}</b></div><div><p>ออก</p><b class="num">${B(41580)}</b></div><div><p>เหลือ</p><b class="num">${B(18420)}</b></div></div>${chips('all')}${logRows(false)}`, tnav('log', 'S06b/recent'), true)},
+  {k:'empty', label:'Empty', n:'Explains what will appear here.',
+   r:() => scr(`${topbar('บันทึกกองกลาง')}<div class="sum3"><div><p>เข้า</p><b>฿0</b></div><div><p>ออก</p><b>฿0</b></div><div><p>เหลือ</p><b>฿0</b></div></div>${result({icon:'list', title:'ยังไม่มีเงินเข้าออก', body:'เมื่อมีคนจ่ายรอบเก็บเงินหรือบันทึกรายจ่าย จะขึ้นที่นี่'})}`, tnav('log', 'S06a/none'), true)},
+  {k:'filtered', label:'Filtered', n:'Active filter is marked with a check and border weight; result count and a clear link.',
+   r:() => scr(`${topbar('บันทึกกองกลาง')}${chips('out')}<p class="small" style="display:flex;justify-content:space-between;margin:8px 0 0"><span>เงินออก 4 รายการ · รวม ${B(41580)}</span><a href="#S12/list">ล้างตัวกรอง</a></p>${logRows(true)}`, tnav('log', 'S06b/recent'), true)}
+]});
+
+/* ---------- S13 Expense detail ---------- */
+const s13 = (status) => `${topbar('รายจ่าย', 'S06b/recent')}<p class="small muted" style="margin:0">จ่ายจากกองกลาง</p><h3>ราเมนอิจิรัน</h3><p class="big num">${B(5940)}</p><div style="margin:6px 0 4px">${status}</div>
+  <div class="card">${['บันทึกโดย|นุ่น · 4 เม.ย. 12:40', 'จ่ายจาก|กองกลาง', 'หาร|6 คน · คนละ ' + B(990)].map(x => { const [k,v] = x.split('|'); return `<div class="kv"><span>${k}</span><span>${v}</span></div>`; }).join('')}</div>
+  <div class="h2"><span>ส่วนของแต่ละคน</span></div>${list(['ต้น','คุณ','นุ่น','มิ้นท์','บอม','แพร'].map(n => row({lead:av(n), title:n + (n === 'นุ่น' ? ' (ฉัน)' : ''), trail:`<span class="num">${B(990)}</span>`})))}`;
+def('S13', {name:'Expense detail', group:'money', surface:'both', flows:[6,7], as:'นุ่น (Member)',
+  notes:'Status sits right under the amount. Approve and reject appear only for the Money holder, and only for items they did not record.',
+  states:[
+  {k:'waiting', label:'Waiting for approval', n:'Recorder\'s view: says who needs to approve.', r:() => scr(s13(WAIT('รอแพรอนุมัติ')))},
+  {k:'holder', label:'Waiting · Money holder actions', as:'แพร (Money holder)', n:'Approve is primary; reject is secondary and sits beside it at equal size.',
+   r:() => scr(s13(WAIT('รออนุมัติ')), `<div class="btnrow">${btn('ไม่อนุมัติ', 'S13/rejected', 's', {icon:'x'})}${btn('อนุมัติ', 'S13/approved', 'p', {icon:'check'})}</div>`)},
+  {k:'approved', label:'Approved', n:'Counted in the Pool wallet and Balances.', r:() => scr(s13(PAID('อนุมัติแล้ว · แพร 4 เม.ย. 13:05')))},
+  {k:'rejected', label:'Rejected', n:'Not counted. States who rejected and when.', r:() => scr(s13(pl('ไม่อนุมัติ · แพร 4 เม.ย. 13:05', 'x', 'line')) + `<p class="small" style="display:flex;gap:6px;margin-top:12px">${I('alert','i-sm')}รายการนี้ไม่นับเข้ากองกลางและยอดของใคร</p>`)}
+]});
+
+/* ---------- S14 Approvals ---------- */
+const s14items = () => list([
+  row({lead:av('บอม'), title:'แท็กซี่ไปชิบูย่า', sub:'บอม · สำรองจ่าย · หาร 4 คน', trail:`<b class="num">${B(3840)}</b>`, go:'S13/holder', chev:true}),
+  row({lead:av('มิ้นท์'), title:'ขนมที่ดองกิ', sub:'มิ้นท์ · จ่ายจากกองกลาง · หาร 6 คน', trail:`<b class="num">${B(860)}</b>`, go:'S13/holder', chev:true})]);
+def('S14', {name:'Approvals', group:'money', surface:'both', flows:[5,6,7], as:'แพร (Money holder)',
+  notes:'Money holder only. Slips that SlipOK could not match come first because Members are waiting on them.',
+  states:[
+  {k:'slips', label:'Slips to review', n:'Shows the Slip image next to the expected amount so the holder can compare with their bank app.',
+   r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}<div class="h2"><span>สลิปที่ต้องตรวจ (1)</span></div>
+     <div class="card" style="margin-top:0"><div style="display:flex;gap:12px">${ph('slip', '84px', '140px')}<div style="flex:1;min-width:0"><p style="margin:0"><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p class="mid num" style="margin:2px 0">${B(10000)}</p><p class="small muted" style="margin:0">${I('alert','i-sm')} ยอดหรือบัญชีในสลิปไม่ตรงกับ QR</p><p class="small muted" style="margin:4px 0 0">เช็กยอดในแอปธนาคารก่อนยืนยัน</p></div></div>
+     <div class="btnrow" style="margin-top:12px">${btn('ไม่ผ่าน', 'S14/items', 's', {sm:true})}${btn('ได้รับเงินแล้ว', 'S14/items', 'p', {sm:true})}</div></div>
+     <div class="h2"><span>รายจ่ายและสำรองจ่าย (2)</span><a href="#S14/items">ดู</a></div>`)},
+  {k:'items', label:'Expenses and Advances to approve', n:'Each row opens Expense detail with approve / reject.',
+   r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}<div class="h2"><span>สลิปที่ต้องตรวจ (0)</span></div><p class="small muted" style="margin:0">ตรวจครบแล้ว</p><div class="h2"><span>รายจ่ายและสำรองจ่าย (2)</span></div>${s14items()}`)},
+  {k:'clear', label:'All clear', n:'Reassures and says how new items will arrive (LINE 1:1 message C5).',
+   r:() => scr(`${topbar('รออนุมัติ', 'S06b/recent')}${result({ring:'solid', icon:'check', title:'ไม่มีรายการรออนุมัติ', body:'รายการใหม่จะแจ้งเตือนในแชท LINE กับทริปป่วน'})}`, btn('กลับหน้าทริป', 'S06b/recent', 's'))}
+]});
+
+/* ---------- S15 Settlement transfer (sheet) ---------- */
+def('S15', {name:'Settlement transfer', group:'money', surface:'both', sheet:true, flows:[8], as:'นุ่น (Member, payer)', base:'S06c/transfers', title:'โอนเคลียร์เงิน',
+  notes:'Only the receiver confirms; there is no SlipOK check on Settlement transfers (decision).',
+  states:[
+  {k:'pay', label:'Pay: QR and "mark as sent"', n:'Payer view. "โอนแล้ว" tells the receiver to check; it does not close the transfer.',
+   r:() => scr(`<p class="center" style="margin:0">โอนให้ <b>ต้น</b></p><p class="big num center">${B(770)}</p>${qr()}<p class="small muted center" style="margin:0">พร้อมเพย์ ต้น · 09x-xxx-5512</p>
+     <p class="small" style="margin:12px 0 0;display:flex;gap:6px">${I('clock','i-sm')}โอนในแอปธนาคารแล้วกด “โอนแล้ว” ต้นจะเป็นคนยืนยันว่าได้รับ</p>`, btn('โอนแล้ว', 'S15/receive'))},
+  {k:'receive', label:'Receive: "confirm received"', as:'ต้น (Member, receiver)', base:'S06c/progress', n:'Receiver view (on ต้น\'s phone). Prompts a bank check before confirming.',
+   r:() => scr(`<p class="center" style="margin:0">รับเงินจาก <b>นุ่น</b></p><p class="big num center">${B(770)}</p><div class="center" style="margin:8px 0">${WAIT('นุ่นแจ้งว่าโอนแล้ว 10 เม.ย. 20:12')}</div>
+     <p class="small center muted">เช็กยอดในแอปธนาคารก่อนกดยืนยัน</p>`, btn('ได้รับแล้ว', 'S15/done', 'p', {icon:'check'}))},
+  {k:'done', label:'Done', as:'ต้น (Member, receiver)', base:'S06c/progress', n:'Both sides see the same done state. The bot posts progress (C7).',
+   r:() => scr(`${result({ring:'solid', icon:'check', title:'เคลียร์รายการนี้แล้ว', body:`นุ่น → ต้น ${B(770)} · ต้นยืนยัน 10 เม.ย. 20:15`})}${annos(auto('C7/progress', 'bot posts → C7 progress'))}`, btn('เสร็จ', 'S06c/progress'))}
+]});
+
+/* ---------- S16 Members ---------- */
+const BAL = [['ต้น',1080,'คนสร้างทริป'],['แพร',800,'คนถือเงิน'],['คุณ',-310,''],['มิ้นท์',-380,''],['บอม',-420,''],['นุ่น',-770,'ฉัน']];
+const balTxt = v => v > 0 ? `<b class="num">+${B(v)}</b><span class="small muted">ได้คืน</span>` : v < 0 ? `<b class="num">${B(v)}</b><span class="small muted">ต้องจ่าย</span>` : `<b>฿0</b><span class="small muted">เคลียร์แล้ว</span>`;
+def('S16', {name:'Members', group:'people', surface:'both', flows:[3,8], as:'นุ่น (Member)',
+  notes:'Every Member sees every Balance (decision). Roles are words in pills, the Money holder pill is filled.',
+  states:[
+  {k:'list', label:'List with Balance and role', n:'Balance shows sign and a word (ได้คืน / ต้องจ่าย). Money holder marked with a filled pill.',
+   r:() => scr(`${topbar('สมาชิก (6)')}<p class="small muted" style="margin:0 0 4px">ยอดสุทธิ = จ่ายเข้า − ส่วนที่ต้องหาร · บวกคือได้คืน ลบคือต้องจ่าย</p>
+     ${list(BAL.map(([n,v,r]) => row({lead:av(n), title:n, sub:r ? (r === 'คนถือเงิน' ? pl('คนถือเงิน', '', 'solid') : pl(r, '', 'line')) : '', trail:balTxt(v)})))}
+     <div style="margin-top:16px">${btn('ชวนเพื่อน', 'S04/copy', 's', {icon:'share'})}</div>`, tnav('members', 'S06c/transfers'), true)}
+]});
+
+/* ---------- S17 Trip settings ---------- */
+def('S17', {name:'Trip settings', group:'people', surface:'both', flows:[2], as:'ต้น (Trip creator)',
+  notes:'Trip creator only. Same fields as Create trip, in one page.',
+  states:[
+  {k:'edit', label:'Edit name, destination, dates, Money holder, PromptPay ID', n:'Money fields grouped under their own heading.',
+   r:() => scr(`${topbar('ตั้งค่าทริป', 'S06a/none')}<div class="h2" style="margin-top:4px"><span>ทริป</span></div>${field('ชื่อทริป', TRIP.name)}${field('ไปที่ไหน', 'โตเกียว ญี่ปุ่น')}<div class="grid2" style="margin-top:0">${field('วันเริ่ม', '3 เม.ย. 2570', {icon:'cal'})}${field('วันกลับ', '7 เม.ย. 2570', {icon:'cal'})}</div>
+     <div class="h2"><span>เงิน</span></div>${field('คนถือเงิน', 'แพร', {icon:'down'})}${field('พร้อมเพย์ของคนถือเงิน', '08x-xxx-4821', {help:'QR จ่ายเงินทุกอันจะใช้พร้อมเพย์นี้'})}`, btn('บันทึก', 'S06a/none'))}
+]});
+
+/* ---------- S18 Account ---------- */
+def('S18', {name:'Account', group:'people', surface:'web', url:'trippuan.app/account', flows:[1], as:'นุ่น (signed in on the website)',
+  notes:'Website only. Name and photo come from LINE and are edited in LINE.',
+  states:[
+  {k:'profile', label:'Profile from LINE, sign out', n:'Read-only profile; sign out is the only action.',
+   r:() => scr(`${topbar('บัญชี', 'S02/list')}<div class="res" style="padding-top:12px">${av('นุ่น', {lg:true})}<h3>นุ่น</h3><p>${pl('เข้าสู่ระบบด้วย LINE', 'check', 'line')}</p></div>
+     <div class="card">${['ชื่อที่แสดง|นุ่น (จาก LINE)', 'รูปโปรไฟล์|จาก LINE', 'ทริป|3 ทริป'].map(x => { const [k,v] = x.split('|'); return `<div class="kv"><span>${k}</span><span>${v}</span></div>`; }).join('')}</div>
+     <p class="small muted" style="margin-top:10px">แก้ชื่อหรือรูปได้ในแอป LINE</p><div style="margin-top:16px">${btn('ออกจากระบบ', 'S01/default', 's')}</div>`)}
+]});
+
+/* ---------- S19 Not found or no access ---------- */
+def('S19', {name:'Not found or no access', group:'shared', surface:'both', flows:[], as:'Any signed-in person',
+  notes:'Never shows Trip details to non-Members. Each state gives one way out.',
+  states:[
+  {k:'notmember', label:'Not a Member', n:'Explains how to get in (an invite link).', r:() => scr(result({icon:'lock', title:'ทริปนี้สำหรับสมาชิกเท่านั้น', body:'ขอลิงก์เชิญจากเพื่อนในทริป แล้วกดเข้าร่วม'}), btn('ไปที่ทริปของฉัน', 'S02/list'))},
+  {k:'deleted', label:'Trip deleted', n:'Plain statement, no blame.', r:() => scr(result({icon:'x', title:'ทริปนี้ถูกลบแล้ว', body:'คนสร้างทริปลบทริปนี้ไปแล้ว'}), btn('ไปที่ทริปของฉัน', 'S02/list'))},
+  {k:'badlink', label:'Bad link', n:'Covers mistyped or broken URLs.', r:() => scr(result({icon:'search', title:'ไม่พบหน้านี้', body:'ลิงก์อาจพิมพ์ผิดหรือไม่ครบ'}), btn('ไปที่ทริปของฉัน', 'S02/list'))}
+]});
+
+/* ---------- S20 Offline or error ---------- */
+def('S20', {name:'Offline or error', group:'shared', surface:'both', flows:[], as:'Anyone',
+  notes:'Shared state for any screen that fails to load.',
+  states:[
+  {k:'retry', label:'Retry', n:'One action: retry. Nothing typed is thrown away by showing this.', r:() => scr(result({icon:'off', title:'เชื่อมต่อไม่ได้', body:'เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง'}), btn('ลองอีกครั้ง', 'S02/list'))}
+]});
+
+/* ---------- LINE chat cards ---------- */
+function chat({group = true, before = [], card, after = []}) {
+  const m = (who, text, me) => me ? `<div class="msg me"><div class="bub">${text}</div></div>` : `<div class="msg">${av(who)}<div><p class="nm">${who}</p><div class="bub">${text}</div></div></div>`;
+  return `<div class="chat"><p class="day"><span>วันนี้</span></p>${before.map(x => m(...x)).join('')}
+    <div class="msg"><span class="av" aria-hidden="true">ท</span><div><p class="nm">ทริปป่วน</p><div class="flexc"><div class="fh">ทริปป่วน · ${TRIP.name}</div><div class="fb">${card}</div></div></div></div>${after.map(x => m(...x)).join('')}</div>`;
+}
+const kv = arr => arr.map(x => { const [k,v] = x.split('|'); return `<div class="kv"><span>${k}</span><b>${v}</b></div>`; }).join('');
+const cardDef = (id, o) => def(id, Object.assign({group:'cards', surface:'line', states:[]}, o));
+cardDef('C1', {name:'Trip invite', sent:'group', flows:[3], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'Posted when the creator shares from S04. Button opens the LIFF Join preview.',
+  states:[{k:'card', label:'Card', n:'Title, where and when, one button.',
+   r:() => scr(chat({before:[['ต้น','สร้างทริปแล้ว กดเข้าร่วมกันนะ']], card:`<p class="ft2">ต้นชวนเข้าทริป</p>${ph('trip cover', '100%', '80px')}${kv(['เส้นทาง|BKK → HND', 'วันที่|3–7 เม.ย.'])}${btn('เข้าร่วมทริป', 'S05/preview', 'p', {sm:true})}`}))}]});
+cardDef('C2', {name:'Collection started', sent:'group', flows:[4], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'Posted when a Collection is saved (S07).',
+  states:[{k:'card', label:'Card', n:'Amount per person is the biggest number; button goes straight to Pay.',
+   r:() => scr(chat({card:`<p class="ft2">เริ่มเก็บเงินรอบที่ 1</p><p class="big num" style="font-size:26px">${B(10000)}</p><p class="small muted" style="margin:0">ต่อคน</p>${kv(['ครบกำหนด|15 ม.ค.', 'รวม|' + B(60000) + ' จาก 6 คน'])}${btn('จ่ายเลย', 'S09/qr', 'p', {sm:true})}`, after:[['มิ้นท์','รับทราบ']]}))}]});
+cardDef('C3', {name:'Payment reminder', sent:'group', flows:[5], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'Sent before the due date while someone is still unpaid. Names unpaid Members, without shaming tone.',
+  states:[{k:'card', label:'Card', n:'Days left and who is still unpaid.',
+   r:() => scr(chat({card:`<p class="ft2">อีก 3 วันครบกำหนด</p><p class="small muted" style="margin:0">เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.</p>${kv(['ยังไม่จ่าย|คุณ, นุ่น', 'คนละ|' + B(10000), 'จ่ายแล้ว|4 จาก 6 คน'])}${btn('จ่ายเลย', 'S09/qr', 'p', {sm:true})}`}))}]});
+cardDef('C4', {name:'Slip confirmed', sent:'group', flows:[5], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'Posted when SlipOK matches a Slip, or when the Money holder confirms one by hand.',
+  states:[{k:'card', label:'Card', n:'Who paid, how much, the new Pool wallet total.',
+   r:() => scr(chat({card:`<p class="ft2">${I('check','i-sm')} ตรวจสลิปแล้ว</p><p style="margin:0 0 4px">ได้รับ ${B(10000)} จากนุ่น</p>${kv(['กองกลางมี|' + B(50000), 'จ่ายแล้ว|5 จาก 6 คน'])}${btn('ดูใครจ่ายแล้ว', 'S08/paid', 'p', {sm:true})}`, after:[['ต้น','เหลือคนเดียว!']]}))}]});
+cardDef('C5', {name:'Needs your approval', sent:'Money holder 1:1', flows:[5,6,7], as:'1:1 chat between ทริปป่วน and แพร',
+  notes:'Sent 1:1 to the Money holder, never to the group.',
+  states:[{k:'card', label:'Card', n:'Counts by type, then one button into Approvals.',
+   r:() => scr(chat({card:`<p class="ft2">มี 3 รายการรออนุมัติ</p>${kv(['สลิป|นุ่น ' + B(10000), 'สำรองจ่าย|บอม ' + B(3840), 'รายจ่าย|มิ้นท์ ' + B(860)])}${btn('ตรวจรายการ', 'S14/slips', 'p', {sm:true})}`}))}]});
+cardDef('C6', {name:'Settlement started', sent:'group', flows:[8], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'Posted after the end date when the Trip enters the Settling phase.',
+  states:[{k:'card', label:'Card', n:'Totals and number of transfers; button opens the Settling home.',
+   r:() => scr(chat({card:`<p class="ft2">ทริปจบแล้ว ได้เวลาเคลียร์เงิน</p>${kv(['ใช้ไปทั้งหมด|' + B(63240), 'เฉลี่ยต่อคน|' + B(10540), 'รายการโอน|4 รายการ'])}${btn('ดูว่าต้องโอนให้ใคร', 'S06c/transfers', 'p', {sm:true})}`}))}]});
+cardDef('C7', {name:'Settlement progress and Trip closed', sent:'group', flows:[8,9], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'Progress is posted after each confirmed transfer; the closed version replaces it when every Balance is zero.',
+  states:[
+  {k:'progress', label:'Settlement progress', n:'What just happened and what is left.',
+   r:() => scr(chat({card:`<p class="ft2">เคลียร์แล้ว 3 จาก 4 รายการ</p>${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น ' + B(770), 'เหลือ|คุณ → ต้น ' + B(310)])}${btn('ดูความคืบหน้า', 'S06c/progress', 'p', {sm:true})}`}))},
+  {k:'closed', label:'Trip closed', n:'Celebratory but short; button opens the Closed home with its celebration.',
+   r:() => scr(chat({card:`<p class="ft2">เคลียร์ครบ ปิดทริป</p>${kv(['ทุกคนเหลือ|฿0', 'ใช้ไปทั้งหมด|' + B(63240)])}${btn('ดูสรุปทริป', 'S06d/celebrate', 'p', {sm:true})}`, after:[['บอม','ปิดจ็อบ ขอบคุณแพร']]}))}
+]});
+
+/* ================= Flows ================= */
+const FLOWS = [
+  {n:1, g:'Setup', t:'Sign in', role:'Anyone · website (LIFF signs in automatically, no screen)', steps:['S01/default','S01/signing','S02/list'], br:['S01/failed','S18/profile']},
+  {n:2, g:'Setup', t:'Create a Trip', role:'Trip creator', steps:['S02/empty','S03/details','S03/money','S03/saving','S04/created'], br:['S03/errors','S02/list','S17/edit']},
+  {n:3, g:'Setup', t:'Invite and join', role:'Trip creator, then a new Member', steps:['S04/created','S04/share','C1/card','S05/preview','S06a/owe'], br:['S04/copy','S05/member','S05/invalid','S05/closed','S16/list']},
+  {n:4, g:'Pre-trip', t:'Start a Collection', role:'Trip creator or Money holder', steps:['S06a/none','S07/amount','S07/due','S07/saving','C2/card','S08/paid'], br:['S07/errors']},
+  {n:5, g:'Pre-trip', t:'Pay a Collection', role:'Member', steps:['S06a/owe','S09/qr','S09/save','S09/upload','S10/uploading','S10/checking','S10/verified','C4/card','S06a/paid'], br:['C3/card','S10/unreadable','S10/sent','C5/card','S14/slips','S10/used','S08/overdue','S06a/open']},
+  {n:6, g:'Trip', t:'Record a Pool expense', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/pool','S11/chosen','S11/saving','S13/waiting','C5/card','S14/items','S13/holder','S13/approved','S12/list'], br:['S06b/balance','S11/errors','S13/rejected','S14/clear','S12/filtered','S12/empty','S06b/approval']},
+  {n:7, g:'Trip', t:'Record an Advance', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/advance','S11/saving','S13/waiting','C5/card','S14/items','S13/holder','S13/approved','S06b/shortfall'], br:['S16/list']},
+  {n:8, g:'Settling', t:'Settle up', role:'Everyone (payer marks sent, receiver confirms)', steps:['C6/card','S06c/transfers','S15/pay','S15/receive','S15/done','C7/progress','S06c/progress'], br:['S16/list']},
+  {n:9, g:'Settling', t:'Close', role:'Automatic when every Balance is zero', steps:['S06c/progress','C7/closed','S06d/celebrate','S06d/summary','S02/list'], br:[]}
+];
+const DECISIONS = ['Settlement transfers need only the receiver\'s confirmation, not SlipOK.', 'A Trip can have more than one open Collection; they are listed on the Trip home.', 'Every Member can see every Member\'s Balance.'];
+const TERMS = [['Trip','ทริป'],['Pre-trip phase','ก่อนเดินทาง'],['Trip phase','ระหว่างทริป'],['Settling phase','ช่วงเคลียร์เงิน'],['Closed','ปิดทริปแล้ว'],['Trip creator','คนสร้างทริป'],['Member','สมาชิก'],['Money holder','คนถือเงิน'],['Pool wallet','กองกลาง'],['Pool log','บันทึกกองกลาง'],['Balance','ยอด / ยอดสุทธิ (+ ได้คืน, − ต้องจ่าย)'],['Collection','รอบเก็บเงิน (เก็บเงินรอบที่ 1)'],['Pool expense','รายจ่าย (จ่ายจากกองกลาง)'],['Advance','สำรองจ่าย (ฉันจ่ายเงินตัวเองไปก่อน)'],['Shortfall','เงินกองกลางขาด'],['Settlement','เคลียร์เงิน'],['Slip','สลิป']];
+
+/* ================= Router + render ================= */
+const ORDER = Object.keys(SC);
+let activeFlow = null;
+function parse(h) {
+  h = decodeURIComponent((h || '').replace(/^#/, ''));
+  let flow = null; const m = h.match(/~f(\d+)$/);
+  if (m) { flow = +m[1]; h = h.slice(0, m.index); }
+  if (!h || h === 'flows') return {view:'flows', flow};
+  if (h.startsWith('flows/')) return {view:'flows', focus:+h.split('/')[1], flow};
+  if (h === 'main') return null;
+  let [id, k] = h.split('/'); if (id === 'S06') id = 'S06a';
+  const s = SC[id]; if (!s) return {view:'missing', id};
+  const st = s.states.find(x => x.k === k) || s.states[0];
+  return {view:'screen', s, st, flow};
+}
+const key = (s, st) => `${s.id}/${st.k}`;
+function norm(r) { const p = parse('#' + r); return p && p.view === 'screen' ? key(p.s, p.st) : r; }
+function label(r) { const p = parse('#' + r); if (!p || p.view !== 'screen') return r; return `${p.s.name}${p.s.states.length > 1 ? ' · ' + p.st.label : ''}`; }
+
+function chromeHTML(s) {
+  if (s.surface === 'web') return `<div class="chrome" style="grid-template-columns:1fr"><div class="urlbar">${I('lock','i-sm')}<span>${s.url}</span></div></div>`;
+  if (s.surface === 'line') {
+    const one = /1:1/.test(s.sent);
+    return `<div class="chrome"><span class="ic">${I('back')}</span><div class="c"><b>${one ? 'ทริปป่วน' : 'แก๊งญี่ปุ่น 2570 (6)'}</b><span>${one ? 'LINE · 1:1' : 'LINE · กลุ่ม'}</span></div><span class="ic">${I('more')}</span></div>`;
+  }
+  return `<div class="chrome"><span class="ic">${I('x')}</span><div class="c"><b>ทริปป่วน</b><span>liff.line.me</span></div><span class="ic">${I('more')}</span></div>`;
+}
+function plain(out, inertBase) {
+  const dock = out.d ? `<div class="dock${out.navonly ? ' navonly' : ''}">${out.d}</div>` : '';
+  return `<div class="app">${out.b}</div>${dock}`;
+}
+function phoneHTML(s, st) {
+  let vp;
+  if (s.sheet) {
+    const baseKey = st.base || s.base; const bp = parse('#' + baseKey);
+    const baseOut = bp.st.r();
+    const out = st.r();
+    const sub = st.sub ? `<div class="scrim sub"></div><div class="sheet sub" role="dialog" aria-label="เลือกรูปสลิป"><div class="hd"><div class="grab"></div></div><div class="bd" style="padding-top:8px">${st.sub()}</div></div>` : '';
+    vp = `<div class="base" inert aria-hidden="true">${plain(baseOut)}</div><div class="scrim"></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"${st.sub ? ' inert' : ''}><div class="hd"><div class="grab"></div><div class="hdr"><h3 id="sh-t">${s.title}</h3><a class="iconbtn" href="#${baseKey}" aria-label="ปิด">${I('x')}</a></div></div>
+      <div class="bd">${out.b}</div>${out.d ? `<div class="ft">${out.d}</div>` : ''}</div>${sub}`;
+  } else if (st.overlay) {
+    const bp = parse('#' + st.overlay); const out = st.r();
+    vp = `<div class="base" inert aria-hidden="true">${plain(bp.st.r())}</div><div class="full" role="dialog" aria-modal="true" aria-label="ปิดทริปแล้ว">${out.full}</div>`;
+  } else {
+    const out = st.r();
+    let o = out;
+    if (s.surface === 'line') o = Object.assign({}, out, {b:out.b, d:`<div class="inputbar">${I('plus')}<span class="pill">Aa</span>${I('send')}</div>`});
+    vp = plain(o);
+  }
+  return `<div class="phone" role="region" aria-label="Phone preview: ${s.id} ${s.name}, ${st.label}" tabindex="-1" id="phone">
+    <div class="sb" aria-hidden="true"><span>9:41</span><span class="sbi"><i></i></span></div>${chromeHTML(s)}<div class="vp${s.surface === 'line' ? ' chatvp' : ''}">${vp}</div></div>`;
+}
+const surfTxt = s => s.surface === 'web' ? 'Website only' : s.surface === 'line' ? 'LINE chat (bot message)' : 'LIFF + website';
+const flowLinks = fl => fl.length ? fl.map(n => `<a href="#flows/${n}">${n}</a>`).join(', ') : 'none';
+
+function flowBar(s, st) {
+  if (!activeFlow) return '';
+  const F = FLOWS.find(f => f.n === activeFlow); if (!F) return '';
+  const steps = F.steps.map(norm); const i = steps.indexOf(key(s, st));
+  if (i < 0) return '';
+  const prev = i > 0 ? `<a href="#${steps[i-1]}" aria-label="Previous step: ${label(steps[i-1])}">‹ Prev</a>` : `<a aria-disabled="true">‹ Prev</a>`;
+  const next = i < steps.length - 1 ? `<a href="#${steps[i+1]}" aria-label="Next step: ${label(steps[i+1])}">Next ›</a>` : `<a href="#flows/${F.n}">Done ✓</a>`;
+  return `<div class="flowbar" role="navigation" aria-label="Flow ${F.n} steps"><strong>Flow ${F.n} · ${F.t} — step ${i+1} of ${steps.length}</strong>${prev}${next}<a href="#flows/${F.n}">All steps</a></div>`;
+}
+
+function renderScreen(s, st) {
+  const i = ORDER.indexOf(s.id); const prev = ORDER[i-1], next = ORDER[i+1];
+  const kind = s.sheet ? 'Sheet' : s.group === 'cards' ? 'Chat card' : 'Screen';
+  const tags = [`<li class="tag tag-strong">${kind}</li>`, `<li class="tag">${surfTxt(s)}</li>`];
+  if (s.surface === 'web') tags.push(`<li class="tag tag-strong">website only</li>`);
+  if (s.sent) tags.push(`<li class="tag">Sent to: ${s.sent}</li>`);
+  tags.push(`<li class="tag">Flows: ${flowLinks(s.flows)}</li>`);
+  const tabs = s.states.map(x => `<a href="#${s.id}/${x.k}"${x === st ? ' aria-current="true"' : ''}>${x.label}</a>`).join('');
+  const baseKey = s.sheet ? (st.base || s.base) : st.overlay;
+  return `<div class="page"><div class="head"><h1 tabindex="-1"><span class="mono">${s.id}</span>${s.name}</h1><ul class="tags">${tags.join('')}</ul></div>
+    <div class="states"><h2 id="st-h">States (${s.states.length})</h2><div class="tabs" role="group" aria-labelledby="st-h">${tabs}</div></div>
+    ${flowBar(s, st)}
+    <div class="sp" style="margin-top:16px"><div class="phonewrap">${phoneHTML(s, st)}</div>
+    <aside class="notes" aria-label="Annotations">
+      <section><h2>This state: ${st.label}</h2><p>${st.n || ''}</p><p class="small"><b>Viewing as:</b> ${st.as || s.as}</p>${baseKey ? `<p class="small"><b>Opens over:</b> <a href="#${baseKey}">${label(baseKey)}</a></p>` : ''}</section>
+      <section><h2>Clickable in this state</h2><ul id="hot-list"></ul></section>
+      <section><h2>Screen notes</h2><p>${s.notes || ''}</p></section>
+      <section class="pn">${prev ? `<a href="#${prev}">‹ ${prev} ${SC[prev].name}</a>` : '<span></span>'}${next ? `<a href="#${next}">${next} ${SC[next].name} ›</a>` : ''}</section>
+    </aside></div></div>`;
+}
+function renderFlows(focus) {
+  const groups = [...new Set(FLOWS.map(f => f.g))];
+  const step = r => { const p = parse('#' + r); return `<a href="#${norm(r)}"><span class="mono">${p.s.id}</span>${label(r)}</a>`; };
+  return `<div class="page fl"><h1 tabindex="-1">Flows</h1><p class="lead">The 9 approved v1 flows. Each step opens its screen in the state it is in at that moment; "Walk this flow" adds Prev / Next controls above the phone. Inside the phones, buttons and rows link to where they lead, so you can also just tap through.</p>
+    ${groups.map(g => `<section class="fgroup"><h2>${g}</h2>${FLOWS.filter(f => f.g === g).map(f => `<article class="flow${focus === f.n ? ' focus' : ''}" id="flow-${f.n}"><h3>${f.n}. ${f.t}</h3><p class="role">${f.role}</p>
+      <ol class="steps-l">${f.steps.map(r => `<li>${step(r)}</li>`).join('')}</ol>
+      ${f.br.length ? `<div class="branch"><b>Branches and related states</b><ul>${f.br.map(r => `<li>${step(r)}</li>`).join('')}</ul></div>` : ''}
+      <a class="tbtn walk" href="#${norm(f.steps[0])}~f${f.n}">Walk flow ${f.n} →</a></article>`).join('')}</section>`).join('')}
+    <section class="fgroup"><h2>Decisions</h2><ol class="dec">${DECISIONS.map(d => `<li>${d}</li>`).join('')}</ol></section>
+    <section class="fgroup"><h2>Thai labels used for glossary terms (proposal, needs sign-off)</h2><div class="tablewrap"><table class="terms"><thead><tr><th scope="col">Glossary term</th><th scope="col">Thai UI label</th></tr></thead><tbody>${TERMS.map(([a,b]) => `<tr><td>${a}</td><td lang="th">${b}</td></tr>`).join('')}</tbody></table></div></section></div>`;
+}
+
+function buildIndex() {
+  const groups = Object.keys(G);
+  document.getElementById('index').innerHTML = `<ul><li><a href="#flows" data-r="flows"><span class="id">—</span>Flows</a></li></ul>` + groups.map(g => `<h2>${G[g]}</h2><ul>${ORDER.filter(id => SC[id].group === g).map(id => `<li><a href="#${id}" data-r="${id}"><span class="id">${id}</span>${SC[id].name.replace('Trip home · ', '')}</a></li>`).join('')}</ul>`).join('');
+  document.getElementById('jump').innerHTML = `<option value="flows">Flows</option>` + groups.map(g => `<optgroup label="${G[g]}">${ORDER.filter(id => SC[id].group === g).map(id => `<option value="${id}">${id} ${SC[id].name}</option>`).join('')}</optgroup>`).join('');
+  const nS = new Set(ORDER.filter(id => /^S/.test(id)).map(id => id.slice(0,3))).size;
+  const nSt = ORDER.filter(id => /^S/.test(id)).reduce((a, id) => a + SC[id].states.length, 0);
+  const nC = ORDER.filter(id => /^C/.test(id)).length;
+  document.getElementById('counts').textContent = `${nS} screens · ${nSt} states · ${nC} chat cards`;
+}
+
+let fromPhone = false;
+document.addEventListener('click', e => { const a = e.target.closest('a'); fromPhone = !!(a && a.closest('.phone')); }, true);
+
+function route() {
+  const p = parse(location.hash);
+  if (!p) return;
+  const prevFocus = document.activeElement;
+  const prevHref = prevFocus && prevFocus.getAttribute && prevFocus.getAttribute('href');
+  const prevInTabs = prevFocus && prevFocus.closest && prevFocus.closest('.tabs, .flowbar');
+  if (p.flow) activeFlow = p.flow;
+  const main = document.getElementById('main');
+  let r = 'flows';
+  if (p.view === 'flows') { main.innerHTML = renderFlows(p.focus); document.title = 'Flows · Trip Puan wireframes'; }
+  else if (p.view === 'missing') { main.innerHTML = `<div class="page"><h1 tabindex="-1">Not in the inventory: ${p.id}</h1><p><a href="#flows">Back to flows</a></p></div>`; }
+  else { main.innerHTML = renderScreen(p.s, p.st); r = p.s.id; document.title = `${p.s.id} ${p.s.name} · Trip Puan wireframes`;
+    const hl = document.getElementById('hot-list');
+    const links = [...document.querySelectorAll('#phone a[href^="#"]')].filter(a => !a.closest('[inert]'));
+    hl.innerHTML = links.length ? links.map(a => { const h = a.getAttribute('href').slice(1); const t = (a.getAttribute('aria-label') || a.textContent).trim().replace(/\s+/g, ' '); return `<li>“${t}” → <a href="#${h}">${h.split('/')[0]} ${label(h)}</a></li>`; }).join('') : '<li>Nothing in this state (no links)</li>';
+  }
+  document.querySelectorAll('#index a').forEach(a => { if (a.dataset.r === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.getElementById('jump').value = r;
+  const nf = document.getElementById('nav-flows'), ns = document.getElementById('nav-screens');
+  nf.removeAttribute('aria-current'); ns.removeAttribute('aria-current');
+  (r === 'flows' ? nf : ns).setAttribute('aria-current', 'page');
+  // focus management
+  if (fromPhone) { const ph = document.getElementById('phone'); if (ph) ph.focus({preventScroll:true}); }
+  else if (prevInTabs && prevHref) { const el = main.querySelector(`.tabs a[href="${prevHref}"], .flowbar a[href="${prevHref}"]`) || main.querySelector('.tabs a[aria-current="true"]'); if (el) el.focus({preventScroll:true}); }
+  else if (p.view === 'flows' && p.focus) { const el = document.getElementById('flow-' + p.focus); if (el) { el.scrollIntoView({block:'start'}); el.querySelector('a').focus({preventScroll:true}); } }
+  else { const h = main.querySelector('h1'); if (h) h.focus({preventScroll:true}); window.scrollTo(0, 0); }
+  fromPhone = false;
+}
+
+/* theme + hotspot toggles */
+const root = document.documentElement; const themeBtn = document.getElementById('theme');
+const THEMES = ['auto', 'light', 'dark'];
+function setTheme(t) { if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t); themeBtn.textContent = 'Theme: ' + t; try { localStorage.setItem('tp-wf-theme', t); } catch (e) {} }
+let saved = 'auto'; try { saved = localStorage.getItem('tp-wf-theme') || 'auto'; } catch (e) {}
+setTheme(THEMES.includes(saved) ? saved : 'auto');
+themeBtn.addEventListener('click', () => { const cur = root.getAttribute('data-theme') || 'auto'; setTheme(THEMES[(THEMES.indexOf(cur) + 1) % 3]); });
+document.getElementById('hot').addEventListener('click', e => { const on = document.body.classList.toggle('hot'); e.currentTarget.setAttribute('aria-pressed', on); });
+document.getElementById('jump').addEventListener('change', e => { location.hash = e.target.value; });
+
+buildIndex();
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

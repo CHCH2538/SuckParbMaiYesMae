@@ -1,0 +1,29 @@
+<!-- @dsCard height=300 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500&family=Unbounded:wght@800&display=swap">
+<style>
+body{margin:0;background:var(--surface)}
+.cv{position:relative;width:960px;height:300px;overflow:hidden;background:var(--surface)}
+.cv svg{position:absolute;left:480px;top:0;width:480px;height:300px}
+.nm{position:absolute;left:40px;bottom:72px;margin:0;max-width:440px;font:800 96px/.95 var(--font-display);letter-spacing:-.045em;color:var(--ink)}
+.tg{position:absolute;left:40px;bottom:32px;margin:0;max-width:440px;font:500 14px/1.4 var(--font-text);color:var(--ink-muted)}
+.cobalt{fill:var(--cobalt)}.sun{fill:var(--sun)}.tomato{fill:var(--tomato)}.inkb{fill:var(--ink)}.cream{fill:var(--cream)}
+.rule{stroke:var(--ink);stroke-width:2;fill:none}
+.ring{stroke:var(--surface);stroke-width:2;fill:none}
+</style>
+<div class="cv">
+<svg viewBox="0 0 480 300" aria-hidden="true">
+<!-- blocks: tomato slab 168x300 (radius-0), cobalt 192x180, ink 120x120 (flips with the theme so it never melts into the ground), sun disc d=192 (radius-full), cream half-round r=72
+     arrangement: one tall tomato slab with satellites, blocks bleeding off the top and right edges
+     pattern: discs and half-rounds cut by square blocks, from "every area mixes straight and round; glass always round"
+     steps and radii: space-5 24 / space-6 32 gaps, radius-0 blocks, radius-full discs, 2px rules (the tp-sec rule) -->
+<rect class="tomato" x="24" y="0" width="168" height="300"/>
+<rect class="cobalt" x="216" y="-24" width="192" height="180"/>
+<rect class="inkb" x="360" y="180" width="120" height="120"/>
+<circle class="sun" cx="192" cy="204" r="96"/>
+<path class="cream" d="M240 156 a72 72 0 0 1 144 0 z" transform="translate(0 0)"/>
+<circle class="ring" cx="420" cy="240" r="36"/>
+<path class="rule" d="M216 180 H344 M216 192 H344"/>
+</svg>
+<h1 class="nm">Trip<br>Puan</h1>
+<p class="tg">Every trip is a poster. Money moments are loud.</p>
+</div>
