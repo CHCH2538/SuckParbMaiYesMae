@@ -6,6 +6,8 @@ import { STICKERS } from "@/domain/stickers";
 import { isTripCode } from "@/domain/trip-code";
 import { bangkokToday, isCalendarDate, tripGroup, tripPhase, type TripGroup, type TripPhase } from "@/domain/trip-phase";
 import { TONES, TRIP_THEMES, type Tone } from "@/domain/trip-theme";
+import { addChange } from "./change-history";
+import { bahtAmount, dueDate } from "./fields";
 import { newInviteToken } from "./invite-token";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
@@ -44,8 +46,15 @@ export const tripDetailsInput = z
   .object({ name: text(60), destination: text(60), startDate: calendarDate, endDate: calendarDate })
   .refine((d) => d.endDate >= d.startDate, { path: ["endDate"], message: "ends before it starts" });
 
-/** Everything the Create trip steps collect. The Money holder is the creator: the only Member yet. */
+/** At most this many Collection rounds can be planned while creating a Trip (S03). */
+export const MAX_PLANNED_ROUNDS = 12;
+
+/**
+ * Everything the Create trip steps collect. The Money holder is the creator: the only Member yet.
+ * `rounds` are Collections planned up front (amount per person, due date), saved as "เก็บเงินรอบที่ N".
+ */
 export const createTripInput = z.object({
+  rounds: z.array(z.object({ amount: bahtAmount, dueDate })).max(MAX_PLANNED_ROUNDS).default([]),
   details: tripDetailsInput,
   look: tripLookInput,
   promptPayId: z.string().transform((value, ctx) => {
@@ -248,8 +257,8 @@ export async function getTripFor(ctx: Ctx, tripId: string, today: string = bangk
 /**
  * Any signed-in person can create a Trip, up to MAX_OPEN_TRIPS that are not Closed (refused as the
  * issue `trip` / `too_many_trips`). In one transaction: the Trip, the creator as its first Member,
- * its one Pool wallet with the creator as Money holder, and its first Invite link. All four rows
- * exist, or none do.
+ * its one Pool wallet with the creator as Money holder, its first Invite link, and the planned
+ * Collection rounds. All of them exist, or none do.
  */
 export const createTrip = defineMutation({
   name: "createTrip",
@@ -293,6 +302,30 @@ export const createTrip = defineMutation({
         data: { tripId, token: newInviteToken() },
         transactionId,
       });
+      for (const [index, round] of input.rounds.entries()) {
+        const collectionId = ID.unique();
+        await db.createRow({
+          databaseId: DATABASE_ID,
+          tableId: TABLES.collections,
+          rowId: collectionId,
+          data: { tripId, number: index + 1, name: null, dueDate: round.dueDate, amountSatang: round.amount },
+          transactionId,
+        });
+        await addChange(
+          db,
+          {
+            tripId,
+            memberId,
+            action: "collection_created",
+            targetId: collectionId,
+            fields: [
+              { field: "dueDate", after: round.dueDate },
+              { field: "amountSatang", after: round.amount },
+            ],
+          },
+          transactionId,
+        );
+      }
       await db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);

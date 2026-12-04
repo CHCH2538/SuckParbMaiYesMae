@@ -9,7 +9,16 @@ import { format, getStrings } from "@/strings";
 import { LookPicker } from "../../_components/look-picker";
 import { toTripLook } from "../../_components/look-draft";
 import { createTripAction } from "../../actions";
-import { checkStep, errorsFromIssues, STEPS, type CreateTripDraft, type FieldErrors, type FieldName } from "./create-trip-steps";
+import {
+  checkStep,
+  errorsFromIssues,
+  isRoundField,
+  STEPS,
+  type CreateTripDraft,
+  type FieldErrors,
+  type FieldName,
+  type RoundDraft,
+} from "./create-trip-steps";
 import { fieldErrorText } from "./field-error-text";
 import { MoneyStep } from "./money-step";
 
@@ -17,6 +26,7 @@ const EMPTY: CreateTripDraft = {
   details: { name: "", destination: "", startDate: "", endDate: "" },
   look: { code: "", typed: false, theme: { kind: "preset", id: "tomato" }, sticker: "airplane" },
   promptPayId: "",
+  rounds: [],
 };
 
 type Problem = { kind: "fields"; count: number } | { kind: "failed" } | { kind: "tooManyTrips" };
@@ -46,6 +56,12 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
     return count === 0;
   };
 
+  // Rounds move up when one is removed, so their errors (kept by position) are cleared on any change.
+  const setRounds = (rounds: RoundDraft[]) => {
+    setDraft((d) => ({ ...d, rounds }));
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !isRoundField(field as FieldName))));
+  };
+
   const update = (field: FieldName, change: (d: CreateTripDraft) => CreateTripDraft) => {
     setDraft(change);
     if (errors[field]) setErrors((current) => ({ ...current, [field]: undefined }));
@@ -61,7 +77,12 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
     if (saving || !showErrors(checkStep(step, draft))) return;
     if (!isLast) return goTo(stepIndex + 1);
     startSaving(async () => {
-      const result = await createTripAction({ details: draft.details, look: toTripLook(draft.look), promptPayId: draft.promptPayId });
+      const result = await createTripAction({
+        details: draft.details,
+        look: toTripLook(draft.look),
+        promptPayId: draft.promptPayId,
+        rounds: draft.rounds.map(({ amount, dueDate }) => ({ amount, dueDate })),
+      });
       if (result.ok) return; // createTripAction redirects to the new Trip.
       if (result.error !== "invalid") return setProblem({ kind: "failed" });
       const found = errorsFromIssues(result.issues);
@@ -122,6 +143,9 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
             promptPayId={draft.promptPayId}
             onPromptPayIdChange={(value) => update("promptPayId", (d) => ({ ...d, promptPayId: value }))}
             error={errorFor("promptPayId")}
+            rounds={draft.rounds}
+            onRoundsChange={setRounds}
+            roundError={(index, field) => errorFor(`rounds.${index}.${field}`)}
           />
         )}
 
