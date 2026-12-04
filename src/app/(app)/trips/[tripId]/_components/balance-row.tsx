@@ -6,7 +6,7 @@ export type BalanceRowProps = {
   balance: HomeBalance;
   /** The viewer's name, for their blobatar. */
   displayName: string;
-  /** S16 Members, where every Balance is listed. */
+  /** The viewer's own Balance breakdown (SUC-24). */
   href: string;
 };
 

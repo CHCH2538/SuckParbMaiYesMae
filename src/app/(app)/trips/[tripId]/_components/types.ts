@@ -129,11 +129,13 @@ export type TripHomeHrefs = {
   /** My Trips ("/"): the switcher. */
   trips: string;
   settings: string;
-  /** The สมาชิก tab and the Balance row (S16 shows every Balance). */
+  /** The สมาชิก tab (S16 shows every Balance). */
   members: string;
+  /** The "ยอดของฉัน" row: the viewer's own Balance breakdown, trips/[tripId]/balance/[memberId] (SUC-24). */
+  balance: string;
   /** The กองกลาง tab and "ดูทั้งหมด": trips/[tripId]/pool-log. */
   poolLog: string;
-  /** S07. */
+  /** S07. The Shortfall Banner's "เก็บเงินเพิ่ม" adds `?topUp=1`. */
   newCollection: string;
   /** S04. */
   invite: string;

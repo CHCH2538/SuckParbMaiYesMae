@@ -1,0 +1,289 @@
+// A server component (no client leaves). Presentational only: the page passes every figure.
+import type { ReactNode } from "react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CircleCheck,
+  CircleMinus,
+  CirclePlus,
+  Clock,
+  List as ListIcon,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  Amount,
+  Icon,
+  List,
+  ListRow,
+  RowIcon,
+  Section,
+  TopBar,
+} from "@/components/tp";
+import { formatBaht } from "@/domain/money";
+import { formatThaiDate } from "@/domain/thai-date";
+import { cn } from "@/lib/utils";
+import { format, getStrings } from "@/strings";
+import {
+  groupByDay,
+  ResultBlock,
+} from "../../../pool-log/_components/day-group";
+import { customCollectionName } from "../../../pool-log/_components/pool-log-list";
+import { balanceWord, type BalanceWord } from "./balance-word";
+import {
+  BALANCE_EFFECT,
+  type BalanceBreakdownProps,
+  type BalanceItem,
+  type HomePhase,
+} from "./types";
+
+export type { BalanceBreakdownProps, BalanceItem } from "./types";
+export { BALANCE_EFFECT } from "./types";
+
+type Strings = ReturnType<typeof getStrings>["balance"];
+
+/**
+ * The hero's look follows the sign, as the Pills do, and the word and icon always say it too:
+ * owed is a solid sun block, owes a dashed outline (like the "owes" Pill), even a solid outline.
+ */
+const HERO: Record<
+  BalanceWord,
+  { box: string; disc: string; icon: LucideIcon }
+> = {
+  owed: {
+    box: "border-sun bg-sun text-on-sun",
+    disc: "border-2 border-current opacity-40",
+    icon: CirclePlus,
+  },
+  owes: { box: "border-dashed border-ink", disc: "bg-sun", icon: CircleMinus },
+  even: { box: "border-ink", disc: "bg-sun", icon: CircleCheck },
+};
+
+function phaseNote(phase: HomePhase, t: Strings): string {
+  switch (phase) {
+    case "pre-trip":
+    case "trip":
+      return t.phase.open;
+    case "settling":
+      return t.phase.settling;
+    case "closed":
+      return t.phase.closed;
+  }
+}
+
+/** One term of the equation, kept on one line so the line breaks only between terms. */
+const Term = ({ children }: { children: ReactNode }) => (
+  <span className="whitespace-nowrap">{children}</span>
+);
+
+function BalanceHero({
+  balanceSatang,
+  totals,
+  t,
+}: Pick<BalanceBreakdownProps, "balanceSatang" | "totals"> & { t: Strings }) {
+  // Before any expense is shared, a positive Balance is only money paid in. Like the home row it
+  // shows no sign and no "ได้คืน", so it never reads as a refund.
+  const paidOnly = balanceSatang > 0 && totals.sharesSatang === 0;
+  // Nothing recorded yet: say so, rather than "ลงตัวแล้ว" over an equation of zeros.
+  const nothing =
+    balanceSatang === 0 &&
+    totals.paidInSatang === 0 &&
+    totals.sharesSatang === 0;
+  const word = balanceWord(balanceSatang);
+  const look = HERO[paidOnly ? "even" : word];
+  // Eleven characters or more (−฿123,456.78) step down so the amount fits a 375px screen.
+  const long = formatBaht(balanceSatang, { plus: !paidOnly }).length > 10;
+  return (
+    <div
+      className={cn(
+        "relative isolate mt-2 overflow-hidden border-2 px-5 pt-4 pb-5",
+        look.box,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute -top-12 -right-10 -z-10 size-[132px] rounded-full",
+          look.disc,
+        )}
+      />
+      <p className="m-0 flex items-center gap-1.5 text-label">
+        <Icon icon={look.icon} size={18} strokeWidth={2.5} />
+        {nothing
+          ? t.summary.nothingRecorded
+          : paidOnly
+            ? t.paidOnly.word
+            : t.word[word]}
+      </p>
+      <p className="m-0 mt-2">
+        <Amount
+          satang={balanceSatang}
+          size="lg"
+          plus={!paidOnly}
+          className={long ? "text-[32px]" : undefined}
+        />
+      </p>
+      {nothing ? null : (
+        <p className="m-0 mt-3 text-[14px] leading-[1.5] font-medium">
+          {paidOnly ? (
+            t.paidOnly.note
+          ) : (
+            <>
+              <Term>
+                {t.hero.paidIn}{" "}
+                <Amount satang={totals.paidInSatang} size="inline" />
+              </Term>{" "}
+              −{" "}
+              <Term>
+                {t.hero.shares}{" "}
+                <Amount satang={totals.sharesSatang} size="inline" />
+              </Term>{" "}
+              <Term>
+                = <Amount satang={balanceSatang} size="inline" plus />
+              </Term>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** One record: the round ink tile for money paid in, the square sun tile for a share; sign and word at the end. */
+function BalanceItemRow({ item, t }: { item: BalanceItem; t: Strings }) {
+  const effect = BALANCE_EFFECT[item.kind];
+  let title: string;
+  let sub: string;
+  switch (item.kind) {
+    case "collectionPayment":
+      title = format(t.row.payment, {
+        number: item.collection.collectionNumber,
+      });
+      sub = customCollectionName(item.collection) ?? t.row.paymentSub;
+      break;
+    case "poolExpenseShare":
+      title = item.expense.title;
+      sub = format(t.row.shareSub, {
+        category: item.expense.categoryName,
+        count: item.expense.shareCount,
+        total: formatBaht(item.expense.satang),
+      });
+      break;
+    default: {
+      // A new kind (SUC-22, SUC-23) must be drawn here before it compiles.
+      const unhandled: never = item;
+      throw new Error(
+        `Unknown Balance item: ${String((unhandled as { kind: string }).kind)}`,
+      );
+    }
+  }
+  const plus = effect === "plus";
+  return (
+    <ListRow
+      href={item.href}
+      chevron
+      lead={
+        <RowIcon
+          icon={plus ? ArrowDownLeft : ArrowUpRight}
+          direction={plus ? "in" : "out"}
+        />
+      }
+      title={title}
+      sub={sub}
+      end={
+        <>
+          <Amount
+            satang={plus ? item.satang : -item.satang}
+            plus={plus}
+            size="sm"
+          />
+          <span className="text-small text-ink-muted">
+            {plus ? t.row.in : t.row.out}
+          </span>
+        </>
+      }
+    />
+  );
+}
+
+/** A day inside the list's section: h3 under the section's h2, same look as the Pool log's days. */
+function DayHeading({ day }: { day: string }) {
+  return (
+    <h3 className="m-0 mt-[22px] mb-1 flex items-center gap-2.5 text-[14px] leading-[1.4] font-bold after:h-0.5 after:flex-1 after:bg-ink after:content-['']">
+      {formatThaiDate(day)}
+    </h3>
+  );
+}
+
+/**
+ * SUC-24: one Member's Balance and every record behind it. The hero gives the Balance with a word
+ * and an icon (never colour alone) and the equation; the list is grouped by Bangkok day, newest
+ * first, and each row opens its record. No share button: a Balance never goes to the LINE group.
+ */
+export function BalanceBreakdown({
+  member,
+  isViewer,
+  balanceSatang,
+  totals,
+  items,
+  pendingSatang,
+  phase,
+  moneyHolderName,
+  hrefs,
+}: BalanceBreakdownProps) {
+  const t = getStrings().balance;
+  const title = isViewer
+    ? t.title.viewer
+    : format(t.title.other, { name: member.displayName });
+
+  return (
+    <div>
+      <TopBar title={title} backHref={hrefs.back} />
+      <BalanceHero balanceSatang={balanceSatang} totals={totals} t={t} />
+      <p className="m-0 mt-2 text-small text-ink-muted">
+        {phaseNote(phase, t)}
+      </p>
+
+      {pendingSatang && pendingSatang > 0 ? (
+        <div className="mt-4 flex items-start gap-3 border-2 border-ink px-4 py-3">
+          <Icon icon={Clock} className="mt-0.5 shrink-0" />
+          <p className="m-0 min-w-0">
+            <span className="block text-[15px] leading-[1.35] font-bold">
+              {format(t.pending.title, { amount: formatBaht(pendingSatang) })}
+            </span>
+            <span className="block text-[14px] leading-[1.45] text-ink-muted">
+              {format(t.pending.body, { holder: moneyHolderName })}
+            </span>
+          </p>
+        </div>
+      ) : null}
+
+      <Section
+        title={t.list.title}
+        link={{ href: hrefs.poolLog, label: t.list.poolLog }}
+      >
+        {items.length === 0 ? (
+          <ResultBlock
+            icon={ListIcon}
+            title={t.empty.title}
+            body={
+              isViewer
+                ? t.empty.viewer
+                : format(t.empty.other, { name: member.displayName })
+            }
+          />
+        ) : (
+          groupByDay(items).map((group) => (
+            <div key={group.day}>
+              <DayHeading day={group.day} />
+              <List>
+                {group.items.map((item) => (
+                  <BalanceItemRow key={item.itemId} item={item} t={t} />
+                ))}
+              </List>
+            </div>
+          ))
+        )}
+      </Section>
+    </div>
+  );
+}
