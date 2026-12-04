@@ -7,9 +7,20 @@ import { getStrings } from "@/strings";
 vi.mock("next/navigation", () => ({ notFound: vi.fn(), useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "ต้น" })) }));
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
-vi.mock("./actions", () => ({ addNameOnlyMemberAction: vi.fn(), removeMemberAction: vi.fn(), changeMoneyHolderAction: vi.fn() }));
+vi.mock("./actions", () => ({
+  addNameOnlyMemberAction: vi.fn(),
+  removeMemberAction: vi.fn(),
+  proposeMoneyHolderAction: vi.fn(),
+  cancelMoneyHolderRequestAction: vi.fn(),
+  acceptMoneyHolderAction: vi.fn(),
+  declineMoneyHolderRequestAction: vi.fn(),
+  approveClaimAction: vi.fn(),
+  rejectClaimAction: vi.fn(),
+}));
 const listMembers = vi.fn(async (): Promise<MembersData | null> => null);
 vi.mock("@/server/data/members", () => ({ listMembersFor: () => listMembers() }));
+const holderRequest = vi.fn(async (): Promise<{ requestedBy: string; currentHolder: string } | null> => null);
+vi.mock("@/server/data/pool-wallets", () => ({ getMoneyHolderRequestFor: () => holderRequest() }));
 
 const { default: MembersPage } = await import("./page");
 const t = getStrings().members;
@@ -21,6 +32,7 @@ const member = (overrides: Partial<MemberView>): MemberView => ({
   isCreator: false,
   isMoneyHolder: false,
   isNameOnly: false,
+  isPendingMoneyHolder: false,
   hasMoneyRecorded: false,
   ...overrides,
 });
@@ -34,6 +46,7 @@ const data = (isViewerCreator: boolean): MembersData => ({
     member({ id: "m2", name: "แพร", isMoneyHolder: true, isMe: !isViewerCreator }),
     member({ id: "m3", name: "จูน", isNameOnly: true }),
   ],
+  pendingClaims: [],
 });
 
 const props = { params: Promise.resolve({ tripId: "t1" }), searchParams: Promise.resolve({}) } as PageProps<"/trips/[tripId]/members">;
@@ -82,5 +95,51 @@ describe("Members page (S16)", () => {
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByText(t.sheet.cantRemove)).toBeTruthy();
     expect(within(sheet).queryByRole("button", { name: /ลบแพรออก/ })).toBeNull();
+  });
+
+  it("shows who was asked to be Money holder, and the Trip creator can withdraw it", async () => {
+    const asked = data(true);
+    asked.members[2] = member({ id: "m4", name: "บีม", isPendingMoneyHolder: true });
+    listMembers.mockResolvedValueOnce(asked);
+    render(await MembersPage({ ...props, searchParams: Promise.resolve({ member: "m4" }) }));
+    expect(screen.getByText(t.list.pendingHolder)).toBeTruthy();
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("รอบีมตอบรับเป็นคนถือเงิน")).toBeTruthy();
+    expect(within(sheet).getByRole("button", { name: t.sheet.cancelRequest })).toBeTruthy();
+    expect(within(sheet).queryByRole("link", { name: /ขอให้เป็นคนถือเงิน/ })).toBeNull();
+  });
+
+  it("asks a LINE Member to be Money holder without any PromptPay field", async () => {
+    const withLine = data(true);
+    withLine.members[2] = member({ id: "m4", name: "บีม" });
+    listMembers.mockResolvedValueOnce(withLine);
+    render(await MembersPage({ ...props, searchParams: Promise.resolve({ member: "m4", step: "holder" }) }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByRole("button", { name: "ส่งคำขอให้บีม" })).toBeTruthy();
+    expect(within(sheet).queryByRole("textbox")).toBeNull();
+  });
+
+  it("prompts the asked Member for their own PromptPay ID", async () => {
+    listMembers.mockResolvedValueOnce(data(false));
+    holderRequest.mockResolvedValueOnce({ requestedBy: "ต้น", currentHolder: "แพร" });
+    render(await MembersPage(props));
+    expect(screen.getByRole("heading", { name: "ต้นขอให้คุณเป็นคนถือเงิน" })).toBeTruthy();
+    const field = screen.getByRole("textbox", { name: t.request.promptPay });
+    expect(field.getAttribute("inputmode")).toBe("numeric");
+    expect(field.getAttribute("placeholder")).toBe(getStrings().createTrip.money.promptPayPlaceholder);
+    expect(screen.getByRole("button", { name: t.request.accept })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.request.decline })).toBeTruthy();
+  });
+
+  it("shows waiting claims to the Trip creator only, by name", async () => {
+    const claims = [{ id: "c1", memberId: "m3", memberName: "จูน", claimantName: "จูนจูน" }];
+    listMembers.mockResolvedValueOnce({ ...data(true), pendingClaims: claims });
+    render(await MembersPage(props));
+    expect(screen.getByText("จูนจูนขอเป็นจูน")).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.claims.approve })).toBeTruthy();
+    cleanup();
+    listMembers.mockResolvedValueOnce({ ...data(false), pendingClaims: claims });
+    render(await MembersPage(props));
+    expect(screen.queryByText("จูนจูนขอเป็นจูน")).toBeNull();
   });
 });

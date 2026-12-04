@@ -1,4 +1,4 @@
-// Members (S16), the invite link (S04) and joining a Trip (S05). SUC-9.
+// Members (S16), the Invite link (S04) and joining a Trip (S05). SUC-9.
 export const members = {
   list: {
     title: "สมาชิก ({count})",
@@ -11,7 +11,9 @@ export const members = {
     addName: "เพิ่มชื่อ",
     inviteLink: "ลิงก์เชิญ",
     removed: "ลบ{name}ออกจากทริปแล้ว",
-    holderChanged: "{name}เป็นคนถือเงินแล้ว",
+    pendingHolder: "รอตอบรับเป็นคนถือเงิน",
+    requestSent: "ส่งคำขอให้{name}แล้ว รอ{name}ตอบรับ",
+    requestCancelled: "ยกเลิกคำขอแล้ว",
     added: "เพิ่ม{name}แล้ว",
   },
   add: {
@@ -25,8 +27,11 @@ export const members = {
   },
   sheet: {
     nothingRecorded: "ยังไม่มีรายการเงิน",
-    makeHolder: "ให้เป็นคนถือเงิน",
+    askHolder: "ขอให้เป็นคนถือเงิน",
     currentHolder: "ตอนนี้{name}เป็นคนถือเงิน",
+    pendingHolder: "รอ{name}ตอบรับเป็นคนถือเงิน",
+    pendingHolderSub: "{name}ต้องใส่พร้อมเพย์ของตัวเองแล้วกดตกลง ถึงจะเปลี่ยน",
+    cancelRequest: "ยกเลิกคำขอ",
     holderLocked: "เปลี่ยนคนถือเงินไม่ได้แล้ว",
     holderLockedWhy: "ล็อกแล้ว เพราะยืนยันเงินเข้ากองกลางครั้งแรกแล้ว",
     holderNeedsLine: "ต้องเข้าร่วมด้วย LINE ก่อน ถึงจะเป็นคนถือเงินได้",
@@ -45,18 +50,38 @@ export const members = {
     confirm: "ลบ{name}ออก",
   },
   holder: {
-    title: "เปลี่ยนคนถือเงิน",
-    help: "คนถือเงินรับเงินกองกลางเข้าบัญชีตัวเอง เปลี่ยนได้จนกว่าจะยืนยันเงินเข้ากองกลางครั้งแรก",
-    promptPay: "พร้อมเพย์ของ{name}",
-    promptPayPlaceholder: "เบอร์มือถือหรือเลขบัตรประชาชน",
-    promptPayHelp: "QR จ่ายเงินทุกอันจะเปลี่ยนไปใช้พร้อมเพย์นี้",
-    promptPayError: "ใส่เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน 13 หลัก",
-    submit: "เปลี่ยนเป็น{name}",
+    title: "ขอให้{name}เป็นคนถือเงิน",
+    help: "คนถือเงินรับเงินกองกลางเข้าบัญชีตัวเอง {name}ต้องใส่พร้อมเพย์ของตัวเองแล้วกดตกลงก่อน ถึงจะเปลี่ยน",
+    lockNote: "เปลี่ยนได้จนกว่าจะยืนยันเงินเข้ากองกลางครั้งแรก",
+    submit: "ส่งคำขอให้{name}",
+  },
+  // The Member the Trip creator asked to become Money holder.
+  request: {
+    title: "{name}ขอให้คุณเป็นคนถือเงิน",
+    body: "คนถือเงินรับเงินกองกลางเข้าบัญชีตัวเอง QR จ่ายเงินทุกอันจะใช้พร้อมเพย์ของคุณ ตอนนี้{holder}เป็นคนถือเงิน",
+    promptPay: "พร้อมเพย์ของคุณ",
+    promptPayError: "ใช้เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน 13 หลัก ที่ผูกพร้อมเพย์",
+    accept: "ตกลง เป็นคนถือเงิน",
+    decline: "ไม่รับ",
+    accepted: "คุณเป็นคนถือเงินแล้ว",
+    declined: "ปฏิเสธคำขอแล้ว",
+    tripHomeLink: "{name}ขอให้คุณเป็นคนถือเงิน ดูคำขอ",
+  },
+  // Claims on Name-only Members that already have money recorded, for the Trip creator.
+  claims: {
+    heading: "รอคุณตกลง",
+    row: "{claimant}ขอเป็น{member}",
+    sub: "{member}มีรายการเงินแล้ว ตกลงแล้วเงินที่บันทึกไว้จะเป็นของ{claimant}",
+    approve: "ตกลง",
+    reject: "ไม่ใช่",
+    approved: "{claimant}เป็น{member}แล้ว",
+    rejected: "ปฏิเสธคำขอแล้ว",
   },
   invite: {
     title: "ชวนเพื่อน",
     link: "ลิงก์เชิญ",
     help: "ใครมีลิงก์นี้กดเข้าร่วมได้ทันที ถ้าส่งผิดกลุ่ม ปิดลิงก์แล้วสร้างใหม่ได้",
+    seesMembers: "ใครมีลิงก์นี้จะเห็นว่าใครอยู่ในทริปบ้าง",
     copy: "คัดลอกลิงก์",
     copied: "คัดลอกลิงก์แล้ว วางในแชทไหนก็ได้",
     share: "แชร์เข้ากลุ่ม LINE",
@@ -93,6 +118,9 @@ export const members = {
     closedBody: "{name} เคลียร์เงินและปิดทริปแล้ว เข้าร่วมไม่ได้",
     toMyTrips: "ไปที่ทริปของฉัน",
     tooManyTrips: "มีทริปที่ยังไม่ปิดครบ {max} ทริปแล้ว เข้าร่วมได้เมื่อมีทริปปิดไป",
+    claimTaken: "มีคนเลือกชื่อนี้ไปแล้ว เลือกชื่ออื่นหรือเข้าร่วมเป็นคนใหม่",
+    pendingTitle: "รอคนสร้างทริปตกลง",
+    pendingBody: "คุณเลือกเป็น{name} ซึ่งมีรายการเงินในทริปแล้ว จะเข้า{trip}ได้เมื่อคนสร้างทริปตกลง",
   },
   errors: {
     failed: "บันทึกไม่ได้ ลองอีกครั้ง",

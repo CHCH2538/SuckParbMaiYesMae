@@ -36,5 +36,15 @@ const lineLoginEnvSchema = z.object({
 
 export type LineLoginEnv = z.output<typeof lineLoginEnvSchema>;
 
+const appOriginEnvSchema = z.object({
+  APP_ORIGIN: z.url().default("https://trippuan.vercel.app"),
+});
+
+/**
+ * The site's own origin, for links we hand out (the Invite link). Fixed in config rather than taken
+ * from request headers, which the caller controls. Not secret, but server only.
+ */
+export const readAppOriginEnv = (source?: EnvSource): z.output<typeof appOriginEnvSchema> => parseEnv(appOriginEnvSchema, source);
+
 /** LINE Login channel settings, read only when someone signs in. */
 export const readLineLoginEnv = (source?: EnvSource): LineLoginEnv => parseEnv(lineLoginEnvSchema, source);

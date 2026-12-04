@@ -5,18 +5,23 @@ import { Amount, Avatar, buttonVariants, Icon, List, ListRow, Pill, TopBar } fro
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { listMembersFor, type MemberView } from "@/server/data/members";
+import { getMoneyHolderRequestFor } from "@/server/data/pool-wallets";
 import { format, getStrings } from "@/strings";
 import { AddMemberSheet } from "./_components/add-member-sheet";
+import { HolderRequest } from "./_components/holder-request";
 import { MemberSheet, type SheetStep } from "./_components/member-sheet";
+import { PendingClaims } from "./_components/pending-claims";
 
 // S16 Members. Everyone sees the list; the Trip creator also adds name-only Members, manages the
-// invite link, and opens each Member's sheet (?member=<id>, with &step=remove or &step=holder).
+// invite link, approves waiting claims, and opens each Member's sheet (?member=<id>, with
+// &step=remove or &step=holder). A Member the Trip creator asked to be Money holder answers here.
 export default async function MembersPage({ params, searchParams }: PageProps<"/trips/[tripId]/members">) {
   const { tripId } = await params;
   const query = await searchParams;
   const base = `/trips/${encodeURIComponent(tripId)}/members`;
   await requireActor(base);
-  const page = await listMembersFor(await getDataContext(), tripId);
+  const ctx = await getDataContext();
+  const [page, holderRequest] = await Promise.all([listMembersFor(ctx, tripId), getMoneyHolderRequestFor(ctx, tripId)]);
   if (!page) notFound();
 
   const t = getStrings().members;
@@ -29,6 +34,8 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
     <main className="flex flex-1 flex-col pb-8">
       <TopBar title={format(t.list.title, { count: page.members.length })} backHref={`/trips/${encodeURIComponent(tripId)}`} />
       <p className="m-0 mb-1.5 text-small text-ink-muted">{t.list.help}</p>
+      <HolderRequest tripId={tripId} request={holderRequest} />
+      {canManage ? <PendingClaims tripId={tripId} claims={page.pendingClaims} /> : null}
       {canManage ? (
         <div className="mb-1.5 grid grid-cols-2 gap-3">
           <AddMemberSheet tripId={tripId} />
@@ -66,6 +73,7 @@ function MemberRow({ member, href }: { member: MemberView; href?: string }) {
           {t.moneyHolder}
         </Pill>
       ) : null}
+      {member.isPendingMoneyHolder ? <Pill variant="wait">{t.pendingHolder}</Pill> : null}
       {member.isCreator ? <Pill icon={null}>{t.creator}</Pill> : null}
       {member.isNameOnly ? (
         <Pill variant="unpaid" icon={null}>
@@ -74,7 +82,7 @@ function MemberRow({ member, href }: { member: MemberView; href?: string }) {
       ) : null}
     </span>
   );
-  const hasRole = member.isMoneyHolder || member.isCreator || member.isNameOnly;
+  const hasRole = member.isMoneyHolder || member.isPendingMoneyHolder || member.isCreator || member.isNameOnly;
   return (
     <ListRow
       lead={<Avatar name={member.name} still />}

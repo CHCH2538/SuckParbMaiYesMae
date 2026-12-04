@@ -32,10 +32,20 @@ export function JoinForm({ token, inviterName, unclaimed, maxOpenTrips }: Props)
   const join = () => {
     startTransition(async () => {
       const result = await joinTripAction(claimed ? { token, claimMemberId: claimed.id } : { token });
-      // Only failures come back (success redirects): too many open Trips, the link died, or the name was just taken.
-      if (result.ok) return;
+      // Joining redirects. What comes back: a claim waiting for the Trip creator (the page then shows
+      // that), too many open Trips, the link died, or someone took the name first.
+      if (result.ok) {
+        router.refresh();
+        return;
+      }
       if (result.error === "invalid" && result.issues.some((i) => i.code === "too_many_trips")) {
         setError(format(t.tooManyTrips, { max: maxOpenTrips }));
+        return;
+      }
+      if (result.error === "invalid" && result.issues.some((i) => i.code === "already_claimed")) {
+        setChoice(NEW_PERSON);
+        setError(t.claimTaken);
+        router.refresh();
         return;
       }
       setError(getStrings().members.errors[result.error === "failed" ? "failed" : "forbidden"]);
