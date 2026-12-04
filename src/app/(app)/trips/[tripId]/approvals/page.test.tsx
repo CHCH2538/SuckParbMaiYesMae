@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TOAST_ANNOUNCE_DELAY } from "@/components/tp/toast";
 import type { ActionResult } from "@/lib/action-result";
-import type { SlipToReview } from "@/server/data/slip-review";
+import type { SlipDecision, SlipToReview } from "@/server/data/slip-review";
 
 class Redirect extends Error {}
 vi.mock("next/navigation", () => ({
@@ -15,7 +16,11 @@ vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ use
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
 type Queue = { slips: SlipToReview[]; isHolderChanging: boolean; holderName: string } | null;
 const listSlipsToReviewFor = vi.fn(async (): Promise<Queue> => null);
-vi.mock("@/server/data/slip-review", () => ({ listSlipsToReviewFor: () => listSlipsToReviewFor() }));
+const getSlipDecisionFor = vi.fn<(...args: unknown[]) => Promise<SlipDecision | null>>(async () => null);
+vi.mock("@/server/data/slip-review", () => ({
+  listSlipsToReviewFor: () => listSlipsToReviewFor(),
+  getSlipDecisionFor: (...args: unknown[]) => getSlipDecisionFor(...args),
+}));
 const confirmSlipAction = vi.fn<(...args: unknown[]) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
 const rejectSlipAction = vi.fn<(...args: unknown[]) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
 vi.mock("./actions", () => ({ confirmSlipAction, rejectSlipAction }));
@@ -172,5 +177,79 @@ describe("Approvals page (S14)", () => {
     render(await ApprovalsPage(props({ reject: "s1" })));
     fireEvent.click(screen.getByRole("button", { name: "ไม่ผ่าน ส่งเหตุผล" }));
     expect(await screen.findByText("ใส่เหตุผลก่อน จะได้รู้ว่าต้องแก้อะไร")).toBeTruthy();
+  });
+
+  it("reject sheet: ยกเลิก goes back to the queue, like closing the sheet", async () => {
+    listSlipsToReviewFor.mockResolvedValueOnce(queue([slip()]));
+    render(await ApprovalsPage(props({ reject: "s1" })));
+    expect(screen.getByRole("link", { name: "ยกเลิก" }).getAttribute("href")).toBe("/trips/t1/approvals");
+  });
+
+  describe("the toast after deciding", () => {
+    const confirmed = (overrides: Partial<Extract<SlipDecision, { status: "confirmed" }>> = {}): SlipDecision => ({
+      status: "confirmed",
+      memberName: "นุ่น",
+      amountSatang: 1_000_000,
+      hasCollection: true,
+      leftSatang: 0,
+      extraSatang: 0,
+      ...overrides,
+    });
+    /** The toast's words, once the live region has had time to show them (TOAST_ANNOUNCE_DELAY). */
+    const toast = async () => {
+      await act(() => new Promise((resolve) => setTimeout(resolve, TOAST_ANNOUNCE_DELAY + 50)));
+      return screen.queryByRole("status")?.textContent ?? "";
+    };
+
+    it("after confirm: reads the Slip back and names the Member and the amount", async () => {
+      listSlipsToReviewFor.mockResolvedValueOnce(queue([]));
+      getSlipDecisionFor.mockResolvedValueOnce(confirmed());
+      render(await ApprovalsPage(props({ confirmed: "s1" })));
+      expect(getSlipDecisionFor).toHaveBeenCalledWith({}, "t1", "s1");
+      expect(await toast()).toBe("ยืนยันแล้ว นุ่นจ่าย ฿10,000");
+    });
+
+    it("after confirm: says what is left, what is extra, or that it went to the Balance", async () => {
+      for (const [decision, line] of [
+        [confirmed({ amountSatang: 600_000, leftSatang: 400_000 }), "ยืนยันแล้ว นุ่นจ่าย ฿6,000 เหลือ ฿4,000"],
+        [confirmed({ amountSatang: 1_200_000, extraSatang: 200_000 }), "ยืนยันแล้ว นุ่นจ่าย ฿12,000 เกิน ฿2,000"],
+        [confirmed({ amountSatang: 150_000, hasCollection: false }), "ยืนยันแล้ว ฿1,500 นับเข้ายอดของนุ่น"],
+      ] as const) {
+        listSlipsToReviewFor.mockResolvedValueOnce(queue([]));
+        getSlipDecisionFor.mockResolvedValueOnce(decision);
+        render(await ApprovalsPage(props({ confirmed: "s1" })));
+        expect(await toast()).toBe(line);
+        cleanup();
+      }
+    });
+
+    it("after reject: names the Member only", async () => {
+      listSlipsToReviewFor.mockResolvedValueOnce(queue([]));
+      getSlipDecisionFor.mockResolvedValueOnce({ status: "rejected", memberName: "นุ่น" });
+      render(await ApprovalsPage(props({ rejected: "s1" })));
+      expect(await toast()).toBe("ส่งเหตุผลให้นุ่นแล้ว");
+    });
+
+    it("never trusts the query: no toast unless that Slip really is in that state", async () => {
+      for (const [query, decision] of [
+        [{ confirmed: "s1" }, { status: "rejected", memberName: "นุ่น" }],
+        [{ rejected: "s1" }, confirmed()],
+        [{ confirmed: "s1" }, null],
+      ] as const) {
+        listSlipsToReviewFor.mockResolvedValueOnce(queue([]));
+        getSlipDecisionFor.mockResolvedValueOnce(decision);
+        render(await ApprovalsPage(props(query)));
+        expect(await toast()).toBe("");
+        cleanup();
+      }
+    });
+
+    it("asks nothing when there is no toast query, and nobody but the Money holder gets that far", async () => {
+      listSlipsToReviewFor.mockResolvedValueOnce(queue([]));
+      render(await ApprovalsPage(props()));
+      expect(getSlipDecisionFor).not.toHaveBeenCalled();
+      await expect(ApprovalsPage(props({ confirmed: "s1" }))).rejects.toThrow("/trips/t1");
+      expect(getSlipDecisionFor).not.toHaveBeenCalled();
+    });
   });
 });
