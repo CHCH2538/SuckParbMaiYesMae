@@ -12,6 +12,7 @@ import { format, getStrings } from "@/strings";
 import { isInsideLine } from "../../(public)/sign-in/inside-line";
 import { themeKey } from "../trips/_components/look-draft";
 import { signOut } from "../actions";
+import { dealt } from "./_components/deal";
 
 /** My Trips sections: each Trip's phase from the server, or closed. */
 type Section = TripPhase | "closed";
@@ -20,7 +21,7 @@ const sectionOf = (trip: TripCard): Section => (trip.closed ? "closed" : trip.ph
 
 // S02 All trips: tiles in each Trip's colours, grouped by phase (during the Trip, before it,
 // settling, closed). A Trip in its Trip phase gets a wide tile; Create trip is the dashed tile among
-// the Pre-trip ones.
+// the Pre-trip ones. The tiles deal in one after another when the screen opens (deal.ts).
 export default async function HomePage() {
   await requireActor("/");
   const strings = getStrings();
@@ -44,24 +45,21 @@ export default async function HomePage() {
           </Link>
         </section>
       ) : (
-        SECTION_ORDER.map((section) => {
-          const inSection = trips.filter((t) => sectionOf(t) === section);
-          // Pre-trip always shows: it holds the Create trip tile.
-          if (inSection.length === 0 && section !== "pre-trip") return null;
-          return (
-            <section key={section} aria-labelledby={`group-${section}`}>
-              <h2 id={`group-${section}`} className="m-0 mt-6 mb-2.5 text-label text-ink-muted">
-                {strings.home.groups[section]}
-              </h2>
-              <TripTiles>
-                {inSection.map((trip) => (
-                  <TripTile key={trip.id} {...tileProps(trip)} />
-                ))}
-                {section === "pre-trip" ? <AddTripTile href="/trips/new" label={strings.home.createTrip} /> : null}
-              </TripTiles>
-            </section>
-          );
-        })
+        dealSections(trips).map(({ section, inSection, first }) => (
+          <section key={section} aria-labelledby={`group-${section}`}>
+            <h2 id={`group-${section}`} className="m-0 mt-6 mb-2.5 text-label text-ink-muted">
+              {strings.home.groups[section]}
+            </h2>
+            <TripTiles>
+              {inSection.map((trip, i) => (
+                <TripTile key={trip.id} {...tileProps(trip)} {...dealt(first + i)} />
+              ))}
+              {section === "pre-trip" ? (
+                <AddTripTile href="/trips/new" label={strings.home.createTrip} {...dealt(first + inSection.length)} />
+              ) : null}
+            </TripTiles>
+          </section>
+        ))
       )}
 
       {insideLine ? null : (
@@ -73,6 +71,22 @@ export default async function HomePage() {
       )}
     </main>
   );
+}
+
+/**
+ * The sections that show, in order, each with the deal index of its first tile: the tiles deal in
+ * reading order across sections, so the cascade runs top to bottom once. Pre-trip always shows: it
+ * holds the Create trip tile.
+ */
+function dealSections(trips: TripCard[]) {
+  let next = 0;
+  return SECTION_ORDER.flatMap((section) => {
+    const inSection = trips.filter((t) => sectionOf(t) === section);
+    if (inSection.length === 0 && section !== "pre-trip") return [];
+    const first = next;
+    next += inSection.length + (section === "pre-trip" ? 1 : 0);
+    return [{ section, inSection, first }];
+  });
 }
 
 function tileProps(trip: TripCard): TripTileProps {

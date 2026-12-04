@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, ChevronDown, Clock, Lock, Settings } from "lucide-react";
-import { Icon, IconButton, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
+import { Icon, IconButton, LinkPendingTurn, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
 import { resolveTripColors, switcherLens } from "@/domain/trip-theme";
@@ -147,14 +147,17 @@ export function TripHomeHero({
           <Link
             href={tripsHref}
             aria-label={format(t.switcher, { name: trip.name })}
-            className="tp-glass -ml-1 inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full pr-3 pl-4 text-[17px] leading-[1.2] font-bold text-on-trip no-underline [-webkit-backdrop-filter:blur(6px)] [backdrop-filter:blur(6px)]"
+            className="tp-glass group -ml-1 inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full pr-3 pl-4 text-[17px] leading-[1.2] font-bold text-on-trip no-underline [-webkit-backdrop-filter:blur(6px)] [backdrop-filter:blur(6px)]"
             // Colours from code only (switcherLens), never from data. No saturate: the field under the lens
             // stays the exact colour the contrast test measures.
             style={{ background: `color-mix(in srgb, ${lens.tint} ${lens.alpha * 100}%, transparent)` }}
           >
             {/* 1.4 leading so Thai stacked marks are not clipped by truncate. */}
             <span className="truncate leading-[1.4]">{trip.name}</span>
-            <Icon icon={ChevronDown} size={18} />
+            {/* Flips up on press and while My Trips loads, where the Trip cards deal in. */}
+            <LinkPendingTurn turn="flip">
+              <Icon icon={ChevronDown} size={18} />
+            </LinkPendingTurn>
           </Link>
         </h1>
         {isCreator && phaseInfo.phase !== "closed" ? (
@@ -163,6 +166,7 @@ export function TripHomeHero({
           <IconButton
             href={settingsHref}
             icon={Settings}
+            pendingTurn="notch"
             label={getStrings().trip.settings.title}
             className="ml-auto bg-trip hover:bg-trip focus-visible:outline-offset-[-3px]"
           />

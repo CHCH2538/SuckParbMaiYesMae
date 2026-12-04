@@ -88,6 +88,18 @@ describe("TripHomeHero", () => {
     expect(screen.queryByRole("link", { name: "ตั้งค่าทริป" })).toBeNull();
   });
 
+  it("turns the switcher's chevron and the gear on press and while the next screen loads", () => {
+    renderHero({ isCreator: true });
+    const switcher = screen.getByRole("link", { name: "สลับทริป ตอนนี้: โตเกียว 5 วัน" });
+    expect(switcher.className).toContain("group");
+    const chevron = switcher.querySelector("svg")!.parentElement!.getAttribute("class")!;
+    expect(chevron).toContain("group-active:rotate-180");
+    expect(chevron).toContain("data-[pending]:rotate-180");
+    expect(chevron).toContain("motion-reduce:transition-none");
+    const gear = screen.getByRole("link", { name: "ตั้งค่าทริป" });
+    expect(gear.querySelector("svg")!.parentElement!.getAttribute("class")).toContain("data-[pending]:rotate-60");
+  });
+
   it("shows the gear to the Trip creator and the badge to the Money holder", () => {
     renderHero({ isCreator: true, isMoneyHolder: true });
     expect(screen.getByRole("link", { name: "ตั้งค่าทริป" }).getAttribute("href")).toBe("/trips/t1/settings");

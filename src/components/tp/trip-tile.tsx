@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ComponentProps } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import { Plus, type LucideIcon } from "lucide-react";
 import { getStrings } from "@/strings";
 import type { StickerId } from "@/domain/stickers";
@@ -30,13 +30,16 @@ export type TripTileProps = {
   status?: { text: string; variant: PillVariant; icon?: LucideIcon };
   wide?: boolean;
   closed?: boolean;
+  /** On the list item, for the screen's entrance motion (My Trips deals the tiles in). */
+  className?: string;
+  style?: CSSProperties;
 };
 
 /** One Trip on All trips: a cover in the Trip's colours, then name, meta and one status pill. */
-export function TripTile({ href, theme, code, sticker, name, meta, status, wide, closed }: TripTileProps) {
+export function TripTile({ href, theme, code, sticker, name, meta, status, wide, closed, className, style }: TripTileProps) {
   const label = [name, meta, status?.text].filter(Boolean).join(" · ");
   return (
-    <li className={cn("min-w-0", wide && "col-span-2")}>
+    <li className={cn("min-w-0", wide && "col-span-2", className)} style={style}>
       <Link href={href} aria-label={label} className={tileBase} style={tripStyle(theme)}>
         <span
           aria-hidden="true"
@@ -83,9 +86,20 @@ export function TripTile({ href, theme, code, sticker, name, meta, status, wide,
 }
 
 /** The dashed "create a Trip" tile with the round sun plus. */
-export function AddTripTile({ href, label }: { href: string; label?: string }) {
+export function AddTripTile({
+  href,
+  label,
+  className,
+  style,
+}: {
+  href: string;
+  label?: string;
+  /** On the list item, like TripTile's. */
+  className?: string;
+  style?: CSSProperties;
+}) {
   return (
-    <li>
+    <li className={className} style={style}>
       <Link
         href={href}
         className={cn(

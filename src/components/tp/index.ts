@@ -14,6 +14,7 @@ export { Field, TextAreaField, type FieldProps, type TextAreaFieldProps } from "
 export { Glass, type GlassProps } from "./glass";
 export { Icon, type IconProps } from "./icon";
 export { IconButton, type IconButtonProps } from "./icon-button";
+export { LinkPendingTurn, type LinkPendingTurnProps, type LinkTurn } from "./link-pending-turn";
 export { List, ListRow, RowIcon, type ListRowProps } from "./list-row";
 export { OfflineState, type OfflineStateProps } from "./offline-state";
 export { Pill, type PillProps, type PillVariant } from "./pill";
