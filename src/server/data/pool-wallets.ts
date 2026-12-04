@@ -1,11 +1,17 @@
 import "server-only";
 import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
-import { parsePromptPayId } from "@/domain/promptpay-id";
-import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
+import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
+import { bangkokDay } from "@/domain/thai-date";
+import { addChange } from "./change-history";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasConfirmedPayment } from "./payments";
+import { maskedAccountOf, receivingAccountFields, receivingAccountOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { creatorOfOpenTrip, getTripRecord, rowId } from "./trips";
+
+/** An open Trip takes changes (SUC-46 adds archived to this rule). */
+const acceptsChanges = (trip: { closedAt: string | null }) => trip.closedAt === null;
 
 /**
  * Pool wallets (SUC-9): who the Money holder is, and the PromptPay ID every QR pays into.
@@ -231,3 +237,98 @@ export const declineMoneyHolderRequest = defineMutation({
     if (request) await setPending(ctx.db, request.wallet, null);
   },
 });
+
+// ---------------------------------------------------------------- SUC-48: the receiving account
+
+/** The actor's Member row when they are the current Money holder of an open Trip, with the wallet. */
+async function currentHolderOf(ctx: Ctx, tripId: string) {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
+  const [trip, wallet, me] = await Promise.all([
+    getTripRecord(ctx.db, tripId),
+    getPoolWalletRow(ctx.db, tripId),
+    getMemberByUser(ctx.db, tripId, ctx.actor.userId),
+  ]);
+  if (!trip || !acceptsChanges(trip) || !wallet || !me || wallet.moneyHolderMemberId !== me.$id) return null;
+  return { wallet, me };
+}
+
+/**
+ * The current Money holder changes the receiving account, typed or from their own bank QR, at any time
+ * (SUC-48): before or after payments are confirmed. Who the Money holder is stays locked as before; the
+ * Trip creator can't change someone else's account. Payments already confirmed are untouched. The same
+ * account again is refused (`same`), comparing the whole ID. Change history keeps the masked values.
+ */
+export const changeReceivingAccount = defineMutation({
+  name: "changeReceivingAccount",
+  input: z
+    .object({ tripId: rowId, ...receivingAccountFields })
+    .transform((sent, ctx) => ({ tripId: sent.tripId, promptPayId: receivingAccountOf(sent, ctx) })),
+  authorize: async (ctx, input) => (await currentHolderOf(ctx, input.tripId)) !== null,
+  run: async (ctx, input) => {
+    // Checked again just before the write, not only in authorize.
+    const holder = await currentHolderOf(ctx, input.tripId);
+    if (!holder) throw new ForbiddenError("changeReceivingAccount");
+    const { wallet, me } = holder;
+    if (wallet.promptPayId === input.promptPayId) {
+      throw new InvalidInputError("changeReceivingAccount", [{ path: "promptPayId", code: "same" }]);
+    }
+    const { db } = ctx;
+    const { $id: transactionId } = await db.createTransaction();
+    try {
+      await db.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.poolWallets,
+        rowId: wallet.$id,
+        data: { promptPayId: input.promptPayId },
+        transactionId,
+      });
+      await addChange(
+        db,
+        {
+          tripId: input.tripId,
+          memberId: me.$id,
+          memberName: me.name,
+          action: "promptpay_changed",
+          targetId: input.tripId,
+          fields: [{ field: "promptPayId", before: maskedAccountOf(wallet.promptPayId), after: maskedAccountOf(input.promptPayId) }],
+        },
+        transactionId,
+      );
+      await db.updateTransaction({ transactionId, commit: true });
+    } catch (error) {
+      await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+      throw error;
+    }
+  },
+});
+
+/** The receiving account as its Money holder sees it on the change screen: masked. Null for anyone else. */
+export async function getReceivingAccountFor(
+  ctx: Ctx,
+  tripId: string,
+): Promise<{ kind: PromptPayId["kind"]; masked: MaskedPromptPayId; last4: string } | null> {
+  const holder = await currentHolderOf(ctx, tripId);
+  const id = holder && parsePromptPayId(holder.wallet.promptPayId);
+  return id ? { kind: id.kind, masked: maskPromptPayId(id), last4: id.value.slice(-4) } : null;
+}
+
+/** How long Members see that the receiving account changed (S09 pay, the Collection screen). */
+export const ACCOUNT_CHANGED_NOTICE_MS = 7 * 24 * 60 * 60_000;
+
+type ChangeRow = Models.Row & { memberName: string | null };
+
+/**
+ * The latest change of the receiving account, while it is under 7 days old: who changed it and the
+ * Bangkok day. Never an ID, not even masked. Null otherwise.
+ */
+export async function getAccountChangedNotice(db: Ctx["db"], tripId: string, now = Date.now()): Promise<{ holderName: string; changedOn: string } | null> {
+  const { rows } = await db.listRows<ChangeRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.changeHistory,
+    queries: [Query.equal("tripId", tripId), Query.equal("action", "promptpay_changed"), Query.orderDesc("$createdAt"), Query.limit(1)],
+    total: false,
+  });
+  const latest = rows[0];
+  if (!latest || now - Date.parse(latest.$createdAt) >= ACCOUNT_CHANGED_NOTICE_MS) return null;
+  return { holderName: latest.memberName ?? "", changedOn: bangkokDay(latest.$createdAt) };
+}

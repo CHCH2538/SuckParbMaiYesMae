@@ -21,6 +21,8 @@ const loadCelebrationShare = vi.fn<(...args: unknown[]) => Promise<CelebrationTo
 vi.mock("../../_components/load-celebration-share", () => ({ loadCelebrationShare: (...args: unknown[]) => loadCelebrationShare(...args) }));
 const getCollectionFor = vi.fn(async (): Promise<CollectionView | null> => null);
 vi.mock("@/server/data/collections", () => ({ getCollectionFor: () => getCollectionFor() }));
+const accountChanged = vi.fn(async (): Promise<{ holderName: string; changedOn: string } | null> => null);
+vi.mock("@/server/data/pool-wallets", () => ({ getAccountChangedNotice: () => accountChanged() }));
 vi.mock("@/server/data/trips", () => ({
   getTripFor: async () => ({ id: "t1", name: "ญี่ปุ่น", look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" } }),
 }));
@@ -100,6 +102,15 @@ describe("Collection page (S08)", () => {
     expect(pay.getAttribute("href")).toBe("/trips/t1/collections/c1/pay");
     // Pinned to the bottom of the screen (B-8).
     expect(pay.parentElement?.className).toContain("sticky");
+  });
+
+  it("tells someone who still has to pay that the Money holder changed the account lately (SUC-48)", async () => {
+    getCollectionFor.mockResolvedValueOnce(
+      view({ canManage: false, members: [row({ memberId: "m2", displayName: "กาย", isViewer: true, remainingSatang: 400000, status: "partial" })] }),
+    );
+    accountChanged.mockResolvedValueOnce({ holderName: "แพร", changedOn: "2027-01-10" });
+    render(await CollectionPage(props()));
+    expect(screen.getByText(/แพรเปลี่ยนบัญชีรับเงินเมื่อ/)).toBeTruthy();
   });
 
   it("puts the Pool hero on the Trip's own colour (no wrapper sets it on this page)", async () => {
