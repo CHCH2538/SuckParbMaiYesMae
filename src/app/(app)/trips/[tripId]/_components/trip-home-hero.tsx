@@ -20,6 +20,8 @@ export type TripHomeHeroProps = {
   /** My Trips. */
   tripsHref: string;
   settingsHref: string;
+  /** SUC-28, Closed: transfers still open when it closed. Above 0, the hero says so instead of "ทุกคนเหลือ ฿0". */
+  closedUnsettled?: number;
   /** S11 "เพิ่มรายจ่าย" in the Pool wallet block. Only for the Trip creator or Money holder of an open Trip. */
   addExpenseHref?: string;
 };
@@ -70,13 +72,16 @@ type Figures = {
 };
 
 /** The Pool part of the hero: label, big number, progress and the line under it, by phase. */
-function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | null, t: Strings): Figures {
+function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | null, t: Strings, closedUnsettled = 0): Figures {
   const b = formatBaht;
   if (info.phase === "closed") {
     return {
       label: format(t.hero.closed, { date: formatThaiDate(info.closedOn) }),
       satang: 0,
-      value: format(t.hero.closedValue, { amount: b(0) }),
+      value:
+        closedUnsettled > 0
+          ? format(getStrings().closeTrip.closed.heroUnsettled, { left: closedUnsettled })
+          : format(t.hero.closedValue, { amount: b(0) }),
     };
   }
   if (info.phase === "settling" && balance) {
@@ -126,9 +131,10 @@ export function TripHomeHero({
   tripsHref,
   settingsHref,
   addExpenseHref,
+  closedUnsettled = 0,
 }: TripHomeHeroProps) {
   const t = getStrings().tripHome;
-  const figures = poolFigures(phaseInfo, pool, balance, t);
+  const figures = poolFigures(phaseInfo, pool, balance, t, closedUnsettled);
   // The switcher's lens: white over light Trip colours, navy smoke over dark ones, in light and dark mode
   // alike, so it only ever adds contrast to the name on it (trip-theme.test.ts checks every colour).
   const lens = switcherLens(resolveTripColors(trip.look.theme));

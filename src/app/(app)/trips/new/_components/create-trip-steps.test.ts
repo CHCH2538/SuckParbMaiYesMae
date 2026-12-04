@@ -110,5 +110,7 @@ describe("errorsFromIssues", () => {
       errors: {},
       tripRefusal: "rateLimited",
     });
+    // A create that lost a race (`busy`) is no refusal: the form shows its generic "try again".
+    expect(errorsFromIssues([{ path: "trip", code: "busy" }])).toEqual({ step: "money", errors: {}, tripRefusal: null });
   });
 });
