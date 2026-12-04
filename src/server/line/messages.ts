@@ -19,6 +19,8 @@ const BRAND: TripColors = { bg: C.navy, fg: C.white, ac: C.sun, mg: C.white };
 const t = () => getStrings().bot;
 /** The words the bot answers today, in the order the design lists them. */
 const keywords = () => Object.values(t().keywords);
+/** [a, b, c, d, e] as [[a, b], [c, d], [e]]. */
+const pairs = (items: string[]): string[][] => items.flatMap((item, i) => (i % 2 ? [] : [items.slice(i, i + 2)]));
 
 // ---------------------------------------------------------------- parts (as in the design file)
 
@@ -89,9 +91,14 @@ function compact(title: string, lines: string[], footer?: Flex): Flex {
   });
 }
 
-export function tripColors(look: TripLook): TripColors {
+/** The stored colour key the card builders take ("tomato", "mix-200-sod"). */
+export function tripThemeKey(look: TripLook): string {
   const theme = look.theme;
-  return resolveTripColors(theme.kind === "preset" ? theme.id : mixKey(theme.hue, theme.tone));
+  return theme.kind === "preset" ? theme.id : mixKey(theme.hue, theme.tone);
+}
+
+export function tripColors(look: TripLook): TripColors {
+  return resolveTripColors(tripThemeKey(look));
 }
 
 // ---------------------------------------------------------------- E: group link
@@ -179,7 +186,8 @@ export function linkedMessage(trip: { name: string; look: TripLook }, links: { t
           ],
           { margin: "8px" },
         ),
-        hbox(keywords().map(keywordChip), { spacing: "md", margin: "10px" }),
+        // Two chips a row, as the design's E_linked, so a long keyword never squeezes the others.
+        ...pairs(keywords()).map((row, i) => hbox(row.map(keywordChip), { spacing: "md", margin: i ? "8px" : "10px" })),
       ]),
       footer: foot(button(t().openTrip, links.trip)),
     }),

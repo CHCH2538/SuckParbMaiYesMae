@@ -9,8 +9,10 @@ import { describe, expect, it } from "vitest";
  *   none           : no caller identity needed, returns nothing private
  *   line-signature : verifies the X-Line-Signature header against the channel secret
  *   session        : calls requireActor() / getActor() and refuses without a session
+ *   cron-secret    : compares "Authorization: Bearer <CRON_SECRET>" in constant time (Vercel Cron)
  */
-const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session"> = {
+const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session" | "cron-secret"> = {
+  "/api/cron/reminders": "cron-secret",
   "/api/health": "none",
   "/api/line/webhook": "line-signature",
 };

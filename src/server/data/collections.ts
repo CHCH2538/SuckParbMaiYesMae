@@ -59,6 +59,17 @@ export async function listCollectionRows(db: Ctx["db"], tripId: string): Promise
   return rows.toSorted((a, b) => a.number - b.number);
 }
 
+/** Every Collection, of any Trip, due on one of `dates` (YYYY-MM-DD). For the reminder job (SUC-37) only. */
+export async function listCollectionsDueOn(db: Ctx["db"], dates: string[]): Promise<CollectionRow[]> {
+  const { rows } = await db.listRows<CollectionRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.collections,
+    queries: [Query.equal("dueDate", dates), Query.limit(5000)],
+    total: false,
+  });
+  return rows;
+}
+
 /** A Collection of this Trip, or null (also for a Collection of another Trip). */
 export async function getCollectionRow(db: Ctx["db"], tripId: string, collectionId: string): Promise<CollectionRow | null> {
   try {
