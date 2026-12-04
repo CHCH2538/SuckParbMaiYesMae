@@ -8,7 +8,7 @@ import { addChange } from "./change-history";
 import { bahtAmount, dueDate, memberBahtAmount, optionalName } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
-import { getTripRecord, isMember, rowId, type TripRecord } from "./trips";
+import { acceptsChanges, getTripRecord, isMember, rowId, type TripRecord } from "./trips";
 
 /**
  * Collections (SUC-10): asking every Member to pay an amount into the Pool wallet by a due date. A
@@ -156,7 +156,7 @@ export async function creatorOrMoneyHolderOfOpenTrip(ctx: Ctx, tripId: string): 
     actorMemberRow(ctx, tripId),
     moneyHolderMemberId(ctx.db, tripId),
   ]);
-  if (!trip || trip.closedAt !== null || !me) return null;
+  if (!trip || !acceptsChanges(trip) || !me) return null;
   return canManageMoney(trip, me, holderId) ? me.$id : null;
 }
 
@@ -283,7 +283,7 @@ export async function getCollectionFor(
     isOverdue: today > collection.dueDate,
     totals: collectionTotals(rows),
     members: rows,
-    canManage: trip.closedAt === null && canManageMoney(trip, me, holderId),
+    canManage: acceptsChanges(trip) && canManageMoney(trip, me, holderId),
     canDelete: payments.length === 0,
     isHolderChangePending: pendingHolderId !== null,
     holderName: holderId ? (nameOf.get(holderId) ?? null) : null,

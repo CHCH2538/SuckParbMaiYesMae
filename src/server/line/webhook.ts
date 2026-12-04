@@ -173,6 +173,10 @@ async function groupCommand(deps: BotDeps, s: Extract<Source, { type: "group" }>
     // No Trip, so nothing to name: the generic "not linked", at most once a day per group.
     return (await claimUnlinkedNotice(deps.db, s.groupId)) ? slipReply({ kind: "notLinked", where: "group", signInUrl: deps.links.trips() }) : null;
   }
+  if (trip.archivedAt) {
+    // Archived (SUC-46): one line for its Members, naming no Trip and no money; nobody else hears it.
+    return actor && (await isMember(deps.db, trip.id, actor.userId)) ? { type: "text", text: getStrings().tripLifecycle.bot.archived } : null;
+  }
   if (!actor) return signInMessage(deps.links.signIn(command === "app" ? `/trips/${trip.id}` : "/"));
   if (command !== "app") return moneyReply(deps, { actor, tripId: trip.id, command, audience: "group" });
   // Only a Member may learn the Trip's name, dates and Money holder.
@@ -184,9 +188,14 @@ async function groupCommand(deps: BotDeps, s: Extract<Source, { type: "group" }>
  * check. A group with no linked Trip gets the welcome card, and an asked-for answer isn't held to the
  * once-a-day not-linked notice.
  */
-async function groupHelp(deps: BotDeps, s: Extract<Source, { type: "group" }>): Promise<LineMessage> {
+async function groupHelp(deps: BotDeps, s: Extract<Source, { type: "group" }>): Promise<LineMessage | null> {
   const trip = await findLinkedTrip(deps.db, s.groupId);
   if (!trip) return joinedMessage({ newTrip: deps.links.newTrip(), linkTrip: deps.links.linkTrip() });
+  if (trip.archivedAt) {
+    // Archived (SUC-46): the same one line as any keyword, for its Members only; nothing to offer anyone else.
+    const actor = await senderOf(deps, s);
+    return actor && (await isMember(deps.db, trip.id, actor.userId)) ? { type: "text", text: getStrings().tripLifecycle.bot.archived } : null;
+  }
   return helpMessage({ audience: "group", links: { trip: deps.links.trip(trip.id) } });
 }
 
@@ -207,7 +216,7 @@ async function myMoney(deps: BotDeps, actor: Actor, command: MoneyCommand): Prom
   if (!trip) return one(myTrips(deps, actor));
   const reply = await moneyReply(deps, { actor, tripId: trip.id, command, audience: "user" });
   if (!reply) return [];
-  const open = trips.filter((t) => !t.closed).length;
+  const open = trips.filter((t) => !t.closed && !t.archived).length;
   return open > 1 ? [forTripMessage(trip.name, open), reply] : [reply];
 }
 

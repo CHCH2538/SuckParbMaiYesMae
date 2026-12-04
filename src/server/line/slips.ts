@@ -5,7 +5,7 @@ import { InvalidInputError, type Actor } from "../data/mutation";
 import { createSlipPick, dropSlipPick, findSlipPick, getSlipPick, takeSlipPick } from "../data/slip-picks";
 import { getSlipRow, receiveSlip, sendUnreadableSlip, type SlipOutcome } from "../data/slips";
 import { getTripHomeFor, type HomeCollectionView, type TripHomeView } from "../data/trip-home";
-import { listTripsFor, rowId } from "../data/trips";
+import { acceptsChanges, listTripsFor, rowId } from "../data/trips";
 import type { SlipCheck } from "../slip-check";
 import { cleanSlipImage, SLIP_MAX_BYTES } from "../slip-image";
 import { parseSlipPostback, slipReply, type SlipTrip } from "./cards/slip-replies";
@@ -57,7 +57,7 @@ async function dmImage(deps: BotDeps, userId: string, messageId: string): Promis
   if (!home) return [slipReply({ kind: "notMember", where: "dm", signInUrl: deps.links.trips() })];
   const reply = await memberImage(deps, { actor, home, where: "dm" }, () => fetchSlip(deps, messageId));
   if (!reply) return [];
-  const open = trips.filter((t) => !t.closed).length;
+  const open = trips.filter((t) => !t.closed && !t.archived).length;
   return open > 1 ? [forTripMessage(home.trip.name, open), reply] : [reply];
 }
 
@@ -66,7 +66,7 @@ async function groupImage(deps: BotDeps, s: Extract<ChatSource, { type: "group" 
   // No linked Trip (or a closed one): silent, and the image is never fetched. Anyone can add the bot
   // to a group, so no photo there is downloaded or scanned (security, #77). "Not linked" is said only
   // to a keyword.
-  if (!trip || trip.closedAt) return [];
+  if (!trip || !acceptsChanges(trip)) return [];
   const home = actor ? await getTripHomeFor({ actor, db: deps.db }, trip.id) : null;
   // Signed in but not a Member: silent, as for a keyword, and their image is never fetched.
   if (actor && !home) return [];

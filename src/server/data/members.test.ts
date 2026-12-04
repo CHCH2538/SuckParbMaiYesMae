@@ -272,7 +272,12 @@ describe("getJoinPreview", () => {
     expect(await getJoinPreview(prae(), "../etc")).toEqual({ state: "invalid" });
     expect(await getJoinPreview(as(null), token)).toEqual({ state: "invalid" });
 
+    fake.tables("trips")[0]!.archivedAt = "2027-04-20T00:00:00.000Z";
+    expect(await getJoinPreview(prae(), token)).toEqual({ state: "archived", tripName: "ญี่ปุ่น" });
+    // Archived wins over Closed: the creator put it away, so that's what the screen says.
     fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
+    expect(await getJoinPreview(prae(), token)).toEqual({ state: "archived", tripName: "ญี่ปุ่น" });
+    fake.tables("trips")[0]!.archivedAt = null;
     expect(await getJoinPreview(prae(), token)).toEqual({ state: "closed", tripName: "ญี่ปุ่น" });
   });
 });

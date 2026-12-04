@@ -20,6 +20,8 @@ export type HomeTrip = {
   look: { code: string; theme: TripThemeProp; sticker: StickerId };
   /** Every Member, Name-only Members included. */
   memberCount: number;
+  /** SUC-46: an Archived Trip (read-only). Absent: not archived. */
+  archived?: boolean;
 };
 
 /** Numbers for the phase chip, all from the server: "ก่อนเดินทาง · อีก 120 วัน", "ระหว่างทริป · วันที่ 2 จาก 5". */
