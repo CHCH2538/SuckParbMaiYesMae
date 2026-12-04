@@ -198,7 +198,7 @@ export const joinTrip = defineMutation({
       const pending = await moneyRecords.hasMoneyRecorded(db, tripId, target.$id);
       let claimId: string;
       try {
-        claimId = await createClaim(db, { tripId, memberId: target.$id, userId, name: name.slice(0, 80), status: pending ? "pending" : "done" });
+        claimId = await createClaim(db, { tripId, memberId: target.$id, userId, name: name.slice(0, 80), status: pending ? "pending" : "binding" });
       } catch (error) {
         if (error instanceof AlreadyClaimedError) {
           throw new InvalidInputError(joinTrip.name, [{ path: "claimMemberId", code: "already_claimed" }]);
