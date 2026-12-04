@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import sharp from "sharp";
+import { fakeSlipImages } from "@/test/fake-slip-images";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import {
-  approveAdvance,
   advanceAmountsOf,
-  deleteAdvance,
+  advanceVersionOf,
+  approveAdvance as approveAdvanceMutation,
+  deleteAdvance as deleteAdvanceMutation,
   getAdvanceFor,
   getNewAdvanceFor,
   listApprovedAdvanceRecords,
   listPendingAdvancesFor,
   recordAdvance,
-  recordAdvanceRepayment,
-  rejectAdvance,
-  updateAdvance,
+  recordAdvanceRepayment as recordAdvanceRepaymentMutation,
+  rejectAdvance as rejectAdvanceMutation,
+  updateAdvance as updateAdvanceMutation,
+  type AdvanceRow,
 } from "./advances";
 import { listBalancesFor } from "./balance";
 import { createCollection } from "./collections";
@@ -22,6 +26,7 @@ import { getPoolExpenseFor, getTopUpFor, recordPoolExpense } from "./pool-expens
 import { getPoolLogFor } from "./pool-log";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { getTripHomeFor } from "./trip-home";
+import { attachReceipt, waiveReceipt } from "./receipts";
 import { createTrip } from "./trips";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
@@ -37,6 +42,27 @@ const prae = () => as({ userId: PRAE, name: "แพร" });
 const guy = () => as({ userId: GUY, name: "Guy" });
 const mint = () => as({ userId: MINT, name: "มิ้นท์" });
 const stranger = () => as({ userId: STRANGER, name: "คนอื่น" });
+
+/** advanceVersionOf the Advance as it is now: what a screen opened just before the action would bind. */
+const versionNow = (expenseId: string) => {
+  const row = fake.tables("pool_expenses").find((r) => r.$id === expenseId);
+  if (!row) return "0000000000000000";
+  const shares = fake.tables("pool_expense_shares").filter((r) => r.expenseId === expenseId) as unknown as Parameters<typeof advanceVersionOf>[1];
+  const repaid = fake.tables("advance_repayments").filter((r) => r.expenseId === expenseId) as unknown as Parameters<typeof advanceVersionOf>[2];
+  return advanceVersionOf(row as unknown as AdvanceRow, shares, repaid);
+};
+/** The mutation, with the version a fresh screen would bind unless the test passes its own. */
+function asSeen<Result>(m: { execute(ctx: MutationContext, rawInput: unknown): Promise<Result> }) {
+  return {
+    execute: (ctx: MutationContext, input: Record<string, unknown> & { expenseId: string; version?: string }) =>
+      m.execute(ctx, { ...input, version: input.version ?? versionNow(input.expenseId) }),
+  };
+}
+const approveAdvance = asSeen(approveAdvanceMutation);
+const rejectAdvance = asSeen(rejectAdvanceMutation);
+const updateAdvance = asSeen(updateAdvanceMutation);
+const deleteAdvance = asSeen(deleteAdvanceMutation);
+const recordAdvanceRepayment = asSeen(recordAdvanceRepaymentMutation);
 
 const memberIdOf = (name: string) => fake.tables("members").find((m) => m.name === name)!.$id;
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
@@ -185,7 +211,7 @@ describe("recordAdvance", () => {
   });
 });
 
-/** SUC-21 stands in: the Receipt columns it adds (names assumed, see hasReceiptOrWaiver). */
+/** A Receipt or a waiver on the row, as SUC-21's attachReceipt and waiveReceipt leave it. */
 const withReceipt = (expenseId: string) => {
   advanceRow(expenseId).receiptFileId = "receipt-file-1";
 };
@@ -276,7 +302,8 @@ describe("approveAdvance and rejectAdvance", () => {
       advanceRow(expenseId).receiptFileId = null;
     });
     const error = await approveAdvance.execute({ actor: { userId: TON, name: "ต้น" }, db }, { tripId, expenseId }).catch((e: unknown) => e);
-    expect((error as InvalidInputError).issues).toEqual([{ path: "receipt", code: "receipt-required" }]);
+    // The Receipt is part of what the approver saw, so the version check refuses it first.
+    expect((error as InvalidInputError).issues).toEqual([{ path: "version", code: "changed" }]);
     expect(advanceRow(expenseId).advanceStatus).toBe("pending");
   });
 
@@ -530,6 +557,72 @@ describe("recordAdvanceRepayment", () => {
   });
 });
 
+describe("what the viewer saw (security #128)", () => {
+  it("refuses an approval after the payer raised the amount, and approves only the amount seen", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    const seen = (await getAdvanceFor(ton(), tripId, expenseId))!.version;
+    await updateAdvance.execute(guy(), { ...advance(tripId, { amount: "5,000" }), expenseId });
+    expect(await issuesOf(approveAdvance.execute(ton(), { tripId, expenseId, version: seen }))).toEqual([{ path: "version", code: "changed" }]);
+    expect(await issuesOf(rejectAdvance.execute(ton(), { tripId, expenseId, version: seen, reason: "x" }))).toEqual([{ path: "version", code: "changed" }]);
+    expect(advanceRow(expenseId).advanceStatus).toBe("pending");
+    // Opened again, it shows the new amount, and that is what gets approved.
+    const fresh = (await getAdvanceFor(ton(), tripId, expenseId))!;
+    expect(fresh.advance.satang).toBe(500_000);
+    await approveAdvance.execute(ton(), { tripId, expenseId, version: fresh.version });
+    expect(advanceRow(expenseId)).toMatchObject({ advanceStatus: "approved", amountSatang: 500_000 });
+  });
+
+  it("refuses an edit, delete or pay-back of an approved Advance that changed since it was opened", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    const seen = (await getAdvanceFor(prae(), tripId, expenseId))!.version;
+    await recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "100"));
+    const changed = [{ path: "version", code: "changed" }];
+    expect(await issuesOf(updateAdvance.execute(ton(), { ...advance(tripId, { amount: "50" }), expenseId, version: seen }))).toEqual(changed);
+    expect(await issuesOf(deleteAdvance.execute(ton(), { tripId, expenseId, version: seen }))).toEqual(changed);
+    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), { ...repay(tripId, expenseId, "100"), version: seen }))).toEqual(changed);
+    expect(fake.tables("advance_repayments")).toHaveLength(1);
+    expect(advanceRow(expenseId).amountSatang).toBe(50_000);
+  });
+
+  it("refuses a version that isn't one", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    expect(await issuesOf(approveAdvance.execute(ton(), { tripId, expenseId, version: "" }))).toEqual([expect.objectContaining({ path: "version" })]);
+  });
+});
+
+describe("an Advance's Receipt (security #128)", () => {
+  it("the Money holder never pays back their own Advance early", async () => {
+    const { tripId } = await newTrip();
+    const { expenseId } = await recordAdvance.execute(prae(), advance(tripId));
+    withReceipt(expenseId);
+    await approveAdvance.execute(ton(), { tripId, expenseId });
+    await expect(recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "1"))).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await getAdvanceFor(prae(), tripId, expenseId))!.canRepay).toBe(false);
+  });
+
+  it("is locked once approved: nobody replaces or waives it", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    const jpeg = new Uint8Array(await sharp({ create: { width: 10, height: 10, channels: 3, background: "#fff" } }).jpeg().toBuffer());
+    for (const who of [guy(), ton(), prae()]) {
+      await expect(attachReceipt({ images: fakeSlipImages().images }).execute(who, { tripId, expenseId, image: jpeg })).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    advanceRow(expenseId).receiptFileId = null;
+    await expect(waiveReceipt.execute(ton(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("is never waived by the Advance's own payer", async () => {
+    const { tripId } = await newTrip();
+    const { expenseId } = await recordAdvance.execute(prae(), advance(tripId));
+    await expect(waiveReceipt.execute(prae(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    await waiveReceipt.execute(ton(), { tripId, expenseId });
+    expect(advanceRow(expenseId).receiptWaivedAt).toBeTruthy();
+  });
+});
+
 describe("listPendingAdvancesFor", () => {
   it("lists the waiting Advances, oldest first, for the Trip creator and Money holder only", async () => {
     const { tripId } = await newTrip();
@@ -555,6 +648,7 @@ describe("listPendingAdvancesFor", () => {
       chargedToAll: true,
       canDecide: true,
       hasReceiptOrWaiver: false,
+      version: expect.stringMatching(/^[0-9a-f]{16}$/),
     });
     expect(list[1]).toEqual(expect.objectContaining({ shareCount: 1, chargedToAll: false, hasReceiptOrWaiver: true }));
     // Her own: listed, but someone else decides it.

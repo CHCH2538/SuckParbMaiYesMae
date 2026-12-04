@@ -59,35 +59,35 @@ describe("Advance actions", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/trips/[tripId]", "layout");
   });
 
-  it("update and delete: the bound tripId and expenseId, and the form", async () => {
+  it("update and delete: the bound tripId, expenseId and version, and the form", async () => {
     runAction.mockResolvedValue({ ok: true, data: undefined });
-    expect(await updateAdvanceAction("t1", "x1", null, expenseForm)).toEqual({ ok: true, data: undefined });
-    expect(runAction).toHaveBeenLastCalledWith({ name: "updateAdvance" }, { tripId: "t1", expenseId: "x1", ...expenseInput });
-    expect(await deleteAdvanceAction("t1", "x1")).toEqual({ ok: true, data: undefined });
-    expect(runAction).toHaveBeenLastCalledWith({ name: "deleteAdvance" }, { tripId: "t1", expenseId: "x1" });
+    expect(await updateAdvanceAction("t1", "x1", "0123456789abcdef", null, expenseForm)).toEqual({ ok: true, data: undefined });
+    expect(runAction).toHaveBeenLastCalledWith({ name: "updateAdvance" }, { tripId: "t1", expenseId: "x1", version: "0123456789abcdef", ...expenseInput });
+    expect(await deleteAdvanceAction("t1", "x1", "0123456789abcdef")).toEqual({ ok: true, data: undefined });
+    expect(runAction).toHaveBeenLastCalledWith({ name: "deleteAdvance" }, { tripId: "t1", expenseId: "x1", version: "0123456789abcdef" });
   });
 
   it("approve, reject with a reason, and repay with an amount and a day", async () => {
     runAction.mockResolvedValue({ ok: true, data: undefined });
-    await approveAdvanceAction("t1", "x1");
-    expect(runAction).toHaveBeenLastCalledWith({ name: "approveAdvance" }, { tripId: "t1", expenseId: "x1" });
-    await rejectAdvanceAction("t1", "x1", null, form([["reason", "ยอดผิด"]]));
-    expect(runAction).toHaveBeenLastCalledWith({ name: "rejectAdvance" }, { tripId: "t1", expenseId: "x1", reason: "ยอดผิด" });
+    await approveAdvanceAction("t1", "x1", "0123456789abcdef");
+    expect(runAction).toHaveBeenLastCalledWith({ name: "approveAdvance" }, { tripId: "t1", expenseId: "x1", version: "0123456789abcdef" });
+    await rejectAdvanceAction("t1", "x1", "0123456789abcdef", null, form([["reason", "ยอดผิด"]]));
+    expect(runAction).toHaveBeenLastCalledWith({ name: "rejectAdvance" }, { tripId: "t1", expenseId: "x1", version: "0123456789abcdef", reason: "ยอดผิด" });
     runAction.mockResolvedValue({ ok: true, data: { repaymentId: "r1", owedSatang: 30_000 } });
-    expect(await recordAdvanceRepaymentAction("t1", "x1", null, form([["amount", "200"], ["paidOn", "2027-01-02"]]))).toEqual({
+    expect(await recordAdvanceRepaymentAction("t1", "x1", "0123456789abcdef", null, form([["amount", "200"], ["paidOn", "2027-01-02"]]))).toEqual({
       ok: true,
       data: { owedSatang: 30_000 },
     });
-    expect(runAction).toHaveBeenLastCalledWith({ name: "recordAdvanceRepayment" }, { tripId: "t1", expenseId: "x1", amount: "200", paidOn: "2027-01-02" });
+    expect(runAction).toHaveBeenLastCalledWith({ name: "recordAdvanceRepayment" }, { tripId: "t1", expenseId: "x1", version: "0123456789abcdef", amount: "200", paidOn: "2027-01-02" });
   });
 
   it("passes field errors through, and says the Trip is Closed when that is why it was refused", async () => {
     runAction.mockResolvedValue({ ok: false, error: "invalid", issues: [{ path: "receipt", code: "receipt-required" }] });
-    expect(await approveAdvanceAction("t1", "x1")).toEqual({ ok: false, error: "invalid", issues: [{ path: "receipt", code: "receipt-required" }] });
+    expect(await approveAdvanceAction("t1", "x1", "0123456789abcdef")).toEqual({ ok: false, error: "invalid", issues: [{ path: "receipt", code: "receipt-required" }] });
     expect(revalidatePath).not.toHaveBeenCalled();
     runAction.mockResolvedValue({ ok: false, error: "forbidden" });
-    expect(await deleteAdvanceAction("t1", "x1")).toEqual({ ok: false, error: "forbidden" });
+    expect(await deleteAdvanceAction("t1", "x1", "0123456789abcdef")).toEqual({ ok: false, error: "forbidden" });
     isClosedTripFor.mockResolvedValue(true);
-    expect(await deleteAdvanceAction("t1", "x1")).toEqual({ ok: false, error: "closed" });
+    expect(await deleteAdvanceAction("t1", "x1", "0123456789abcdef")).toEqual({ ok: false, error: "closed" });
   });
 });

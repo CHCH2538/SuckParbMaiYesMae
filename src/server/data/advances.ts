@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 import type { Satang } from "@/domain/money";
@@ -122,8 +123,38 @@ const isPayer = (s: Standing & { advance: AdvanceRow }) => s.advance.paidByMembe
 const mayChange = (s: Standing & { advance: AdvanceRow }) => (s.advance.advanceStatus === "approved" ? s.isManager && !isPayer(s) : isPayer(s));
 /** Approve or reject: a waiting Advance, by the Trip creator or Money holder, not the payer. */
 const mayDecide = (s: Standing & { advance: AdvanceRow }) => s.advance.advanceStatus === "pending" && s.isManager && !isPayer(s);
-/** Pay back early: an approved Advance, by the Money holder. */
-const mayRepay = (s: Standing & { advance: AdvanceRow }) => s.advance.advanceStatus === "approved" && s.isHolder;
+/** Pay back early: an approved Advance, by the Money holder, never their own (the Settlement settles that one). */
+const mayRepay = (s: Standing & { advance: AdvanceRow }) => s.advance.advanceStatus === "approved" && s.isHolder && !isPayer(s);
+
+/**
+ * What a viewer saw of an Advance: its fields, split, status, Receipt and what was paid back. The page
+ * binds it into approve, reject, edit, delete and pay back; `run` refuses (`version` / `changed`) when the
+ * Advance moved on since, so nobody approves or changes an amount they never saw.
+ */
+export function advanceVersionOf(
+  advance: AdvanceRow,
+  shares: readonly Pick<ShareRow, "memberId" | "amountSatang">[],
+  repayments: readonly Pick<RepaymentRow, "amountSatang">[],
+): string {
+  const parts = [
+    advance.title,
+    advance.amountSatang,
+    advance.spentOn,
+    advance.categoryId,
+    advance.note ?? "",
+    advance.advanceStatus,
+    advance.receiptFileId ?? "",
+    advance.receiptWaivedAt ?? "",
+    shares.map((s) => `${s.memberId}:${s.amountSatang}`).toSorted(),
+    repayments.length,
+    repaidSatangOf(repayments),
+  ];
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 16);
+}
+
+function mustBeAsSeen(mutation: string, seen: string, now: string): void {
+  if (seen !== now) throw new InvalidInputError(mutation, [{ path: "version", code: "changed" }]);
+}
 
 const invalid = (mutation: string, path: string, code: string) => new InvalidInputError(mutation, [{ path, code }]);
 const isConflict = (error: unknown) => (error as { code?: number }).code === 409;
@@ -145,8 +176,12 @@ const storedFields = (fields: ReturnType<typeof recordFields>, side: "before" | 
 // ---------------------------------------------------------------- mutations
 
 const advanceInput = z.object({ tripId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
-const advanceUpdateInput = z.object({ tripId: rowId, expenseId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
+/** advanceVersionOf, as the viewer's screen had it. */
+const version = z.string().regex(/^[0-9a-f]{16}$/);
+const advanceUpdateInput = z.object({ tripId: rowId, expenseId: rowId, version, ...expenseFields }).refine(someoneChosen, noOneChosen());
 const oneAdvance = z.object({ tripId: rowId, expenseId: rowId });
+/** An action on an Advance someone is looking at: approve, reject, edit, delete, pay back. */
+const seenAdvance = oneAdvance.extend({ version });
 
 /** S11 "I paid with my own money": any Member of an open Trip records an Advance they paid. It waits for approval. */
 export const recordAdvance = defineMutation({
@@ -211,6 +246,7 @@ export const updateAdvance = defineMutation({
       listShareRows(db, input.expenseId),
       repaymentsOf(db, input.tripId, input.expenseId),
     ]);
+    mustBeAsSeen(updateAdvance.name, input.version, advanceVersionOf(advance, stored, repayments));
     await checkCategory(updateAdvance.name, db, input.tripId, input.categoryId);
     if (input.amount < repaidSatangOf(repayments)) throw invalid(updateAdvance.name, "amount", "below_repaid");
     const { after, shares, fields } = planExpenseUpdate(updateAdvance.name, input, advance, stored, inTripOrder(memberRows));
@@ -235,7 +271,7 @@ export const updateAdvance = defineMutation({
 /** Delete an Advance: the same people as editing it. Not once any of it was paid back. */
 export const deleteAdvance = defineMutation({
   name: "deleteAdvance",
-  input: oneAdvance,
+  input: seenAdvance,
   authorize: async (ctx, input) => {
     const s = await standingOn(ctx, input.tripId, input.expenseId);
     return s !== null && mayChange(s);
@@ -250,6 +286,7 @@ export const deleteAdvance = defineMutation({
       listShareRows(db, input.expenseId),
       repaymentsOf(db, input.tripId, input.expenseId),
     ]);
+    mustBeAsSeen(deleteAdvance.name, input.version, advanceVersionOf(advance, stored, repayments));
     if (repayments.length > 0) throw invalid(deleteAdvance.name, "expenseId", "repaid");
     const fields = [
       ...storedFields(recordFields(advance, splitMemberIds(stored, inTripOrder(memberRows))), "before"),
@@ -292,11 +329,14 @@ async function nextDecisionId(db: Db, tripId: string, expenseId: string): Promis
   return `${expenseId}-d${rows.length}`;
 }
 
-async function decide(ctx: Ctx, mutation: string, input: { tripId: string; expenseId: string; reason?: string }): Promise<void> {
+async function decide(ctx: Ctx, mutation: string, input: { tripId: string; expenseId: string; version: string; reason?: string }): Promise<void> {
   const { db } = ctx;
   const now = await standingOn(ctx, input.tripId, input.expenseId);
   if (!now || !mayDecide(now)) throw new ForbiddenError(mutation);
   const { me } = now;
+  const [shares, repayments] = await Promise.all([listShareRows(db, input.expenseId), repaymentsOf(db, input.tripId, input.expenseId)]);
+  // The amount and split the approver saw, not whatever the payer saved after they opened it.
+  mustBeAsSeen(mutation, input.version, advanceVersionOf(now.advance, shares, repayments));
   const approved = input.reason === undefined;
   // Checked here, on the Advance as it is now: no Receipt and no waiver, no approval. Rejecting is fine.
   if (approved && !hasReceiptOrWaiver(now.advance)) throw invalid(mutation, "receipt", "receipt-required");
@@ -342,7 +382,7 @@ async function decide(ctx: Ctx, mutation: string, input: { tripId: string; expen
  */
 export const approveAdvance = defineMutation({
   name: "approveAdvance",
-  input: oneAdvance,
+  input: seenAdvance,
   authorize: async (ctx, input) => {
     const s = await standingOn(ctx, input.tripId, input.expenseId);
     return s !== null && mayDecide(s);
@@ -353,7 +393,7 @@ export const approveAdvance = defineMutation({
 /** S14: the Trip creator or Money holder rejects a waiting Advance (not their own), with a reason of 1–200 characters. */
 export const rejectAdvance = defineMutation({
   name: "rejectAdvance",
-  input: oneAdvance.extend({ reason: requiredText(200) }),
+  input: seenAdvance.extend({ reason: requiredText(200) }),
   authorize: async (ctx, input) => {
     const s = await standingOn(ctx, input.tripId, input.expenseId);
     return s !== null && mayDecide(s);
@@ -368,7 +408,7 @@ export const rejectAdvance = defineMutation({
  */
 export const recordAdvanceRepayment = defineMutation({
   name: "recordAdvanceRepayment",
-  input: oneAdvance.extend({ amount: bahtAmount, paidOn: spentOn }),
+  input: seenAdvance.extend({ amount: bahtAmount, paidOn: spentOn }),
   authorize: async (ctx, input) => {
     const s = await standingOn(ctx, input.tripId, input.expenseId);
     return s !== null && mayRepay(s);
@@ -378,7 +418,8 @@ export const recordAdvanceRepayment = defineMutation({
     const now = await standingOn(ctx, input.tripId, input.expenseId);
     if (!now || !mayRepay(now)) throw new ForbiddenError(recordAdvanceRepayment.name);
     const { advance, me } = now;
-    const earlier = await repaymentsOf(db, input.tripId, input.expenseId);
+    const [earlier, shares] = await Promise.all([repaymentsOf(db, input.tripId, input.expenseId), listShareRows(db, input.expenseId)]);
+    mustBeAsSeen(recordAdvanceRepayment.name, input.version, advanceVersionOf(advance, shares, earlier));
     const owed = advance.amountSatang - repaidSatangOf(earlier);
     if (input.amount > owed) throw invalid(recordAdvanceRepayment.name, "amount", "more_than_owed");
 
@@ -464,6 +505,8 @@ export type PendingAdvance = {
   canDecide: boolean;
   /** Approving needs a Receipt or a waiver; without either it can only be rejected. */
   hasReceiptOrWaiver: boolean;
+  /** Bind into approve and reject: refused if the Advance changed since this was read. */
+  version: string;
 };
 
 /** S14 "Advances to approve": the waiting Advances, oldest first. For the Trip creator or Money holder of an open Trip (null otherwise). */
@@ -478,7 +521,7 @@ export async function listPendingAdvancesFor(ctx: Ctx, tripId: string): Promise<
     .filter((a): a is AdvanceRow => a?.advanceStatus === "pending")
     .toSorted((a, b) => a.$createdAt.localeCompare(b.$createdAt));
   const members = inTripOrder(memberRows);
-  const shares = await Promise.all(pending.map((a) => listShareRows(db, a.$id)));
+  const [shares, repayments] = await Promise.all([Promise.all(pending.map((a) => listShareRows(db, a.$id))), listRepaymentRows(db, tripId)]);
   return pending.map((a, i) => ({
     expenseId: a.$id,
     title: a.title,
@@ -492,6 +535,7 @@ export async function listPendingAdvancesFor(ctx: Ctx, tripId: string): Promise<
     chargedToAll: isChargedToAll(shares[i]!, members),
     canDecide: a.paidByMemberId !== now.me.$id,
     hasReceiptOrWaiver: hasReceiptOrWaiver(a),
+    version: advanceVersionOf(a, shares[i]!, repayments.filter((r) => r.expenseId === a.$id)),
   }));
 }
 
@@ -524,6 +568,8 @@ export type AdvanceView = {
   hasReceiptOrWaiver: boolean;
   /** The Money holder, while something is still owed. */
   canRepay: boolean;
+  /** Bind into approve, reject, edit, delete and pay back: refused if the Advance changed since this was read. */
+  version: string;
 };
 
 /**
@@ -578,6 +624,7 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
     canDecide: standing !== null && mayDecide(standing),
     hasReceiptOrWaiver: hasReceiptOrWaiver(advance),
     canRepay: standing !== null && mayRepay(standing) && owedSatang > 0,
+    version: advanceVersionOf(advance, stored, repayments),
   };
 }
 
