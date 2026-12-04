@@ -27,7 +27,10 @@ export type AdvanceDetailProps = {
    * own Advance. `hasReceiptOrWaiver` false: approve gives way to what it needs; reject still works.
    */
   decide?: { approveAction: AdvanceFormAction; rejectHref: string; hasReceiptOrWaiver: boolean };
-  /** Money holder only, while approved and something is still owed: opens the pay-back sheet. */
+  /**
+   * Money holder only, while approved and something is still owed, and never on their own Advance
+   * (`canRepay` false): opens the pay-back sheet.
+   */
   payBackHref?: string;
   /**
    * The payer while pending or rejected; the Trip creator and the Money holder at any time while the
@@ -37,7 +40,10 @@ export type AdvanceDetailProps = {
   /** This Advance's Change history (`?record=<advanceId>`). */
   historyHref: string;
   backHref: string;
-  /** SUC-21: the Receipt photo. */
+  /**
+   * SUC-21: the Receipt photo (ExpenseReceipt). Once approved, its Receipt is fixed: pass it without
+   * `attachHref`, `waive` or `undo`.
+   */
   receiptSlot?: ReactNode;
 };
 

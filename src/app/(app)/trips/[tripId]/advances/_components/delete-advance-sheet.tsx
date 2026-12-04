@@ -8,6 +8,8 @@ import { Banner, Button, Sheet, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
+import { AdvanceChanged } from "./advance-changed";
+import { advanceBlock } from "./advance-format";
 import type { Advance, AdvanceFormAction } from "./types";
 
 export type DeleteAdvanceSheetProps = {
@@ -17,7 +19,8 @@ export type DeleteAdvanceSheetProps = {
   counted: boolean;
   /**
    * FormData: `tripId`, `advanceId`. `forbidden` once the viewer may no longer delete it (the payer,
-   * after approval), `closed` once the Trip is Closed.
+   * after approval), `closed` once the Trip is Closed, `invalid` / `version` / `changed` when it
+   * changed after the sheet opened.
    */
   action: AdvanceFormAction;
   closeHref: string;
@@ -30,7 +33,7 @@ export function DeleteAdvanceSheet({ tripId, advance, counted, action, closeHref
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, null);
   const formId = useId();
-  const blocked = state?.ok === false && (state.error === "forbidden" || state.error === "closed") ? state.error : null;
+  const blocked = advanceBlock(state);
   const failed = state?.ok === false && !blocked;
   // The confirm button that had focus is gone: hand focus to the one way out.
   const closeRef = useRef<HTMLAnchorElement>(null);
@@ -48,7 +51,7 @@ export function DeleteAdvanceSheet({ tripId, advance, counted, action, closeHref
       footer={
         blocked ? (
           <Link ref={closeRef} href={closeHref} className={cn(buttonVariants({ variant: "secondary", block: true }))}>
-            {d.close}
+            {blocked === "changed" ? t.changed.action : d.close}
           </Link>
         ) : (
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
@@ -66,7 +69,11 @@ export function DeleteAdvanceSheet({ tripId, advance, counted, action, closeHref
         <input type="hidden" name="tripId" value={tripId} />
         <input type="hidden" name="advanceId" value={advance.advanceId} />
         {blocked ? (
-          <Banner live="alert" title={blocked === "closed" ? t.closed : t.forbidden} className="mt-2" />
+          blocked === "changed" ? (
+            <AdvanceChanged withAction={false} />
+          ) : (
+            <Banner live="alert" title={blocked === "closed" ? t.closed : t.forbidden} className="mt-2" />
+          )
         ) : (
           <>
             {failed ? <Banner live="alert" title={t.failed} className="mt-2" /> : null}

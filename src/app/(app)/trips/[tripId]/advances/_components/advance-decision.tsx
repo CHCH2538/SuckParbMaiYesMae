@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Check, ReceiptText, TriangleAlert } from "lucide-react";
 import { Button, Icon, buttonVariants } from "@/components/tp";
 import { cn } from "@/lib/utils";
 import { getStrings } from "@/strings";
+import { AdvanceChanged } from "./advance-changed";
+import { advanceBlock } from "./advance-format";
 import type { AdvanceFormAction } from "./types";
 
 export type AdvanceDecisionProps = {
@@ -15,7 +17,8 @@ export type AdvanceDecisionProps = {
    * The approve Server Action. FormData: `tripId`, `advanceId`. On success it redirects with the
    * toast (`?approved=<advanceId>`). `forbidden` when it is no longer pending or the viewer can't
    * approve (their own Advance included), `closed` when the Trip was Closed, `invalid` with
-   * `receipt` / `receipt-required` when the Receipt went and no waiver stands.
+   * `receipt` / `receipt-required` when the Receipt went and no waiver stands, `invalid` with
+   * `version` / `changed` when it changed after the screen opened (dev binds the version).
    */
   approveAction: AdvanceFormAction;
   /**
@@ -38,29 +41,38 @@ export type AdvanceDecisionProps = {
 export function AdvanceDecision({ tripId, advanceId, approveAction, hasReceiptOrWaiver, rejectHref, rejectId, size = "sm" }: AdvanceDecisionProps) {
   const t = getStrings().advances;
   const [state, formAction, isPending] = useActionState(approveAction, null);
-  const error = state && !state.ok ? errorText(state) : null;
+  // The answer the person already reloaded past, so the fresh Advance shows without it.
+  const [cleared, setCleared] = useState<typeof state>(null);
+  const answer = state === cleared ? null : state;
+  const changed = advanceBlock(answer) === "changed";
+  const error = answer && !answer.ok && !changed ? errorText(answer) : null;
 
   return (
     <div className="mt-3.5">
-      <form action={formAction} className="grid grid-cols-2 gap-3">
-        <input type="hidden" name="tripId" value={tripId} />
-        <input type="hidden" name="advanceId" value={advanceId} />
-        <Link id={rejectId} href={rejectHref} scroll={false} className={cn(buttonVariants({ variant: "secondary", size }))}>
-          {t.detail.decide.reject}
-        </Link>
-        {hasReceiptOrWaiver ? (
-          <Button type="submit" size={size} icon={Check} busy={isPending} busyLabel={t.approve.saving}>
-            {t.approve.submit}
-          </Button>
-        ) : (
-          // Where approve would be: what it waits for, in words. Not a disabled button, which a
-          // screen reader may skip and which never says why.
-          <p className="m-0 flex items-start gap-1.5 self-center text-[13px] leading-[1.4] font-semibold">
-            <Icon icon={ReceiptText} size={16} className="mt-px shrink-0" />
-            {t.approve.needsReceipt}
-          </p>
-        )}
-      </form>
+      {/* Changed meanwhile: no approve or reject on what the person hasn't seen; the notice is the way on. */}
+      {changed ? (
+        <AdvanceChanged onReload={() => setCleared(state)} focusAction className="mt-0" />
+      ) : (
+        <form action={formAction} className="grid grid-cols-2 gap-3">
+          <input type="hidden" name="tripId" value={tripId} />
+          <input type="hidden" name="advanceId" value={advanceId} />
+          <Link id={rejectId} href={rejectHref} scroll={false} className={cn(buttonVariants({ variant: "secondary", size }))}>
+            {t.detail.decide.reject}
+          </Link>
+          {hasReceiptOrWaiver ? (
+            <Button type="submit" size={size} icon={Check} busy={isPending} busyLabel={t.approve.saving}>
+              {t.approve.submit}
+            </Button>
+          ) : (
+            // Where approve would be: what it waits for, in words. Not a disabled button, which a
+            // screen reader may skip and which never says why.
+            <p className="m-0 flex items-start gap-1.5 self-center text-[13px] leading-[1.4] font-semibold">
+              <Icon icon={ReceiptText} size={16} className="mt-px shrink-0" />
+              {t.approve.needsReceipt}
+            </p>
+          )}
+        </form>
+      )}
       {/* role=alert: the button the person pressed is still there, and they need to hear why nothing happened. */}
       {error ? (
         <p role="alert" className="m-0 mt-2 flex items-start gap-1.5 bg-tomato px-2.5 py-1.5 text-[13px] leading-[1.4] font-semibold text-on-tomato">

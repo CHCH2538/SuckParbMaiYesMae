@@ -125,6 +125,11 @@ const forbiddenAction: AdvanceFormAction = async () => {
   await wait(500);
   return { ok: false, error: "forbidden" };
 };
+/** Someone edited it, decided it or paid some back after the sheet opened (`version` / `changed`). */
+const changedAction: AdvanceFormAction = async () => {
+  await wait(500);
+  return { ok: false, error: "invalid", issues: [{ path: "version", code: "changed" }] };
+};
 const reasonAction: AdvanceFormAction = async (_s, formData) => {
   await wait(800);
   return String(formData.get("reason") ?? "").trim()
@@ -148,13 +153,16 @@ type SheetState =
   | "edit-rejected"
   | "edit-approved"
   | "edit-forbidden"
+  | "edit-changed"
   | "reject"
   | "reject-forbidden"
+  | "reject-changed"
   | "pay-back"
   | "pay-back-part"
   | "delete-pending"
   | "delete-approved"
-  | "delete-forbidden";
+  | "delete-forbidden"
+  | "delete-changed";
 
 const LABELS: Record<SheetState, string> = {
   new: "New Advance, a Member: payer fixed to the viewer, approval line names ต้นหรือแพร",
@@ -165,13 +173,16 @@ const LABELS: Record<SheetState, string> = {
   "edit-rejected": "Edit after a reject: the reason on top, saving sends it back",
   "edit-approved": "Edit by the Money holder after approval: Balances change at once",
   "edit-forbidden": "Edit by the payer, approved meanwhile: forbidden line (submits on open)",
+  "edit-changed": "Edit, changed after the sheet opened: nothing saved, see the latest (submits on open)",
   reject: "Reject: quick picks, required reason, preview as บีม will see it",
   "reject-forbidden": "Reject, already decided by the other approver (submits on open)",
+  "reject-changed": "Reject, the payer edited it after the sheet opened (submits on open)",
   "pay-back": "Pay back now (Money holder): ฿800 prefilled; type 900 to see too_big",
   "pay-back-part": "Pay back the rest after a part pay-back: ฿300 prefilled",
   "delete-pending": "Delete a pending Advance: nothing counted yet",
   "delete-approved": "Delete an approved one (Trip creator): Balances change",
   "delete-forbidden": "Delete by the payer after approval (submits on open)",
+  "delete-changed": "Delete, changed after the sheet opened: the footer leads to the latest (submits on open)",
 };
 
 const sheetHref = (state: SheetState) => `${HERE}?advance-sheet=${state}#advances`;
@@ -196,7 +207,7 @@ const ICE_INITIAL = { title: "ค่าน้ำแข็ง", satang: 80_000, s
 /** Submits the open sheet's form, for the states that show a server answer. */
 function useSubmitOnOpen(state: SheetState | null) {
   useEffect(() => {
-    if (!state || !["errors", "edit-forbidden", "reject-forbidden", "delete-forbidden"].includes(state)) return;
+    if (!state || !["errors", "edit-forbidden", "edit-changed", "reject-forbidden", "reject-changed", "delete-forbidden", "delete-changed"].includes(state)) return;
     let tries = 0;
     let timer: ReturnType<typeof setTimeout>;
     const run = () => {
@@ -247,16 +258,26 @@ function SheetFromQuery() {
     case "edit-approved":
       return <AdvanceForm key={state} {...formBase} payer={M.beam} initial={ICE_INITIAL} editing={{ status: "approved" }} action={okAction} />;
     case "edit-forbidden":
-      return <AdvanceForm key={state} {...formBase} initial={ICE_INITIAL} editing={{ status: "pending" }} action={forbiddenAction} />;
+    case "edit-changed":
+      return (
+        <AdvanceForm
+          key={state}
+          {...formBase}
+          initial={ICE_INITIAL}
+          editing={{ status: "pending" }}
+          action={state === "edit-forbidden" ? forbiddenAction : changedAction}
+        />
+      );
     case "reject":
     case "reject-forbidden":
+    case "reject-changed":
       return (
         <RejectAdvanceSheet
           key={state}
           tripId="t1"
           advance={ICE}
           deciderName="แพร"
-          action={state === "reject" ? reasonAction : forbiddenAction}
+          action={state === "reject" ? reasonAction : state === "reject-changed" ? changedAction : forbiddenAction}
           closeHref={CLOSE}
         />
       );
@@ -276,13 +297,14 @@ function SheetFromQuery() {
     case "delete-pending":
     case "delete-approved":
     case "delete-forbidden":
+    case "delete-changed":
       return (
         <DeleteAdvanceSheet
           key={state}
           tripId="t1"
           advance={{ ...ICE, paidBy: state === "delete-pending" ? viewerBeam : M.beam }}
           counted={state === "delete-approved"}
-          action={state === "delete-forbidden" ? forbiddenAction : okAction}
+          action={state === "delete-forbidden" ? forbiddenAction : state === "delete-changed" ? changedAction : okAction}
           closeHref={CLOSE}
         />
       );
@@ -533,6 +555,19 @@ export function AdvancesDemos() {
             advance={{ ...ICE, decision: { status: "pending" } }}
             approverNames={APPROVERS}
             decide={{ approveAction: approveNeedsReceipt, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: true }}
+            historyHref={`${HERE}/pool-log/history`}
+            backHref={CLOSE}
+          />
+        </Screen>
+      </State>
+
+      <State label="Detail, approve refused because the Advance changed after the screen opened (version / changed): ดูรายการล่าสุด reloads in place">
+        <Screen>
+          <AdvanceDetail
+            tripId="t1"
+            advance={{ ...ICE, decision: { status: "pending" } }}
+            approverNames={APPROVERS}
+            decide={{ approveAction: changedAction, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: true }}
             historyHref={`${HERE}/pool-log/history`}
             backHref={CLOSE}
           />

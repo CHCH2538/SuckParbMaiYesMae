@@ -84,7 +84,15 @@ export type ExpenseSheetCopy = {
 
 /** The S11 sheet for a Pool expense, or (with `copy`) for an Advance, which has no Pool wallet note. */
 export type ExpenseSheetFormProps = Omit<PoolExpenseFormProps, "poolSatang" | "moneyHolderName"> &
-  ({ kind: "pool"; poolSatang: Satang; moneyHolderName: string } | { kind: "advance"; copy: ExpenseSheetCopy });
+  (
+    | { kind: "pool"; poolSatang: Satang; moneyHolderName: string }
+    | {
+        kind: "advance";
+        copy: ExpenseSheetCopy;
+        /** Shown instead of the field errors when the server says it changed meanwhile (`version` / `changed`). */
+        changedSlot?: ReactNode;
+      }
+  );
 
 /** Field messages by path; `closed` (and, when given, `forbidden`) get their own line instead of the generic one. */
 function expenseErrors(state: ExpenseActionResult | null, t: Strings, forbidden?: string): FormErrors {
@@ -206,7 +214,9 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
     categoryGroupRef.current?.querySelector<HTMLElement>('[role="radio"][data-state="checked"]')?.focus();
   }, [focusChosen]);
 
-  const errors = expenseErrors(state, t, copy?.forbidden);
+  const changedSlot = props.kind === "advance" ? props.changedSlot : undefined;
+  const changed = Boolean(changedSlot) && state?.ok === false && state.error === "invalid" && state.issues.some((i) => i.path === "version");
+  const errors = changed ? { fields: new Map<string, string>() } : expenseErrors(state, t, copy?.forbidden);
   // A state as well as a ref: the sheet mounts the form after this component's first effects run.
   const formRef = useRef<HTMLFormElement>(null);
   const [formElement, setFormElement] = useState<HTMLFormElement | null>(null);
@@ -280,7 +290,9 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
         onPointerDown={() => (touched.current = true)}
         onKeyDown={() => (touched.current = true)}
       >
-        {errors.fields.size > 0 ? (
+        {changed ? (
+          changedSlot
+        ) : errors.fields.size > 0 ? (
           <Banner live="alert" title={format(t.form.errorSummary, { count: errors.fields.size })} className="mt-2" />
         ) : errors.form ? (
           <Banner live="alert" title={errors.form} className="mt-2" />

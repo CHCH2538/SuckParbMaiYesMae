@@ -16,6 +16,16 @@ export const advances = {
   /** `forbidden`: approved meanwhile (the payer can't change it now), or the viewer lost the role. */
   forbidden: "ทำรายการนี้ไม่ได้แล้ว สำรองจ่ายที่อนุมัติแล้ว แก้ได้เฉพาะคนสร้างทริปหรือคนถือเงิน",
 
+  /**
+   * `invalid` / `version` / `changed`: someone edited it, decided it or recorded a pay-back after this
+   * screen was opened. Nothing was saved; the person sees the latest before trying again.
+   */
+  changed: {
+    title: "รายการนี้เพิ่งเปลี่ยน",
+    body: "มีคนแก้ไขหรือคืนเงินหลังจากคุณเปิดหน้านี้ ยังไม่ได้บันทึกอะไร ดูรายการล่าสุดก่อนแล้วค่อยทำอีกครั้ง",
+    action: "ดูรายการล่าสุด",
+  },
+
   /** One word per state, always beside its icon: never colour alone. */
   status: {
     pending: "รออนุมัติ",
