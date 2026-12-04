@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Plus } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Amount } from "./amount";
@@ -10,7 +10,7 @@ import { Field, TextAreaField } from "./field";
 import { Pill } from "./pill";
 import { PoolHero } from "./pool-hero";
 import { Section } from "./section";
-import { Toast } from "./toast";
+import { TOAST_ANNOUNCE_DELAY, Toast } from "./toast";
 import { TopBar } from "./top-bar";
 
 // Radix radio groups measure themselves; jsdom has no ResizeObserver.
@@ -195,5 +195,32 @@ describe("Toast", () => {
     const region = screen.getByRole("status");
     expect(region.className).toContain("fixed");
     expect(region.className).toContain("bottom-[calc(var(--tab-bar-gap)*2+var(--tab-bar-height)+env(safe-area-inset-bottom))]");
+  });
+
+  it("atBottom sits 24px above the bottom edge and the safe area", () => {
+    render(<Toast message="บันทึกแล้ว" atBottom />);
+    expect(screen.getByRole("status").className).toContain("bottom-[calc(24px+env(safe-area-inset-bottom))]");
+  });
+
+  it("mounts its polite live region empty and puts a message that came with the page in after mount (C-6)", () => {
+    vi.useFakeTimers();
+    try {
+      const onDismiss = vi.fn();
+      render(<Toast message="ลบเก็บเงินรอบที่ 2 แล้ว" onDismiss={onDismiss} />);
+      const region = screen.getByRole("status");
+      expect(region.getAttribute("aria-live")).toBe("polite");
+      expect(region.getAttribute("aria-atomic")).toBe("true");
+      // Present at mount, the words would never be announced.
+      expect(region.textContent).toBe("");
+
+      act(() => vi.advanceTimersByTime(TOAST_ANNOUNCE_DELAY));
+      expect(region.textContent).toBe("ลบเก็บเงินรอบที่ 2 แล้ว");
+      // The same region, so the change is announced; then it leaves after 3 seconds.
+      expect(screen.getByRole("status")).toBe(region);
+      act(() => vi.advanceTimersByTime(3000));
+      expect(onDismiss).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CollectionDetail, type CollectionDetailProps } from "./collection-detail";
 import { formatThaiDate } from "@/domain/thai-date";
@@ -189,13 +189,14 @@ describe("CollectionDetail", () => {
     expect(within(section).getByText("ลบไม่ได้ เพราะมีคนจ่ายหรือส่งสลิปแล้ว")).toBeTruthy();
   });
 
-  it("shows the saved toast after recording a payment in full", () => {
+  // The toast arrives with the page, so its words go in just after mount (Toast, C-6).
+  it("shows the saved toast after recording a payment in full", async () => {
     renderDetail({ recordedToast: { displayName: "กาย", amountSatang: 1_000_000, remainingSatang: 0 } });
-    expect(screen.getByRole("status").textContent).toBe("บันทึกแล้ว กายจ่าย ฿10,000");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("บันทึกแล้ว กายจ่าย ฿10,000"));
   });
 
-  it("says what is left in the saved toast after a part payment", () => {
+  it("says what is left in the saved toast after a part payment", async () => {
     renderDetail({ recordedToast: { displayName: "กาย", amountSatang: 500_000, remainingSatang: 500_000 } });
-    expect(screen.getByRole("status").textContent).toBe("บันทึกแล้ว กายจ่าย ฿5,000 เหลือ ฿5,000");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("บันทึกแล้ว กายจ่าย ฿5,000 เหลือ ฿5,000"));
   });
 });

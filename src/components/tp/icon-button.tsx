@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "./icon";
 
 const base =
-  "inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-inherit no-underline hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]";
+  "inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-inherit no-underline hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-transparent";
 
 type Common = {
   icon: LucideIcon;

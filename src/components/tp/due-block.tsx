@@ -29,7 +29,13 @@ export function DueBlock({ collection, due, satang, status, note, className, ...
       <div className="min-w-0">
         <p className="m-0 text-small text-ink-muted">
           {collection}
-          {due ? <> · {due}</> : null}
+          {/* The dot stays with the date, never alone at the end of a line (C-17). */}
+          {due ? (
+            <>
+              {" "}
+              <span className="whitespace-nowrap">· {due}</span>
+            </>
+          ) : null}
         </p>
         <Amount satang={satang} size="md" className="mt-0.5 block" />
         {note ? <p className="m-0 mt-1.5 text-[13px] leading-[1.3] font-medium text-ink-muted">{note}</p> : null}

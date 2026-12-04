@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MIN_CODE_CONTRAST,
   MIN_TEXT_CONTRAST,
+  MIN_UI_CONTRAST,
   THEME_FAMILIES,
   TONES,
   TRIP_THEMES,
@@ -11,9 +12,12 @@ import {
   isTripThemeKey,
   mixKey,
   mixTheme,
+  overlay,
   resolveTripColors,
+  switcherLens,
   themeFromBackground,
   type Tone,
+  type TripColors,
 } from "./trip-theme";
 
 describe("contrastRatio", () => {
@@ -88,4 +92,49 @@ describe("resolveTripColors", () => {
       expect(resolveTripColors(key)).toEqual(getTripTheme("tomato").colors);
     },
   );
+});
+
+/** Every colour a Trip can have: the 36 themes and every mixer hue in every tone. */
+const EVERY_TRIP_COLOUR: Array<[string, TripColors]> = [
+  ...TRIP_THEMES.map((t) => [t.id, t.colors] as [string, TripColors]),
+  ...(Object.keys(TONES) as Tone[]).flatMap((tone) =>
+    Array.from({ length: 360 }, (_, hue) => [mixKey(hue, tone), mixTheme(hue, tone)] as [string, TripColors]),
+  ),
+];
+
+describe("controls on a Trip colour (S06 hero header)", () => {
+  // The Trip colours are the same in light and dark mode, so one pass covers both.
+  it("the focus ring (.tp-on-trip sets --focus to fg) and the gear on its field-coloured plate are ≥ 3:1", () => {
+    // Both are fg drawn on bg: the ring 3px out on the field, the gear and its inset ring on a plate of the
+    // field that sits over the accent disc.
+    for (const [key, { bg, fg }] of EVERY_TRIP_COLOUR) {
+      expect(contrastRatio(fg, bg), key).toBeGreaterThanOrEqual(MIN_UI_CONTRAST);
+    }
+  });
+
+  it("the Trip name on the switcher's lens stays ≥ 4.5:1", () => {
+    for (const [key, colors] of EVERY_TRIP_COLOUR) {
+      const { tint, alpha } = switcherLens(colors);
+      const lens = overlay(tint, alpha, colors.bg);
+      expect(contrastRatio(colors.fg, lens), key).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    }
+  });
+});
+
+describe("overlay", () => {
+  it("composites in sRGB", () => {
+    expect(overlay("#FFFFFF", 0.5, "#000000")).toBe("#808080");
+    expect(overlay("#0A0F2C", 1, "#FFFFFF")).toBe("#0A0F2C");
+    expect(overlay("#0A0F2C", 0, "#FFFFFF")).toBe("#FFFFFF");
+  });
+});
+
+describe("TabBar lens (tp-glass--dense, 82% surface-raised)", () => {
+  // Worst case is the backdrop furthest from the lens: pure black under Paper, pure white under Night.
+  it("keeps the 13px labels ≥ 4.5:1 whatever scrolls under it", () => {
+    const paper = overlay("#FFFFFF", 0.82, "#000000");
+    const night = overlay("#161C3F", 0.82, "#FFFFFF");
+    expect(contrastRatio("#0A0F2C", paper)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    expect(contrastRatio("#F4EFE6", night)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+  });
 });

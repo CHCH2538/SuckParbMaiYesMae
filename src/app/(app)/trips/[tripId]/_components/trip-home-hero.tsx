@@ -3,8 +3,7 @@ import { CalendarDays, ChevronDown, Clock, Lock, Settings } from "lucide-react";
 import { Icon, IconButton, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
-import { luminance, resolveTripColors } from "@/domain/trip-theme";
-import { cn } from "@/lib/utils";
+import { resolveTripColors, switcherLens } from "@/domain/trip-theme";
 import { format, getStrings } from "@/strings";
 import type { HomeBalance, HomePool, HomeTrip, PhaseInfo } from "./types";
 
@@ -121,12 +120,15 @@ export function TripHomeHero({
 }: TripHomeHeroProps) {
   const t = getStrings().tripHome;
   const figures = poolFigures(phaseInfo, pool, balance, t);
-  // The switcher's lens is a fixed white tint (ui-v1), lighter over dark Trip colours, in light and dark
-  // mode alike: the app's dark surface must not darken the Trip's own colour under its text.
-  const darkTrip = luminance(resolveTripColors(trip.look.theme).fg) > 0.5;
+  // The switcher's lens: white over light Trip colours, navy smoke over dark ones, in light and dark mode
+  // alike, so it only ever adds contrast to the name on it (trip-theme.test.ts checks every colour).
+  const lens = switcherLens(resolveTripColors(trip.look.theme));
 
   return (
-    <div className="relative isolate -mx-4 overflow-hidden bg-trip text-on-trip" style={tripStyle(trip.look.theme)}>
+    <div
+      className="tp-on-trip relative isolate -mx-4 overflow-hidden bg-trip text-on-trip"
+      style={tripStyle(trip.look.theme)}
+    >
       <span
         aria-hidden="true"
         className="absolute -top-[52px] -right-11 -z-10 size-[168px] rounded-full bg-trip-accent"
@@ -138,21 +140,32 @@ export function TripHomeHero({
         className="absolute top-[52px] right-[18px] z-[1] rotate-8"
       />
       <div className="relative z-[2] flex items-center gap-1.5 px-4 pt-2">
-        <h1 className="m-0 min-w-0 flex-1">
+        {/* The accent disc reaches 124px in from the right edge at this height. Ending the switcher 120px
+            short of the row (plus its 16px padding) keeps the name, the chevron and the focus ring on the
+            plain field; a long name ends in an ellipsis and its full text is the link's name. */}
+        <h1 className="m-0 min-w-0 max-w-[calc(100%-120px)] flex-1">
           <Link
             href={tripsHref}
             aria-label={format(t.switcher, { name: trip.name })}
-            className={cn(
-              "tp-glass -ml-1 inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full pr-3 pl-4 text-[17px] leading-[1.2] font-bold text-on-trip no-underline",
-              darkTrip ? "bg-[color-mix(in_srgb,#fff_14%,transparent)]" : "bg-[color-mix(in_srgb,#fff_30%,transparent)]",
-            )}
+            className="tp-glass -ml-1 inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full pr-3 pl-4 text-[17px] leading-[1.2] font-bold text-on-trip no-underline [-webkit-backdrop-filter:blur(6px)] [backdrop-filter:blur(6px)]"
+            // Colours from code only (switcherLens), never from data. No saturate: the field under the lens
+            // stays the exact colour the contrast test measures.
+            style={{ background: `color-mix(in srgb, ${lens.tint} ${lens.alpha * 100}%, transparent)` }}
           >
-            <span className="truncate">{trip.name}</span>
+            {/* 1.4 leading so Thai stacked marks are not clipped by truncate. */}
+            <span className="truncate leading-[1.4]">{trip.name}</span>
             <Icon icon={ChevronDown} size={18} />
           </Link>
         </h1>
         {isCreator && phaseInfo.phase !== "closed" ? (
-          <IconButton href={settingsHref} icon={Settings} label={getStrings().trip.settings.title} className="ml-auto" />
+          // A plate of the field under the gear: fg on bg is ≥ 4.5:1 in every theme, where fg on the accent
+          // disc is not (forest 1.21). The focus ring is drawn inside the plate, also fg on bg.
+          <IconButton
+            href={settingsHref}
+            icon={Settings}
+            label={getStrings().trip.settings.title}
+            className="ml-auto bg-trip hover:bg-trip focus-visible:outline-offset-[-3px]"
+          />
         ) : null}
       </div>
       <div aria-hidden="true" className="relative mt-1 h-[62px] overflow-hidden border-b-2 border-current">

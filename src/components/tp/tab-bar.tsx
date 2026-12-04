@@ -21,11 +21,14 @@ export type TabBarProps = {
   className?: string;
 };
 
-/** The Trip's bottom navigation: a round glass bar floating above the safe area. Position it yourself. */
+/**
+ * The Trip's bottom navigation: a round glass bar floating above the safe area. Position it yourself.
+ * The dense lens keeps the 13px labels at least 4.5:1 whatever scrolls under the bar (C-7).
+ */
 export function TabBar({ items, label, className }: TabBarProps) {
   const t = getStrings().tp;
   return (
-    <Glass as="nav" aria-label={label ?? t.tripMenu} className={cn("flex max-w-full gap-1 p-1.5", className)}>
+    <Glass as="nav" dense aria-label={label ?? t.tripMenu} className={cn("flex max-w-full gap-1 p-1.5", className)}>
       {items.map((item) => (
         <Link
           key={item.href}
