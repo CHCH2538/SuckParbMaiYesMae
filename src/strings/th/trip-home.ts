@@ -94,7 +94,7 @@ export const tripHome = {
     subNoShares: "จ่ายเข้าแล้ว · ยังไม่มีรายจ่ายให้หาร",
     owed: "ได้คืน",
     owes: "ต้องจ่าย",
-    even: "ไม่ค้าง",
+    even: "ลงตัวแล้ว",
   },
 
   poolLog: {

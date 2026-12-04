@@ -29,8 +29,8 @@ describe("BalanceSummary", () => {
   it("zero reads ลงตัวแล้ว; null reads ยังไม่มีรายการเงิน with no figure", () => {
     renderSummary({
       rows: [
-        { memberId: "a", displayName: "เอ็ม", isViewer: false, isNameOnly: false, balanceSatang: 0, href: "/a" },
-        { memberId: "b", displayName: "จูน", isViewer: false, isNameOnly: true, balanceSatang: null, href: "/b" },
+        { memberId: "a", displayName: "เอ็ม", isViewer: false, isNameOnly: false, hasShares: true, balanceSatang: 0, href: "/a" },
+        { memberId: "b", displayName: "จูน", isViewer: false, isNameOnly: true, hasShares: false, balanceSatang: null, href: "/b" },
       ],
     });
     expect(screen.getByRole("link", { name: /เอ็ม/ }).textContent).toContain("ลงตัวแล้ว");
@@ -42,9 +42,9 @@ describe("BalanceSummary", () => {
   it("roles are pills: creator, Money holder, pending, name-only and Left (with its Balance)", () => {
     renderSummary({
       rows: [
-        { memberId: "a", displayName: "ต้น", isViewer: false, isCreator: true, isMoneyHolder: true, isNameOnly: false, balanceSatang: 1, href: "/a" },
-        { memberId: "b", displayName: "จูน", isViewer: false, isNameOnly: true, isPendingMoneyHolder: true, balanceSatang: null, href: "/b" },
-        { memberId: "c", displayName: "ฟ้า", isViewer: false, isNameOnly: false, isLeft: true, balanceSatang: -45_000, href: "/c" },
+        { memberId: "a", displayName: "ต้น", isViewer: false, isCreator: true, isMoneyHolder: true, isNameOnly: false, hasShares: true, balanceSatang: 1, href: "/a" },
+        { memberId: "b", displayName: "จูน", isViewer: false, isNameOnly: true, isPendingMoneyHolder: true, hasShares: false, balanceSatang: null, href: "/b" },
+        { memberId: "c", displayName: "ฟ้า", isViewer: false, isNameOnly: false, isLeft: true, hasShares: true, balanceSatang: -45_000, href: "/c" },
       ],
     });
     const ton = screen.getByRole("link", { name: /ต้น/ }).textContent;
@@ -56,6 +56,46 @@ describe("BalanceSummary", () => {
     const fah = screen.getByRole("link", { name: /ฟ้า/ }).textContent;
     expect(fah).toContain("ออกจากทริปแล้ว");
     expect(fah).toContain("−฿450");
+  });
+
+  it("paid in with nothing shared: the amount alone, no sign and no ได้คืน", () => {
+    renderSummary({
+      rows: [
+        { memberId: "a", displayName: "เอ็ม", isViewer: false, isNameOnly: false, hasShares: false, balanceSatang: 1_000_000, href: "/a" },
+        { memberId: "b", displayName: "จูน", isViewer: false, isNameOnly: false, hasShares: false, balanceSatang: null, href: "/b" },
+      ],
+    });
+    const em = screen.getByRole("link", { name: /เอ็ม/ }).textContent ?? "";
+    expect(em).toContain("฿10,000");
+    expect(em).not.toContain("+");
+    expect(em).not.toContain("ได้คืน");
+    // Nobody has a share yet: the help line says the figures are money paid in.
+    expect(screen.getByText("ยังไม่มีรายจ่ายให้หาร ยอดตอนนี้คือเงินที่แต่ละคนจ่ายเข้า")).toBeTruthy();
+    expect(screen.queryByText(/ยอดสุทธิ/)).toBeNull();
+  });
+
+  it("mixed: rows with shares keep sign and word; a row without says it in the help line", () => {
+    renderSummary({
+      rows: [
+        { memberId: "a", displayName: "ต้น", isViewer: false, isNameOnly: false, hasShares: true, balanceSatang: 108_000, href: "/a" },
+        { memberId: "b", displayName: "กาย", isViewer: false, isNameOnly: false, hasShares: true, balanceSatang: -31_000, href: "/b" },
+        { memberId: "c", displayName: "จูน", isViewer: false, isNameOnly: true, hasShares: false, balanceSatang: 500_000, href: "/c" },
+      ],
+    });
+    expect(screen.getByRole("link", { name: /ต้น/ }).textContent).toContain("+฿1,080ได้คืน");
+    expect(screen.getByRole("link", { name: /กาย/ }).textContent).toContain("ต้องจ่าย");
+    const june = screen.getByRole("link", { name: /จูน/ }).textContent ?? "";
+    expect(june).toContain("฿5,000");
+    expect(june).not.toContain("+");
+    expect(june).not.toContain("ได้คืน");
+    const help = screen.getByText(/ยอดสุทธิ/).textContent;
+    expect(help).toContain("บวกคือได้คืน ลบคือต้องจ่าย");
+    expect(help).toContain("ยอดที่ไม่มี + หรือ − คือเงินที่จ่ายเข้า");
+  });
+
+  it("everyone has shares: the plain help line, no paid-in note", () => {
+    renderSummary();
+    expect(screen.queryByText(/ยอดที่ไม่มี/)).toBeNull();
   });
 
   it("creator view: rows open the member sheet", () => {

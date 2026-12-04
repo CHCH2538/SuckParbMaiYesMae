@@ -87,6 +87,7 @@ const MIXED_ROWS: BalanceSummaryRow[] = [
     displayName: "จูน",
     isViewer: false,
     isNameOnly: true,
+    hasShares: false,
     balanceSatang: null,
     href: "#balance-summary-mixed",
   },
@@ -95,6 +96,7 @@ const MIXED_ROWS: BalanceSummaryRow[] = [
     displayName: "เอ็ม",
     isViewer: false,
     isNameOnly: false,
+    hasShares: true,
     balanceSatang: 0,
     href: "#balance-summary-mixed",
   },
@@ -104,6 +106,7 @@ const MIXED_ROWS: BalanceSummaryRow[] = [
     isViewer: false,
     isNameOnly: false,
     isLeft: true,
+    hasShares: true,
     balanceSatang: -45_000,
     href: "#balance-summary-mixed",
   },
@@ -113,6 +116,7 @@ const MIXED_ROWS: BalanceSummaryRow[] = [
     isViewer: false,
     isNameOnly: true,
     isPendingMoneyHolder: true,
+    hasShares: false,
     balanceSatang: 45_000,
     href: "#balance-summary-mixed",
   },
@@ -120,7 +124,15 @@ const MIXED_ROWS: BalanceSummaryRow[] = [
 
 const NULL_ROWS: BalanceSummaryRow[] = SUMMARY_ROWS.map((row) => ({
   ...row,
+  hasShares: false,
   balanceSatang: null,
+}));
+
+/** Pre-trip: money paid in, no expense shared to anyone yet (one Member still to pay). */
+const PAID_ONLY_ROWS: BalanceSummaryRow[] = SUMMARY_ROWS.map((row, i) => ({
+  ...row,
+  hasShares: false,
+  balanceSatang: i === 2 ? null : [1_000_000, 1_500_000, 0, 1_000_000, 500_000, 1_000_000][i]!,
 }));
 
 /** Day 4 with a Shortfall: the Balances add up to −฿3,240. */
@@ -211,7 +223,7 @@ export function BalanceDemos() {
       </h3>
       <State
         id="summary-mixed"
-        label="mixed: roles, name-only, Left member, pending Money holder, null, zero · Pool wallet ฿0"
+        label="mixed: roles, name-only, Left member, pending Money holder, null, zero, and one row with no share yet (no sign, and the help line says why)"
       >
         <Members count={MIXED_ROWS.length}>
           <BalanceSummary
@@ -235,6 +247,14 @@ export function BalanceDemos() {
             shortfallSatang={0}
             rowAction={(id) => `#member-${id}`}
           />
+        </Members>
+      </State>
+      <State
+        id="summary-paid-only"
+        label="Pre-trip, nothing shared yet: amounts with no sign or word, and the no-shares help line"
+      >
+        <Members count={PAID_ONLY_ROWS.length}>
+          <BalanceSummary rows={PAID_ONLY_ROWS} poolSatang={5_000_000} shortfallSatang={0} />
         </Members>
       </State>
       <State id="summary-null" label="all nulls: nothing recorded yet">
