@@ -276,6 +276,16 @@ describe("getPayFor", () => {
     expect(JSON.stringify(shown)).not.toContain(GUY);
   });
 
+  it("pays an e-Wallet ID read from the holder's own QR, with the exact amount (SUC-48)", async () => {
+    const { tripId, collectionId } = await setup();
+    fake.tables("pool_wallets")[0]!.promptPayId = "140000898765432";
+    const view = await getPayFor(guy(), tripId, collectionId, "2027-01-05");
+    expect(view).toMatchObject({
+      payload: promptPayPayload({ kind: "ewallet", value: "140000898765432" }, 1_000_000),
+      holder: { maskedPromptPayId: "xxx-xxxx-xxxx-5432" },
+    });
+  });
+
   it("says early for a later Collection while an earlier one is still to come", async () => {
     const { tripId } = await setup();
     const { collectionId: second } = await createCollection.execute(ton(), { tripId, amount: "5,000", dueDate: "2027-03-01" });

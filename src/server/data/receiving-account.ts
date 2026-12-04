@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
+import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
 import { readPromptPayQr } from "@/domain/promptpay-qr-read";
 
 /**
@@ -17,7 +17,7 @@ export const receivingAccountFields = {
 
 /** A stored PromptPay ID (digits) as the only form that may leave the database: masked. */
 export function maskedAccountOf(stored: string): MaskedPromptPayId | null {
-  const id = parsePromptPayId(stored);
+  const id = parseStoredPromptPayId(stored);
   return id ? maskPromptPayId(id) : null;
 }
 

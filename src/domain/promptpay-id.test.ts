@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskPromptPayId, parsePromptPayId } from "./promptpay-id";
+import { maskPromptPayId, parseEwalletId, parsePromptPayId, parseStoredPromptPayId } from "./promptpay-id";
 
 // A made-up 13-digit number with a valid check digit (not a real person's ID).
 const NATIONAL_ID = "1101700230708";
@@ -32,5 +32,22 @@ describe("maskPromptPayId", () => {
 
   it("shows only the last 4 digits of a national ID, in its usual grouping", () => {
     expect(maskPromptPayId({ kind: "national-id", value: NATIONAL_ID })).toBe("x-xxxx-xxxx0-70-8");
+  });
+});
+
+describe("e-Wallet IDs (SUC-48)", () => {
+  it("are never typed: parsePromptPayId refuses 15 digits", () => {
+    expect(parsePromptPayId("140000812345678")).toBeNull();
+  });
+
+  it("are read from storage alongside the typed kinds", () => {
+    expect(parseStoredPromptPayId("140000812345678")).toEqual({ kind: "ewallet", value: "140000812345678" });
+    expect(parseStoredPromptPayId("0812345678")).toEqual({ kind: "phone", value: "0812345678" });
+    expect(parseStoredPromptPayId("14000081234567")).toBeNull();
+    expect(parseEwalletId("14000081234567x")).toBeNull();
+  });
+
+  it("show only the last 4 digits", () => {
+    expect(maskPromptPayId({ kind: "ewallet", value: "140000812345678" })).toBe("xxx-xxxx-xxxx-5678");
   });
 });

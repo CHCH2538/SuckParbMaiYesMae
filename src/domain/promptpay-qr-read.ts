@@ -1,4 +1,4 @@
-import { parsePromptPayId, type PromptPayId } from "./promptpay-id";
+import { parseEwalletId, parsePromptPayId, type PromptPayId } from "./promptpay-id";
 import { crc16 } from "./promptpay-qr";
 
 /**
@@ -10,9 +10,10 @@ import { crc16 } from "./promptpay-qr";
  * Thai QR Payment, on top of EMVCo Merchant-Presented Mode: each field is ID (2 digits) + length
  * (2 digits) + value. Accepted: tag 00 = "01" first; tag 29 (PromptPay) whose sub-tag 00 is the credit
  * transfer AID A000000677010111 and which holds exactly one of sub-tag 01 (mobile number, "0066" + 9
- * digits) or 02 (national ID, 13 digits); currency 764 and country TH; tag 63 last, a CRC-16/CCITT-FALSE
- * over everything before its value. An amount (tag 54) is ignored. Refused: bill payment (tag 30), shop
- * codes, one-time-authorisation and other AIDs, e-wallet IDs (03), bank accounts (04), foreign codes.
+ * digits), 02 (national ID, 13 digits) or 03 (e-Wallet ID, 15 digits; many bank apps' receive QRs use
+ * one); currency 764 and country TH; tag 63 last, a CRC-16/CCITT-FALSE over everything before its value.
+ * An amount (tag 54) is ignored. Refused: bill payment (tag 30), shop codes, one-time-authorisation and
+ * other AIDs, bank accounts (04), foreign codes.
  */
 
 export type PromptPayQrReading =
@@ -63,13 +64,16 @@ export function readPromptPayQr(input: string): PromptPayQrReading {
   if (accounts.length !== 1) return refuse("not-promptpay");
   const [account] = accounts as [Field];
 
+  const expected = { "01": "phone", "02": "national-id", "03": "ewallet" } as const;
   const id =
     account.id === "01" && /^0066\d{9}$/.test(account.value)
       ? parsePromptPayId(`0${account.value.slice(4)}`)
       : account.id === "02" && /^\d{13}$/.test(account.value)
         ? parsePromptPayId(account.value)
-        : null;
-  // parsePromptPayId re-checks the kind: a mobile number (06, 08, 09), a national ID's check digit.
-  if (!id || id.kind !== (account.id === "01" ? "phone" : "national-id")) return refuse("not-promptpay");
+        : account.id === "03"
+          ? parseEwalletId(account.value)
+          : null;
+  // The parsers re-check the kind: a mobile number (06, 08, 09), a national ID's check digit, 15 digits.
+  if (!id || id.kind !== expected[account.id as keyof typeof expected]) return refuse("not-promptpay");
   return { ok: true, id, hadAmount: tag("54") !== undefined };
 }
