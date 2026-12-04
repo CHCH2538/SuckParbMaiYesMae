@@ -39,6 +39,7 @@ import { CollectionsDemos } from "./collections-demos";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
+import { PoolLogDemos } from "./pool-log-demos";
 import {
   ButtonDemo,
   CelebrationDemo,
@@ -115,6 +116,7 @@ const BLOCKS = [
   ["paysheet", "PaySheet (S09)"],
   ["offline", "OfflineState"],
   ["collections", "Collections (SUC-10)"],
+  ["poollog", "Pool log + change history (SUC-14)"],
   ["themes", "Trip themes"],
 ] as const;
 
@@ -478,6 +480,10 @@ export default function PreviewPage() {
 
       <Block id="collections" name="Collections (SUC-10)">
         <CollectionsDemos />
+      </Block>
+
+      <Block id="poollog" name="Pool log + change history (SUC-14)">
+        <PoolLogDemos />
       </Block>
 
       <Block id="themes" name="Trip themes">
