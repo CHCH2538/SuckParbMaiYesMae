@@ -125,6 +125,25 @@ describe("Approvals page (S14)", () => {
     expect(formData.get("amount")).toBe("10,000");
   });
 
+  it("confirm sheet: says why the tick is needed, one line per cause, and never a wrong one", async () => {
+    listSlipsToReviewFor.mockResolvedValueOnce(queue([slip({ isUnchecked: true, needsBankCheck: true })]));
+    render(await ApprovalsPage(props({ confirm: "s1" })));
+    expect(text()).toContain("อ่านสลิปนี้ไม่ได้ เลยเช็กไม่ได้ว่าสลิปนี้เคยใช้แล้วหรือยัง");
+    expect(text()).toContain("หาเงินก้อนนี้ในแอปธนาคารของคุณให้เจอก่อนยืนยัน");
+    expect(text()).not.toContain("เปลี่ยนคนถือเงินหลังเปิดเก็บ");
+    expect(text()).not.toContain("ไม่ได้ผูกกับรอบเก็บเงินไหน");
+    expect(text()).toContain("ถ้าโอนรวมของเพื่อนมาด้วย ยืนยันเฉพาะส่วนของนุ่น");
+  });
+
+  it("confirm sheet: the tick's error is tied to the checkbox", async () => {
+    confirmSlipAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "checkedBank", code: "required" }] });
+    listSlipsToReviewFor.mockResolvedValueOnce(queue([slip({ holderChanged: true, needsBankCheck: true })]));
+    render(await ApprovalsPage(props({ confirm: "s1" })));
+    fireEvent.click(screen.getByRole("button", { name: "ยืนยัน ฿10,000" }));
+    const tick = await screen.findByRole("checkbox", { description: "ติ๊กก่อนว่าเจอเงินก้อนนี้ในแอปธนาคารแล้ว" });
+    expect(tick.getAttribute("aria-invalid")).toBe("true");
+  });
+
   it("confirm sheet: a Slip with no Collection starts empty and goes to the Balance", async () => {
     listSlipsToReviewFor.mockResolvedValueOnce(queue([slip({ collection: null, owedSatang: 0, needsBankCheck: true })]));
     render(await ApprovalsPage(props({ confirm: "s1" })));

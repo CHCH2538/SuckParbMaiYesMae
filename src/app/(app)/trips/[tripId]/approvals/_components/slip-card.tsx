@@ -23,7 +23,8 @@ export type SlipCardProps = {
 function Warning({ label, help }: { label: string; help: string }) {
   return (
     <>
-      <Pill variant="alert" className="mt-2">
+      {/* Wraps: a long label must not push a 320px screen sideways. */}
+      <Pill variant="alert" className="mt-2 h-auto min-h-7 max-w-full py-1 leading-snug whitespace-normal">
         {label}
       </Pill>
       <p className="m-0 mt-1.5 text-small">{help}</p>
