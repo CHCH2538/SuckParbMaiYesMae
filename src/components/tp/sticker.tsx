@@ -1,9 +1,10 @@
 import Image from "next/image";
+import { stickerSrc, type StickerId } from "@/lib/stickers";
 import { cn } from "@/lib/utils";
 
 export type StickerProps = {
   /** A sticker id from src/lib/stickers.ts, e.g. "tokyo_tower". */
-  id: string;
+  id: StickerId;
   /** Rendered size in px. */
   size?: number;
   className?: string;
@@ -18,7 +19,7 @@ export type StickerProps = {
 export function Sticker({ id, size = 46, className, priority }: StickerProps) {
   return (
     <Image
-      src={`/stickers/emoji-${id}.webp`}
+      src={stickerSrc(id)}
       alt=""
       width={size}
       height={size}

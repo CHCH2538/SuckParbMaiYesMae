@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { Plus } from "lucide-react";
 import { getStrings } from "@/strings";
+import type { StickerId } from "@/lib/stickers";
 import { cn } from "@/lib/utils";
 import { Icon } from "./icon";
 import { Pill, type PillVariant } from "./pill";
@@ -20,7 +21,7 @@ export type TripTileProps = {
   href: string;
   colors: TripColors;
   code: string;
-  sticker: string;
+  sticker: StickerId;
   name: string;
   /** Dates and member count: "3–7 เม.ย. · 6 คน". */
   meta: string;

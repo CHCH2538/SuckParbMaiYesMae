@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import type { StickerId } from "@/lib/stickers";
 import { cn } from "@/lib/utils";
 import { Sticker } from "./sticker";
 import { tripStyle, type TripColors } from "./trip-style";
@@ -7,7 +8,7 @@ export type CoverProps = {
   colors: TripColors;
   /** The 3-letter place code, e.g. "HND". */
   code: string;
-  sticker: string;
+  sticker: StickerId;
   /** Cover height in px. */
   height?: number;
   /** Code size in px. */
