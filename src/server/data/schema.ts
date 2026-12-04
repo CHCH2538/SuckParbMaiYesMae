@@ -23,6 +23,7 @@ export const TABLES = {
   pushLog: "push_log",
   claims: "claims",
   slips: "slips",
+  unlinkedNotices: "unlinked_notices",
 } as const;
 
 /**
@@ -298,5 +299,19 @@ export const SCHEMA: TableSpec[] = [
       { key: "collection_member", type: "key", columns: ["collectionId", "memberId"] },
       { key: "status", type: "key", columns: ["status"] },
     ],
+  },
+  {
+    // SUC-18: when the bot last told a LINE group that it isn't linked to a Trip, so it says so at most
+    // once a day and is otherwise silent there. Bot bookkeeping, not a link: a group_links row needs a
+    // Trip, and holding an unlinked group's ID there would block linking it. The unique index makes one
+    // notice per group atomic.
+    id: TABLES.unlinkedNotices,
+    name: "Unlinked notices",
+    columns: [
+      // LINE group ID ("C" + 32 hex). Never logged, never sent to the browser.
+      { key: "groupId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "sentAt", type: "datetime", required: true },
+    ],
+    indexes: [{ key: "group", type: "unique", columns: ["groupId"] }],
   },
 ];

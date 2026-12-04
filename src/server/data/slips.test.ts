@@ -23,7 +23,7 @@ import {
 } from "@/test/slip-trip";
 import { fakeSlipJpeg, slipQrText } from "@/test/fake-slip";
 import { ForbiddenError } from "./mutation";
-import { getPayFor, recordPayment } from "./payments";
+import { countPendingApprovals, getPayFor, recordPayment } from "./payments";
 import { proposeMoneyHolder } from "./pool-wallets";
 import { deleteExpiredSlipDrafts, getSlipImageFor, getSlipPageFor, receiveSlip, sendUnreadableSlip } from "./slips";
 import { createTrip } from "./trips";
@@ -170,6 +170,14 @@ describe("receiveSlip: the shared intake (app and bot, SUC-17)", () => {
     expect(await issuesOf(receiveSlip(fake.db, { tripId, collectionId: null, memberId, bytes: await slipImage("REF0603"), now }, slipDeps()))).toEqual([
       { path: "slip", code: "already_waiting" },
     ]);
+  });
+
+  it("counts every Slip waiting for the Money holder, with or without a Collection (the bot's status)", async () => {
+    const { tripId, collectionId } = await setup();
+    await receiveSlip(fake.db, { tripId, collectionId, memberId: memberIdOf("กาย"), bytes: await slipImage("REF0610"), now }, slipDeps());
+    await receiveSlip(fake.db, { tripId, collectionId: null, memberId: memberIdOf("กาย"), bytes: await slipImage("REF0611"), now }, slipDeps());
+    await receiveSlip(fake.db, { tripId, collectionId: null, memberId: memberIdOf("มิ้นท์"), bytes: await slipImage("REF0612"), now }, slipDeps());
+    expect(await countPendingApprovals(fake.db, tripId)).toEqual({ count: 3, memberIds: [memberIdOf("กาย"), memberIdOf("มิ้นท์")] });
   });
 });
 

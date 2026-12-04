@@ -30,6 +30,13 @@ export type HomeCollectionView = {
   isEarly: boolean;
   paidCount: number;
   memberCount: number;
+  /** Confirmed money in for this Collection, and the sum of every Member's amount. */
+  collectedSatang: Satang;
+  totalSatang: Satang;
+  /** The amount when every Member who owes owes the same; null when amounts differ (the bot's group rule). */
+  sharedAmountSatang: Satang | null;
+  /** The latest confirmed payment: who confirmed or recorded it, whose it was, and when. */
+  latestConfirmation: { byName: string; memberName: string; at: string } | null;
   viewer: {
     status: PaymentStatus;
     owedSatang: Satang;
@@ -91,8 +98,13 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
       const owedSatang = own.get(member.$id) ?? collection.amountSatang;
       return { member, mine, owedSatang, ...standingOf(owedSatang, mine) };
     });
-    const { paidCount, memberCount, totalSatang } = collectionTotals(standings);
+    const { paidCount, memberCount, totalSatang, collectedSatang } = collectionTotals(standings);
     targetSatang += totalSatang;
+    const owing = new Set(standings.filter((s) => s.owedSatang > 0).map((s) => s.owedSatang));
+    const latest = latestBy(
+      payments.filter((p) => p.collectionId === collection.$id && p.status === "confirmed"),
+      (p) => p.confirmedAt ?? p.$createdAt,
+    );
     const viewer = standings.find((s) => s.member.$id === me.$id)!;
     const confirmed = latestBy(
       viewer.mine.filter((p) => p.status === "confirmed"),
@@ -115,6 +127,12 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
       }),
       paidCount,
       memberCount,
+      collectedSatang,
+      totalSatang,
+      sharedAmountSatang: owing.size === 1 ? [...owing][0]! : null,
+      latestConfirmation: latest
+        ? { byName: nameOf(latest.recordedByMemberId) ?? "", memberName: nameOf(latest.memberId) ?? "", at: latest.confirmedAt ?? latest.$createdAt }
+        : null,
       viewer: {
         status: viewer.status,
         owedSatang: viewer.owedSatang,
