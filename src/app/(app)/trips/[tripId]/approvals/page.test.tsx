@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOAST_ANNOUNCE_DELAY } from "@/components/tp/toast";
 import type { ActionResult } from "@/lib/action-result";
+import type { AdvanceView, PendingAdvance } from "@/server/data/advances";
 import type { SlipDecision, SlipToReview } from "@/server/data/slip-review";
 import type { CelebrationToShareView } from "../_components/load-celebration-share";
 
@@ -25,6 +26,16 @@ vi.mock("@/server/data/slip-review", () => ({
 const confirmSlipAction = vi.fn<(...args: unknown[]) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
 const rejectSlipAction = vi.fn<(...args: unknown[]) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
 vi.mock("./actions", () => ({ confirmSlipAction, rejectSlipAction }));
+const listPendingAdvancesFor = vi.fn(async (): Promise<PendingAdvance[] | null> => null);
+const getAdvanceFor = vi.fn<(...args: unknown[]) => Promise<AdvanceView | null>>(async () => null);
+vi.mock("@/server/data/advances", () => ({
+  listPendingAdvancesFor: () => listPendingAdvancesFor(),
+  getAdvanceFor: (...args: unknown[]) => getAdvanceFor(...args),
+}));
+// The page binds tripId, the Advance, its version and "queue": they arrive first.
+const approveAdvanceAction = vi.fn<(...args: unknown[]) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
+const rejectAdvanceAction = vi.fn<(...args: unknown[]) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
+vi.mock("../advances/actions", () => ({ approveAdvanceAction, rejectAdvanceAction }));
 const loadCelebrationShare = vi.fn<(...args: unknown[]) => Promise<CelebrationToShareView | null>>(async () => null);
 vi.mock("../_components/load-celebration-share", () => ({ loadCelebrationShare: (...args: unknown[]) => loadCelebrationShare(...args) }));
 vi.mock("@/lib/liff", () => ({ canShareToLine: async () => false, shareToLine: vi.fn() }));
@@ -52,6 +63,27 @@ const slip = (overrides: Partial<SlipToReview> = {}): SlipToReview => ({
   holderChanged: false,
   needsBankCheck: false,
   isForEarlierHolder: false,
+  ...overrides,
+});
+const pendingAdvance = (overrides: Partial<PendingAdvance> = {}): PendingAdvance => ({
+  expenseId: "x1",
+  title: "ค่าน้ำแข็ง",
+  satang: 50_000,
+  spentOn: "2026-12-03",
+  category: { categoryId: "drinks", name: "เครื่องดื่ม" },
+  paidBy: { memberId: "m3", displayName: "บีม" },
+  recordedAt: "2026-12-03T07:32:00.000Z",
+  shareCount: 2,
+  chargedToAll: false,
+  canDecide: true,
+  hasReceiptOrWaiver: true,
+  shares: [
+    { memberId: "m1", satang: 25_000 },
+    { memberId: "m3", satang: 25_000 },
+  ],
+  receipt: { imageSrc: "/api/trips/t1/expenses/x1/receipt" },
+  receiptWaived: false,
+  version: "0123456789abcdef",
   ...overrides,
 });
 const queue = (slips: SlipToReview[], isHolderChanging = false): Queue => ({ slips, isHolderChanging, holderName: "แพร" });
@@ -187,6 +219,84 @@ describe("Approvals page (S14)", () => {
     listSlipsToReviewFor.mockResolvedValueOnce(queue([slip()]));
     render(await ApprovalsPage(props({ reject: "s1" })));
     expect(screen.getByRole("link", { name: "ยกเลิก" }).getAttribute("href")).toBe("/trips/t1/approvals");
+  });
+
+  describe("Advances waiting (SUC-22)", () => {
+    it("lets the Trip creator in for Advances alone, and lists only those the viewer may decide", async () => {
+      // The Trip creator who isn't the Money holder: no Slip queue.
+      listPendingAdvancesFor.mockResolvedValueOnce([
+        pendingAdvance(),
+        pendingAdvance({ expenseId: "x2", title: "ของฉันเอง", canDecide: false, paidBy: { memberId: "m1", displayName: "ต้น", isViewer: true } }),
+      ]);
+      render(await ApprovalsPage(props()));
+      expect(screen.getByRole("heading", { name: "สำรองจ่ายรออนุมัติ (1)" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "ค่าน้ำแข็ง" }).getAttribute("href")).toBe("/trips/t1/advances/x1?from=approvals");
+      expect(text()).toContain("หาร 2 คน");
+      expect(text()).not.toContain("ของฉันเอง");
+      expect(screen.queryByRole("heading", { name: "ไม่มีรายการรออนุมัติ" })).toBeNull();
+    });
+
+    it("is all clear when only the viewer's own Advance waits", async () => {
+      listPendingAdvancesFor.mockResolvedValueOnce([pendingAdvance({ canDecide: false })]);
+      render(await ApprovalsPage(props()));
+      expect(screen.getByRole("heading", { name: "ไม่มีรายการรออนุมัติ" })).toBeTruthy();
+    });
+
+    it("binds the version into approve and reject", async () => {
+      listSlipsToReviewFor.mockResolvedValueOnce(queue([]));
+      listPendingAdvancesFor.mockResolvedValueOnce([pendingAdvance()]);
+      render(await ApprovalsPage(props()));
+      expect(screen.getByRole("link", { name: "ไม่อนุมัติ" }).getAttribute("href")).toBe("/trips/t1/approvals?rejectAdvance=x1");
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "อนุมัติ" }));
+      });
+      expect(approveAdvanceAction.mock.calls[0]!.slice(0, 4)).toEqual(["t1", "x1", "0123456789abcdef", "queue"]);
+      cleanup();
+
+      listSlipsToReviewFor.mockResolvedValueOnce(queue([]));
+      listPendingAdvancesFor.mockResolvedValueOnce([pendingAdvance()]);
+      render(await ApprovalsPage(props({ rejectAdvance: "x1" })));
+      fireEvent.change(screen.getByRole("textbox", { name: /เหตุผล/ }), { target: { value: "ยอดผิด" } });
+      await act(async () => {
+        fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
+      });
+      expect(rejectAdvanceAction.mock.calls[0]!.slice(0, 4)).toEqual(["t1", "x1", "0123456789abcdef", "queue"]);
+    });
+
+    it("shows the changed notice when the Advance moved on after the card was read", async () => {
+      listPendingAdvancesFor.mockResolvedValueOnce([pendingAdvance()]);
+      approveAdvanceAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "version", code: "changed" }] });
+      render(await ApprovalsPage(props()));
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "อนุมัติ" }));
+      });
+      expect(screen.getByText("รายการนี้เพิ่งเปลี่ยน")).toBeTruthy();
+    });
+
+    it("says what approving needs when there is neither a Receipt nor a waiver", async () => {
+      listPendingAdvancesFor.mockResolvedValueOnce([pendingAdvance({ receipt: null, hasReceiptOrWaiver: false })]);
+      render(await ApprovalsPage(props()));
+      expect(screen.queryByRole("button", { name: "อนุมัติ" })).toBeNull();
+      expect(text()).toContain("อนุมัติได้เมื่อมีรูปใบเสร็จ หรือยกเว้นใบเสร็จแล้ว");
+    });
+
+    it("names the payer and the amount in the toast, only when that Advance really was approved", async () => {
+      const decided = (status: "approved" | "pending") =>
+        ({ advance: { paidBy: { memberId: "m3", displayName: "บีม" }, satang: 50_000, status } }) as unknown as AdvanceView;
+      listPendingAdvancesFor.mockResolvedValueOnce([]);
+      getAdvanceFor.mockResolvedValueOnce(decided("approved"));
+      render(await ApprovalsPage(props({ approvedAdvance: "x1" })));
+      expect(getAdvanceFor).toHaveBeenCalledWith({}, "t1", "x1");
+      await act(() => new Promise((resolve) => setTimeout(resolve, TOAST_ANNOUNCE_DELAY + 50)));
+      expect(screen.getByRole("status").textContent).toBe("อนุมัติแล้ว กองกลางติดเงินบีม ฿500");
+      cleanup();
+
+      listPendingAdvancesFor.mockResolvedValueOnce([]);
+      getAdvanceFor.mockResolvedValueOnce(decided("pending"));
+      render(await ApprovalsPage(props({ approvedAdvance: "x1" })));
+      await act(() => new Promise((resolve) => setTimeout(resolve, TOAST_ANNOUNCE_DELAY + 50)));
+      expect(screen.queryByRole("status")?.textContent ?? "").toBe("");
+    });
   });
 
   describe("the toast after deciding", () => {

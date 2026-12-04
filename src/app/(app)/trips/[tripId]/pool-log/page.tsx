@@ -4,9 +4,14 @@ import { Plus } from "lucide-react";
 import { buttonVariants, Icon, TopBar } from "@/components/tp";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
+import { canRecordAdvanceFor, getNewAdvanceFor } from "@/server/data/advances";
 import { canRecordPoolExpenseFor, getNewPoolExpenseFor } from "@/server/data/pool-expenses";
 import { getPoolLogFor } from "@/server/data/pool-log";
 import { getStrings } from "@/strings";
+import { recordAdvanceAction } from "../advances/actions";
+import { AdvanceForm } from "../advances/_components/advance-form";
+import { PaidBySwitch } from "../advances/_components/advance-row";
+import { advanceHref, advancePaybackEntry } from "../advances/row-data";
 import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { addExpenseCategoryAction, recordPoolExpenseAction } from "../expenses/actions";
 import { PoolExpenseForm } from "../expenses/_components/pool-expense-form";
@@ -16,6 +21,8 @@ import { PoolLogScreen } from "./_components/pool-log-screen";
 // S12 Pool log: every Member of the Trip sees the same list; anyone else gets "not found". Search,
 // filters and paging come in the URL; the data layer drops a Member, Collection or category not in the
 // Trip. For the Trip creator or Money holder of an open Trip, "เพิ่มรายจ่าย" opens S11 (`?expense=new`).
+// SUC-22: any Member of an open Trip records an Advance (`?advance=new`): the Trip creator and Money
+// holder through S11's "who paid" switch, anyone else through "บันทึกสำรองจ่าย".
 export default async function PoolLogPage({ params, searchParams }: PageProps<"/trips/[tripId]/pool-log">) {
   const { tripId } = await params;
   const query = await searchParams;
@@ -24,27 +31,33 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
   await requireActor(basePath);
   const ctx = await getDataContext();
   const isAdding = query.expense === "new";
-  const [view, canRecord, form] = await Promise.all([
+  const isAddingAdvance = !isAdding && query.advance === "new";
+  const [view, canRecord, form, canRecordAdvance, advanceForm] = await Promise.all([
     getPoolLogFor(ctx, tripId, readPoolLogFilters(query)),
     canRecordPoolExpenseFor(ctx, tripId),
     isAdding ? getNewPoolExpenseFor(ctx, tripId) : null,
+    canRecordAdvanceFor(ctx, tripId),
+    isAddingAdvance ? getNewAdvanceFor(ctx, tripId) : null,
   ]);
   if (!view) notFound();
 
-  // TODO(SUC-22 UI): the Pool log row for an Advance repayment (money out) is the designer's. Until it
-  // lands the row is held back here; the totals already count it.
-  const entries = view.entries.filter((entry) => entry.kind !== "advanceRepayment").map((entry) => ({
-    ...entry,
-    href:
-      entry.kind === "poolExpense"
-        ? `${tripPath}/expenses/${encodeURIComponent(entry.expenseId)}`
-        : `${tripPath}/collections/${encodeURIComponent(entry.collection.collectionId)}`,
-  }));
+  const entries = view.entries.map((entry) =>
+    entry.kind === "advanceRepayment"
+      ? advancePaybackEntry(entry, advanceHref(tripId, entry.expenseId, "pool-log"))
+      : {
+          ...entry,
+          href:
+            entry.kind === "poolExpense"
+              ? `${tripPath}/expenses/${encodeURIComponent(entry.expenseId)}`
+              : `${tripPath}/collections/${encodeURIComponent(entry.collection.collectionId)}`,
+        },
+  );
   const canShowMore = view.hasMore && (view.filters.limit ?? POOL_LOG_LIMIT.start) < POOL_LOG_LIMIT.max;
   const t = getStrings();
   // The search and filters stay on while S11 is open and after it closes.
   const here = poolLogHref(basePath, view.filters);
   const addHref = `${here}${here.includes("?") ? "&" : "?"}expense=new`;
+  const addAdvanceHref = `${here}${here.includes("?") ? "&" : "?"}advance=new`;
   const toast = query.added === "1" ? t.expenses.toast.added : query.deletedExpense === "1" ? t.expenses.toast.deleted : null;
 
   return (
@@ -57,6 +70,14 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
           <Link href={addHref} scroll={false} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             <Icon icon={Plus} />
             <span>{t.expenses.form.titleNew}</span>
+          </Link>
+        </p>
+      ) : canRecordAdvance ? (
+        // SUC-22: a Member who can't record Pool expenses records what they paid with their own money.
+        <p className="m-0 mt-space-2 mb-space-4">
+          <Link href={addAdvanceHref} scroll={false} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Icon icon={Plus} />
+            <span>{t.advances.form.titleNew}</span>
           </Link>
         </p>
       ) : null}
@@ -81,6 +102,22 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
           moneyHolderName={form.moneyHolderName}
           action={recordPoolExpenseAction.bind(null, tripId)}
           closeHref={here}
+          paidBySlot={<PaidBySwitch current="pool" otherHref={addAdvanceHref} />}
+        />
+      ) : null}
+      {advanceForm ? (
+        <AdvanceForm
+          tripId={tripId}
+          payer={advanceForm.members.find((m) => m.isViewer)!}
+          members={advanceForm.members}
+          categories={advanceForm.categories}
+          defaultCategoryId={advanceForm.defaultCategoryId}
+          today={advanceForm.today}
+          approverNames={advanceForm.approverNames}
+          addCategory={advanceForm.isCreatorOrHolder ? addExpenseCategoryAction.bind(null, tripId) : undefined}
+          action={recordAdvanceAction.bind(null, tripId)}
+          closeHref={here}
+          poolExpenseHref={advanceForm.isCreatorOrHolder ? addHref : undefined}
         />
       ) : null}
       {toast ? <SavedToast message={toast} clearHref={here} /> : null}

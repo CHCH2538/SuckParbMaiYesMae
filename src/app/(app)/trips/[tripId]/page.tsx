@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
+import { listPendingAdvancesFor } from "@/server/data/advances";
 import { getItineraryFor } from "@/server/data/itinerary";
 import { getMoneyHolderRequestFor } from "@/server/data/pool-wallets";
 import { listSideExpensesFor } from "@/server/data/side-expenses";
@@ -10,6 +11,7 @@ import { myRejectionsFor } from "@/server/data/slips";
 import { getTripHomeFor } from "@/server/data/trip-home";
 import { format, getStrings } from "@/strings";
 import { themeKey } from "../_components/look-draft";
+import { advanceHref, advancePaybackEntry } from "./advances/row-data";
 import { ApprovalsBlock } from "./approvals/_components/approvals-block";
 import { SavedToast } from "./collections/[collectionId]/_components/saved-toast";
 import { PoolLogList } from "./pool-log/_components/pool-log-list";
@@ -27,18 +29,20 @@ const HOME_SIDE_EXPENSES = 3;
 // S06 Trip home: every Member of the Trip sees it; anyone else gets "not found".
 export default async function TripPage({ params, searchParams }: PageProps<"/trips/[tripId]">) {
   const { tripId } = await params;
-  const { deleted } = await searchParams;
+  const { deleted, deletedAdvance } = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
   await requireActor(tripPath);
   const ctx = await getDataContext();
   const today = bangkokToday();
   // The queue is the Money holder's only (null for anyone else); rejections are the viewer's own only.
-  const [home, holderRequest, queue, rejections, side, plan] = await Promise.all([
+  const [home, holderRequest, queue, rejections, side, pendingAdvances, plan] = await Promise.all([
     getTripHomeFor(ctx, tripId, today),
     getMoneyHolderRequestFor(ctx, tripId),
     listSlipsToReviewFor(ctx, tripId),
     myRejectionsFor(ctx, tripId),
     listSideExpensesFor(ctx, tripId),
+    // SUC-22: the Advances the viewer (Trip creator or Money holder) may decide; null for anyone else.
+    listPendingAdvancesFor(ctx, tripId),
     getItineraryFor(ctx, tripId, today),
   ]);
   if (!home) notFound();
@@ -46,15 +50,23 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const strings = getStrings();
   const collectionPath = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
   const deletedNumber = typeof deleted === "string" && DELETED.test(deleted) ? Number(deleted) : null;
-  // TODO(SUC-22 UI): the Advance repayment row (money out) is the designer's; held back until it lands.
-  const recent = home.recentPoolLog.filter((entry) => entry.kind !== "advanceRepayment").map((entry) => ({
-    ...entry,
-    href:
-      entry.kind === "poolExpense"
-        ? `${tripPath}/expenses/${encodeURIComponent(entry.expenseId)}?from=home`
-        : collectionPath(entry.collection.collectionId),
-  }));
+  const recent = home.recentPoolLog.map((entry) =>
+    entry.kind === "advanceRepayment"
+      ? advancePaybackEntry(entry, advanceHref(tripId, entry.expenseId, "home"))
+      : {
+          ...entry,
+          href:
+            entry.kind === "poolExpense"
+              ? `${tripPath}/expenses/${encodeURIComponent(entry.expenseId)}?from=home`
+              : collectionPath(entry.collection.collectionId),
+        },
+  );
   const waiting = queue?.slips ?? [];
+  // As S14: the viewer's own Advance waits for someone else, so it isn't theirs to count.
+  const advancesWaiting = (pendingAdvances ?? [])
+    .filter((a) => a.canDecide)
+    .map((a) => ({ advanceId: a.expenseId, title: a.title, satang: a.satang, payerName: a.paidBy.displayName, recordedAt: a.recordedAt }));
+  const waitingCount = waiting.length + advancesWaiting.length;
   // SUC-25: shown in the Trip phase only (TripHome places it there).
   const spending = {
     ...home.spending,
@@ -102,8 +114,10 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
         }
-        approvalsSlot={waiting.length > 0 ? <ApprovalsBlock slips={waiting} today={today} href={`${tripPath}/approvals`} /> : undefined}
-        approvalsCount={waiting.length > 0 ? waiting.length : undefined}
+        approvalsSlot={
+          waitingCount > 0 ? <ApprovalsBlock slips={waiting} advances={advancesWaiting} today={today} href={`${tripPath}/approvals`} /> : undefined
+        }
+        approvalsCount={waitingCount > 0 ? waitingCount : undefined}
         hrefs={{
           trips: "/",
           settings: `${tripPath}/settings`,
@@ -119,6 +133,8 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
       />
       {deletedNumber !== null ? (
         <SavedToast message={format(strings.collections.deleted, { number: deletedNumber })} aboveTabBar />
+      ) : deletedAdvance === "1" ? (
+        <SavedToast message={strings.advances.toast.deleted} clearHref={tripPath} aboveTabBar />
       ) : null}
     </main>
   );

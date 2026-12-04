@@ -75,7 +75,8 @@ export type AdvancePaybackEntry = PoolLogEntryBase & {
   member: PoolLogMemberRef;
   /** The Advance's title, "ค่าน้ำแข็ง", so the row says what the money was for. */
   title: string;
-  method: "transfer" | "cash";
+  /** Not stored yet (advance_repayments has no column for it): left out until it is. */
+  method?: "transfer" | "cash";
 };
 
 /** Every movement into or out of the Pool wallet. Renderers switch on `kind` exhaustively. */

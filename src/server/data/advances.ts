@@ -36,6 +36,7 @@ import {
   type MemberRow,
   type ShareRow,
 } from "./pool-expenses";
+import { canAttachReceiptFor, receiptViewOf, type ReceiptView } from "./receipts";
 import { DATABASE_ID, TABLES } from "./schema";
 import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
@@ -236,7 +237,7 @@ export const updateAdvance = defineMutation({
     const s = await standingOn(ctx, input.tripId, input.expenseId);
     return s !== null && mayChange(s);
   },
-  run: async (ctx, input) => {
+  run: async (ctx, input): Promise<{ resubmitted: boolean }> => {
     const { db } = ctx;
     const now = await standingOn(ctx, input.tripId, input.expenseId);
     if (!now || !mayChange(now)) throw new ForbiddenError(updateAdvance.name);
@@ -250,7 +251,7 @@ export const updateAdvance = defineMutation({
     await checkCategory(updateAdvance.name, db, input.tripId, input.categoryId);
     if (input.amount < repaidSatangOf(repayments)) throw invalid(updateAdvance.name, "amount", "below_repaid");
     const { after, shares, fields } = planExpenseUpdate(updateAdvance.name, input, advance, stored, inTripOrder(memberRows));
-    if (fields.length === 0) return;
+    if (fields.length === 0) return { resubmitted: false };
     const resubmit = advance.advanceStatus === "rejected";
     const status = resubmit ? { advanceStatus: "pending", decidedByMemberId: null, decidedByName: null, decidedAt: null, rejectReason: null } : {};
     const changed: FieldChange[] = resubmit ? [...fields, { field: "advanceStatus", before: "rejected", after: "pending" }] : fields;
@@ -265,10 +266,14 @@ export const updateAdvance = defineMutation({
         transactionId,
       );
     });
+    return { resubmitted: resubmit };
   },
 });
 
-/** Delete an Advance: the same people as editing it. Not once any of it was paid back. */
+/**
+ * Delete an Advance: the same people as editing it. Not once any of it was paid back. Returns its
+ * Receipt photo's file ID, for the caller to remove once the delete is saved (as deletePoolExpense).
+ */
 export const deleteAdvance = defineMutation({
   name: "deleteAdvance",
   input: seenAdvance,
@@ -276,7 +281,7 @@ export const deleteAdvance = defineMutation({
     const s = await standingOn(ctx, input.tripId, input.expenseId);
     return s !== null && mayChange(s);
   },
-  run: async (ctx, input) => {
+  run: async (ctx, input): Promise<{ receiptFileId: string | null }> => {
     const { db } = ctx;
     const now = await standingOn(ctx, input.tripId, input.expenseId);
     if (!now || !mayChange(now)) throw new ForbiddenError(deleteAdvance.name);
@@ -306,6 +311,7 @@ export const deleteAdvance = defineMutation({
         transactionId,
       );
     });
+    return { receiptFileId: advance.receiptFileId ?? null };
   },
 });
 
@@ -473,11 +479,30 @@ function memberRef(memberId: string, members: readonly MemberRow[], viewerId: st
 const categoryOf = (categories: readonly ExpenseCategory[], categoryId: string): ExpenseCategory =>
   categories.find((c) => c.categoryId === categoryId) ?? { categoryId, name: getStrings().expenses.categories.other };
 
+/**
+ * Who may approve an Advance this payer records, by name: the Trip creator, then the Money holder,
+ * never the payer. Empty when the payer is both.
+ */
+async function approverNamesOf(db: Db, tripId: string, members: readonly MemberRow[], payerId: string): Promise<string[]> {
+  const [trip, { holderId }] = await Promise.all([getTripRecord(db, tripId), poolWalletRoles(db, tripId)]);
+  const creatorId = members.find((m) => m.userId === trip?.creatorUserId)?.$id;
+  const ids = [...new Set([creatorId, holderId])].filter((id): id is string => Boolean(id) && id !== payerId);
+  return ids.flatMap((id) => members.find((m) => m.$id === id)?.name ?? []);
+}
+
+export type NewAdvanceForm = {
+  members: ExpenseMember[];
+  categories: ExpenseCategory[];
+  defaultCategoryId: string;
+  today: string;
+  /** Who will approve it: the Trip creator and the Money holder, minus the viewer (the payer). */
+  approverNames: string[];
+  /** The Trip creator or the Money holder: the "who paid" switch to S11, and "เพิ่มหมวด". */
+  isCreatorOrHolder: boolean;
+};
+
 /** S11 "I paid with my own money": the form's props, for any Member of an open Trip (null otherwise). */
-export async function getNewAdvanceFor(
-  ctx: Ctx,
-  tripId: string,
-): Promise<{ members: ExpenseMember[]; categories: ExpenseCategory[]; defaultCategoryId: string; today: string } | null> {
+export async function getNewAdvanceFor(ctx: Ctx, tripId: string): Promise<NewAdvanceForm | null> {
   if (!rowId.safeParse(tripId).success) return null;
   const now = await standingIn(ctx, tripId);
   if (!now) return null;
@@ -487,7 +512,31 @@ export async function getNewAdvanceFor(
     categories,
     defaultCategoryId: categories[0]!.categoryId,
     today: bangkokToday(),
+    approverNames: await approverNamesOf(ctx.db, tripId, inTripOrder(members), now.me.$id),
+    isCreatorOrHolder: now.isManager,
   };
+}
+
+/** True when the actor may record an Advance: any Member of an open Trip (the Pool log shows the way in). */
+export async function canRecordAdvanceFor(ctx: Ctx, tripId: string): Promise<boolean> {
+  return rowId.safeParse(tripId).success && (await standingIn(ctx, tripId)) !== null;
+}
+
+/** True once an edit of this Advance is in the Change history: "แก้ไขแล้ว". */
+async function isEditedAdvance(db: Db, tripId: string, expenseId: string): Promise<boolean> {
+  const { rows } = await db.listRows({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.changeHistory,
+    queries: [
+      Query.equal("tripId", tripId),
+      Query.equal("targetId", expenseId),
+      Query.equal("action", "advance_updated"),
+      Query.select(["$id"]),
+      Query.limit(1),
+    ],
+    total: false,
+  });
+  return rows.length > 0;
 }
 
 export type PendingAdvance = {
@@ -505,6 +554,12 @@ export type PendingAdvance = {
   canDecide: boolean;
   /** Approving needs a Receipt or a waiver; without either it can only be rejected. */
   hasReceiptOrWaiver: boolean;
+  /** Each share in Trip order, for "หาร 2 คน · คนละ ฿250". */
+  shares: Array<{ memberId: string; satang: Satang }>;
+  /** The Receipt photo (the Members-only image route), or null. */
+  receipt: ReceiptView["receipt"];
+  /** No photo needed: the Trip creator or Money holder waived it. */
+  receiptWaived: boolean;
   /** Bind into approve and reject: refused if the Advance changed since this was read. */
   version: string;
 };
@@ -535,6 +590,9 @@ export async function listPendingAdvancesFor(ctx: Ctx, tripId: string): Promise<
     chargedToAll: isChargedToAll(shares[i]!, members),
     canDecide: a.paidByMemberId !== now.me.$id,
     hasReceiptOrWaiver: hasReceiptOrWaiver(a),
+    shares: splitMemberIds(shares[i]!, members).map((memberId) => ({ memberId, satang: shares[i]!.find((s) => s.memberId === memberId)!.amountSatang })),
+    receipt: receiptViewOf(a, members).receipt,
+    receiptWaived: Boolean(a.receiptWaivedAt),
     version: advanceVersionOf(a, shares[i]!, repayments.filter((r) => r.expenseId === a.$id)),
   }));
 }
@@ -556,10 +614,31 @@ export type AdvanceView = {
     /** Who approved or rejected it, when, and (rejected) why. */
     decision?: { byName: string; at: string; reason?: string };
     /** Paid back early by the Money holder, oldest first. */
-    repayments: Array<{ repaymentId: string; satang: Satang; paidOn: string }>;
+    repayments: Array<{ repaymentId: string; satang: Satang; paidOn: string; recordedBy: ExpenseMember }>;
     /** What the Pool wallet still owes on it: the amount less every repayment. */
     owedSatang: Satang;
-  };
+    /** An edit of it is in the Change history. */
+    isEdited: boolean;
+  } & ReceiptView;
+  /** The signed-in Member. */
+  viewer: ExpenseMember;
+  /** Who approves it: the Trip creator and the Money holder, minus the payer (empty when the payer is both). */
+  approverNames: string[];
+  /** The edit form's props, for whoever may edit it now (`canEdit`); null otherwise. */
+  form: {
+    /** Members in Trip order, then any Left member in the stored split. */
+    members: ExpenseMember[];
+    categories: ExpenseCategory[];
+    defaultCategoryId: string;
+    today: string;
+    initial: { title: string; satang: Satang; spentOn: string; categoryId: string; note?: string; chargedTo: "all" | string[] };
+    /** The Trip creator or the Money holder: "เพิ่มหมวด". */
+    canAddCategory: boolean;
+  } | null;
+  /** Attach or replace the Receipt (SUC-21): its recorder, the Trip creator or Money holder, until approved. */
+  canAttachReceipt: boolean;
+  /** Waive it: the Trip creator or Money holder, not the payer, until approved, while it has neither photo nor waiver. */
+  canWaiveReceipt: boolean;
   canEdit: boolean;
   /** Not once any of it was paid back. */
   canDelete: boolean;
@@ -582,7 +661,7 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
   const [me, advance] = await Promise.all([actorMemberRow(ctx, tripId), getAdvanceRow(db, tripId, expenseId)]);
   if (!me || !advance) return null;
   // Closed Trip: read-only, so `standing` (open Trips only) is null and nothing can be done.
-  const [standing, trip, { holderId }, memberRows, stored, repayments, categories] = await Promise.all([
+  const [standing, trip, { holderId }, memberRows, stored, repayments, categories, isEdited, canAttachReceipt] = await Promise.all([
     standingOn(ctx, tripId, expenseId),
     getTripRecord(db, tripId),
     poolWalletRoles(db, tripId),
@@ -590,6 +669,8 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
     listShareRows(db, expenseId),
     repaymentsOf(db, tripId, expenseId),
     listCategories(db, tripId),
+    isEditedAdvance(db, tripId, expenseId),
+    canAttachReceiptFor(ctx, tripId, expenseId),
   ]);
   const isManager = me.$id === holderId || me.userId === trip?.creatorUserId;
   if (advance.advanceStatus !== "approved" && advance.paidByMemberId !== me.$id && !isManager) return null;
@@ -598,6 +679,35 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
   const satangOf = new Map(stored.map((s) => [s.memberId, s.amountSatang]));
   const owedSatang = advance.amountSatang - repaidSatangOf(repayments);
   const decided = advance.decidedAt && advance.decidedByName;
+  const order = splitMemberIds(stored, members);
+  const chargedToAll = isChargedToAll(stored, members);
+  const receipt = receiptViewOf(advance, members);
+  const canEdit = standing !== null && mayChange(standing);
+  // As waiveReceipt: the Trip creator or Money holder of an open Trip, never the payer, never once approved.
+  const canWaiveReceipt =
+    standing !== null &&
+    standing.isManager &&
+    !isPayer(standing) &&
+    advance.advanceStatus !== "approved" &&
+    receipt.receipt === null &&
+    receipt.receiptWaiver === null;
+  const form: AdvanceView["form"] = canEdit
+    ? {
+        members: [...members.map((m) => memberRef(m.$id, members, me.$id)), ...order.filter((id) => !members.some((m) => m.$id === id)).map((id) => memberRef(id, members, me.$id))],
+        categories,
+        defaultCategoryId: advance.categoryId,
+        today: bangkokToday(),
+        initial: {
+          title: advance.title,
+          satang: advance.amountSatang,
+          spentOn: advance.spentOn,
+          categoryId: advance.categoryId,
+          ...(advance.note ? { note: advance.note } : {}),
+          chargedTo: chargedToAll ? "all" : order,
+        },
+        canAddCategory: standing?.isManager ?? false,
+      }
+    : null;
   return {
     advance: {
       expenseId: advance.$id,
@@ -609,18 +719,25 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
       paidBy: memberRef(advance.paidByMemberId, members, me.$id),
       recordedAt: advance.$createdAt,
       status: advance.advanceStatus,
-      shares: splitMemberIds(stored, members).map((memberId) => ({ member: memberRef(memberId, members, me.$id), satang: satangOf.get(memberId)! })),
-      chargedToAll: isChargedToAll(stored, members),
+      shares: order.map((memberId) => ({ member: memberRef(memberId, members, me.$id), satang: satangOf.get(memberId)! })),
+      chargedToAll,
       ...(decided && {
         decision: { byName: advance.decidedByName!, at: advance.decidedAt!, ...(advance.rejectReason ? { reason: advance.rejectReason } : {}) },
       }),
       repayments: repayments
         .toSorted((a, b) => a.$createdAt.localeCompare(b.$createdAt))
-        .map((r) => ({ repaymentId: r.$id, satang: r.amountSatang, paidOn: r.paidOn })),
+        .map((r) => ({ repaymentId: r.$id, satang: r.amountSatang, paidOn: r.paidOn, recordedBy: memberRef(r.recordedByMemberId, members, me.$id) })),
       owedSatang,
+      isEdited,
+      ...receipt,
     },
-    canEdit: standing !== null && mayChange(standing),
-    canDelete: standing !== null && mayChange(standing) && repayments.length === 0,
+    viewer: memberRef(me.$id, members, me.$id),
+    approverNames: await approverNamesOf(db, tripId, members, advance.paidByMemberId),
+    form,
+    canAttachReceipt,
+    canWaiveReceipt,
+    canEdit,
+    canDelete: canEdit && repayments.length === 0,
     canDecide: standing !== null && mayDecide(standing),
     hasReceiptOrWaiver: hasReceiptOrWaiver(advance),
     canRepay: standing !== null && mayRepay(standing) && owedSatang > 0,

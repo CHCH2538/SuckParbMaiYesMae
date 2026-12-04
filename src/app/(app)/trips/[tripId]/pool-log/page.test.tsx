@@ -27,6 +27,14 @@ vi.mock("@/server/data/pool-expenses", () => ({
   getNewPoolExpenseFor: () => getNewPoolExpenseFor(),
 }));
 vi.mock("../expenses/actions", () => ({ recordPoolExpenseAction: async () => null, addExpenseCategoryAction: async () => null }));
+type NewAdvance = Awaited<ReturnType<typeof import("@/server/data/advances").getNewAdvanceFor>>;
+const canRecordAdvance = vi.fn(async () => false);
+const getNewAdvanceFor = vi.fn<() => Promise<NewAdvance>>(async () => null);
+vi.mock("@/server/data/advances", () => ({
+  canRecordAdvanceFor: () => canRecordAdvance(),
+  getNewAdvanceFor: () => getNewAdvanceFor(),
+}));
+vi.mock("../advances/actions", () => ({ recordAdvanceAction: async () => null }));
 
 const { default: PoolLogPage } = await import("./page");
 
@@ -181,6 +189,72 @@ describe("Pool log page (S12)", () => {
     render(await PoolLogPage(props({ expense: "new" })));
     expect(screen.getByRole("dialog", { name: "เพิ่มรายจ่าย" })).toBeTruthy();
     canRecord.mockResolvedValue(false);
+    getPoolLogFor.mockReset();
+  });
+
+  it("lists an early Advance pay-back as money out, opening the Advance (SUC-22)", async () => {
+    getPoolLogFor.mockResolvedValueOnce(
+      view({
+        entries: [
+          {
+            kind: "advanceRepayment",
+            entryId: "r1",
+            at: "2027-01-03T05:00:00.000Z",
+            satang: 10_000,
+            expenseId: "x1",
+            title: "ค่าน้ำแข็ง",
+            member: { memberId: "m3", displayName: "บีม", isViewer: false },
+            recordedByName: "แพร",
+            isEdited: false,
+          },
+        ],
+      }),
+    );
+    render(await PoolLogPage(props()));
+    const row = screen.getByRole("link", { name: /คืนเงินสำรองจ่ายให้ บีม/ });
+    expect(row.getAttribute("href")).toBe("/trips/t1/advances/x1?from=pool-log");
+    expect(row.textContent).toContain("“ค่าน้ำแข็ง”");
+  });
+
+  it("offers a plain Member บันทึกสำรองจ่าย, and S11's who-paid switch leads the Trip creator to it (SUC-22)", async () => {
+    getPoolLogFor.mockResolvedValue(view());
+    canRecordAdvance.mockResolvedValue(true);
+    render(await PoolLogPage(props()));
+    expect(screen.getByRole("link", { name: "บันทึกสำรองจ่าย" }).getAttribute("href")).toBe("/trips/t1/pool-log?advance=new");
+    cleanup();
+
+    getNewAdvanceFor.mockResolvedValueOnce({
+      members: [
+        { memberId: "m1", displayName: "ต้น" },
+        { memberId: "m3", displayName: "บีม", isViewer: true },
+      ],
+      categories: [{ categoryId: "food", name: "อาหาร", defaultKey: "food" }],
+      defaultCategoryId: "food",
+      today: "2027-01-03",
+      approverNames: ["ต้น", "แพร"],
+      isCreatorOrHolder: false,
+    });
+    render(await PoolLogPage(props({ advance: "new" })));
+    const sheet = screen.getByRole("dialog", { name: "บันทึกสำรองจ่าย" });
+    expect(sheet.textContent).toContain("นับเมื่อต้นหรือแพรอนุมัติ");
+    expect(screen.queryByRole("group", { name: "ใครจ่าย" })).toBeNull();
+    cleanup();
+
+    canRecord.mockResolvedValue(true);
+    getNewPoolExpenseFor.mockResolvedValueOnce({
+      members: [{ memberId: "m1", displayName: "ต้น" }],
+      categories: [{ categoryId: "food", name: "อาหาร", defaultKey: "food" }],
+      defaultCategoryId: "food",
+      today: "2027-01-03",
+      poolSatang: 300_000,
+      moneyHolderName: "แพร",
+      canAddCategory: false,
+    });
+    render(await PoolLogPage(props({ expense: "new" })));
+    expect(screen.queryByRole("link", { name: "บันทึกสำรองจ่าย" })).toBeNull();
+    expect(screen.getByRole("link", { name: "ฉันจ่ายเงินตัวเองไปก่อน" }).getAttribute("href")).toBe("/trips/t1/pool-log?advance=new");
+    canRecord.mockResolvedValue(false);
+    canRecordAdvance.mockResolvedValue(false);
     getPoolLogFor.mockReset();
   });
 

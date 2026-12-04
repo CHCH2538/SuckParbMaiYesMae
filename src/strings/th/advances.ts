@@ -116,6 +116,8 @@ export const advances = {
     paybacks: "คืนเงินก่อนเคลียร์",
     /** "แพรคืนให้ · โอน" */
     paybackBy: "{name}คืนให้ · {method}",
+    /** The same, while how it was paid back isn't stored (dev, for the designer to check). */
+    paybackByName: "{name}คืนให้",
     payBack: "คืนเงินให้{name}ตอนนี้",
     payBackHelp: "ไม่ต้องรีบคืน ถ้าไม่คืนตอนนี้ จะคืนให้ตอนเคลียร์เงิน",
 
