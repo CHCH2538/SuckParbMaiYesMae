@@ -1,9 +1,11 @@
 import "server-only";
 import { z } from "zod";
 
+// Endpoint and project ID are public (the browser needs them for sign-in in SUC-7).
+// The API key is secret and has no NEXT_PUBLIC_ prefix, so it never reaches the browser.
 const serverEnvSchema = z.object({
-  APPWRITE_ENDPOINT: z.url().default("https://sgp.cloud.appwrite.io/v1"),
-  APPWRITE_PROJECT_ID: z.string().min(1),
+  NEXT_PUBLIC_APPWRITE_ENDPOINT: z.url().default("https://sgp.cloud.appwrite.io/v1"),
+  NEXT_PUBLIC_APPWRITE_PROJECT_ID: z.string().min(1),
   APPWRITE_API_KEY: z.string().min(1),
 });
 

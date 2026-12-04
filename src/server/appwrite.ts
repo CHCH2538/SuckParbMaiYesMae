@@ -9,7 +9,7 @@ import { readServerEnv } from "./env";
 export function createAdminClient(): Client {
   const env = readServerEnv();
   return new Client()
-    .setEndpoint(env.APPWRITE_ENDPOINT)
-    .setProject(env.APPWRITE_PROJECT_ID)
+    .setEndpoint(env.NEXT_PUBLIC_APPWRITE_ENDPOINT)
+    .setProject(env.NEXT_PUBLIC_APPWRITE_PROJECT_ID)
     .setKey(env.APPWRITE_API_KEY);
 }
