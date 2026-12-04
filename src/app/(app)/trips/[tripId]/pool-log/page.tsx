@@ -43,11 +43,15 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
   return (
     <main className="flex flex-1 flex-col pb-8">
       <TopBar title={t.poolLog.title} backHref={tripPath} />
+      {/* A reading screen: adding an expense is a round secondary, as on the Trip home's Pool block, not
+          the full-width primary (no offset block to collide with the totals). Its own row, clear of both. */}
       {canRecord ? (
-        <Link href={`${basePath}?expense=new`} scroll={false} className={buttonVariants({ block: true })}>
-          <Icon icon={Plus} />
-          <span>{t.expenses.form.titleNew}</span>
-        </Link>
+        <p className="m-0 mt-space-2 mb-space-4">
+          <Link href={`${basePath}?expense=new`} scroll={false} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Icon icon={Plus} />
+            <span>{t.expenses.form.titleNew}</span>
+          </Link>
+        </p>
       ) : null}
       <PoolLogScreen
         totals={view.totals}

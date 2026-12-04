@@ -160,7 +160,8 @@ function Due({ c, primary, holder, t }: { c: HomeCollection; primary: boolean; h
           href={action.href}
           className={cn(
             "mt-3",
-            primary ? buttonVariants({ block: true }) : buttonVariants({ variant: "secondary", size: "sm" }),
+            // The primary's 6px offset block needs room before the count line below it.
+            primary ? cn(buttonVariants({ block: true }), "mb-space-2") : buttonVariants({ variant: "secondary", size: "sm" }),
           )}
         >
           {action.label}
@@ -232,7 +233,7 @@ function Empty({
       </h2>
       <p className="m-0 mt-1.5 max-w-[32ch] text-[15px] leading-[1.5] text-ink-muted">{canCreate ? e.body : e.wait}</p>
       {canCreate ? (
-        <div className="mt-5 grid w-full gap-3">
+        <div className="mt-5 grid w-full gap-space-4">
           <Link href={newCollectionHref} className={buttonVariants({ block: true })}>
             {e.start}
           </Link>

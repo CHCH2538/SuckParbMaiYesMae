@@ -134,7 +134,12 @@ describe("Pool log page (S12)", () => {
     canRecord.mockResolvedValue(true);
     getNewPoolExpenseFor.mockClear();
     render(await PoolLogPage(props()));
-    expect(screen.getByRole("link", { name: "เพิ่มรายจ่าย" }).getAttribute("href")).toBe("/trips/t1/pool-log?expense=new");
+    const add = screen.getByRole("link", { name: "เพิ่มรายจ่าย" });
+    expect(add.getAttribute("href")).toBe("/trips/t1/pool-log?expense=new");
+    // A round secondary in its own spaced row: no offset block to run into the totals below.
+    expect(add.className).toContain("rounded-full");
+    expect(add.className).not.toContain("shadow-offset");
+    expect(add.parentElement?.className).toContain("mb-space-4");
     expect(getNewPoolExpenseFor).not.toHaveBeenCalled();
     cleanup();
 
