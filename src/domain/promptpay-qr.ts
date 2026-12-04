@@ -24,9 +24,13 @@ export function crc16(text: string): string {
   return crc.toString(16).toUpperCase().padStart(4, "0");
 }
 
-/** The account field: a mobile number as 0066 + the number without its leading 0; a national ID as is. */
+/**
+ * The account field: a mobile number as 0066 + the number without its leading 0 (sub-tag 01); a national
+ * ID as is (02); an e-Wallet ID as is (03).
+ */
 function account(id: PromptPayId): string {
-  return id.kind === "phone" ? field("01", `0066${id.value.slice(1)}`) : field("02", id.value);
+  if (id.kind === "phone") return field("01", `0066${id.value.slice(1)}`);
+  return field(id.kind === "ewallet" ? "03" : "02", id.value);
 }
 
 /** Satang as the EMVCo amount: baht with exactly two decimals, no separators ("10000.50"). */
