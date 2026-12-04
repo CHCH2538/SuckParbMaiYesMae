@@ -5,6 +5,7 @@
 import { app } from "./app";
 import { bot } from "./bot";
 import { botReminder } from "./bot-reminder";
+import { botSlip } from "./bot-slip";
 import { collections } from "./collections";
 import { createTrip } from "./create-trip";
 import { home } from "./home";
@@ -37,6 +38,7 @@ export const th = {
   poolLog,
   tripHome,
   bot,
+  botSlip,
   botReminder,
   lineGroup,
   share,
