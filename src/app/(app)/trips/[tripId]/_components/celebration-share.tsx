@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { Section, Sticker, Toast } from "@/components/tp";
@@ -13,13 +13,22 @@ import { ShareToGroupButton } from "./share-to-group-button";
  * SUC-45: "แชร์ในกลุ่ม" for the celebration card the bot couldn't push, on the confirmation's result.
  * shareTargetPicker sends it as the person's own message. Once shared it goes away and `payment` leaves
  * the URL, so Back or a reload never offers it twice. The result line goes to the screen's own toast
- * (SavedToast) so two never stack (A-30); with none on the screen, it shows its own.
+ * (SavedToast) so two never stack (A-30); with none on the screen, it shows its own. The button had
+ * focus and goes with the section, so focus moves to the screen's title rather than dropping to <body>.
  */
 export function CelebrationShare({ share }: { share: CelebrationToShareView }) {
   const t = getStrings().share.celebration;
   const router = useRouter();
   const [isShared, setIsShared] = useState(false);
   const [ownToast, setOwnToast] = useState<ScreenToastDetail | null>(null);
+
+  useEffect(() => {
+    if (!isShared) return;
+    const title = document.querySelector<HTMLElement>("h1");
+    if (!title) return;
+    if (!title.hasAttribute("tabindex")) title.setAttribute("tabindex", "-1");
+    title.focus({ preventScroll: true });
+  }, [isShared]);
 
   const onResult = (result: ScreenToastDetail) => {
     const event = new CustomEvent<ScreenToastDetail>(SCREEN_TOAST_EVENT, { detail: result, cancelable: true });
