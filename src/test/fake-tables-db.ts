@@ -15,6 +15,7 @@ const UNIQUE: Record<string, string[][]> = {
   payments: [["slipId"]],
   slips: [["qrKey"]],
   unlinked_notices: [["groupId"]],
+  reminders_sent: [["collectionId", "kind", "date"]],
 };
 
 /**
