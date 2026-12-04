@@ -1025,6 +1025,14 @@ function rejectBody({kind, who, head, text = '', picked = -1, err = false}) {
     ${text ? `<p class="grp" style="margin-top:22px">${who}จะเห็นแบบนี้</p>${reason('แพร', text).replace('class="reason"', 'class="reason" style="margin-top:0"')}` : ''}`;
 }
 const toast = (t, overTabs) => `<div class="toastwrap${overTabs ? ' over-tabs' : ''}"><div class="tp-toast tp-glass" role="status" data-blur="2">${I('check')}<span>${t}</span></div></div>`;
+/* share cards (C1, C2, C6, C7): the LINE-green button opens LIFF shareTargetPicker; LINE sends the card as the person's own message (no bot quota) */
+const shareBtn = (go, label = 'แชร์ในกลุ่ม', k = 'l', o = {}) => btn(label, go, k, Object.assign({icon:'share'}, o));
+const sharePick = (back, send) => scr(`<p class="picker-k">${I('send')} LINE share target picker</p>${topbar('ส่งให้', back)}
+  ${field('', '', {ph:'ค้นหาเพื่อนหรือกลุ่ม', icon:'search'})}
+  <p class="grp" style="margin-top:20px">กลุ่ม</p>${list([
+    row({lead:`<span class="tp-check on" aria-hidden="true">${I('check')}</span>`, title:'แก๊งญี่ปุ่น 2570', sub:'6 คน<span class="vh">, เลือกแล้ว</span>'}),
+    row({lead:`<span class="tp-check" aria-hidden="true">${I('check')}</span>`, title:'ครอบครัว', sub:'4 คน'}),
+    row({lead:`<span class="tp-check" aria-hidden="true">${I('check')}</span>`, title:'ทีมงาน', sub:'12 คน'})])}`, btn('ส่ง (1)', send, 'l'));
 
 /* the logo mark: a square, a disc, a half-round and an outlined square */
 const LOGO = `<svg class="logo" viewBox="0 0 96 96" aria-hidden="true"><rect x="6" y="32" width="50" height="58" fill="var(--cobalt)"/><circle cx="62" cy="36" r="28" fill="var(--sun)"/><path d="M36 90a27 27 0 0 1 54 0z" fill="var(--tomato)"/><rect x="7.5" y="7.5" width="20" height="20" fill="none" stroke="var(--ink)" stroke-width="3"/></svg>`;
@@ -1296,12 +1304,7 @@ def('S04', {name:'Invite', group:'setup', surface:'both', flows:[3], as:'ต้�
    r:() => scr(`${cover('tokyo', 168, 118, 'bleed')}${result({ring:'solid', icon:'check', title:'สร้างทริปแล้ว', body:`${TRIP.name} พร้อมแล้ว ชวนเพื่อนในกลุ่มเข้ามาเลย`}).replace('class="res"', 'class="res" style="padding-top:22px"')}
      <div style="display:grid;gap:12px;margin-top:22px">${btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})}${btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'})}${btn('ไปหน้าทริป', 'S06a/none', 'g')}</div>`)},
   {k:'share', label:'Share to LINE', n:'LINE\'s own share target picker (system UI, shown for context). Sending posts card C1 in the group.',
-   r:() => scr(`<p class="picker-k">${I('send')} LINE share target picker</p>${topbar('ส่งให้', 'S04/created')}
-     ${field('', '', {ph:'ค้นหาเพื่อนหรือกลุ่ม', icon:'search'})}
-     <p class="grp" style="margin-top:20px">กลุ่ม</p>${list([
-       row({lead:`<span class="tp-check on" aria-hidden="true">${I('check')}</span>`, title:'แก๊งญี่ปุ่น 2570', sub:'6 คน<span class="vh">, เลือกแล้ว</span>'}),
-       row({lead:`<span class="tp-check" aria-hidden="true">${I('check')}</span>`, title:'ครอบครัว', sub:'4 คน'}),
-       row({lead:`<span class="tp-check" aria-hidden="true">${I('check')}</span>`, title:'ทีมงาน', sub:'12 คน'})])}`, btn('ส่ง (1)', 'C1/card', 'l'))},
+   r:() => sharePick('S04/created', 'C1/card')},
   {k:'copy', label:'Copy link', n:'Toast confirms the copy; the share button stays the primary action.',
    r:() => scr(inviteBody(), btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})), false, {toast:toast('คัดลอกลิงก์แล้ว วางในแชทไหนก็ได้')})},
   {k:'manage', label:'Manage the link (Trip creator)', n:'New (SUC-9). Opened from Members (S16) or Trip settings later in the Trip. The help line says what the link does: anyone with it joins at once, no approval. "ปิดลิงก์นี้" is a quiet text action under the field, so it is never hit by mistake instead of Share.',
@@ -1350,7 +1353,7 @@ def('S06a', {name:'Trip home · Pre-trip', group:'home', surface:'both', flows:[
   states:[
   {k:'none', label:'No Collection yet', as:'ต้น (Trip creator)', n:'Trip creator / Money holder view: the one action is starting the first Collection. Gear opens Trip settings (creator only).',
    r:() => scr(`${tripHero({chip:PRE_CHIP, gear:true, label:'กองกลาง', amt:0, sub:'ยังไม่มีเงินเข้า'})}
-     <div class="res" style="padding-top:28px">${comp('money_with_wings', 180, 116)}<h3 style="font-size:19px">ยังไม่มีรอบเก็บเงิน</h3><p>เริ่มเก็บเงินเข้ากองกลาง แล้วบอทจะแจ้งในกลุ่ม LINE ให้</p></div>
+     <div class="res" style="padding-top:28px">${comp('money_with_wings', 180, 116)}<h3 style="font-size:19px">ยังไม่มีรอบเก็บเงิน</h3><p>เริ่มเก็บเงินเข้ากองกลาง แล้วแชร์เข้ากลุ่ม LINE ให้ทุกคนกดจ่ายได้เลย</p></div>
      <div style="display:grid;gap:12px;margin-top:20px">${btn('เริ่มเก็บเงิน', 'S07/amount', 'p', {icon:'plus'})}${btn('ชวนเพื่อน', 'S04/copy', 's')}</div>`, tnav('home', 'S06a/none'), true)},
   {k:'open', label:'Open Collections, who has paid', n:'A Trip can have several open Collections (decision). Each round is a DueBlock with my status; the who-paid strip follows the round that is due first.',
    r:() => scr(`${tripHero({chip:PRE_CHIP, label:'เข้ากองกลางแล้ว', amt:46400, sub:'จาก 2 รอบเก็บเงินที่เปิดอยู่'})}
@@ -1365,7 +1368,12 @@ def('S06a', {name:'Trip home · Pre-trip', group:'home', surface:'both', flows:[
    r:() => scr(`${tripHero({chip:PRE_CHIP, label:'กองกลาง', amt:40000, pct:67, sub:`จากรอบที่ 1 ${B(60000)}`})}
      ${rounds(c1card('rejected') + c2early())}${whoBlock(0)}`, tnav('home', 'S06a/rejected'), true)},
   {k:'paid', label:'You paid', n:'Paid state says how it was confirmed (Slip checked) and when.',
-   r:() => scr(`${tripHero({chip:PRE_CHIP, label:'กองกลาง', amt:50000, pct:83, sub:`จากรอบที่ 1 ${B(60000)}`})}${rounds(c1card('paid') + c2early())}${whoBlock(1)}`, tnav('home', 'S06a/paid'), true)}
+   r:() => scr(`${tripHero({chip:PRE_CHIP, label:'กองกลาง', amt:50000, pct:83, sub:`จากรอบที่ 1 ${B(60000)}`})}${rounds(c1card('paid') + c2early())}${whoBlock(1)}`, tnav('home', 'S06a/paid'), true)},
+  {k:'approval', label:'Slip waiting for approval (Money holder)', as:'แพร (Money holder)', n:'New (decided 4 Dec 2026). The bot sends no "needs your approval" message (C5 is reference only), so the app carries the count: a number on the หน้าทริป tab (with the words "1 รายการรออนุมัติ" for screen readers) and a "รออนุมัติ" block at the top of the home, the same pattern as S06b approval. The count is everything in S14: Slips plus expenses and Advances. In LINE, "สถานะ" in the 1:1 chat gives the same number (bot-replies B_holder).',
+   r:() => scr(`${tripHero({chip:PRE_CHIP, badge:HOLDER_BADGE, label:'กองกลาง', amt:40000, pct:67, sub:`จากรอบที่ 1 ${B(60000)}`, compact:true})}
+     ${sec(`${I('clock')} รออนุมัติ 1 รายการ`, '', `${list([row({lead:av('นุ่น'), title:'สลิปของนุ่น', sub:'เก็บเงินรอบที่ 1 · 14:32\u00A0น.', trail:A(10000)})])}
+       <div style="margin-top:14px">${btn('ตรวจสลิป', 'S14/slips')}</div>`)}
+     ${rounds(due('เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.', 10000, PAID(), `<p class="due-note">${I('check')}จ่ายแล้ว 3 ม.ค.</p>`) + c2early())}`, tnav('home', 'S06a/approval', 1), true)}
 ]});
 
 /* ---------- S06b Trip home, Trip ---------- */
@@ -1395,10 +1403,10 @@ def('S06b', {name:'Trip home · Trip', group:'home', surface:'both', flows:[6,7]
    r:() => d4home(SPEND.d4)},
   {k:'long', label:'Long category names, folded categories', n:'New (SUC-25), stress test on the day-4 data. The Trip creator renamed an activity category to a long name (up to 40 characters) and added ช้อปปิ้ง; อื่นๆ (the default "other") was also used. A long name wraps to a second line and the amount stays on the first line. 7 categories: the top 5 show, the last row "อีก 2 หมวด" folds ช้อปปิ้ง and อื่นๆ (names listed under it, outlined bar so it does not read as one category); it opens the plain-number view, which lists every category.',
    r:() => d4home(SPEND.long)},
-  {k:'approval', label:'Waiting for approval (Money holder)', as:'แพร (Money holder)', n:'Money holder sees a badge and a count; the approvals block comes before everything else under the Trip header.',
+  {k:'approval', label:'Waiting for approval (Money holder)', as:'แพร (Money holder)', n:'Money holder sees a badge and a count; the approvals block comes before everything else under the Trip header. This replaces a LINE message (C5 is reference only, decided 4 Dec 2026): the number on the หน้าทริป tab and this block are how the Money holder hears about new items, plus "สถานะ" in the 1:1 chat. Day 2: the waiting items are not counted yet, so the hero and the recent list match the Member view (recent), where แท็กซี่ไปชิบูย่า is already approved.',
    r:() => scr(`${tripHero({chip:TRIP_CHIP(2), badge:HOLDER_BADGE, label:'กองกลางเหลือ', amt:18420, sub:`ใช้ไป ${B(41580)} จาก ${B(60000)}`, compact:true})}
      ${sec(`${I('clock')} รออนุมัติ 2 รายการ`, '', `${list([
-       row({lead:av('บอม'), title:'แท็กซี่ไปชิบูย่า', sub:'บอม · สำรองจ่าย', trail:A(3840)}),
+       row({lead:av('บอม'), title:'ตั๋วสวนชินจูกุเกียวเอ็น', sub:'บอม · สำรองจ่าย', trail:A(720)}),
        row({lead:av('มิ้นท์'), title:'ขนมที่ดองกิ', sub:'มิ้นท์ · จ่ายจากกองกลาง', trail:A(860)})])}
        <div style="margin-top:14px">${btn('ตรวจรายการ', 'S14/items')}</div>`)}
      ${sec('รายจ่ายล่าสุด', slink('S12/list', 'ดูทั้งหมด'), list(expRows(EXP.slice(0,2))))}`, tnav('home', 'S06b/approval', 2), true)}
@@ -1410,7 +1418,7 @@ const TRANSFERS = [
   {f:'นุ่น', t:'ต้น', a:770, s:'done'}, {f:'กาย', t:'ต้น', a:310, s:'todo'}];
 const tStatus = s => s === 'done' ? PAID('ได้รับแล้ว') : s === 'sent' ? WAIT('รอยืนยัน') : UNPAID('ยังไม่โอน');
 def('S06c', {name:'Trip home · Settling', group:'home', surface:'both', flows:[8], as:'นุ่น (Member)',
-  notes:'After the end date the home switches to Settlement. A Member normally only pays or only receives; receivers see "รับจาก …" rows that open S15 in receive mode.',
+  notes:'After the end date the home switches to Settlement. A Member normally only pays or only receives; receivers see "รับจาก …" rows that open S15 in receive mode. The bot posts nothing when Settlement starts or moves on (decided 4 Dec 2026): C6 and C7 are share cards that a person sends from here with "แชร์ในกลุ่ม" (LIFF shareTargetPicker, their own message).',
   states:[
   {k:'transfers', label:'Your transfers to pay or receive', n:'My Balance with sign and word (−, ต้องจ่าย), then the transfer to make. One primary: transfer.',
    r:() => scr(`${tripHero({chip:SETTLE_CHIP, label:'ยอดของฉัน', amt:-770, sub:'ต้องจ่าย · โอน 1 รายการแล้วจบ'})}
@@ -1420,7 +1428,15 @@ def('S06c', {name:'Trip home · Settling', group:'home', surface:'both', flows:[
   {k:'progress', label:'Overall progress', n:'Every transfer and its state, visible to everyone (decision: every Member sees every Balance). The Trip closes itself at zero.',
    r:() => scr(`${tripHero({chip:SETTLE_CHIP, label:'เคลียร์แล้ว', big:'3 จาก 4 รายการ', pct:75, sub:'เมื่อทุกคนเหลือ ฿0 ทริปจะปิดเอง'})}
      ${sec('รายการโอนทั้งหมด', '', list(TRANSFERS.map(t => row({lead:`<span class="tp-avs">${av(t.f, {sm:true})}${av(t.t, {sm:true})}</span>`, title:`${t.f} → ${t.t}${t.f === 'นุ่น' ? ' (ฉัน)' : ''}`, trail:`${A(t.a)}${tStatus(t.s)}`}))))}
-     ${annos(auto('C7/closed', 'last transfer confirmed → C7 Trip closed'))}`, tnav('home', 'S06c/progress'), true)}
+     <div style="margin-top:16px">${shareBtn('C7/progress', 'แชร์ความคืบหน้าในกลุ่ม', 's')}</div>
+     ${annos(auto('C7/progress', 'แชร์ → picker (as S06c share) → C7 progress'), auto('S06d/celebrate', 'last transfer confirmed → S06d celebration'))}`, tnav('home', 'S06c/progress'), true)},
+  {k:'start', label:'Settlement started: share to the group', as:'ต้น (Trip creator)', n:'New (decided 4 Dec 2026). The first time the Trip creator or the Money holder opens the home in the Settling phase, a card under the hero offers "แชร์ในกลุ่ม" for C6, so the group hears Settlement has started without a bot push. It stays until someone shares it or it is closed with x; any Member can still share from the progress view. ต้น only receives here (+฿1,080 ได้คืน), so the rows say who will pay him; nobody has paid yet.',
+   r:() => scr(`${tripHero({chip:SETTLE_CHIP, label:'ยอดของฉัน', big:`+${B(1080)}`, sub:'ได้คืน · รอรับ 2 รายการ'})}
+     ${sec('บอกทุกคนว่าเริ่มเคลียร์เงินแล้ว', `<a class="tp-iconbtn" href="#S06c/transfers" aria-label="ปิด">${I('x')}</a>`, `<p class="small" style="margin:4px 0 12px">แชร์สรุปเข้ากลุ่ม LINE ทุกคนจะเห็นว่าต้องโอนให้ใคร ข้อความจะส่งในชื่อต้น</p>${shareBtn('S06c/share')}`)}
+     ${sec('ที่ฉันจะได้รับ', '', list([row({lead:av('นุ่น'), title:'รับจาก นุ่น', sub:'นุ่นโอนแล้วกด “โอนแล้ว” ต้นเป็นคนยืนยัน', trail:`${A(770)}${UNPAID('ยังไม่โอน')}`}), row({lead:av('กาย'), title:'รับจาก กาย', sub:'ต้นเป็นคนยืนยัน', trail:`${A(310)}${UNPAID('ยังไม่โอน')}`})]))}
+     ${sec('ทั้งทริป', slink('S06c/progress', 'ดูความคืบหน้า'), `<p class="small muted" style="margin:4px 0 8px">เคลียร์แล้ว 0 จาก 4 รายการ</p>${bar(0)}`)}`, tnav('home', 'S06c/start'), true)},
+  {k:'share', label:'Share picker (sends C6)', as:'ต้น (Trip creator)', n:'New (decided 4 Dec 2026). LINE\'s own shareTargetPicker (system UI, shown for context), the same as S04 share and S08 share. LINE sends C6 as ต้น\'s message; then the app returns to the Settling home.',
+   r:() => sharePick('S06c/start', 'C6/card')}
 ]});
 
 /* ---------- S06d Trip home, Closed ---------- */
@@ -1429,11 +1445,11 @@ const closedBody = () => `${tripHero({chip:CLOSED_CHIP, label:'ปิดทร�
   <div><p>เก็บเข้ากองกลาง</p><span class="v">${A(60000)}</span></div><div><p>รายการโอนเคลียร์</p><span class="v">4 รายการ</span></div></div>
   ${list([row({lead:ico('list'), title:'บันทึกกองกลาง', sub:'ดูได้อย่างเดียว', go:'S12/list', chev:true}), row({lead:ico('users', 'in'), title:'สมาชิกและยอด', sub:'6 คน', go:'S16/list', chev:true})])}
   <p class="note muted">${I('lock')} ทริปปิดแล้ว แก้ไขข้อมูลไม่ได้</p>
-  <div style="margin-top:16px">${btn('ไปที่ทริปของฉัน', 'S02/list', 's')}</div>`;
+  <div style="display:grid;gap:12px;margin-top:16px">${shareBtn('C7/closed')}${btn('ไปที่ทริปของฉัน', 'S02/list', 's')}</div>`;
 def('S06d', {name:'Trip home · Closed', group:'home', surface:'both', flows:[9], as:'นุ่น (Member)',
-  notes:'Read-only. The Trip stays in All trips under "ปิดทริปแล้ว".',
+  notes:'Read-only. The Trip stays in All trips under "ปิดทริปแล้ว". The Trip closes itself and the bot posts nothing (decided 4 Dec 2026); "แชร์ในกลุ่ม" on the summary sends C7 Trip closed as the person\'s own message (LIFF shareTargetPicker).',
   states:[
-  {k:'summary', label:'Read-only summary', n:'Totals and links to the read-only Pool log and Members. No add/edit actions anywhere.',
+  {k:'summary', label:'Read-only summary', n:'Totals and links to the read-only Pool log and Members. No add/edit actions anywhere. The one action is sharing the closed card (C7 closed) into the group; any Member can do it.',
    r:() => scr(closedBody(), tnav('home', 'S06d/summary'), true)},
   {k:'celebrate', label:'Celebration (first view after closing)', n:'Plays once per Member, on the first open after the Trip closes: the tick draws, the stamp slams in, confetti in the four primaries (discs, squares, half-rounds). Under reduced motion it shows the end frame only.',
    overlay:'S06d/summary', cel:true,
@@ -1448,12 +1464,12 @@ const s07 = (o = {}) => `${o.err ? banner('แก้ 2 ช่องก่อน�
   ${field('ครบกำหนด', o.err ? '2 ธ.ค. 2569' : '15 ม.ค. 2570', {icon:'cal', focus:o.focus === 'due', err:o.err ? 'วันครบกำหนดต้องเป็นวันนี้หรือหลังจากนี้' : '', help:o.err ? '' : 'บอทจะเตือนคนที่ยังไม่จ่ายก่อนถึงวันนี้'})}
   ${o.pad === 'num' ? keypad() : ''}${o.pad === 'cal' ? calPick() : ''}`;
 def('S07', {name:'New Collection', group:'money', surface:'both', sheet:true, flows:[4], as:'ต้น (Trip creator)', base:'S06a/none', title:'เริ่มเก็บเงิน',
-  notes:'Sheet over the Trip home. Same amount for every Member in v1. After saving, the creator can share C2 into the group with LINE\'s share picker (their own message, free; SUC-10).',
+  notes:'Sheet over the Trip home. Same amount for every Member in v1. After saving, the sheet closes to the new Collection (S08 created), where the creator taps "แชร์ในกลุ่ม" to send C2 into the group with LINE\'s share picker, as their own message (free; SUC-10, decided 4 Dec 2026). The bot never posts it.',
   states:[
   {k:'amount', label:'Amount', n:'Amount field focused, numeric keypad up. Helper shows the total so the creator can sanity-check.', r:() => scr(s07({focus:'amt', pad:'num'}), btn('เริ่มเก็บเงิน', 'S07/saving'))},
   {k:'due', label:'Due date', n:'Date picker open for the due date.', r:() => scr(s07({focus:'due', pad:'cal'}), btn('เริ่มเก็บเงิน', 'S07/saving'))},
   {k:'errors', label:'Field errors', n:'Errors under each field plus a short summary.', r:() => scr(s07({err:true}), btn('เริ่มเก็บเงิน', 'S07/errors'))},
-  {k:'saving', label:'Saving', n:'Busy button. On success: sheet closes to Collection detail; the creator can share C2 into the group (LINE share picker, their own message).', r:() => scr(s07() + annos(auto('S08/paid', 'saved → S08 Collection detail'), auto('C2/card', 'share to the group → C2')), btn('กำลังบันทึก…', null, 'p', {busy:true}))}
+  {k:'saving', label:'Saving', n:'Busy button. On success: sheet closes to the new Collection (S08 created), which offers "แชร์ในกลุ่ม" for C2 (LINE share picker, their own message).', r:() => scr(s07() + annos(auto('S08/created', 'saved → S08 Collection created')), btn('กำลังบันทึก…', null, 'p', {busy:true}))}
 ]});
 
 /* ---------- S08 Collection detail ---------- */
@@ -1486,7 +1502,14 @@ def('S08', {name:'Collection detail', group:'money', surface:'both', flows:[4,5]
      ${field('วันที่ได้รับ', '16 ม.ค. 2570', {icon:'cal'})}${field('หมายเหตุ (ไม่ใส่ก็ได้)', 'ให้เงินสดตอนเจอกันที่ออฟฟิศ')}
      <p class="note">${I('users')}ทุกคนในทริปเห็นว่าแพรเป็นคนบันทึก รายการนี้จะขึ้นในบันทึกกองกลางเป็นเงินเข้า</p>`, btn(`บันทึกว่ากายจ่าย ${B(5000)}`, 'S08/recorded'))},
   {k:'recorded', label:'Recorded (part payment)', as:'แพร (Money holder)', n:'New (SUC-10). กาย moves to "part paid" with what is left, said in words and a dashed pill (not colour alone). The row says who recorded it, when and how. The Pool total and bar move up.',
-   r:() => scr(s08holder(true), '', false, {toast:toast(`บันทึกแล้ว กายจ่าย ${B(5000)} เหลือ ${B(5000)}`)})}
+   r:() => scr(s08holder(true), '', false, {toast:toast(`บันทึกแล้ว กายจ่าย ${B(5000)} เหลือ ${B(5000)}`)})},
+  {k:'created', label:'Collection created: share to the group', as:'ต้น (Trip creator)', n:'New (decided 4 Dec 2026). Where S07 lands after saving. Nobody has paid yet, so all six are unpaid. The one action is "แชร์ในกลุ่ม" (LINE green, share icon): it opens LIFF shareTargetPicker and sends C2 as ต้น\'s own message, so the bot sends nothing and uses no quota. Back (top left) skips sharing; the bot\'s reminders (C3) still go out before the due date.',
+   r:() => scr(`${topbar('เก็บเงินรอบที่ 1', 'S06a/open')}${colHero(`${B(10000)} ต่อคน · ภายใน 15 ม.ค.`, `เข้ากองกลางแล้ว จาก ${B(60000)} · 0 จาก 6 คน`, 0, 0)}
+     <div style="margin-top:16px">${banner('เริ่มเก็บเงินรอบที่ 1 แล้ว', 'แชร์เข้ากลุ่ม LINE ให้ทุกคนเห็นยอดและกดจ่ายได้เลย ข้อความจะส่งในชื่อต้น', {info:true, icon:'check', m:'0'})}</div>
+     ${sec('ยังไม่จ่าย (6)', '', list(['ต้น','กาย','นุ่น','มิ้นท์','บอม','แพร'].map(n => row({lead:av(n, {mark:'no'}), title:n + (n === 'ต้น' ? ' (ฉัน)' : n === 'แพร' ? ' · คนถือเงิน' : ''), sub:'ยังไม่ส่งสลิป', trail:UNPAID()}))))}
+     ${annos(auto('S08/share', 'แชร์ในกลุ่ม → share picker'), auto('C2/card', 'sent → C2 in the group'))}`, shareBtn('S08/share'))},
+  {k:'share', label:'Share picker (sends C2)', as:'ต้น (Trip creator)', n:'New (decided 4 Dec 2026). LINE\'s own shareTargetPicker (system UI, shown for context), the same one as S04 share. ต้น picks the Trip\'s group; LINE sends C2 as ต้น\'s message. Then the app is back on S08.',
+   r:() => sharePick('S08/created', 'C2/card')}
 ]});
 
 /* ---------- S09 Pay (sheet) ---------- */
@@ -1512,7 +1535,7 @@ def('S09', {name:'Pay', group:'money', surface:'both', sheet:true, flows:[5], as
 /* ---------- S10 Slip check ---------- */
 const reason = (who, q) => `<div class="reason">${av(who, {sm:true})}<p class="reason__k">เหตุผลจาก${who} (คนถือเงิน)</p><p class="reason__q">“${M(q)}”</p></div>`;
 def('S10', {name:'Slip check', group:'money', surface:'both', flows:[5], as:'นุ่น (Member)',
-  notes:'In-app check (decision): the app reads the Slip\'s QR and blocks a Slip already used in any Trip. The QR carries no amount or receiver, so every readable Slip goes to the Money holder (C5), who checks their bank app and confirms. Confirmed: paid + celebration the next time the Member opens the app (no chat message: only payment reminders are pushed). The Trip home shows "waiting" until then. If the Money holder rejects it, the Member sees why. Every outcome ends with a clear next step.',
+  notes:'In-app check (decision): the app reads the Slip\'s QR and blocks a Slip already used in any Trip. The QR carries no amount or receiver, so every readable Slip goes to the Money holder\'s approvals (S14; they see the count in the app, no LINE message), who checks their bank app and confirms the amount received. Confirmed: paid + celebration the next time the Member opens the app (no chat message: only payment reminders are pushed). The Trip home shows "waiting" until then. If the Money holder rejects it, the Member sees why. Every outcome ends with a clear next step.',
   states:[
   {k:'uploading', label:'Uploading', n:'Shows the chosen Slip and upload progress.',
    r:() => scr(`<div class="res">${slipImg(120)}<h3>กำลังอัปโหลดสลิป</h3><div style="width:200px;margin-top:6px" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" aria-label="อัปโหลดสลิป">${bar(60).replace('role="img" aria-label="60%"', 'aria-hidden="true"')}</div><p>60%</p></div>${annos(auto('S10/checking', 'auto → checking'))}`)},
@@ -1523,7 +1546,7 @@ def('S10', {name:'Slip check', group:'money', surface:'both', flows:[5], as:'น
      ${kvs(['โอนเข้า|แพร (คนถือเงิน)', 'รอบ|เก็บเงินรอบที่ 1', 'สถานะ|จ่ายแล้ว'])}
      `, btn('กลับหน้าทริป', 'S06a/paid'))},
   {k:'sent', label:'Sent to Money holder', n:'The normal outcome: the Slip is readable and new, and now waits for the Money holder to see the money in their bank app. Says who and how they will hear back. Back on the Trip home the round shows "waiting" (S06a waiting).',
-   r:() => scr(`${result({ring:'dash', icon:'clock', title:'ส่งสลิปให้แพรแล้ว', body:'แพรจะเช็กยอดในแอปธนาคารแล้วกดยืนยัน ดูผลได้ในหน้าทริป หรือพิมพ์ “สถานะ” ในแชท ไม่ต้องจ่ายซ้ำ', extra:`<div style="margin-top:10px">${WAIT('รอคนถือเงินตรวจ')}</div>`})}${annos(auto('C5/card', 'Money holder gets → C5'), auto('S10/rejected', 'Money holder rejects → rejected'))}`, btn('กลับหน้าทริป', 'S06a/waiting'))},
+   r:() => scr(`${result({ring:'dash', icon:'clock', title:'ส่งสลิปให้แพรแล้ว', body:'แพรจะเช็กยอดในแอปธนาคารแล้วกดยืนยัน ดูผลได้ในหน้าทริป หรือพิมพ์ “สถานะ” ในแชท ไม่ต้องจ่ายซ้ำ', extra:`<div style="margin-top:10px">${WAIT('รอคนถือเงินตรวจ')}</div>`})}${annos(auto('S06a/approval', 'Money holder sees the count → S06a approval'), auto('S10/rejected', 'Money holder rejects → rejected'))}`, btn('กลับหน้าทริป', 'S06a/waiting'))},
   {k:'rejected', label:'Rejected by the Money holder', n:'New (decision 5). The Member is told why, in the Money holder\'s words (typed in the S14 reject sheet), and the one action is to upload a Slip again. Nothing was counted. The Trip home shows it too (S06a rejected). There is no LINE notice: only payment reminders are pushed (decided 4 Dec 2026).',
    r:() => scr(`${result({icon:'x', tone:'err', title:'สลิปไม่ผ่าน', body:'แพรตรวจแล้ว ยังไม่นับว่าจ่ายรอบที่ 1'})}${reason('แพร', 'ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย')}`, `${btn('ส่งสลิปใหม่', 'S09/upload')}${btn('กลับหน้าทริป', 'S06a/owe', 's')}`)},
   {k:'unreadable', label:'QR unreadable', n:'Offers a retake first. Sending it anyway is allowed, but without the QR the app cannot block a reused Slip, so the Money holder\'s card flags it.',
@@ -1560,7 +1583,7 @@ def('S11', {name:'Add expense', group:'money', surface:'both', sheet:true, flows
   {k:'advance', label:'"I paid with my own money" (Advance)', n:'Advance: helper explains the Pool wallet owes it back once approved.', r:() => scr(s11({mode:'adv', cat:'เดินทาง'}), btn('บันทึก', 'S11/saving'))},
   {k:'chosen', label:'Split across chosen Members', n:'Member checkboxes (square ticks fill with sun); the per-person share updates as you tick.', r:() => scr(s11({chosen:true}), btn('บันทึก', 'S11/saving'))},
   {k:'errors', label:'Field errors', n:'Message under each field, summary on top. Category cannot be in error: it always has a value.', r:() => scr(s11({err:true, chosen:true}), btn('บันทึก', 'S11/errors'))},
-  {k:'saving', label:'Saving', n:'Busy button, then Expense detail in "waiting for approval".', r:() => scr(s11({}) + annos(auto('S13/waiting', 'saved → S13 waiting for approval'), auto('C5/card', 'Money holder gets → C5')), btn('กำลังบันทึก…', null, 'p', {busy:true}))},
+  {k:'saving', label:'Saving', n:'Busy button, then Expense detail in "waiting for approval".', r:() => scr(s11({}) + annos(auto('S13/waiting', 'saved → S13 waiting for approval'), auto('S06b/approval', 'Money holder sees the count → S06b approval')), btn('กำลังบันทึก…', null, 'p', {busy:true}))},
   {k:'newCat', label:'Add a category (Trip creator)', as:'ต้น (Trip creator)', n:'New (SUC-25). The picker as the Trip creator sees it: the six categories plus "เพิ่มหมวด". Tapping it opens a name field in place (no second sheet), focused, with "เพิ่ม" beside it. Name 1–40 characters; a name the Trip already has (spaces and case ignored) gets "มีหมวดนี้แล้ว" under the field and selects that one instead. The selection stays on อาหาร until the new one is added.',
    r:() => scr(s11({creator:true, adding:true, cat:'อาหาร', title:'ของฝากที่ดองกิ', amt:'2,160', per:360}), btn('บันทึก', 'S11/saving'))},
   {k:'catAdded', label:'Category added and chosen', as:'ต้น (Trip creator)', n:'New (SUC-25). The new chip ช้อปปิ้ง joins the end of the row already chosen, and from now on every Member sees it in this Trip and on the spending chart (S06b shortfall).',
@@ -1613,20 +1636,26 @@ def('S13', {name:'Expense detail', group:'money', surface:'both', flows:[6,7], a
 
 /* ---------- S14 Approvals ---------- */
 const s14items = () => list([
-  row({lead:av('บอม'), title:'แท็กซี่ไปชิบูย่า', sub:'บอม · สำรองจ่าย · หาร 4 คน', trail:A(3840), go:'S13/holder', chev:true}),
+  row({lead:av('บอม'), title:'ตั๋วสวนชินจูกุเกียวเอ็น', sub:'บอม · สำรองจ่าย · หาร 6 คน', trail:A(720), go:'S13/holder', chev:true}),
   row({lead:av('มิ้นท์'), title:'ขนมที่ดองกิ', sub:'มิ้นท์ · จ่ายจากกองกลาง · หาร 6 คน', trail:A(860), go:'S13/holder', chev:true})]);
+/* SUC-10 rule, applied to Slips (decided 4 Dec 2026): the Money holder confirms the amount received. The Slip QR has no amount, so it starts at what is owed. */
+const s14amt = (amt, help, note) => `<div class="who-sheet">${slipImg(48, B(amt), 'สลิปของนุ่น')}<div><p><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p class="small muted">ต้องจ่าย ${A(10000)}</p><p class="small muted">ส่งสลิป 15 ม.ค. 14:32 น.</p></div></div>
+  ${field('ได้รับ', amt.toLocaleString('en-US'), {pre:'฿', mode:'numeric', focus:true, help})}
+  <p class="note">${I('wallet')}<span>${M(note)}</span></p>`;
+const s14amtFt = amt => btnrow(btn('ยกเลิก', 'S14/slips', 's'), btn(`ยืนยัน ${B(amt)}`, amt === 10000 ? 'S14/items' : amt < 10000 ? 'S14/partialDone' : 'S14/overDone', 'p', {icon:'check'}));
+const s14done = (secT, r, t) => scr(`${topbar('รออนุมัติ', 'S06a/approval')}${sec('สลิปที่ต้องตรวจ (0)', '', `<p class="small muted" style="margin:6px 0 0">ตรวจครบแล้ว</p>`)}${sec(secT, '', list([r]))}${sec('รายจ่ายและสำรองจ่าย (2)', '', s14items())}`, '', false, {toast:toast(t)});
 def('S14', {name:'Approvals', group:'money', surface:'both', flows:[5,6,7], as:'แพร (Money holder)',
-  notes:'Money holder only. Every Slip lands here (in-app check, ADR 0001): oldest first because Members are waiting on them. Each shows the Slip, the amount owed and what the app could check: only that the QR was not used before (the QR carries no amount or receiver, so the app never claims the amount or account matches). The holder checks their bank app, then confirms, or rejects with a required reason.',
+  notes:'Money holder only. Every Slip lands here (in-app check, ADR 0001): oldest first because Members are waiting on them. Each shows the Slip, the amount owed and what the app could check: only that the QR was not used before (the QR carries no amount or receiver, so the app never claims the amount or account matches). The holder checks their bank app, then confirms the amount received (S14 amount), or rejects with a required reason. The amount follows the manual-payment rule (S08 record, SUC-10): it starts at what is owed because the QR has no amount; less makes the Member part paid with the rest still owed; more is recorded in full, because that money really is in the Money holder\'s account, and the excess counts toward that Member\'s Balance (decided 4 Dec 2026). New items show as a count on the หน้าทริป tab (S06a approval, S06b approval), never as a LINE message.',
   states:[
   {k:'slips', label:'Slips to review', n:'Shows the Slip image next to the expected amount so the holder can compare with their bank app.',
-   r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}
+   r:() => scr(`${topbar('รออนุมัติ', 'S06a/approval')}
      ${sec('สลิปที่ต้องตรวจ (1)', '', `<div class="slipcard" style="margin-top:12px">${slipImg(84, '฿10,000', 'สลิปของนุ่น')}<div style="min-width:0"><p><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p style="margin:4px 0">${A(10000)}</p><div style="margin:8px 0 0">${pl('QR นี้ยังไม่เคยใช้', 'check', 'line')}</div><p class="small muted" style="margin-top:6px">เช็กยอดและชื่อคนโอนในแอปธนาคารก่อนยืนยัน</p></div></div>
-     <div style="margin-top:14px">${btnrow(btn('ไม่ผ่าน', 'S14/reject', 's', {sm:true}), btn('ได้รับเงินแล้ว', 'S14/items', 'p', {sm:true}))}</div>`)}
-     ${sec('รายจ่ายและสำรองจ่าย (2)', slink('S14/items', 'ดู'), '')}`)},
+     <div style="margin-top:14px">${btnrow(btn('ไม่ผ่าน', 'S14/reject', 's', {sm:true}), btn('ได้รับเงินแล้ว', 'S14/amount', 'p', {sm:true}))}</div>`)}
+     ${sec('รายจ่ายและสำรองจ่าย (2)', slink('S14/items', 'ดู'), '')}${annos(auto('S14/amount', 'ได้รับเงินแล้ว → confirm the amount'), auto('S14/partial', 'received less'), auto('S14/over', 'received more'))}`)},
   {k:'flagged', label:'Slip flagged: QR unreadable', n:'New (SUC-35, ADR 0001). The Member sent it anyway after the QR could not be read, so reuse was not checked. A tomato pill with an alert icon and the words say so; the holder must find this exact transfer in their bank app.',
-   r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}
+   r:() => scr(`${topbar('รออนุมัติ', 'S06a/approval')}
      ${sec('สลิปที่ต้องตรวจ (1)', '', `<div class="slipcard" style="margin-top:12px">${slipImg(84, '฿10,000', 'สลิปของกาย')}<div style="min-width:0"><p><b>กาย</b> · เก็บเงินรอบที่ 1</p><p style="margin:4px 0">${A(10000)}</p><div style="margin:8px 0 0">${pl('อ่าน QR ไม่ได้', 'alert', 'alert')}</div><p class="small" style="margin-top:6px">เช็กไม่ได้ว่าสลิปนี้เคยใช้แล้วหรือยัง หารายการนี้ในแอปธนาคารให้เจอก่อนยืนยัน</p></div></div>
-     <div style="margin-top:14px">${btnrow(btn('ไม่ผ่าน', 'S14/reject', 's', {sm:true}), btn('ได้รับเงินแล้ว', 'S14/items', 'p', {sm:true}))}</div>`)}`)},
+     <div style="margin-top:14px">${btnrow(btn('ไม่ผ่าน', 'S14/reject', 's', {sm:true}), btn('ได้รับเงินแล้ว', 'S14/amount', 'p', {sm:true}))}</div>`)}`)},
   {k:'reject', label:'Reject a Slip with a reason (sheet)', sheet:true, base:'S14/slips', title:'สลิปไม่ผ่าน', n:'New (SUC-35). The reason is required: 1–200 characters, saved on the Slip and in change history. Quick picks are short labels that put a full sentence in the field, filled with this Trip\'s holder name and amount; the holder can edit it. The preview is exactly what นุ่น sees in S10 and on the Trip home.',
    r:() => scr(rejectBody({kind:'slip', who:'นุ่น', picked:2, text:'ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย', head:`<div class="who-sheet">${slipImg(48, '฿10,000', 'สลิปของนุ่น')}<div><p><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p>${A(10000)}</p><p class="small muted">ส่งสลิป 15 ม.ค. 14:32 น.</p></div></div>`}), btnrow(btn('ยกเลิก', 'S14/slips', 's'), btn('ไม่ผ่าน ส่งเหตุผล', 'S14/rejected', 'p', {icon:'x'})))},
   {k:'rejectErr', label:'Reject without a reason (error)', sheet:true, base:'S14/slips', title:'สลิปไม่ผ่าน', n:'New (SUC-35). The button stays enabled; pressing it with an empty field shows the error under the field (thicker border, icon and words) and moves focus there. Nothing is sent.',
@@ -1635,8 +1664,18 @@ def('S14', {name:'Approvals', group:'money', surface:'both', flows:[5,6,7], as:'
    r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}${sec('สลิปที่ต้องตรวจ (0)', '', `<p class="small muted" style="margin:6px 0 0">ตรวจครบแล้ว</p>`)}${sec('รายจ่ายและสำรองจ่าย (2)', '', s14items())}${annos(auto('S10/rejected', 'นุ่น sees → S10 rejected'), auto('S06a/rejected', 'นุ่น sees → S06a rejected'))}`, '', false, {toast:toast('ส่งเหตุผลให้นุ่นแล้ว')})},
   {k:'items', label:'Expenses and Advances to approve', n:'Each row opens Expense detail with approve / reject.',
    r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}${sec('สลิปที่ต้องตรวจ (0)', '', `<p class="small muted" style="margin:6px 0 0">ตรวจครบแล้ว</p>`)}${sec('รายจ่ายและสำรองจ่าย (2)', '', s14items())}`)},
-  {k:'clear', label:'All clear', n:'Reassures and says how new items will arrive (LINE 1:1 message C5).',
-   r:() => scr(`${topbar('รออนุมัติ', 'S06b/recent')}${result({ring:'solid', icon:'check', title:'ไม่มีรายการรออนุมัติ', body:'รายการใหม่จะแจ้งเตือนในแชท LINE กับทริปป่วน'})}`, btn('กลับหน้าทริป', 'S06b/recent', 's'))}
+  {k:'amount', label:'Confirm the amount received (sheet)', sheet:true, base:'S14/slips', title:'ยืนยันยอดที่ได้รับ', n:'New (decided 4 Dec 2026), the same rule as S08 record (SUC-10). "ได้รับเงินแล้ว" opens this sheet. The amount starts at what is owed (฿10,000): the app would use the amount on the Slip if it could read one, but the QR has no amount. The holder checks the bank app and edits it if the money that came in is different; the help line says what the status will be. Equal: นุ่น is paid.',
+   r:() => scr(s14amt(10000, `ตรงกับที่ต้องจ่าย = จ่ายครบ`, 'ตั้งไว้ตามยอดที่ต้องจ่าย เพราะ QR ในสลิปไม่มียอดเงิน ถ้าเงินเข้าไม่เท่านี้ แก้ให้ตรงกับแอปธนาคาร') + annos(auto('S14/partial', 'less than owed'), auto('S14/over', 'more than owed')), s14amtFt(10000))},
+  {k:'partial', label:'Received less than owed (sheet)', sheet:true, base:'S14/slips', title:'ยืนยันยอดที่ได้รับ', n:'New (decided 4 Dec 2026). The bank app shows ฿6,000, so the holder types it. Same words as S08 record: less than owed = part paid, and the line says what is left. Confirming opens "part paid" below.',
+   r:() => scr(s14amt(6000, `น้อยกว่า ${B(10000)} = จ่ายบางส่วน · นุ่นจะเหลือ ${B(4000)}`, 'ทุกคนในทริปเห็นว่าแพรเป็นคนยืนยัน นุ่นจะเห็นยอดที่เหลือในหน้าทริป'), s14amtFt(6000))},
+  {k:'partialDone', label:'After confirming: part paid', n:'New (decided 4 Dec 2026). นุ่น moves to "จ่ายบางส่วน" with what is left: the dashed pill and the words "เหลือ ฿4,000", like S08 recorded, so it never relies on colour. ฿6,000 goes into the Pool wallet and the Pool log; นุ่น still owes ฿4,000 for round 1 and can pay it with a new Slip.',
+   r:() => s14done('จ่ายบางส่วน (1)', row({lead:av('นุ่น', {mark:'no'}), title:'นุ่น · เก็บเงินรอบที่ 1', sub:`ได้รับ ${B(6000)} · แพรยืนยันสลิป 15 ม.ค.`, trail:pl(`เหลือ ${B(4000)}`, 'circle', 'dash')}), `ยืนยันแล้ว นุ่นจ่าย ${B(6000)} เหลือ ${B(4000)}`)},
+  {k:'over', label:'Received more than owed (sheet)', sheet:true, base:'S14/slips', title:'ยืนยันยอดที่ได้รับ', n:'New (decided 4 Dec 2026). The bank app shows ฿12,000. The holder records the actual amount, because that money really is in their account and so in the Pool wallet. The extra is never dropped: it counts toward นุ่น\'s Balance. The help line says both numbers.',
+   r:() => scr(s14amt(12000, `มากกว่า ${B(10000)} = จ่ายครบ · เกิน ${B(2000)} นับเข้ายอดของนุ่น`, `รับเข้ากองกลางทั้ง ${B(12000)} ไม่ตัดส่วนที่เกินทิ้ง ส่วนที่เกินนับเป็นเงินที่นุ่นจ่ายเข้ากองกลาง`), s14amtFt(12000))},
+  {k:'overDone', label:'After confirming: paid, with extra', n:'New (decided 4 Dec 2026). นุ่น is paid (filled tick pill) and the row says "รับ ฿12,000 · เกิน ฿2,000 นับเข้ายอดของนุ่น" in words. The Pool wallet goes up by ฿12,000. The extra stays in นุ่น\'s Balance (owner decision, 4 Dec 2026): it does not reduce her next Collection, and Settlement clears it at the end like any other Balance. นุ่น sees "เกินมา ฿2,000 เก็บไว้ในยอดของคุณ".',
+   r:() => s14done('จ่ายแล้ว (1)', row({lead:av('นุ่น', {mark:'yes'}), title:'นุ่น · เก็บเงินรอบที่ 1', sub:`รับ ${B(12000)} · เกิน ${B(2000)} นับเข้ายอดของนุ่น`, trail:PAID()}), `ยืนยันแล้ว รับ ${B(12000)} เกิน ${B(2000)}`)},
+  {k:'clear', label:'All clear', n:'Reassures and says where new items will show: here, with a count on the หน้าทริป tab. There is no LINE message for them (C5 is reference only, decided 4 Dec 2026); "สถานะ" in the 1:1 chat also gives the count.',
+   r:() => scr(`${topbar('รออนุมัติ', 'S06b/recent')}${result({ring:'solid', icon:'check', title:'ไม่มีรายการรออนุมัติ', body:'รายการใหม่จะขึ้นที่นี่ และมีตัวเลขบอกบนแถบหน้าทริป'})}`, btn('กลับหน้าทริป', 'S06b/recent', 's'))}
 ]});
 
 /* ---------- S15 Settlement transfer (sheet) ---------- */
@@ -1649,8 +1688,8 @@ def('S15', {name:'Settlement transfer', group:'money', surface:'both', sheet:tru
   {k:'receive', label:'Receive: "confirm received"', as:'ต้น (Member, receiver)', base:'S06c/progress', n:'Receiver view (on ต้น\'s phone). Prompts a bank check before confirming.',
    r:() => scr(`<div class="center" style="padding-top:12px">${av('นุ่น', {lg:true})}</div><p class="center" style="margin:10px 0 0">รับเงินจาก <b>นุ่น</b></p><p class="amtl center" style="margin-top:2px">${A(770)}</p><div class="center" style="margin:12px 0">${WAIT('นุ่นแจ้งว่าโอนแล้ว 10 เม.ย. 20:12')}</div>
      <p class="small center muted" style="margin:0">เช็กยอดในแอปธนาคารก่อนกดยืนยัน</p>`, btn('ได้รับแล้ว', 'S15/done', 'p', {icon:'check'}))},
-  {k:'done', label:'Done', as:'ต้น (Member, receiver)', base:'S06c/progress', cel:true, n:'Both sides see the same done state, with the celebration (Settlement money done). The bot posts progress (C7).',
-   r:() => scr(`<div class="res res--cel" style="padding-top:8px">${cel('เคลียร์แล้ว')}<h3>เคลียร์รายการนี้แล้ว</h3><p>นุ่น → ต้น ${A(770)} · ต้นยืนยัน 10 เม.ย. 20:15</p></div>${annos(auto('C7/progress', 'bot posts → C7 progress'))}`, btn('เสร็จ', 'S06c/progress'))}
+  {k:'done', label:'Done', as:'ต้น (Member, receiver)', base:'S06c/progress', cel:true, n:'Both sides see the same done state, with the celebration (Settlement money done). The bot posts nothing (decided 4 Dec 2026): "แชร์ความคืบหน้าในกลุ่ม" sends C7 progress as ต้น\'s own message through LIFF shareTargetPicker. "เสร็จ" stays the primary; sharing is optional.',
+   r:() => scr(`<div class="res res--cel" style="padding-top:8px">${cel('เคลียร์แล้ว')}<h3>เคลียร์รายการนี้แล้ว</h3><p>นุ่น → ต้น ${A(770)} · ต้นยืนยัน 10 เม.ย. 20:15</p></div>${annos(auto('C7/progress', 'แชร์ → picker → C7 progress'))}`, btnrow(shareBtn('C7/progress', 'แชร์ในกลุ่ม', 's'), btn('เสร็จ', 'S06c/progress')))}
 ]});
 
 /* ---------- S16 Members ---------- */
@@ -1730,10 +1769,13 @@ def('S20', {name:'Offline or error', group:'shared', surface:'both', flows:[], a
 ]});
 
 /* ---------- LINE chat cards (fixed light colours: LINE draws them on white) ---------- */
-function chat({before = [], card, after = []}) {
+/* from: a share card (C2, C6, C7) is sent through LIFF shareTargetPicker as that person's own message, so it shows under their name, not the bot's */
+function chat({before = [], card, after = [], from = ''}) {
   const m = (who, text) => `<div class="msg">${av(who, {sm:true})}<div><p class="nm">${who}</p><div class="bub">${text}</div></div></div>`;
+  const sender = from ? `<div class="msg">${av(from, {sm:true})}<div><p class="nm">${from}</p>${card}</div></div>`
+    : `<div class="msg"><span class="botav" aria-hidden="true">${LOGO}</span><div><p class="nm">ทริปป่วน</p>${card}</div></div>`;
   return `<div class="chat"><p class="day"><span>วันนี้</span></p>${before.map(x => m(...x)).join('')}
-    <div class="msg"><span class="botav" aria-hidden="true">${LOGO}</span><div><p class="nm">ทริปป่วน</p>${card}</div></div>${after.map(x => m(...x)).join('')}</div>`;
+    ${sender}${after.map(x => m(...x)).join('')}</div>`;
 }
 const ccard = ({t, body, coverHead = false}) => `<div class="tp-chat tp-trip--tomato">${coverHead
   ? `<div class="tp-chat__head tp-chat__head--cover"><div class="tp-chat__k">ทริปป่วน · ${TRIP.name}</div><div class="tp-chat__t">${t}</div><span class="code" aria-hidden="true">${TR.tokyo.code}</span><img class="tp-stk" src="${S(TR.tokyo.stk)}" alt="" width="58" height="58"></div>`
@@ -1744,10 +1786,10 @@ cardDef('C1', {name:'Trip invite', sent:'group', flows:[3], as:'Group chat แ�
   notes:'Posted when the creator shares from S04. Button opens the LIFF Join preview.',
   states:[{k:'card', label:'Card', n:'The head is the Trip\'s cover (colour, giant code, sticker); where and when; one button.',
    r:() => scr(chat({before:[['ต้น','สร้างทริปแล้ว กดเข้าร่วมกันนะ']], card:ccard({coverHead:true, t:'ต้นชวนเข้าทริป', body:`${kv(['เส้นทาง|BKK → HND', 'วันที่|3–7 เม.ย.'])}${btn('เข้าร่วมทริป', 'S05/preview', 'c')}`})}))}]});
-cardDef('C2', {name:'Collection started', sent:'group', flows:[4], as:'Group chat แก๊งญี่ปุ่น 2570',
-  notes:'Sent by the Trip creator or Money holder from the app with LINE\'s share picker, as their own message (free, not a bot push; SUC-10).',
-  states:[{k:'card', label:'Card', n:'Amount per person is the biggest number; button goes straight to Pay.',
-   r:() => scr(chat({card:ccard({t:'เริ่มเก็บเงินรอบที่ 1', body:`${A(10000).replace('tp-amt', 'tp-amt big')}<span class="per">ต่อคน</span>${kv(['ครบกำหนด|15 ม.ค.', 'รวม|' + B(60000) + ' จาก 6 คน'])}${btn('จ่ายเลย', 'S09/qr', 'c')}`}), after:[['มิ้นท์','รับทราบ']]}))}]});
+cardDef('C2', {name:'Collection started (share card)', sent:'group, shared by the person (not the bot)', flows:[4], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'Share card (decided 4 Dec 2026). The bot never posts it. The Trip creator or Money holder taps "แชร์ในกลุ่ม" on the new Collection (S08 created), LIFF shareTargetPicker opens (S08 share), and LINE sends this card as their own message, so it uses no bot quota (SUC-10). If shareTargetPicker is not available (liff.isApiAvailable is false, e.g. on the website outside LINE), the button is hidden and the bot\'s reminders (C3) still go out.',
+  states:[{k:'card', label:'Card', n:'Shared by ต้น, so it shows under ต้น\'s name, not the bot\'s. Amount per person is the biggest number; button goes straight to Pay.',
+   r:() => scr(chat({from:'ต้น', card:ccard({t:'เริ่มเก็บเงินรอบที่ 1', body:`${A(10000).replace('tp-amt', 'tp-amt big')}<span class="per">ต่อคน</span>${kv(['ครบกำหนด|15 ม.ค.', 'รวม|' + B(60000) + ' จาก 6 คน'])}${btn('จ่ายเลย', 'S09/qr', 'c')}`}), after:[['มิ้นท์','รับทราบ']]}))}]});
 cardDef('C3', {name:'Payment reminder', sent:'group', flows:[5], as:'Group chat แก๊งญี่ปุ่น 2570',
   notes:'Sent before the due date while someone is still unpaid. Names unpaid Members, without shaming tone.',
   states:[{k:'card', label:'Card', n:'Days left and who is still unpaid.',
@@ -1756,21 +1798,21 @@ cardDef('C4', {name:'Slip confirmed', sent:'group', flows:[5], as:'Group chat �
   notes:'Not posted automatically: only payment reminders are pushed (decided 4 Dec 2026), and one post per payment to a group would use the free quota fast. The same news shows in the bot\'s replies to สถานะ / กองกลาง (SUC-36). Kept as the reference look for payment news.',
   states:[{k:'card', label:'Card', n:'Who paid, how much, the new Pool wallet total.',
    r:() => scr(chat({card:ccard({t:`${I('check')}ยืนยันสลิปแล้ว`, body:`<p class="tp-chat__lead">ได้รับ ${A(10000)} จากนุ่น</p>${kv(['กองกลางมี|' + B(50000), 'จ่ายแล้ว|5 จาก 6 คน'])}${btn('ดูใครจ่ายแล้ว', 'S08/paid', 'c')}`}), after:[['ต้น','เหลือคนเดียว!']]}))}]});
-cardDef('C5', {name:'Needs your approval', sent:'Money holder 1:1', flows:[5,6,7], as:'1:1 chat between ทริปป่วน and แพร',
-  notes:'Sent 1:1 to the Money holder, never to the group. Push budget (decided 4 Dec 2026): the bot pushes only payment reminders, so a bot-started send like this needs a decision on how it reaches people (PM).',
-  states:[{k:'card', label:'Card', n:'Counts by type, then one button into Approvals.',
-   r:() => scr(chat({card:ccard({t:'มี 3 รายการรออนุมัติ', body:`${kv(['สลิป|นุ่น ' + B(10000), 'สำรองจ่าย|บอม ' + B(3840), 'รายจ่าย|มิ้นท์ ' + B(860)])}${btn('ตรวจรายการ', 'S14/slips', 'c')}`})}))}]});
-cardDef('C6', {name:'Settlement started', sent:'group', flows:[8], as:'Group chat แก๊งญี่ปุ่น 2570',
-  notes:'Posted after the end date when the Trip enters the Settling phase. Push budget (decided 4 Dec 2026): the bot pushes only payment reminders, so a bot-started send like this needs a decision on how it reaches people (PM).',
-  states:[{k:'card', label:'Card', n:'Totals and number of transfers; button opens the Settling home.',
-   r:() => scr(chat({card:ccard({t:'ทริปจบแล้ว ได้เวลาเคลียร์เงิน', body:`${kv(['ใช้ไปทั้งหมด|' + B(63240), 'เฉลี่ยต่อคน|' + B(10540), 'รายการโอน|4 รายการ'])}${btn('ดูว่าต้องโอนให้ใคร', 'S06c/transfers', 'c')}`})}))}]});
-cardDef('C7', {name:'Settlement progress and Trip closed', sent:'group', flows:[8,9], as:'Group chat แก๊งญี่ปุ่น 2570',
-  notes:'Progress is posted after each confirmed transfer; the closed version replaces it when every Balance is zero. Push budget (decided 4 Dec 2026): the bot pushes only payment reminders, so a bot-started send like this needs a decision on how it reaches people (PM).',
+cardDef('C5', {name:'Needs your approval (reference)', sent:'Money holder 1:1 (reference only, not sent)', flows:[5,6,7], as:'1:1 chat between ทริปป่วน and แพร',
+  notes:'Not sent (decided 4 Dec 2026): only payment reminders are pushed, so the bot never starts this message. The Money holder sees the same count in the app instead: a number on the หน้าทริป tab and a "รออนุมัติ" block at the top of the Trip home (S06a approval, S06b approval), with the full list in S14. In LINE, typing "สถานะ" in the 1:1 chat gets the status reply with a line "N รออนุมัติ" and a "ตรวจในแอป" button (docs/design/bot-replies-v1.html, B_holder). Kept as the reference look for the approvals count.',
+  states:[{k:'card', label:'Card (reference only)', n:'Reference look only, not sent. Counts by type, then one button into Approvals.',
+   r:() => scr(chat({card:ccard({t:'มี 3 รายการรออนุมัติ', body:`${kv(['สลิป|นุ่น ' + B(10000), 'สำรองจ่าย|บอม ' + B(720), 'รายจ่าย|มิ้นท์ ' + B(860)])}${btn('ตรวจรายการ', 'S14/slips', 'c')}`})}))}]});
+cardDef('C6', {name:'Settlement started (share card)', sent:'group, shared by the person (not the bot)', flows:[8], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'Share card (decided 4 Dec 2026). The bot never posts it. After the end date the Trip enters the Settling phase; the Trip creator and the Money holder see a prompt on the Settling home (S06c start) and tap "แชร์ในกลุ่ม", LIFF shareTargetPicker opens (S06c share), and LINE sends this card as their own message (no bot quota). Any Member can share it from the same screen.',
+  states:[{k:'card', label:'Card', n:'Shared by ต้น (Trip creator). Totals and number of transfers; button opens the Settling home.',
+   r:() => scr(chat({from:'ต้น', card:ccard({t:'ทริปจบแล้ว ได้เวลาเคลียร์เงิน', body:`${kv(['ใช้ไปทั้งหมด|' + B(63240), 'เฉลี่ยต่อคน|' + B(10540), 'รายการโอน|4 รายการ'])}${btn('ดูว่าต้องโอนให้ใคร', 'S06c/transfers', 'c')}`})}))}]});
+cardDef('C7', {name:'Settlement progress and Trip closed (share cards)', sent:'group, shared by the person (not the bot)', flows:[8,9], as:'Group chat แก๊งญี่ปุ่น 2570',
+  notes:'Share cards (decided 4 Dec 2026). The bot never posts them. Progress: anyone can tap "แชร์ความคืบหน้าในกลุ่ม" on the Settling progress screen (S06c progress) or after confirming a transfer (S15 done). Closed: anyone can tap "แชร์ในกลุ่ม" on the Closed home (S06d summary). Both open the same LIFF shareTargetPicker as S08 share and S06c share, and LINE sends the card as that person\'s own message (no bot quota). Nobody has to share: the app and the bot\'s replies (สถานะ / กองกลาง) show the same news.',
   states:[
-  {k:'progress', label:'Settlement progress', n:'What just happened and what is left.',
-   r:() => scr(chat({card:ccard({t:'เคลียร์แล้ว 3 จาก 4 รายการ', body:`${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น ' + B(770), 'เหลือ|กาย → ต้น ' + B(310)])}${btn('ดูความคืบหน้า', 'S06c/progress', 'c')}`})}))},
-  {k:'closed', label:'Trip closed', n:'Celebratory but short; button opens the Closed home with its celebration.',
-   r:() => scr(chat({card:ccard({t:'เคลียร์ครบ ปิดทริป', body:`${kv(['ทุกคนเหลือ|฿0', 'ใช้ไปทั้งหมด|' + B(63240)])}${btn('ดูสรุปทริป', 'S06d/celebrate', 'c')}`}), after:[['บอม','ปิดจ็อบ ขอบคุณแพร']]}))}
+  {k:'progress', label:'Settlement progress', n:'Shared by ต้น right after confirming นุ่น\'s transfer (S15 done). What just happened and what is left.',
+   r:() => scr(chat({from:'ต้น', card:ccard({t:'เคลียร์แล้ว 3 จาก 4 รายการ', body:`${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น ' + B(770), 'เหลือ|กาย → ต้น ' + B(310)])}${btn('ดูความคืบหน้า', 'S06c/progress', 'c')}`})}))},
+  {k:'closed', label:'Trip closed', n:'Shared by แพร from the Closed home (S06d summary). Celebratory but short; button opens the Closed home with its celebration.',
+   r:() => scr(chat({from:'แพร', card:ccard({t:'เคลียร์ครบ ปิดทริป', body:`${kv(['ทุกคนเหลือ|฿0', 'ใช้ไปทั้งหมด|' + B(63240)])}${btn('ดูสรุปทริป', 'S06d/celebrate', 'c')}`}), after:[['บอม','ปิดจ็อบ ขอบคุณแพร']]}))}
 ]});
 
 /* C9 (SUC-25): reference for the spending bars in the bot's pool card (SUC-18). The Flex JSON lives in docs/design/bot-replies-v1.html. */
@@ -1788,16 +1830,16 @@ const FLOWS = [
   {n:1, g:'Setup', t:'Sign in', role:'Anyone · website (LIFF signs in automatically, no screen)', steps:['S01/default','S01/signing','S02/list'], br:['S01/failed','S18/profile']},
   {n:2, g:'Setup', t:'Create a Trip', role:'Trip creator', steps:['S02/empty','S03/details','S03/look','S03/money','S03/saving','S04/created'], br:['S03/errors','S02/list','S17/edit']},
   {n:3, g:'Setup', t:'Invite and join', role:'Trip creator, then a new Member', steps:['S04/created','S04/share','C1/card','S05/preview','S06a/owe'], br:['S04/copy','S05/member','S05/invalid','S05/closed','S16/list','S05/claim','S16/creator','S16/add','S16/member','S16/cantremove','S04/manage','S04/off','S04/renewed','S17/holder','S17/locked']},
-  {n:4, g:'Pre-trip', t:'Start a Collection', role:'Trip creator or Money holder', steps:['S06a/none','S07/amount','S07/due','S07/saving','C2/card','S08/paid'], br:['S07/errors','S08/holder','S08/record','S08/recorded']},
-  {n:5, g:'Pre-trip', t:'Pay a Collection', role:'Member', steps:['S06a/owe','S09/qr','S09/save','S09/upload','S10/uploading','S10/checking','S10/verified','S06a/paid'], br:['C3/card','S10/unreadable','S10/sent','S06a/waiting','C5/card','S14/slips','S10/rejected','S10/used','S08/overdue','S06a/open','S09/early','S14/reject','S14/rejectErr','S14/flagged','S06a/rejected']},
-  {n:6, g:'Trip', t:'Record a Pool expense', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/pool','S11/chosen','S11/saving','S13/waiting','C5/card','S14/items','S13/holder','S13/approved','S12/list'], br:['S06b/balance','S11/errors','S13/reject','S13/rejected','S14/clear','S12/filtered','S12/empty','S06b/approval','S06b/one','S06b/cats','S06b/days','S06b/numbers','S06b/numbersDay','S12/cat','S06b/long','S11/newCat','S11/catAdded','C9/card']},
-  {n:7, g:'Trip', t:'Record an Advance', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/advance','S11/saving','S13/waiting','C5/card','S14/items','S13/holder','S13/approved','S06b/shortfall'], br:['S16/list']},
-  {n:8, g:'Settling', t:'Settle up', role:'Everyone (payer marks sent, receiver confirms)', steps:['C6/card','S06c/transfers','S15/pay','S15/receive','S15/done','C7/progress','S06c/progress'], br:['S16/list']},
-  {n:9, g:'Settling', t:'Close', role:'Automatic when every Balance is zero', steps:['S06c/progress','C7/closed','S06d/celebrate','S06d/summary','S02/list'], br:[]}
+  {n:4, g:'Pre-trip', t:'Start a Collection', role:'Trip creator or Money holder', steps:['S06a/none','S07/amount','S07/due','S07/saving','S08/created','S08/share','C2/card','S08/paid'], br:['S07/errors','S08/holder','S08/record','S08/recorded']},
+  {n:5, g:'Pre-trip', t:'Pay a Collection', role:'Member', steps:['S06a/owe','S09/qr','S09/save','S09/upload','S10/uploading','S10/checking','S10/verified','S06a/paid'], br:['C3/card','S10/unreadable','S10/sent','S06a/waiting','S06a/approval','S14/slips','S14/amount','S14/partial','S14/partialDone','S14/over','S14/overDone','S10/rejected','S10/used','S08/overdue','S06a/open','S09/early','S14/reject','S14/rejectErr','S14/flagged','S06a/rejected']},
+  {n:6, g:'Trip', t:'Record a Pool expense', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/pool','S11/chosen','S11/saving','S13/waiting','S06b/approval','S14/items','S13/holder','S13/approved','S12/list'], br:['S06b/balance','S11/errors','S13/reject','S13/rejected','S14/clear','S12/filtered','S12/empty','S06b/one','S06b/cats','S06b/days','S06b/numbers','S06b/numbersDay','S12/cat','S06b/long','S11/newCat','S11/catAdded','C9/card']},
+  {n:7, g:'Trip', t:'Record an Advance', role:'Any Member; Money holder approves', steps:['S06b/recent','S11/advance','S11/saving','S13/waiting','S06b/approval','S14/items','S13/holder','S13/approved','S06b/shortfall'], br:['S16/list']},
+  {n:8, g:'Settling', t:'Settle up', role:'Everyone (payer marks sent, receiver confirms)', steps:['S06c/start','S06c/share','C6/card','S06c/transfers','S15/pay','S15/receive','S15/done','C7/progress','S06c/progress'], br:['S16/list']},
+  {n:9, g:'Settling', t:'Close', role:'Automatic when every Balance is zero', steps:['S06c/progress','S06d/celebrate','S06d/summary','C7/closed','S02/list'], br:[]}
 ];
 const DECISIONS = ['Settlement transfers need only the receiver\'s confirmation, no Slip check.', 'Slips are checked in the app, not by an outside service: the app reads the QR and blocks reuse, and the Money holder confirms every payment against their bank app.', 'A Trip can have more than one open Collection; they are listed on the Trip home.', 'Every Member can see every Member\'s Balance.',
   'After a Slip is sent to the Money holder, the Trip home shows that round as waiting (S06a waiting), not "You owe".', 'A rejected Slip or expense tells the Member why, in the Money holder\'s words (S10 rejected, S13 rejected).', 'Members may pay a later round early: every round on the Pre-trip home is a DueBlock with its own pay action (S09 early).',
-  'Rejecting a Slip or an expense needs a reason (1–200 characters), saved with the record and its change history; the Member sees it in the app (S14 reject, S13 reject, S10 rejected, S06a rejected).', 'Only payment reminders are pushed (decided 4 Dec 2026): no LINE message for a confirmed or rejected Slip. Payment news shows in the app and in the bot\'s free replies to สถานะ / กองกลาง.', 'The app only claims what the Slip QR can show: that the Slip was not used before. It never says the amount or account matches (ADR 0001).', 'The Trip creator and Money holder can record a payment by hand, including a part payment (S08 record).', 'The Money holder can be changed until the first payment is confirmed, then it is locked (S17).',
+  'Rejecting a Slip or an expense needs a reason (1–200 characters), saved with the record and its change history; the Member sees it in the app (S14 reject, S13 reject, S10 rejected, S06a rejected).', 'Only payment reminders are pushed (decided 4 Dec 2026): no LINE message for a confirmed or rejected Slip. Payment news shows in the app and in the bot\'s free replies to สถานะ / กองกลาง.', 'Collection started (C2), Settlement started (C6) and Settlement progress / Trip closed (C7) are share cards (decided 4 Dec 2026): the person taps "แชร์ในกลุ่ม" in the app (S08 created, S06c start, S06c progress, S15 done, S06d summary), LIFF shareTargetPicker opens, and LINE sends the card as their own message, so the bot uses no quota.', 'There is no "needs your approval" message (decided 4 Dec 2026; C5 is reference only). The Money holder sees the count on the หน้าทริป tab and in the รออนุมัติ block on the Trip home (S06a approval, S06b approval), and in the bot\'s 1:1 สถานะ reply.', 'In a LINE group the bot may show who has paid a Collection, but never anyone\'s Balance; ยอดของฉัน in a group gets a short reply with เปิดในแอป, and the figures show only in the app or a 1:1 chat (decided 4 Dec 2026; bot-replies C).', 'The Money holder confirms the amount received for every Slip, starting at what is owed because the QR has no amount (S14 amount). Less than owed makes the Member part paid with the rest still owed, as in S08 record; more is recorded in full, because that money is in the Money holder\'s account, and the excess counts toward that Member\'s Balance, never dropped (S14 partial, S14 over; decided 4 Dec 2026).', 'The app only claims what the Slip QR can show: that the Slip was not used before. It never says the amount or account matches (ADR 0001).', 'The Trip creator and Money holder can record a payment by hand, including a part payment (S08 record).', 'The Money holder can be changed until the first payment is confirmed, then it is locked (S17).',
   'Every Pool expense has exactly one category; the picker preselects the last one I used in the Trip, else อาหาร, and only the Trip creator can add a category (S11 newCat).', 'Spending charts count approved Pool expenses only, the same total as "ใช้ไป"; percents are of what was spent, so they still add up to 100 during a Shortfall (S06b).', 'The Trip home shows up to 6 categories; with 7 or more it shows the top 5 and folds the rest into "อีก n หมวด", never "อื่นๆ", which is a real category (S06b long). The pool card shows the top 3 the same way (C9).', 'Every chart value is printed as text on the chart, and "ดูเป็นตัวเลข" swaps the chart for a table with the same numbers (S06b numbers).', 'The daily average is the total spent so far ÷ Trip days so far, today included (S06b days).'];
 const TERMS = [['Trip','ทริป'],['Pre-trip phase','ก่อนเดินทาง'],['Trip phase','ระหว่างทริป'],['Settling phase','ช่วงเคลียร์เงิน'],['Closed','ปิดทริปแล้ว'],['Trip creator','คนสร้างทริป'],['Member','สมาชิก'],['Money holder','คนถือเงิน'],['Pool wallet','กองกลาง'],['Pool log','บันทึกกองกลาง'],['Balance','ยอด / ยอดสุทธิ (+ ได้คืน, − ต้องจ่าย)'],['Collection','รอบเก็บเงิน (เก็บเงินรอบที่ 1)'],['Pool expense','รายจ่าย (จ่ายจากกองกลาง)'],['Advance','สำรองจ่าย (ฉันจ่ายเงินตัวเองไปก่อน)'],['Shortfall','เงินกองกลางขาด'],['Settlement','เคลียร์เงิน'],['Slip','สลิป']];
 

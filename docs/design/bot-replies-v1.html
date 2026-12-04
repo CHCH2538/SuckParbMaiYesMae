@@ -174,7 +174,7 @@ details.json pre code{background:none;padding:0;font-size:inherit}
   <h2 id="h-intro">How to read this page</h2>
   <div class="cols">
     <div>
-      <p><b>Every message in this file is a reply</b> (free: it answers a message or event with that event's reply token). <b>Pushes: only SUC-37 reminders, max 2 per Collection (decided 4 Dec 2026).</b> There is no "slip confirmed" post and no "slip rejected" notice: payment news lives in the app and in the status reply (B).</p>
+      <p><b>Every message in this file is a reply</b> (free: it answers a message or event with that event's reply token). <b>Pushes: only SUC-37 reminders, max 2 per Collection (decided 4 Dec 2026).</b> There is no "slip confirmed" post and no "slip rejected" notice: payment news lives in the app and in the status reply (B). There is no "needs your approval" message either: the Money holder sees the count in the app and in B's 1:1 version (B_holder). The ui-v1 cards C2, C6 and C7 are <b>share cards</b>, not bot messages: the person taps "แชร์ในกลุ่ม" in the app, LIFF <code>shareTargetPicker</code> opens, and LINE sends the card as their own message, so it uses no bot quota (all decided 4 Dec 2026).</p>
       <p>Each message below has its id, ticket, trigger, where it's sent, its <code>altText</code>, the data fields the dev needs, quick replies and design notes. <b>Copy JSON</b> copies the full Messaging API message object (<code>{type:"flex", altText, contents, quickReply}</code>), ready for the <a href="https://developers.line.biz/flex-simulator/">Flex Message Simulator</a>.</p>
       <p>Tap any button inside a preview to see its action (URI, postback or message). Placeholders the dev fills in: <code>{LIFF_ID}</code>, <code>{tripId}</code>, <code>{collectionId}</code>, <code>{slipId}</code>, <code>{memberId}</code>, <code>{APP_HOST}</code>.</p>
       <div class="check" id="schema-check" role="status"><b>Schema check:</b> <span>running…</span></div>
@@ -186,7 +186,8 @@ details.json pre code{background:none;padding:0;font-size:inherit}
         <li><b>Fixed light colours.</b> LINE draws Flex on white in dark mode too, so cards use fixed hex, never theme tokens: navy <code>#0A0F2C</code>, muted <code>#4A4F66</code>, rule <code>#E6E1D6</code>, plus the Trip's theme colour in the head.</li>
         <li><b>Never colour alone.</b> Status is always a word: จ่ายแล้ว / ยังไม่จ่าย / รอแพรตรวจ, เข้า / ออก, ได้คืน / ต้องจ่าย / เคลียร์แล้ว. Amounts carry <code>+</code> or a true minus <code>−</code>.</li>
         <li><b>Group etiquette.</b> In a group the bot replies only to an exact keyword (the whole message, trimmed, English case-insensitive) or a Slip image. It stays silent on everything else. The "unknown message" reply exists in 1:1 only.</li>
-        <li><b>Replies only.</b> Pushes: only SUC-37 reminders, max 2 per Collection (decided 4 Dec 2026). A Member learns that a Slip was confirmed or rejected in the app (S06a, S10) or by typing "สถานะ" (B).</li>
+        <li><b>Replies only.</b> Pushes: only SUC-37 reminders, max 2 per Collection (decided 4 Dec 2026). A Member learns that a Slip was confirmed or rejected in the app (S06a, S10) or by typing "สถานะ" (B). Collection started, Settlement started and Settlement progress / Trip closed (ui-v1 C2, C6, C7) are sent by a person with <code>shareTargetPicker</code>, never by the bot.</li>
+        <li><b>Group privacy (decided 4 Dec 2026).</b> In a group the bot may show who has paid a Collection and who hasn't (B), and the Pool wallet (A). It never shows a Member's Balance there: "ยอดของฉัน" / "balance" in a group gets a short line and a "เปิดในแอป" button (C_group). The figures show only in the app or in a 1:1 chat (C). The Money holder's approvals count shows only in 1:1 (B_holder).</li>
         <li><b>Buttons</b> use the Flex <code>button</code> component (native press state, 52px tall), so LINE draws its own rounded-rectangle shape, not the pill in the ui-v1 mocks. Don't fake a pill with a box: it loses the press state.</li>
         <li><b>Images</b> must be PNG or JPEG over HTTPS. The stickers in <code>docs/design/assets/trip-hop/</code> are WebP, so <b>the dev exports PNG versions</b> to <code>https://{APP_HOST}/stickers/&lt;name&gt;.png</code>. The preview shows the WebP.</li>
         <li><b>Limits:</b> 30 KB per bubble, 12 bubbles and 50 KB per carousel, <code>altText</code> ≤ 400 characters, button labels ≤ 40, quick reply labels ≤ 20, at most 13 quick replies.</li>
@@ -207,6 +208,8 @@ details.json pre code{background:none;padding:0;font-size:inherit}
     <tr><td><code>/t/{tripId}/slips/{slipId}</code></td><td>S10 Slip check (sent, confirmed or rejected with the reason)</td></tr>
     <tr><td><code>/t/{tripId}/pay/{collectionId}</code></td><td>S09 Pay (sheet)</td></tr>
     <tr><td><code>/t/{tripId}/members/{memberId}</code></td><td>S16 Members, one Member's Balance</td></tr>
+    <tr><td><code>/t/{tripId}/me</code></td><td>S16 Members, opened at the Balance of whoever taps (for group replies, where the asker and the tapper can differ)</td></tr>
+    <tr><td><code>/t/{tripId}/approvals</code></td><td>S14 Approvals (Money holder only; anyone else lands on the Trip home)</td></tr>
     <tr><td><code>/t/{tripId}/link</code></td><td>Link a LINE group panel (in S04 / S17, see E)</td></tr>
     <tr><td><code>/trips</code></td><td>S02 All trips</td></tr>
     <tr><td><code>/signin?next=…</code></td><td>LIFF opens, signs in with LINE, links the LINE user id, then goes to <code>next</code></td></tr>
@@ -224,8 +227,6 @@ details.json pre code{background:none;padding:0;font-size:inherit}
 <section class="sec" aria-labelledby="h-pm">
   <h2 id="h-pm">Open questions for PM</h2>
   <ol class="notes">
-    <li><b>Group privacy for "ใครจ่ายแล้ว" (B) and "ยอดของฉัน" (C).</b> A LINE group can include people who never joined the Trip, and a reply is visible to all of them. B lists names by paid state, including "สลิปไม่ผ่าน ส่งใหม่ได้" (never the reason), and C shows one person's Balance. Both follow the v1 rule "every Member can see every Member's Balance", and C3 already names unpaid Members in the group. Options: (a) keep as designed; (b) in groups, B shows counts only and C replies "ดูยอดในแชทส่วนตัวกับบอท" (the person asks again 1:1). Recommend (a) for trips among friends.</li>
-    <li><b>The ui-v1 chat cards C2, C4, C6 and C7 are bot-initiated group posts, so under the 4 Dec decision they would be pushes.</b> This file drops the Slip confirmed (C4) and Slip rejected (C8) messages. C2 (Collection started), C6 (Settlement started) and C7 (Settlement progress / Trip closed) still need a call: drop them, fold them into the replies here (C7 news into "สถานะ"), or count them as pushes. ui-v1 is being edited in another session and wasn't touched here.</li>
     <li><b>Which Collection does a Slip pay?</b> The Slip's QR carries no amount, so when a Member owes more than one open Collection the bot can't tell. Proposal: match the one with the earliest due date, show it in D ("รอบ"), and let the Money holder move it in S14.</li>
     <li><b>Keyword replies in 1:1 when the person is in several active Trips.</b> Proposal: answer for the Trip in its Trip phase, else the soonest Pre-trip one, and add a quick reply for each other Trip. Needs a yes or no.</li>
     <li><b>Unlinking and re-linking a group (E).</b> "Already linked" tells the creator to unlink in the app first, but unlinking isn't in the v1 screens. Also undecided: can one Trip link to two groups, and does a new link replace the old one?</li>
@@ -419,13 +420,19 @@ FLEX.A_short = pool({
 /* ===================== B. Status (where payment news lives: no pushes) ===================== */
 /* four groups; "rejected" counts as unpaid and never shows the reason in a group */
 const GROUP_KIND = {unpaid:['ยังไม่จ่าย', 'unpaid'], rejected:['สลิปไม่ผ่าน ส่งใหม่ได้', 'unpaid'], wait:['รอแพรตรวจ', 'wait'], paid:['จ่ายแล้ว', 'paid']};
-function statusBubble({round, per, due, groups, of, latest}) {
+/* approvals: 1:1 with the Money holder only (decided 4 Dec 2026: no "needs your approval" push, ui-v1 C5 is reference only) */
+function statusBubble({round, per, due, groups, of, latest, approvals}) {
   const paid = (groups.paid || []).length;
   const order = ['unpaid', 'rejected', 'wait', 'paid'].filter(k => (groups[k] || []).length);
   return bubble('mega', {
     header: head('ใครจ่ายแล้ว'),
     body: body([
-      H([T(round, {size:'15px', weight:'bold', flex:1}), T(per, {size:'13px', color:C.muted, align:'end', flex:0, wrap:false, gravity:'center'})]),
+      ...(approvals ? [V([
+        T(`${approvals.n} รออนุมัติ`, {size:'16px', weight:'bold'}),
+        T(approvals.what, {size:'13px', color:C.muted, margin:'2px'}),
+        {...btn('เปิดในแอป', LIFF('/t/{tripId}/approvals')), margin:'10px'}
+      ], {borderWidth:'2px', borderColor:C.navy, paddingAll:'12px'})] : []),
+      H([T(round, {size:'15px', weight:'bold', flex:1}), T(per, {size:'13px', color:C.muted, align:'end', flex:0, wrap:false, gravity:'center'})], opt('margin', approvals ? '16px' : null)),
       T(due, {size:'13px', color:C.muted, margin:'2px'}),
       bar(paid / of * 100),
       T(paid === of ? `จ่ายครบ ${paid} จาก ${of} คน` : `จ่ายแล้ว ${paid} จาก ${of} คน`, {weight:'bold', margin:'6px'}),
@@ -436,7 +443,7 @@ function statusBubble({round, per, due, groups, of, latest}) {
         T(groups[k].join(', '), {size:'15px', margin:'6px'})
       ])
     ], true),
-    footer: foot(btn('เปิดในแอป', LIFF('/t/{tripId}/c/{collectionId}')))
+    footer: foot(approvals ? linkBtn('ดูรอบเก็บเงินในแอป', {type:'uri', uri:LIFF('/t/{tripId}/c/{collectionId}')}) : btn('เปิดในแอป', LIFF('/t/{tripId}/c/{collectionId}')))
   });
 }
 
@@ -455,6 +462,11 @@ FLEX.B_two = msg('ใครจ่ายแล้ว 2 รอบที่เป�
 FLEX.B_all = msg('ใครจ่ายแล้ว · เก็บเงินรอบที่ 1: จ่ายครบ 6 จาก 6 คน เก็บได้ ฿60,000 · ล่าสุด แพรยืนยันของกาย 18:05',
   statusBubble({round:'เก็บเงินรอบที่ 1', per:'คนละ ฿10,000', due:'เก็บได้ ฿60,000', of:6, latest:['กาย', '18:05'],
     groups:{paid:['แพร','ต้น','บอม','มิ้นท์','นุ่น','กาย']}}));
+
+FLEX.B_holder = msg('2 รออนุมัติ (สลิปของนุ่น, กาย) · ใครจ่ายแล้ว เก็บเงินรอบที่ 1: จ่ายแล้ว 3 จาก 6 คน · ยังไม่จ่าย บอม · รอแพรตรวจ นุ่น, กาย · จ่ายแล้ว แพร, ต้น, มิ้นท์',
+  statusBubble({round:'เก็บเงินรอบที่ 1', per:'คนละ ฿10,000', due:'ภายใน 15 ม.ค.', of:6, latest:['มิ้นท์', '12 ม.ค. 18:40'],
+    approvals:{n:2, what:'สลิปของนุ่น, กาย'},
+    groups:{unpaid:['บอม'], wait:['นุ่น','กาย'], paid:['แพร','ต้น','มิ้นท์']}}));
 
 FLEX.B_none = msg('ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่ · รอบล่าสุด เก็บเงินรอบที่ 2 จ่ายครบ 6 คน',
   bubble('kilo', {
@@ -495,6 +507,13 @@ FLEX.C_clear = msg('ยอดของมิ้นท์ ทริปโตเ�
   balance({name:'มิ้นท์', n:0, word:'✓ เคลียร์แล้ว', kind:'paid', sub:'เคลียร์เงินครบเมื่อ 9 เม.ย.',
     rows:[['จ่ายเข้ากองกลาง', sbaht(15000)], ['ส่วนของมิ้นท์', sbaht(-15310)], ['โอนตอนเคลียร์เงิน', sbaht(310)]],
     total:['ยอด', '฿0'], button:btn('เปิดในแอป', LIFF('/t/{tripId}/members/{memberId}'))}));
+
+/* group: never a Balance (decided 4 Dec 2026). A short line and a button; the figures show only in the app or a 1:1 chat. */
+FLEX.C_group = msg('ยอดเงินของแต่ละคนไม่แสดงในกลุ่ม · เปิดในแอป หรือพิมพ์ “ยอดของฉัน” ในแชทส่วนตัวกับทริปป่วน',
+  compact('ยอดเงินดูในแอปได้เลย', [
+    'ในกลุ่มไม่แสดงยอดเงินของใคร',
+    'เปิดในแอป หรือพิมพ์ “ยอดของฉัน” ในแชทส่วนตัวกับทริปป่วน'
+  ], {footer:btn('เปิดในแอป', LIFF('/t/{tripId}/me'))}));
 
 FLEX.C_pre = msg('ยอดของนุ่น ทริปโตเกียว 5 วัน: จ่ายเข้ากองกลางแล้ว ฿10,000 · ยังไม่มีรายจ่าย · เก็บเงินรอบที่ 2 ต้องจ่าย ฿5,000 ภายใน 1 มี.ค.',
   bubble('kilo', {
@@ -844,6 +863,9 @@ links.log = LIFF /t/{tripId}/log`,
     members: [{ displayName, state: "unpaid" | "rejected" | "waiting" | "paid" }],   // rejected = latest Slip rejected
     latestConfirmation: null | { displayName, confirmedAt } }   // time only if today, else "14 ม.ค. 20:15"
 holder.displayName                               // "รอแพรตรวจ", "แพรยืนยันของ…" use the Money holder's name
+approvals: null | { count, what }                // 1:1 with the Money holder only, else null; count = everything in S14
+         // what: "สลิปของนุ่น, กาย" (Pre-trip) or "สลิป 1 · รายจ่าย 2" when expenses wait too
+links.approvals = LIFF /t/{tripId}/approvals
 lastCollection: { label, paidCount }             // for the "none open" state
 links.collection = LIFF /t/{tripId}/c/{collectionId}`,
    notes:[
@@ -852,38 +874,43 @@ links.collection = LIFF /t/{tripId}/c/{collectionId}`,
      'Pill colours follow the app: unpaid and Slip-not-accepted tomato fill, waiting navy outline, paid navy fill. The words are always there.',
      'The due date reads "ภายใน 15 ม.ค." while open and "ครบกำหนด 15 ม.ค." once passed. No "overdue" shaming in the group.',
      'Two open Collections make a carousel, one bubble per Collection. LINE equalises bubble heights in a carousel, so the button stays at the bottom.',
+     '<b>Money holder, 1:1 only (decided 4 Dec 2026).</b> There is no "needs your approval" push (ui-v1 C5 is reference only). When the Money holder types "สถานะ" in the 1:1 chat and anything waits, a box at the top says "<b>N รออนุมัติ</b>", what is waiting, and a "เปิดในแอป" button to S14. The footer button then becomes a link-style "ดูรอบเก็บเงินในแอป" so there is one primary. In a group, or with nothing waiting, the box is left out. In the app the same count is the number on the หน้าทริป tab (ui-v1 S06a approval, S06b approval).',
      'v1 Collections have one amount for everyone. If per-Member amounts arrive later (listed as Later in v1-scope), replace "คนละ ฿10,000" with "ยอดต่อคนไม่เท่ากัน".'
    ],
    states:[
      {key:'B_one', label:'One open Collection', note:'All four groups. 10 ม.ค.: บอม just confirmed, มิ้นท์ waiting, นุ่น\'s Slip was not accepted.', chat:{title:GROUP, where:'group', me:'ใครจ่ายแล้ว'}},
      {key:'B_two', label:'Two open Collections', note:'A carousel; swipe inside the frame to see round 2.', chat:{title:GROUP, where:'group', me:'status'}},
+     {key:'B_holder', label:'Money holder in 1:1: N รออนุมัติ', note:'New (decided 4 Dec 2026). แพร asks in the 1:1 chat; two Slips wait for her, so the box on top says "2 รออนุมัติ" with a button into S14. The rest is the normal status.', chat:{title:DM, where:'1:1', me:'สถานะ', as:'แพร'}},
      {key:'B_all', label:'Everyone paid', note:'Full bar, one paid group, the last confirmation.', chat:{title:DM, where:'1:1', me:'สถานะ'}},
      {key:'B_none', label:'No open Collection', note:'Small card that points to the last round.', chat:{title:GROUP, where:'group', me:'ใครจ่ายแล้ว'}}
    ]},
-  {id:'C', name:'Balance: ยอดของฉัน', ticket:'SUC-18 (numbers from SUC-24)', trigger:'<code>balance</code> / <code>ยอดของฉัน</code>', where:'group (linked Trip) or 1:1', send:'reply',
+  {id:'C', name:'Balance: ยอดของฉัน', ticket:'SUC-18 (numbers from SUC-24)', trigger:'<code>balance</code> / <code>ยอดของฉัน</code>', where:'1:1 with the figures; in a group (linked Trip) a short reply with no figures', send:'reply',
    fields:`member: { displayName }                        // the sender; the title says whose it is
 balance                                          // paid in + paid on others' behalf − share
 breakdown: { paidIn, advances, share, settlementTransfers }
 asOf (date), phase
 preTrip: [{ collectionLabel, due, state: "paid" | "unpaid", amount }]   // Pre-trip state only
-links.member = LIFF /t/{tripId}/members/{memberId}   links.pay = LIFF /t/{tripId}/pay/{collectionId}`,
+links.member = LIFF /t/{tripId}/members/{memberId}   links.pay = LIFF /t/{tripId}/pay/{collectionId}
+group: no data beyond links.me = LIFF /t/{tripId}/me     // C_group never carries an amount`,
    notes:[
-     'The title always names the person ("ยอดของนุ่น") because the answer may land in the group.',
+     '<b>Group privacy (decided 4 Dec 2026).</b> A Balance is never shown in a group. "ยอดของฉัน" or "balance" in a group gets C_group: a short line, the hint to ask in the 1:1 chat, and a "เปิดในแอป" button that opens <code>/t/{tripId}/me</code>, the Balance of whoever taps. The figures show only in the app or in the 1:1 chat. The altText carries no amount either, since it shows in the chat list and notifications.',
+     'The 1:1 cards still name the person ("ยอดของนุ่น"), so a forwarded screenshot says whose it is.',
      'The amount carries its sign (+ or a true minus) and a word pill: <b>ต้องจ่าย</b> (tomato), <b>ได้คืน</b> (sun), <b>✓ เคลียร์แล้ว</b> (navy). The breakdown uses glossary terms (จ่ายเข้ากองกลาง, สำรองจ่าย for an Advance, ส่วนของ…), and its rows add up to the total.',
      'Balance needs Pool expenses (Stage 2, SUC-24). In Stage 1 only the Pre-trip state can appear: what they paid in, and the next Collection with its own Pay button.',
-     'A button in a group reply opens LIFF as whoever taps it, so the LIFF page shows the tapper\'s own data, never someone else\'s.',
+     'A button in a group reply opens LIFF as whoever taps it, so C_group links to <code>/me</code>: the page shows the tapper\'s own Balance, never the asker\'s.',
      'The calculation belongs to the dev agent; the numbers here are sample data that add up.'
    ],
    states:[
-     {key:'C_owe', label:'Owes', note:'−฿770 ต้องจ่าย.', chat:{title:GROUP, where:'group', me:'ยอดของฉัน', as:'นุ่น'}},
-     {key:'C_owed', label:'Is owed', note:'+฿1,080 ได้คืน (บอม paid ฿3,840 on the group\'s behalf).', chat:{title:DM, where:'1:1', me:'balance', as:'บอม'}},
-     {key:'C_clear', label:'Cleared', note:'฿0 after Settlement.', chat:{title:GROUP, where:'group', me:'ยอดของฉัน', as:'มิ้นท์'}},
-     {key:'C_pre', label:'Pre-trip', note:'Paid in ฿10,000, nothing spent yet.', chat:{title:DM, where:'1:1', me:'ยอดของฉัน', as:'นุ่น'}}
+     {key:'C_group', label:'Asked in the group (no figures)', note:'New (decided 4 Dec 2026). The group reply for every phase: no amount, one button.', chat:{title:GROUP, where:'group', me:'ยอดของฉัน', as:'นุ่น'}},
+     {key:'C_owe', label:'Owes (1:1)', note:'−฿770 ต้องจ่าย.', chat:{title:DM, where:'1:1', me:'ยอดของฉัน', as:'นุ่น'}},
+     {key:'C_owed', label:'Is owed (1:1)', note:'+฿1,080 ได้คืน (บอม paid ฿3,840 on the group\'s behalf).', chat:{title:DM, where:'1:1', me:'balance', as:'บอม'}},
+     {key:'C_clear', label:'Cleared (1:1)', note:'฿0 after Settlement.', chat:{title:DM, where:'1:1', me:'ยอดของฉัน', as:'มิ้นท์'}},
+     {key:'C_pre', label:'Pre-trip (1:1)', note:'Paid in ฿10,000, nothing spent yet.', chat:{title:DM, where:'1:1', me:'ยอดของฉัน', as:'นุ่น'}}
    ]},
   {id:'D', name:'Slip replies', ticket:'SUC-17', trigger:'an image. In 1:1 every image is treated as a Slip. In a linked group only an image with a readable Slip QR gets a reply; other images are ignored silently.', where:'1:1 or group', send:'reply',
    fields:`sender: member | null                          // null = never signed in
 holder.displayName
-collection: { label, amountOwed }                // the matched Collection (see PM question 4)
+collection: { label, amountOwed }                // the matched Collection (see PM question 1)
 slip: { id, state: "sent" | "used" | "unreadable" | "unknownSender", usedAt?, usedInThisTrip? }
 postback data: a=slip_send_unchecked&slip={slipId}   // "ส่งให้แพรดูเอง"
 links.signin = LIFF /signin?next=/t/{tripId}`,
@@ -1076,7 +1103,7 @@ const CTX = `<div class="ctx">
       <li>The primary action <b lang="th">ส่งรหัสเข้ากลุ่ม</b> uses LIFF <code>shareTargetPicker</code>: the creator picks the group and LINE sends "ผูกทริป 7302" <i>as the creator</i>, so nothing is typed. The dev should confirm the bot receives it as a normal group message from that user.</li>
       <li>Fallback: copy the exact text, or type it. The whole text is shown, not just the digits.</li>
       <li>Step 1 uses the LINE green button because it opens LINE's own add-friend flow, the one place <code>line-green</code> is allowed.</li>
-      <li>After linking, the S17 row shows the group's name with a "เปลี่ยน" link (pending PM question 6).</li>
+      <li>After linking, the S17 row shows the group's name with a "เปลี่ยน" link (pending PM question 3).</li>
     </ul>
   </div>
   <div class="liff" lang="th" role="img" aria-label="Mock of the in-app panel ผูกกลุ่ม LINE, code 7302, valid for 10 minutes">
