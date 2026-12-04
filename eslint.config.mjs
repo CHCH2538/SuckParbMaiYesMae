@@ -8,7 +8,11 @@ const serverOnlyImports = {
     { name: "node-appwrite", message: "Use the data layer in src/server instead." },
   ],
   patterns: [
-    { group: ["@/server/appwrite", "@/server/env"], message: "Only src/server may use the Appwrite client or server env." },
+    {
+      // Alias and relative forms, so `../server/env` cannot slip past.
+      group: ["@/server/appwrite", "@/server/env", "**/server/appwrite", "**/server/env"],
+      message: "Only src/server may use the Appwrite client or server env.",
+    },
   ],
 };
 

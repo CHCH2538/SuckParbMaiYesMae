@@ -1,6 +1,7 @@
 import "server-only";
 import { Query, TablesDB } from "node-appwrite";
 import { createAdminClient } from "../appwrite";
+import { memoizeFor } from "../memoize";
 import type { Mutation, MutationContext } from "./mutation";
 
 export { defineMutation, ForbiddenError, InvalidInputError } from "./mutation";
@@ -22,13 +23,14 @@ export async function runMutation<Result>(mutation: Mutation<Result>, rawInput: 
 /**
  * True when the server can reach the Appwrite project AND its API key is accepted.
  * (`client.ping()` does not check the key, so this lists at most one database: needs `databases.read`.)
+ * Cached for 60s so the public health check cannot be used to spend Appwrite calls.
  */
-export async function canReachAppwrite(): Promise<boolean> {
+export const canReachAppwrite = memoizeFor(60_000, async (): Promise<boolean> => {
   try {
     await new TablesDB(createAdminClient()).list({ queries: [Query.limit(1)], total: false });
     return true;
   } catch (error) {
-    console.error("Appwrite ping failed:", error instanceof Error ? error.name : "unknown error");
+    console.error("Appwrite check failed:", error instanceof Error ? error.name : "unknown error");
     return false;
   }
-}
+});
