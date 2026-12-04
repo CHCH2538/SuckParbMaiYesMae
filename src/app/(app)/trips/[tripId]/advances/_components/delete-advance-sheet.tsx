@@ -1,0 +1,81 @@
+"use client";
+
+import { useActionState, useEffect, useId, useRef } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
+import { Banner, Button, Sheet, buttonVariants } from "@/components/tp";
+import { formatBaht } from "@/domain/money";
+import { cn } from "@/lib/utils";
+import { format, getStrings } from "@/strings";
+import type { Advance, AdvanceFormAction } from "./types";
+
+export type DeleteAdvanceSheetProps = {
+  tripId: string;
+  advance: Pick<Advance, "advanceId" | "title" | "satang" | "paidBy">;
+  /** Approved: it counts, so deleting changes Balances. Pending or rejected: nothing counted yet. */
+  counted: boolean;
+  /**
+   * FormData: `tripId`, `advanceId`. `forbidden` once the viewer may no longer delete it (the payer,
+   * after approval), `closed` once the Trip is Closed.
+   */
+  action: AdvanceFormAction;
+  closeHref: string;
+};
+
+/** The confirm step, as the Pool expense's: says what changes, and that Change history keeps it. */
+export function DeleteAdvanceSheet({ tripId, advance, counted, action, closeHref }: DeleteAdvanceSheetProps) {
+  const t = getStrings().advances;
+  const d = t.delete;
+  const router = useRouter();
+  const [state, formAction, isPending] = useActionState(action, null);
+  const formId = useId();
+  const blocked = state?.ok === false && (state.error === "forbidden" || state.error === "closed") ? state.error : null;
+  const failed = state?.ok === false && !blocked;
+  // The confirm button that had focus is gone: hand focus to the one way out.
+  const closeRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (blocked) closeRef.current?.focus();
+  }, [blocked]);
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) router.push(closeHref);
+      }}
+      title={<span className="[overflow-wrap:anywhere]">{format(d.title, { title: advance.title })}</span>}
+      footer={
+        blocked ? (
+          <Link ref={closeRef} href={closeHref} className={cn(buttonVariants({ variant: "secondary", block: true }))}>
+            {d.close}
+          </Link>
+        ) : (
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+            <Link href={closeHref} className={cn(buttonVariants({ variant: "secondary" }), "px-4")}>
+              {d.cancel}
+            </Link>
+            <Button type="submit" form={formId} variant="danger" icon={Trash2} busy={isPending} busyLabel={d.deleting} className="px-4">
+              {d.confirm}
+            </Button>
+          </div>
+        )
+      }
+    >
+      <form id={formId} action={formAction}>
+        <input type="hidden" name="tripId" value={tripId} />
+        <input type="hidden" name="advanceId" value={advance.advanceId} />
+        {blocked ? (
+          <Banner live="alert" title={blocked === "closed" ? t.closed : t.forbidden} className="mt-2" />
+        ) : (
+          <>
+            {failed ? <Banner live="alert" title={t.failed} className="mt-2" /> : null}
+            <p className="m-0 mt-2">
+              {counted ? format(d.bodyCounted, { name: advance.paidBy.displayName, amount: formatBaht(advance.satang) }) : d.bodyNotCounted}
+            </p>
+          </>
+        )}
+      </form>
+    </Sheet>
+  );
+}

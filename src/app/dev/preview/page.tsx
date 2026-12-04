@@ -37,6 +37,7 @@ import { STICKER_CATEGORIES } from "@/domain/stickers";
 import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
 import { format, getStrings } from "@/strings";
 import { InvitePanel } from "@/app/(app)/trips/[tripId]/invite/_components/invite-panel";
+import { AdvancesDemos } from "./advances-demos";
 import { ApprovalsDemos } from "./approvals-demos";
 import { BalanceDemos } from "./balance-demos";
 import { CollectionsDemos } from "./collections-demos";
@@ -139,6 +140,7 @@ const BLOCKS = [
   ["approvals", "Approvals (SUC-13, S14)"],
   ["poollog", "Pool log + change history (SUC-14)"],
   ["expenses", "Pool expenses (SUC-20)"],
+  ["advances", "Advances (SUC-22)"],
   ["receipts", "Receipts (SUC-21)"],
   ["side-expenses", "Side expenses (SUC-23)"],
   ["triphome", "Trip home (SUC-15)"],
@@ -595,6 +597,10 @@ export default function PreviewPage() {
 
       <Block id="expenses" name="Pool expenses (SUC-20)">
         <ExpensesDemos />
+      </Block>
+
+      <Block id="advances" name="Advances (SUC-22)">
+        <AdvancesDemos />
       </Block>
 
       <Block id="receipts" name="Receipts (SUC-21)">
