@@ -355,7 +355,8 @@ export type MemberSlipState =
   | { status: "none" }
   | { status: "waiting"; sentAt: string; isUnchecked: boolean; imageSrc: string }
   | { status: "confirmed"; slipId: string; confirmedAt: string; satang: Satang; remainingSatang: Satang }
-  | { status: "rejected"; rejectedAt: string; reason: string };
+  /** byName: who rejected it, "" when they have left the Trip (S10 then names the Money holder). */
+  | { status: "rejected"; rejectedAt: string; reason: string; byName: string };
 
 export type SlipPageView = {
   collection: { number: number; name: string | null };
@@ -393,7 +394,8 @@ export async function getSlipPageFor(ctx: Ctx, tripId: string, collectionId: str
     const paid = payments.find((p) => p.$id === last.paymentId);
     slip = { status: "confirmed", slipId: last.$id, confirmedAt: last.decidedAt!, satang: paid?.amountSatang ?? 0, remainingSatang };
   } else if (last?.status === "rejected") {
-    slip = { status: "rejected", rejectedAt: last.decidedAt!, reason: last.rejectReason ?? "" };
+    const byName = members.find((m) => m.$id === last.decidedByMemberId)?.name ?? "";
+    slip = { status: "rejected", rejectedAt: last.decidedAt!, reason: last.rejectReason ?? "", byName };
   }
   return {
     collection: { number: collection.number, name: collection.name },
