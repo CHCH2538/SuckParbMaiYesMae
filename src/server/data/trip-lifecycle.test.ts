@@ -180,9 +180,12 @@ describe("delete", () => {
   it("empties every table that holds a Trip's rows (PDPA): a new table with a tripId fails here until the job covers it", () => {
     expect(new Set(JOB_TABLES.map((t) => t.tableId))).toEqual(new Set(TRIP_TABLES.filter((t) => t !== TABLES.trips)));
     // The tables without a tripId hold no Member's data from a Trip: accounts and sign-in, bot quota
-    // counts, a group's once-a-day notice, and the tombstone (the Trip ID and a time only).
+    // counts, a group's once-a-day notice, and the tombstone (the Trip ID and a time only). A person's
+    // own PromptPay (SUC-38) belongs to their account, reused across Trips: they remove it themselves.
     const rest = SCHEMA.map((t) => t.id).filter((id) => !TRIP_TABLES.includes(id));
-    expect(rest.sort()).toEqual([TABLES.deletedTrips, TABLES.loginRequests, TABLES.pendingSignIns, TABLES.pushLog, TABLES.unlinkedNotices].sort());
+    expect(rest.sort()).toEqual(
+      [TABLES.accountPromptPay, TABLES.deletedTrips, TABLES.loginRequests, TABLES.pendingSignIns, TABLES.pushLog, TABLES.unlinkedNotices].sort(),
+    );
     expect(SCHEMA.find((t) => t.id === TABLES.deletedTrips)!.columns.map((c) => c.key)).toEqual(["deletedAt"]);
   });
 
