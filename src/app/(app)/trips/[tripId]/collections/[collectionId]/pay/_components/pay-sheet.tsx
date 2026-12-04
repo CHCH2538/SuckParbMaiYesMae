@@ -10,7 +10,7 @@ import { Amount, Button, Icon, Pill, PromptPayQR, Sheet, Toast, buttonVariants }
 import { formatBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
-import { formatThaiDate } from "./format-date";
+import { formatThaiDate } from "@/domain/thai-date";
 import { saveQrImage } from "./save-qr";
 
 export type PaySheetProps = {

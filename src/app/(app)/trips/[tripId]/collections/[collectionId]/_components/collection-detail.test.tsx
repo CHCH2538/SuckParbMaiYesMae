@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CollectionDetail, type CollectionDetailProps } from "./collection-detail";
-import { formatThaiDate } from "./format-date";
+import { formatThaiDate } from "@/domain/thai-date";
 import type { CollectionMemberRow, CollectionSummary } from "./types";
 
 afterEach(cleanup);
