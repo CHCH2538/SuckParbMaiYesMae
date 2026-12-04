@@ -13,7 +13,7 @@ Trip Puan (ทริปป่วน) is a shared-money app for group trips, open
 ## Visual foundations
 
 **Colour.** Four primaries on paper: `cobalt`, `sun`, `tomato` and `navy`, on `surface` (paper `#F4EFE6` by day, night navy in the dark theme). Text is `ink`; secondary text `ink-muted`. Use colour in big flat fields, not tints.
-- Each Trip takes one theme: `tp-trip--tomato`, `--navy`, `--sun` or `--cobalt`. A theme sets `--bg` (the field), `--fg` (text on it), `--ac` (accent discs and the primary button's offset shadow) and `--mg` (the giant code). The Trip's colour fills its tile cover, Pool hero and chat-card head; the rest of the screen stays `surface`.
+- Each Trip takes one of 36 themes (6 families × 6, below) or a colour from the mixer. A theme sets `--bg` (the field), `--fg` (text on it), `--ac` (accent discs and the primary button's offset shadow) and `--mg` (the giant code). The Trip's colour fills its tile cover, Pool hero and chat-card head; the rest of the screen stays `surface`. Trip colours are fixed: the same in light and dark. In code: `getTripTheme(id)` and `mixTheme(hue, tone)` in `src/lib/trip-theme.ts`, applied with `tripStyle()`.
 - `sun` means joy and money done. `tomato` means attention, always as a fill with `on-tomato` text.
 - `line-green` is LINE's and appears only on LINE buttons.
 
@@ -35,6 +35,57 @@ Trip Puan (ทริปป่วน) is a shared-money app for group trips, open
 
 **Layout.** App screens are 360 to 430px wide with 16px (`space-4`) side padding; sections sit `space-5` apart; the main action is a full-width primary button pinned above the safe area. Lists of Trips are two-column tiles; everything else is single-column.
 
+## Trip themes
+
+Every theme passes the same rule (`themeFromBackground()` in `src/lib/trip-theme.ts`, ported from `thv()` in `ui-v1.html`, tested in `trip-theme.test.ts`):
+
+1. **fg**: navy `#0A0F2C` or cream `#F4EFE6`, whichever contrasts more with `bg`. It must reach **4.5:1**. If neither does, `bg` moves away from the text colour in 0.5% HSL-lightness steps until it does. (ui-v1 left scarlet, teal, magenta and about 50 mixer colours at 4.1–4.5:1; this step lifts them with a barely visible shift.)
+2. **mg** (the giant code, display size, so large-text **3:1**): on cream text, the first of sun, pink, cream that reaches 3:1; on navy text, the first of cobalt, tomato, navy. Falls back to `fg`.
+3. **ac** (decorative discs and the button's offset block): of sun, tomato, cobalt, pink and mint, the one with the most contrast on `bg` that is not `mg`.
+
+Twelve themes keep the values hand-set in ui-v1 (tomato, tangerine, sun, lime, mint, forest, cobalt, navy, sky, pink, grape, berry); the other 24 are computed from their `bg`.
+
+**Mixer.** `mixTheme(hue, tone)`: any hue 0–359 in one of three tones, then the rule above. สด (`sod`) is HSL 90% / 55%, พาสเทล (`pastel`) 85% / 82%, เข้ม (`khem`) 70% / 28%. Every hue × tone is tested.
+
+| Family | id | Thai | bg | fg | ac | mg | fg:bg | mg:bg |
+|---|---|---|---|---|---|---|---|---|
+| แดง ส้ม | `tomato` | ส้ม | `#FF5A3C` | `#0A0F2C` | `#FFD84D` | `#0A0F2C` | 6.1 | 6.1 |
+| แดง ส้ม | `tangerine` | แสด | `#FF8A1F` | `#0A0F2C` | `#1F4BFF` | `#0A0F2C` | 8.0 | 8.0 |
+| แดง ส้ม | `coral` | ปะการัง | `#FF7A6B` | `#0A0F2C` | `#1F4BFF` | `#0A0F2C` | 7.4 | 7.4 |
+| แดง ส้ม | `scarlet` | แดงสด | `#EA353E` | `#0A0F2C` | `#FFD84D` | `#0A0F2C` | 4.5 | 4.5 |
+| แดง ส้ม | `brick` | อิฐ | `#A8361F` | `#F4EFE6` | `#3ED6A6` | `#FFD84D` | 5.7 | 4.7 |
+| แดง ส้ม | `peach` | พีช | `#FFB38A` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 10.8 | 3.4 |
+| เหลือง น้ำตาล | `sun` | เหลือง | `#FFD84D` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 13.6 | 4.3 |
+| เหลือง น้ำตาล | `lime` | มะนาว | `#C6F432` | `#0A0F2C` | `#1F4BFF` | `#0A0F2C` | 14.7 | 14.7 |
+| เหลือง น้ำตาล | `mustard` | มัสตาร์ด | `#E3A812` | `#0A0F2C` | `#1F4BFF` | `#0A0F2C` | 8.8 | 8.8 |
+| เหลือง น้ำตาล | `butter` | เนย | `#FFE89A` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 15.4 | 4.9 |
+| เหลือง น้ำตาล | `olive` | มะกอก | `#5E6A12` | `#F4EFE6` | `#3ED6A6` | `#FFD84D` | 5.2 | 4.3 |
+| เหลือง น้ำตาล | `cocoa` | โกโก้ | `#5A3A22` | `#F4EFE6` | `#3ED6A6` | `#FFD84D` | 8.9 | 7.4 |
+| เขียว | `mint` | มิ้นท์ | `#3ED6A6` | `#0A0F2C` | `#1F4BFF` | `#0A0F2C` | 10.2 | 10.2 |
+| เขียว | `forest` | เขียวป่า | `#0F6B47` | `#F4EFE6` | `#FFD84D` | `#FFD84D` | 5.7 | 4.7 |
+| เขียว | `emerald` | มรกต | `#00A36C` | `#0A0F2C` | `#FFD84D` | `#0A0F2C` | 5.8 | 5.8 |
+| เขียว | `sage` | เสจ | `#A9C8A0` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 10.3 | 3.3 |
+| เขียว | `teal` | เขียวหัวเป็ด | `#0D7776` | `#F4EFE6` | `#3ED6A6` | `#FFD84D` | 4.7 | 3.9 |
+| เขียว | `seafoam` | ฟองทะเล | `#9FE7D3` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 13.3 | 4.2 |
+| ฟ้า น้ำเงิน | `cobalt` | น้ำเงิน | `#1F4BFF` | `#FFFFFF` | `#FFD84D` | `#FFD84D` | 6.0 | 4.3 |
+| ฟ้า น้ำเงิน | `navy` | กรมท่า | `#0A0F2C` | `#F4EFE6` | `#FF5A3C` | `#FFD84D` | 16.4 | 13.6 |
+| ฟ้า น้ำเงิน | `sky` | ฟ้า | `#8FD3FF` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 11.6 | 3.7 |
+| ฟ้า น้ำเงิน | `ocean` | มหาสมุทร | `#0B5FA5` | `#F4EFE6` | `#3ED6A6` | `#FFD84D` | 5.7 | 4.8 |
+| ฟ้า น้ำเงิน | `turquoise` | เทอร์ควอยซ์ | `#22C3D6` | `#0A0F2C` | `#1F4BFF` | `#0A0F2C` | 8.8 | 8.8 |
+| ฟ้า น้ำเงิน | `ice` | น้ำแข็ง | `#CFE9FF` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 15.0 | 4.8 |
+| ชมพู ม่วง | `pink` | ชมพู | `#FF9EC7` | `#0A0F2C` | `#1F4BFF` | `#0A0F2C` | 9.8 | 9.8 |
+| ชมพู ม่วง | `grape` | ม่วง | `#6A3FD8` | `#F4EFE6` | `#FF9EC7` | `#FFD84D` | 5.5 | 4.6 |
+| ชมพู ม่วง | `berry` | เบอร์รี่ | `#B3123F` | `#F4EFE6` | `#FFD84D` | `#FF9EC7` | 6.0 | 3.6 |
+| ชมพู ม่วง | `magenta` | บานเย็น | `#E22E91` | `#0A0F2C` | `#FFD84D` | `#0A0F2C` | 4.5 | 4.5 |
+| ชมพู ม่วง | `lilac` | ไลแลค | `#C9B3FF` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 10.2 | 3.2 |
+| ชมพู ม่วง | `blush` | ชมพูนม | `#FFD3DE` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 14.0 | 4.5 |
+| ขาว ดำ | `ink` | ดำ | `#111111` | `#F4EFE6` | `#3ED6A6` | `#FFD84D` | 16.5 | 13.7 |
+| ขาว ดำ | `charcoal` | ถ่าน | `#3A3D46` | `#F4EFE6` | `#3ED6A6` | `#FFD84D` | 9.5 | 7.8 |
+| ขาว ดำ | `stone` | หิน | `#B9B2A5` | `#0A0F2C` | `#1F4BFF` | `#0A0F2C` | 8.9 | 8.9 |
+| ขาว ดำ | `sand` | ทราย | `#E6D3B3` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 12.8 | 4.1 |
+| ขาว ดำ | `silver` | เงิน | `#D7DCE3` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 13.6 | 4.3 |
+| ขาว ดำ | `cream` | ครีม | `#FFFDF7` | `#0A0F2C` | `#FF5A3C` | `#1F4BFF` | 18.5 | 5.9 |
+
 ## People
 
 Members are blobatars (blobatar.dev, MIT): a blob face generated from the name, never a photo. Unpaid members are an `ink` outline with idle eyes; paid members fill with a primary head and smile. See `Avatar`.
@@ -51,3 +102,9 @@ Members are blobatars (blobatar.dev, MIT): a blob face generated from the name, 
 - The Trip home shows the Trip's colour once, at the top (`tp-hero`); the rest stays on `surface`.
 - QR codes and LINE chat cards keep their fixed light colours in the dark theme.
 - Check both themes: `ink`, `ink-muted` and `cobalt-text` hold 4.5:1 on `surface` and `surface-raised` in each. The one known miss is `on-line-green` (2.3:1), kept because LINE's button guideline requires white.
+
+## In code
+
+- Tokens: `src/app/globals.css` (raw variables, mapped to Tailwind utilities such as `bg-surface`, `text-ink`, `shadow-offset`, `rounded-0`, `text-amount-lg`, `p-space-4`, `bg-trip`, `text-on-trip`).
+- Components: `src/components/tp` (import from `@/components/tp`). Strings: `src/strings/th.ts` under `tp`.
+- Preview of every component and state, light and dark, and all 36 themes with their contrast: `/dev/preview`. It is on in development and returns 404 in production builds unless `NEXT_PUBLIC_SHOW_PREVIEW=1` is set at build time.
