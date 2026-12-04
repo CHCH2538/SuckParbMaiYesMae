@@ -17,7 +17,7 @@ Approved 2026-12-04. From [v1-flows.md](v1-flows.md). "Both" means the same scre
 | # | Screen | Surface | Flow | States |
 |---|---|---|---|---|
 | S06a | Trip home, Pre-trip | both | 4, 5 | no Collection yet, open Collections with who has paid, you owe, Slip waiting, Slip rejected (with reason), you paid |
-| S06b | Trip home, Trip | both | 6, 7 | Pool balance, recent expenses, Shortfall banner, items waiting for approval (Money holder badge) |
+| S06b | Trip home, Trip | both | 6, 7 | Pool balance, recent expenses, Shortfall banner, items waiting for approval (Money holder badge); spending section "ใช้ไปกับอะไร" (SUC-25): no expenses yet, one expense, by category, by day, plain numbers by category and by day, during a Shortfall, long category names with the rest folded into "อีก n หมวด" |
 | S06c | Trip home, Settling | both | 8 | your transfers to pay or receive, overall progress |
 | S06d | Trip home, Closed | both | 9 | read-only summary, celebration on first view after closing |
 
@@ -29,8 +29,8 @@ Approved 2026-12-04. From [v1-flows.md](v1-flows.md). "Both" means the same scre
 | S08 | Collection detail | both | 4, 5 | paid / not yet per Member, overdue, record a payment by hand (Trip creator or Money holder, sheet; part payments), recorded |
 | S09 | Pay (sheet) | both | 5 | PromptPay QR with amount, save QR, "I've paid, upload slip" |
 | S10 | Slip check | both | 5 | uploading, reading the QR, sent to Money holder (the normal outcome), confirmed by the Money holder (celebration), rejected with reason, QR unreadable, already used |
-| S11 | Add expense (sheet) | both | 6, 7 | from Pool or "I paid with my own money" (Advance), split across all or chosen Members, field errors, saving |
-| S12 | Pool log | both | 6, 7 | list of money in and out, empty, filtered |
+| S11 | Add expense (sheet) | both | 6, 7 | from Pool or "I paid with my own money" (Advance), split across all or chosen Members, category (one, required, preselected with the last used or อาหาร), field errors, saving, add a category (Trip creator), category added |
+| S12 | Pool log | both | 6, 7 | list of money in and out, empty, filtered, filtered by category (from the Trip home chart) |
 | S13 | Expense detail | both | 6, 7 | waiting for approval, approved, rejected; approve and reject actions for the Money holder; reject sheet with a required reason |
 | S14 | Approvals (Money holder) | both | 5, 6, 7 | slips to review, Slip flagged (QR unreadable), reject sheet with a required reason, reason missing, after rejecting, expenses and Advances to approve, all clear |
 | S15 | Settlement transfer (sheet) | both | 8 | pay: QR and "mark as sent"; receive: "confirm received"; done |
@@ -61,5 +61,6 @@ Approved 2026-12-04. From [v1-flows.md](v1-flows.md). "Both" means the same scre
 | C5 | Needs your approval | Money holder, 1:1 | 5, 6, 7 |
 | C6 | Settlement started | group | 8 |
 | C7 | Settlement progress and Trip closed | group | 8, 9 |
+| C9 | Pool card spending bars (reference for the bot's pool card, SUC-18; its Flex JSON is in `docs/design/bot-replies-v1.html`) | group | 6 |
 
-Totals: 20 screens (Trip home counted once, with four phase states) and 7 chat cards.
+Totals: 20 screens (Trip home counted once, with four phase states) and 7 chat cards, plus the C9 reference for the pool card's spending bars.
