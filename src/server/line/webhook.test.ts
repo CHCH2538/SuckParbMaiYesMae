@@ -420,6 +420,18 @@ describe("a group linked to an archived Trip (SUC-46)", () => {
     expect(replies).toHaveLength(0);
   });
 
+  it("answers the help word with the same archived line for a Member, and nothing for anyone else", async () => {
+    await archivedTrip();
+    await handleLineEvents(deps(), [text("ทริปป่วน", { userId: MEMBER.userId, groupId: GROUP_A })]);
+    expect(lastReply().messages).toEqual([{ type: "text", text: getStrings().tripLifecycle.bot.archived }]);
+    replies = [];
+    await handleLineEvents(deps(), [
+      text("help", { userId: OUTSIDER.userId, groupId: GROUP_A }),
+      text("ทริปป่วน", { userId: STRANGER_ID, groupId: GROUP_A }),
+    ]);
+    expect(replies).toHaveLength(0);
+  });
+
   it("answers as before once the Trip creator brings it back", async () => {
     const tripId = await archivedTrip();
     fake.tables("trips").find((row) => row.$id === tripId)!.archivedAt = null;

@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import type { Satang } from "@/domain/money";
@@ -82,6 +83,9 @@ const comparable = (name: string) => name.normalize("NFC").trim();
  * (finishPendingTripDeletions) sweeps again and removes the Trip row, and finishes a delete cut off
  * part-way.
  */
+/** The creator in the delete log: 16 hex characters of the SHA-256 of their LINE user ID (SUC-50). */
+export const creatorLogId = (lineUserId: string) => createHash("sha256").update(lineUserId).digest("hex").slice(0, 16);
+
 export function deleteTripMutation(images: SlipImages) {
   return defineMutation({
     name: "deleteTrip",
@@ -95,8 +99,9 @@ export function deleteTripMutation(images: SlipImages) {
       const now = new Date().toISOString();
       await writeTombstone(ctx.db, input.tripId, now);
       await ctx.db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: input.tripId, data: { deletingAt: now } });
-      // IDs only: no name, Members or amounts (the history goes with the Trip).
-      console.info(`Trip deleted: trip=${input.tripId} creator=${ctx.actor!.userId}`);
+      // IDs only: no name, Members or amounts (the history goes with the Trip). Never the LINE user ID:
+      // the app has no other ID for a person, so a short hash of it ties deletes by the same creator (SUC-50).
+      console.info(`Trip deleted: trip=${input.tripId} creator=${creatorLogId(ctx.actor!.userId)}`);
       try {
         await finishTripDeletion(ctx.db, images, input.tripId);
       } catch (error) {

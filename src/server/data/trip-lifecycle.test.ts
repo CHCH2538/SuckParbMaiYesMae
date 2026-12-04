@@ -27,6 +27,7 @@ import { SCHEMA, TABLES } from "./schema";
 import { createTrip, getTripFor, listTripsFor } from "./trips";
 import {
   archiveTrip,
+  creatorLogId,
   deleteTripMutation,
   finishPendingTripDeletions,
   DELETE_SETTLE_MS,
@@ -212,7 +213,10 @@ describe("delete", () => {
     expect(await wasTripDeleted(fake.db, other)).toBe(false);
     expect(await getTripFor(ton(), tripId)).toBeNull();
     // The log names IDs only.
-    expect(console.info).toHaveBeenCalledWith(`Trip deleted: trip=${tripId} creator=U0123456789abcdef0123456789abcdef`);
+    // Never the LINE user ID: a short hash of it (SUC-50).
+    expect(console.info).toHaveBeenCalledWith(`Trip deleted: trip=${tripId} creator=${creatorLogId("U0123456789abcdef0123456789abcdef")}`);
+    expect(JSON.stringify(vi.mocked(console.info).mock.calls)).not.toContain("U0123456789abcdef0123456789abcdef");
+    expect(creatorLogId("U0123456789abcdef0123456789abcdef")).toMatch(/^[0-9a-f]{16}$/);
   });
 
   it("works in any state: archived, Closed, with money recorded", async () => {
