@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import type { TripThemeProp } from "@/components/tp";
 import type { Satang } from "@/domain/money";
 import type { StickerId } from "@/domain/stickers";
-// TODO: import from @/domain/collections once dev-lead's SUC-10 PR moves PaymentStatus there.
-import type { PaymentStatus } from "../collections/[collectionId]/_components/types";
+import type { PaymentStatus } from "@/domain/collections";
 
 export type { PaymentStatus };
 

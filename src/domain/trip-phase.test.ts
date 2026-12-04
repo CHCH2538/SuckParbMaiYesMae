@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bangkokToday, isCalendarDate, tripGroup, tripPhase } from "./trip-phase";
+import { bangkokToday, isCalendarDate, tripGroup, tripPhase, tripPhaseInfo } from "./trip-phase";
 
 describe("isCalendarDate", () => {
   it("accepts real YYYY-MM-DD dates only", () => {
@@ -50,5 +50,30 @@ describe("tripGroup", () => {
   it("puts the Trip and Settling phases under current", () => {
     expect(tripGroup(trip, "2027-04-05")).toBe("current");
     expect(tripGroup(trip, "2027-06-01")).toBe("current");
+  });
+});
+
+describe("tripPhaseInfo", () => {
+  const trip = { startDate: "2027-04-03", endDate: "2027-04-07", closedAt: null };
+
+  it("counts the days to the start before the Trip", () => {
+    expect(tripPhaseInfo(trip, "2027-04-02")).toEqual({ phase: "pre-trip", daysToStart: 1 });
+    expect(tripPhaseInfo(trip, "2026-12-04")).toEqual({ phase: "pre-trip", daysToStart: 120 });
+  });
+
+  it("numbers the days of the Trip from 1, its last day included", () => {
+    expect(tripPhaseInfo(trip, "2027-04-03")).toEqual({ phase: "trip", day: 1, days: 5 });
+    expect(tripPhaseInfo(trip, "2027-04-07")).toEqual({ phase: "trip", day: 5, days: 5 });
+  });
+
+  it("is Settling after the end date", () => {
+    expect(tripPhaseInfo(trip, "2027-04-08")).toEqual({ phase: "settling" });
+  });
+
+  it("is Closed whatever the dates, on the Bangkok day it closed", () => {
+    expect(tripPhaseInfo({ ...trip, closedAt: "2027-04-20T18:30:00.000Z" }, "2027-04-05")).toEqual({
+      phase: "closed",
+      closedOn: "2027-04-21",
+    });
   });
 });

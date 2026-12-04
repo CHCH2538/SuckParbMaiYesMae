@@ -10,7 +10,7 @@ import type {
   PoolLogMemberRef,
   PoolLogTotals,
 } from "@/app/(app)/trips/[tripId]/pool-log/_components/types";
-import { bangkokDay } from "@/app/(app)/trips/[tripId]/pool-log/_components/bangkok-time";
+import { bangkokDay } from "@/domain/thai-date";
 
 export const POOL_MEMBERS: PoolLogMemberRef[] = [
   { memberId: "m1", displayName: "ต้น" },

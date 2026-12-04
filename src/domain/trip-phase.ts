@@ -4,7 +4,9 @@
  * Dates are calendar dates ("YYYY-MM-DD") with no time zone; "today" is the Bangkok calendar day.
  */
 
-export type TripPhase = "pre-trip" | "trip" | "settling";
+import { bangkokDay } from "./thai-date";
+
+export type TripPhase ="pre-trip" | "trip" | "settling";
 
 /** How "my Trips" groups a Trip: happening now (Trip or Settling phase), upcoming, or closed. */
 export type TripGroup = "current" | "upcoming" | "closed";
@@ -32,4 +34,26 @@ export function tripPhase(trip: TripDates, today: string): TripPhase {
 export function tripGroup(trip: TripDates & { closedAt: string | null }, today: string): TripGroup {
   if (trip.closedAt) return "closed";
   return tripPhase(trip, today) === "pre-trip" ? "upcoming" : "current";
+}
+
+/** Whole days from one calendar date to another. */
+const daysFrom = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+
+/** The Trip home's phase chip numbers: days to go, or which day of the Trip it is. Closed beats the dates. */
+export type TripPhaseInfo =
+  | { phase: "pre-trip"; daysToStart: number }
+  | { phase: "trip"; day: number; days: number }
+  | { phase: "settling" }
+  | { phase: "closed"; closedOn: string };
+
+export function tripPhaseInfo(trip: TripDates & { closedAt: string | null }, today: string): TripPhaseInfo {
+  if (trip.closedAt) return { phase: "closed", closedOn: bangkokDay(trip.closedAt) };
+  switch (tripPhase(trip, today)) {
+    case "pre-trip":
+      return { phase: "pre-trip", daysToStart: daysFrom(today, trip.startDate) };
+    case "trip":
+      return { phase: "trip", day: daysFrom(trip.startDate, today) + 1, days: daysFrom(trip.startDate, trip.endDate) + 1 };
+    case "settling":
+      return { phase: "settling" };
+  }
 }

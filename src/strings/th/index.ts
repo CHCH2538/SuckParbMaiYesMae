@@ -5,6 +5,7 @@
 import { app } from "./app";
 import { bot } from "./bot";
 import { botMoney } from "./bot-money";
+import { botReminder } from "./bot-reminder";
 import { collections } from "./collections";
 import { createTrip } from "./create-trip";
 import { home } from "./home";
@@ -38,6 +39,7 @@ export const th = {
   tripHome,
   bot,
   botMoney,
+  botReminder,
   lineGroup,
   share,
 } as const;
