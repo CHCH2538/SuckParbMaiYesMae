@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BalanceBreakdown } from "./balance-breakdown";
 import { breakdownProps, ITEMS, payment, share } from "./balance-fixtures";
 import { balanceWord } from "./balance-word";
-import { BALANCE_EFFECT, type BalanceBreakdownProps } from "./types";
+import { BALANCE_EFFECT, type BalanceBreakdownProps, type BalanceItem } from "./types";
 
 afterEach(cleanup);
 
@@ -54,7 +54,7 @@ describe("BalanceBreakdown", () => {
     renderBreakdown();
     // The share rows use the same words, so pick the line that starts the equation.
     const lines = screen.getAllByText(/ส่วนที่ต้องหาร/).map((el) => el.closest("p")?.textContent);
-    expect(lines.find((line) => line?.startsWith("จ่ายเข้า ฿"))).toBe("จ่ายเข้า ฿15,000 − ส่วนที่ต้องหาร ฿3,650 = +฿11,350");
+    expect(lines.find((line) => line?.startsWith("จ่ายเข้า ฿"))).toBe("จ่ายเข้า ฿18,000 − ส่วนที่ต้องหาร ฿3,650 = +฿14,350");
   });
 
   it("groups items by Bangkok day, newest first, each row linking to its record", () => {
@@ -82,6 +82,19 @@ describe("BalanceBreakdown", () => {
     expect(ramen.textContent).toContain("−฿990");
     expect(ramen.textContent).toContain("ส่วนที่ต้องหาร");
     expect(ramen.textContent).toContain("อาหาร · ฿5,940 หาร 6 คน");
+  });
+
+  it("a payment with no Collection is โอนเข้ากองกลาง, sent in chat on its day; no link when the viewer can't see the Slip", () => {
+    renderBreakdown();
+    const chat = screen.getByRole("link", { name: /โอนเข้ากองกลาง/ });
+    expect(chat.getAttribute("href")).toBe("/api/trips/t1/slips/sl1/image");
+    expect(chat.textContent).toContain("ส่งสลิปในแชท · 10 ม.ค. 2570");
+    expect(chat.textContent).toContain("+฿3,000");
+    cleanup();
+    const { href: _href, ...unlinked } = ITEMS.find((i) => i.kind === "poolPayment")!;
+    renderBreakdown({ items: [unlinked as BalanceItem] });
+    expect(screen.getByText("โอนเข้ากองกลาง")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /โอนเข้ากองกลาง/ })).toBeNull();
   });
 
   it("a Collection's own name replaces เข้ากองกลาง", () => {
@@ -151,6 +164,7 @@ describe("BALANCE_EFFECT and balanceWord", () => {
   it("a payment adds, a share takes away", () => {
     expect(BALANCE_EFFECT).toEqual({
       collectionPayment: "plus",
+      poolPayment: "plus",
       poolExpenseShare: "minus",
     });
   });

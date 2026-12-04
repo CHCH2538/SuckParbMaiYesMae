@@ -1,7 +1,9 @@
 import "server-only";
+import { getStrings } from "@/strings";
 import { memberBalances, type MemberBalance } from "@/domain/balance";
 import type { Satang } from "@/domain/money";
 import { poolWalletFigures } from "@/domain/pool-wallet";
+import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo, type TripPhaseInfo } from "@/domain/trip-phase";
 import { actorMemberRow, listCollectionRows, listMemberRows, poolWalletRoles } from "./collections";
 import type { MutationContext } from "./mutation";
@@ -39,6 +41,18 @@ export type BalanceItemView =
       collection: PoolLogCollectionRef;
     }
   | {
+      /** A confirmed payment with no Collection: a Slip sent in chat while none was open. */
+      kind: "poolPayment";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      /** YYYY-MM-DD, the Bangkok day the money arrived. */
+      receivedDate: string;
+      via: "slip" | "manual";
+      /** Set only when the viewer may open the Slip's image: its sender, the Money holder or the Trip creator. */
+      slipId: string | null;
+    }
+  | {
       kind: "poolExpenseShare";
       itemId: string;
       at: string;
@@ -67,8 +81,8 @@ const newestFirst = (a: { at: string; itemId: string }, b: { at: string; itemId:
  * One Member's Balance and every record behind it, for a Member of the same Trip. Null when the viewer
  * isn't a Member, or memberId isn't a Member of this Trip.
  *
- * A confirmed payment with no Collection (none are recorded yet) counts in the figures but has no row
- * kind in the breakdown, so it isn't listed.
+ * A confirmed payment with no Collection (a Slip sent in chat while none was open) is listed as
+ * "poolPayment". Its Slip links only for whoever may see the Slip's image (getSlipImageFor's rule).
  */
 export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, today: string = bangkokToday()): Promise<BalanceView | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(memberId).success) return null;
@@ -94,10 +108,27 @@ export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, 
   const expenseOf = new Map(expenses.map((e) => [e.$id, e]));
   const categoryName = new Map(categories.map((c) => [c.categoryId, c.name]));
 
+  const maySeeSlips = member.$id === me.$id || me.$id === holderId || me.userId === trip.creatorUserId;
   const paid = mine.flatMap((p): BalanceItemView[] => {
-    const collection = p.collectionId ? collectionOf.get(p.collectionId) : undefined;
-    if (p.status !== "confirmed" || !collection) return [];
-    return [{ kind: "collectionPayment", itemId: p.$id, at: p.confirmedAt ?? p.$createdAt, satang: p.amountSatang, collection: collectionRef(collection) }];
+    if (p.status !== "confirmed") return [];
+    const at = p.confirmedAt ?? p.$createdAt;
+    if (!p.collectionId) {
+      return [
+        {
+          kind: "poolPayment",
+          itemId: p.$id,
+          at,
+          satang: p.amountSatang,
+          receivedDate: p.receivedDate ?? bangkokDay(at),
+          via: p.via,
+          slipId: maySeeSlips && p.via === "slip" && p.slipId ? p.slipId : null,
+        },
+      ];
+    }
+    const collection = collectionOf.get(p.collectionId);
+    // A Collection that is gone still counts in the figures (balancesFromRows) but has nothing to link to.
+    if (!collection) return [];
+    return [{ kind: "collectionPayment", itemId: p.$id, at, satang: p.amountSatang, collection: collectionRef(collection) }];
   });
   const owed = shares
     .filter((s) => s.memberId === member.$id)
@@ -115,7 +146,7 @@ export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, 
             title: expense.title,
             satang: expense.amountSatang,
             shareCount: shares.filter((x) => x.expenseId === expense.$id).length,
-            categoryName: categoryName.get(expense.categoryId) ?? "",
+            categoryName: categoryName.get(expense.categoryId) ?? getStrings().expenses.categories.other,
           },
         },
       ];

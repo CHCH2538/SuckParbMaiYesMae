@@ -6,19 +6,30 @@ import { BalanceBreakdown, type BalanceItem } from "./_components/balance-breakd
 
 // S16 Balance breakdown: one Member's Balance and every record behind it. Every Member of the Trip may
 // open any Member's; anyone else, or a memberId that isn't one of this Trip's, gets "not found".
-export default async function BalancePage({ params }: PageProps<"/trips/[tripId]/balance/[memberId]">) {
+export default async function BalancePage({ params, searchParams }: PageProps<"/trips/[tripId]/balance/[memberId]">) {
   const { tripId, memberId } = await params;
+  // Back goes where the person came from: the Members list (S16) or the Trip home.
+  const fromMembers = (await searchParams).from === "members";
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
   await requireActor(`${tripPath}/balance/${encodeURIComponent(memberId)}`);
   const view = await getBalanceFor(await getDataContext(), tripId, memberId);
   if (!view) notFound();
 
-  const items = view.items.map(
-    (item): BalanceItem =>
-      item.kind === "collectionPayment"
-        ? { ...item, href: `${tripPath}/collections/${encodeURIComponent(item.collection.collectionId)}` }
-        : { ...item, href: `${tripPath}/expenses/${encodeURIComponent(item.expense.expenseId)}` },
-  );
+  const items = view.items.map((item): BalanceItem => {
+    switch (item.kind) {
+      case "collectionPayment":
+        return { ...item, href: `${tripPath}/collections/${encodeURIComponent(item.collection.collectionId)}` };
+      case "poolPayment": {
+        const { slipId, ...rest } = item;
+        return slipId ? { ...rest, href: `/api/trips/${encodeURIComponent(tripId)}/slips/${encodeURIComponent(slipId)}/image` } : rest;
+      }
+      case "poolExpenseShare":
+        return {
+          ...item,
+          href: `${tripPath}/expenses/${encodeURIComponent(item.expense.expenseId)}?${new URLSearchParams({ from: "balance", member: view.member.memberId })}`,
+        };
+    }
+  });
 
   return (
     <main className="flex flex-1 flex-col pb-8">
@@ -31,7 +42,7 @@ export default async function BalancePage({ params }: PageProps<"/trips/[tripId]
         pendingSatang={view.pendingSatang}
         phase={view.phase}
         moneyHolderName={view.moneyHolderName}
-        hrefs={{ back: tripPath, poolLog: `${tripPath}/pool-log` }}
+        hrefs={{ back: fromMembers ? `${tripPath}/members` : tripPath, poolLog: `${tripPath}/pool-log` }}
       />
     </main>
   );

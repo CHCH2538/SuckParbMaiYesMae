@@ -6,6 +6,7 @@ import { app } from "./app";
 import { approvals } from "./approvals";
 import { balance } from "./balance";
 import { bot } from "./bot";
+import { botCelebration } from "./bot-celebration";
 import { botMoney } from "./bot-money";
 import { botReminder } from "./bot-reminder";
 import { botSlip } from "./bot-slip";
@@ -49,6 +50,7 @@ export const th = {
   botMoney,
   botSlip,
   botReminder,
+  botCelebration,
   lineGroup,
   share,
   errors,

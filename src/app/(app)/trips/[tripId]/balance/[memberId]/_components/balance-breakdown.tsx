@@ -20,7 +20,7 @@ import {
   TopBar,
 } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatThaiDate, thaiDateLabel } from "@/domain/thai-date";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import {
@@ -160,6 +160,12 @@ function BalanceItemRow({ item, t }: { item: BalanceItem; t: Strings }) {
       });
       sub = customCollectionName(item.collection) ?? t.row.paymentSub;
       break;
+    case "poolPayment": {
+      title = t.row.poolPayment;
+      const day = thaiDateLabel(item.receivedDate) ?? "";
+      sub = item.via === "slip" ? format(t.row.poolPaymentSub, { date: day }) : day;
+      break;
+    }
     case "poolExpenseShare":
       title = item.expense.title;
       sub = format(t.row.shareSub, {
@@ -180,7 +186,7 @@ function BalanceItemRow({ item, t }: { item: BalanceItem; t: Strings }) {
   return (
     <ListRow
       href={item.href}
-      chevron
+      chevron={Boolean(item.href)}
       lead={
         <RowIcon
           icon={plus ? ArrowDownLeft : ArrowUpRight}

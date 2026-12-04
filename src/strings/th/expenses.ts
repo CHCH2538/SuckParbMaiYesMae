@@ -96,6 +96,14 @@ export const expenses = {
     },
   },
 
+  /** One-time toasts after a Server Action redirects. */
+  toast: {
+    added: "บันทึกรายจ่ายแล้ว",
+    /** No title: the URL would have to carry it, and anyone could put words in a link. */
+    deleted: "ลบรายจ่ายแล้ว",
+    edited: "บันทึกการแก้ไขแล้ว",
+  },
+
   detail: {
     title: "รายจ่าย",
     fromPool: "จ่ายจากกองกลาง",

@@ -39,7 +39,7 @@ export type WebLoginResult =
   | { outcome: "cancelled" | "failed"; returnTo: string };
 
 /** Why a callback was turned away before the token exchange. Logged by name, never with a value. */
-export type CallbackRefusal = "no-state" | "unknown-state" | "line-error" | "no-code" | "state-mismatch";
+export type CallbackRefusal = "no-state" | "unknown-state" | "line-error" | "no-code";
 
 function sameState(a: string, b: string): boolean {
   const left = Buffer.from(a);
@@ -78,9 +78,9 @@ const defaultDeps = (): CallbackDeps => ({ db: tablesDb(), startSession, verify:
 /**
  * Step 2: LINE sent the browser back. The state must name a login request this server made in the
  * last 10 minutes, used once. The code is traded and the ID token verified with that request's
- * verifier and nonce. With this browser's /start cookie, the session opens; a cookie that doesn't
- * match is refused. With none at all (the LINE-app hop), the person confirms their LINE name first: a stranger's callback link can't sign them in to
- * the stranger's account unnoticed (login CSRF).
+ * verifier and nonce. With this browser's /start cookie, the session opens. Without it (the LINE-app hop
+ * drops it; a retry leaves a newer one), the person confirms their LINE name first: a stranger's
+ * callback link can't sign them in to the stranger's account unnoticed (login CSRF).
  */
 export async function completeWebLogin(
   params: { origin: string; searchParams: URLSearchParams; cookieValue: string | undefined; userAgent?: string | null },
@@ -97,8 +97,9 @@ export async function completeWebLogin(
   if (searchParams.get("error")) return refuse("line-error", returnTo, "cancelled");
   const code = searchParams.get("code");
   if (!code) return refuse("no-code", returnTo);
-  // A cookie that is there but doesn't match is refused outright: only a missing one may fall back.
-  if (params.cookieValue && !sameState(params.cookieValue, state)) return refuse("state-mismatch", returnTo);
+  // Only this attempt's own cookie opens a session straight away. A missing one, or a retry's newer one,
+  // goes through the confirm screen.
+  const cookie = !params.cookieValue ? "no-cookie" : sameState(params.cookieValue, state) ? "match" : "other-attempt";
 
   let profile: LineProfile;
   try {
@@ -109,11 +110,11 @@ export async function completeWebLogin(
     return { outcome: "failed", returnTo };
   }
 
-  if (params.cookieValue) {
+  if (cookie === "match") {
     await deps.startSession(profile);
     return { outcome: "signed-in", returnTo };
   }
-  console.warn(`Web sign-in fallback used: no-cookie (in LINE app browser: ${inLineApp(userAgent)})`);
+  console.warn(`Web sign-in fallback used: ${cookie} (in LINE app browser: ${inLineApp(userAgent)})`);
   const pendingId = await savePendingSignIn(deps.db, { ...profile, returnTo });
   return { outcome: "confirm", pendingId };
 

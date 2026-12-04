@@ -42,6 +42,10 @@ export type PaymentRow = Models.Row & {
   method: "transfer" | "cash" | null;
   recordedByMemberId: string | null;
   confirmedAt: string | null;
+  /** The Bangkok day the money arrived, YYYY-MM-DD. */
+  receivedDate?: string;
+  /** via slip: the Slip behind it. */
+  slipId?: string | null;
 };
 type ChangeRow = Models.Row & {
   tripId: string;
@@ -232,7 +236,7 @@ export function toPoolExpenseEntries(
         satang: e.amountSatang,
         expenseId: e.$id,
         title: e.title,
-        category: categories.find((c) => c.categoryId === e.categoryId) ?? { categoryId: e.categoryId, name: "" },
+        category: categories.find((c) => c.categoryId === e.categoryId) ?? { categoryId: e.categoryId, name: getStrings().expenses.categories.other },
         shareCount: shares.filter((s) => s.expenseId === e.$id).length,
         isAdvance: false,
         isEdited: edited.has(e.$id),

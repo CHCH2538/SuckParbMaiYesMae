@@ -193,8 +193,14 @@ function WhoPaid({ c, t }: { c: HomeCollection; t: Strings }) {
               <span className="line-clamp-2 [overflow-wrap:anywhere]">
                 {m.isViewer ? format(w.viewer, { name: m.displayName }) : m.displayName}
               </span>
-              {m.status === "waiting" || m.status === "partial" ? (
-                <span className="block font-medium text-ink-muted">{m.status === "waiting" ? w.waiting : w.partial}</span>
+              {m.status === "waiting" ? (
+                <span className="block font-medium text-ink-muted">{w.waiting}</span>
+              ) : m.status === "partial" ? (
+                // The cell shows the short word; the full term stays the accessible name.
+                <span className="block font-medium text-ink-muted">
+                  <span aria-hidden="true">{w.partial}</span>
+                  <span className="sr-only"> {w.status.partial}</span>
+                </span>
               ) : (
                 <span className="sr-only"> {status(m)}</span>
               )}
