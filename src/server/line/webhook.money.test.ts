@@ -126,7 +126,7 @@ describe("keywords", () => {
     }
     for (const word of ["กองกลาง", "Pool"]) {
       await say(word, { userId: MINT.userId, groupId: GROUP });
-      expect(altText()).toContain("กองกลางทริปโตเกียว 5 วัน");
+      expect(altText()).toContain("กองกลางทริป “โตเกียว 5 วัน”");
     }
     for (const word of ["ยอดของฉัน", "balance", "เช็คยอด"]) {
       await say(word, { userId: MINT.userId, groupId: GROUP });
@@ -329,7 +329,7 @@ describe("in a group with no linked Trip", () => {
     expect(altText()).toContain("รหัสนี้ใช้ไม่ได้");
     const { code } = await createGroupLinkCode.execute(as(TON), { tripId });
     await say(`ผูกทริป ${code}`, { userId: TON.userId, groupId: GROUP });
-    expect(altText()).toContain("ผูกกลุ่มนี้กับทริปโตเกียว 5 วันแล้ว");
+    expect(altText()).toContain("ผูกกลุ่มนี้กับทริป “โตเกียว 5 วัน” แล้ว");
   });
 
   it("stores the group ID only in the bot's own table, never as a link", async () => {
@@ -369,7 +369,7 @@ describe("in a 1:1 chat", () => {
     const { tripId, collectionId } = await newTrip();
     await pay(tripId, collectionId, "กาย", "345");
     await say("ยอดของฉัน", { userId: GUY.userId });
-    expect(altText()).toContain("ยอดของกาย ทริปโตเกียว 5 วัน: จ่ายเข้ากองกลางแล้ว ฿345");
+    expect(altText()).toContain("ยอดของกาย ทริป “โตเกียว 5 วัน”: จ่ายเข้ากองกลางแล้ว ฿345");
     expect(altText()).toContain("ต้องจ่าย ฿2,000");
     expect(json()).toContain(`${LIFF}/trips/${tripId}/collections/${collectionId}/pay`);
   });
@@ -389,7 +389,7 @@ describe("in a 1:1 chat", () => {
     await say("กองกลาง", { userId: MINT.userId });
     expect(last().messages).toHaveLength(2);
     expect(last().messages[0]).toEqual({ type: "text", text: expect.stringContaining("โตเกียว 5 วัน") });
-    expect(altText(1)).toContain("กองกลางทริปโตเกียว 5 วัน");
+    expect(altText(1)).toContain("กองกลางทริป “โตเกียว 5 วัน”");
   });
 
   it("with one open Trip, sends only the card", async () => {
@@ -400,7 +400,7 @@ describe("in a 1:1 chat", () => {
 
   it("someone with no Trip gets their (empty) Trip list, and someone never signed in the sign-in link", async () => {
     await say("ยอดของฉัน", { userId: OUTSIDER.userId });
-    expect(altText()).toContain("ทริปของฉัน 0 ทริป");
+    expect(altText()).toContain("ทริปของฉัน: ยังไม่มีทริป");
     await say("ยอดของฉัน", { userId: STRANGER_ID });
     expect(altText()).toContain("เข้าสู่ระบบ");
   });
