@@ -28,6 +28,14 @@ export default async function BalancePage({ params, searchParams }: PageProps<"/
           ...item,
           href: `${tripPath}/expenses/${encodeURIComponent(item.expense.expenseId)}?${new URLSearchParams({ from: "balance", member: view.member.memberId })}`,
         };
+      // An Advance, a share of one and an early pay-back all open the Advance, where its pay-backs are listed.
+      case "advance":
+      case "advanceShare":
+      case "payback":
+        return { ...item, href: `${tripPath}/advances/${encodeURIComponent(item.advance.expenseId)}` };
+      case "sideExpensePaid":
+      case "sideExpenseShare":
+        return { ...item, href: `${tripPath}/side-expenses/${encodeURIComponent(item.sideExpense.sideExpenseId)}` };
     }
   });
 

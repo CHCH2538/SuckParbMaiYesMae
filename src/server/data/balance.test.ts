@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
-import { getBalanceFor, listBalancesFor } from "./balance";
+import { advanceVersionOf, approveAdvance, recordAdvance, recordAdvanceRepayment, rejectAdvance, type AdvanceRow } from "./advances";
+import { getBalanceFor, getLeftViewerFor, listBalancesFor, type BalanceItemView } from "./balance";
 import { createCollection } from "./collections";
-import { addNameOnlyMember, joinTrip } from "./members";
+import { addNameOnlyMember, joinTrip, markMemberLeft } from "./members";
 import type { MutationContext } from "./mutation";
 import { recordPayment } from "./payments";
 import { recordPoolExpense } from "./pool-expenses";
+import { getPoolLogFor } from "./pool-log";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
+import { recordSideExpense } from "./side-expenses";
 import { getTripHomeFor } from "./trip-home";
 import { createTrip } from "./trips";
 
@@ -104,7 +107,7 @@ describe("getBalanceFor (S16 breakdown)", () => {
         isViewer: false,
         // ฿1,000 in − (฿250 + 2 satang) = ฿749.98
         balanceSatang: 74_998,
-        totals: { paidInSatang: 100_000, sharesSatang: 25_002 },
+        totals: { paidInSatang: 100_000, advancesSatang: 0, sideExpensesPaidSatang: 0, repaidSatang: 0, sharesSatang: 25_002 },
         phase: "pre-trip",
         moneyHolderName: "แพร",
       }),
@@ -237,6 +240,7 @@ describe("the Trip home's Balance", () => {
       asOf: "2027-01-04",
       paidInSatang: 100_000,
       advancesSatang: 0,
+      sideExpensesSatang: 0,
       shareSatang: 25_002,
       settlementSatang: 0,
       settledOn: null,
@@ -253,5 +257,217 @@ describe("the Trip home's Balance", () => {
     const home = (await getTripHomeFor(ton(), tripId, "2027-01-02"))!;
     expect(home.myBalance).toEqual({ satang: 0, hasShares: false });
     expect(home.balance).toBeNull();
+  });
+});
+
+const MINT = "U33333333333333333333333333333333"; // joins late, pays part, then leaves
+const mint = () => as({ userId: MINT, name: "มิ้นท์" });
+
+/** advanceVersionOf the Advance as it is now: what a screen opened just before the action would bind. */
+function versionNow(expenseId: string) {
+  const row = fake.tables("pool_expenses").find((r) => r.$id === expenseId)!;
+  const shares = fake.tables("pool_expense_shares").filter((r) => r.expenseId === expenseId) as unknown as Parameters<typeof advanceVersionOf>[1];
+  const repaid = fake.tables("advance_repayments").filter((r) => r.expenseId === expenseId) as unknown as Parameters<typeof advanceVersionOf>[2];
+  return advanceVersionOf(row as unknown as AdvanceRow, shares, repaid);
+}
+
+async function advanceBy(
+  ctx: MutationContext,
+  tripId: string,
+  title: string,
+  amount: string,
+  split: { chargedTo: "all" } | { chargedTo: "some"; member: string[] },
+) {
+  const { expenseId } = await recordAdvance.execute(ctx, { tripId, title, amount, spentOn: "2027-01-03", categoryId: "transport", note: "", ...split });
+  // SUC-21's Receipt, as attachReceipt leaves it: approval needs one.
+  fake.tables("pool_expenses").find((e) => e.$id === expenseId)!.receiptFileId = `receipt-${expenseId}`;
+  return expenseId;
+}
+
+const repay = (tripId: string, expenseId: string, amount: string) =>
+  recordAdvanceRepayment.execute(prae(), { tripId, expenseId, amount, paidOn: "2027-01-03", method: "transfer", version: versionNow(expenseId) });
+
+/**
+ * newTrip, then every kind of money record. In Trip order: ต้น, แพร (Money holder), Guy, น้อง, มิ้นท์.
+ * - มิ้นท์ joins and pays ฿500 of Collection 1 (part-paid), and later leaves (a Left member).
+ * - Guy's ฿600 Advance for all five, approved; ฿200 of it paid back early (part).
+ * - ต้น's ฿90 Advance for Guy and น้อง, approved; all ฿90 paid back early (full).
+ * - Guy's ฿999 Advance waits; ต้น's ฿777 Advance was rejected. Neither counts anywhere.
+ * - Guy's ฿100 Side expense for ต้น and himself; แพร's ฿30.01 Side expense for all five.
+ */
+async function fullTrip() {
+  const trip = await newTrip();
+  const { tripId, collectionId } = trip;
+  await joinTrip.execute(mint(), { token: fake.tables("invites")[0]!.token as string });
+  await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("มิ้นท์"), amount: "500", receivedDate: "2027-01-03", method: "cash" });
+
+  at("2027-01-03T06:00:00Z");
+  const guysAdvance = await advanceBy(guy(), tripId, "ค่าแท็กซี่", "600", { chargedTo: "all" });
+  await approveAdvance.execute(ton(), { tripId, expenseId: guysAdvance, version: versionNow(guysAdvance) });
+  at("2027-01-03T07:00:00Z");
+  const { repaymentId: guyRepaid } = await repay(tripId, guysAdvance, "200");
+
+  at("2027-01-03T08:00:00Z");
+  const tonsAdvance = await advanceBy(ton(), tripId, "ค่ารถไฟ", "90", { chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("น้อง")] });
+  await approveAdvance.execute(prae(), { tripId, expenseId: tonsAdvance, version: versionNow(tonsAdvance) });
+  await repay(tripId, tonsAdvance, "90");
+
+  const waiting = await advanceBy(guy(), tripId, "รอ", "999", { chargedTo: "all" });
+  const rejected = await advanceBy(ton(), tripId, "ไม่ผ่าน", "777", { chargedTo: "all" });
+  await rejectAdvance.execute(prae(), { tripId, expenseId: rejected, reason: "ซ้ำ", version: versionNow(rejected) });
+
+  at("2027-01-03T09:00:00Z");
+  const side = { spentOn: "2027-01-03", categoryId: "food", note: "" };
+  const { sideExpenseId: guysSide } = await recordSideExpense.execute(guy(), {
+    tripId,
+    ...side,
+    title: "กาแฟ",
+    amount: "100",
+    chargedTo: "some",
+    member: [memberIdOf("ต้น"), memberIdOf("Guy")],
+  });
+  const { sideExpenseId: praesSide } = await recordSideExpense.execute(prae(), { tripId, ...side, title: "ขนมปัง", amount: "30.01", chargedTo: "all" });
+
+  await markMemberLeft.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
+  return { ...trip, guysAdvance, guyRepaid, tonsAdvance, waiting, rejected, guysSide, praesSide };
+}
+
+/** An item's effect on the Balance, signed. */
+const signed = (item: BalanceItemView) =>
+  item.kind === "collectionPayment" || item.kind === "poolPayment" || item.kind === "advance" || item.kind === "sideExpensePaid" ? item.satang : -item.satang;
+
+describe("Balances with Advances, pay-backs, Side expenses and a Left member", () => {
+  // Worked by hand from fullTrip (satang):
+  // ต้น  300,000 in + 9,000 Advance − 9,000 paid back − (25,000 + 12,000 + 5,000 + 601) shares = 257,399
+  // แพร  2,401 for others − (25,000 + 12,000) shares                                      = −34,599
+  // Guy  100,000 in + 60,000 Advance + 5,000 for others − 20,000 paid back
+  //      − (25,000 + 2 + 12,000 + 4,500 + 600) shares                                     = 102,898
+  // น้อง −(25,000 + 1 + 12,000 + 4,500 + 600)                                             = −42,101
+  // มิ้นท์ 50,000 in − (12,000 + 600)                                                       = 37,400
+  // Pool wallet: 450,000 in − (100,003 Pool expenses + 29,000 paid back) out              = 320,997
+  const EXPECTED = { ต้น: 257_399, แพร: -34_599, Guy: 102_898, น้อง: -42_101, มิ้นท์: 37_400 } as const;
+
+  it("gives every Member their Balance, and together they are exactly what the Pool wallet holds", async () => {
+    const { tripId } = await fullTrip();
+    const summary = (await listBalancesFor(guy(), tripId))!;
+    for (const [name, satang] of Object.entries(EXPECTED)) {
+      expect(summary.balances.get(memberIdOf(name)), name).toEqual({ balanceSatang: satang, hasShares: true });
+    }
+    // The summary's Pool wallet counts early pay-backs as money out, as the Pool log does.
+    expect(summary).toEqual(expect.objectContaining({ poolSatang: 320_997, shortfallSatang: 0 }));
+    const log = (await getPoolLogFor(guy(), tripId))!;
+    expect(log.totals).toEqual({ inSatang: 450_000, outSatang: 129_003, poolSatang: 320_997, shortfallSatang: 0 });
+    const home = (await getTripHomeFor(guy(), tripId, "2027-01-04"))!;
+    expect(home.pool.walletSatang).toBe(320_997);
+
+    const total = [...summary.balances.values()].reduce((sum, b) => sum + b.balanceSatang!, 0);
+    expect(total - (log.totals.poolSatang - log.totals.shortfallSatang)).toBe(0);
+  });
+
+  it("lists every item behind each Balance, and the items add up to it", async () => {
+    const { tripId } = await fullTrip();
+    for (const [name, satang] of Object.entries(EXPECTED)) {
+      const view = (await getBalanceFor(ton(), tripId, memberIdOf(name)))!;
+      expect(view.balanceSatang, name).toBe(satang);
+      expect(
+        view.items.reduce((sum, item) => sum + signed(item), 0),
+        name,
+      ).toBe(satang);
+      const { paidInSatang, advancesSatang, sideExpensesPaidSatang, repaidSatang, sharesSatang } = view.totals;
+      expect(paidInSatang + advancesSatang + sideExpensesPaidSatang - repaidSatang - sharesSatang, name).toBe(satang);
+    }
+  });
+
+  it("shows Guy's Advance, its pay-back, his Side expense and his shares of others' records", async () => {
+    const { tripId, guysAdvance, guyRepaid, tonsAdvance, guysSide, praesSide } = await fullTrip();
+    const view = (await getBalanceFor(guy(), tripId, memberIdOf("Guy")))!;
+    expect(view.totals).toEqual({ paidInSatang: 100_000, advancesSatang: 60_000, sideExpensesPaidSatang: 5_000, repaidSatang: 20_000, sharesSatang: 42_102 });
+    expect(view.items).toEqual(
+      expect.arrayContaining([
+        {
+          kind: "advance",
+          itemId: guysAdvance,
+          at: "2027-01-03T06:00:00.000Z",
+          satang: 60_000,
+          advance: { expenseId: guysAdvance, title: "ค่าแท็กซี่", shareCount: 5, categoryName: "เดินทาง" },
+        },
+        expect.objectContaining({
+          kind: "advanceShare",
+          satang: 4_500,
+          advance: { expenseId: tonsAdvance, title: "ค่ารถไฟ", satang: 9_000, shareCount: 2, paidByName: "ต้น" },
+        }),
+        { kind: "payback", itemId: guyRepaid, at: "2027-01-03T07:00:00.000Z", satang: 20_000, advance: { expenseId: guysAdvance, title: "ค่าแท็กซี่" } },
+        {
+          kind: "sideExpensePaid",
+          itemId: guysSide,
+          at: "2027-01-03T09:00:00.000Z",
+          satang: 5_000,
+          sideExpense: { sideExpenseId: guysSide, title: "กาแฟ", satang: 10_000, shareCount: 2 },
+        },
+        expect.objectContaining({
+          kind: "sideExpenseShare",
+          satang: 600,
+          sideExpense: { sideExpenseId: praesSide, title: "ขนมปัง", satang: 3_001, shareCount: 5, paidByName: "แพร" },
+        }),
+      ]),
+    );
+    // His own share of his own Side expense nets out: it is not listed as a share.
+    expect(view.items.filter((i) => i.kind === "sideExpenseShare")).toHaveLength(1);
+    expect(
+      view.items
+        .filter((i) => i.kind === "advanceShare")
+        .map((i) => i.satang)
+        .toSorted((a, b) => a - b),
+    ).toEqual([4_500, 12_000]);
+  });
+
+  it("never shows a waiting or rejected Advance, to anyone, its payer included", async () => {
+    const { tripId, waiting, rejected } = await fullTrip();
+    const hidden = new Set([waiting, rejected]);
+    const ids = (item: BalanceItemView) =>
+      item.kind === "advance" || item.kind === "advanceShare" || item.kind === "payback" ? [item.itemId, item.advance.expenseId] : [item.itemId];
+    for (const viewer of [ton(), prae(), guy()]) {
+      for (const name of Object.keys(EXPECTED)) {
+        const view = (await getBalanceFor(viewer, tripId, memberIdOf(name)))!;
+        expect(view.items.flatMap(ids).filter((id) => hidden.has(id)), name).toEqual([]);
+      }
+    }
+  });
+
+  it("keeps the Left member's Balance, on their banner too", async () => {
+    const { tripId } = await fullTrip();
+    expect(await getLeftViewerFor(mint(), tripId)).toEqual({ memberId: memberIdOf("มิ้นท์"), balanceSatang: 37_400, hasShares: true });
+    expect((await getBalanceFor(guy(), tripId, memberIdOf("มิ้นท์")))!.member.isLeft).toBe(true);
+  });
+
+  it("gives the Trip home and the bot's card the same Balance, and the card's rows add up to it", async () => {
+    const { tripId } = await fullTrip();
+    const home = (await getTripHomeFor(guy(), tripId, "2027-01-04"))!;
+    expect(home.myBalance).toEqual({ satang: 102_898, hasShares: true });
+    // Advances less what was paid back early: 60,000 − 20,000.
+    expect(home.balance).toEqual({
+      satang: 102_898,
+      asOf: "2027-01-04",
+      paidInSatang: 100_000,
+      advancesSatang: 40_000,
+      sideExpensesSatang: 5_000,
+      shareSatang: 42_102,
+      settlementSatang: 0,
+      settledOn: null,
+    });
+  });
+
+  it("gives the bot's card a Balance once the Trip has only a Side expense", async () => {
+    at("2027-01-01T03:00:00Z");
+    const { tripId } = await createTrip.execute(ton(), {
+      details: { name: "ญี่ปุ่น", destination: "Tokyo", startDate: "2027-01-10", endDate: "2027-01-12" },
+      look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+      promptPayId: "0812345678",
+    });
+    await joinTrip.execute(guy(), { token: fake.tables("invites")[0]!.token as string });
+    await recordSideExpense.execute(guy(), { tripId, title: "กาแฟ", amount: "100", spentOn: "2027-01-01", categoryId: "food", note: "", chargedTo: "all" });
+    const home = (await getTripHomeFor(ton(), tripId, "2027-01-02"))!;
+    expect(home.myBalance).toEqual({ satang: -5_000, hasShares: true });
+    expect(home.balance).toEqual(expect.objectContaining({ satang: -5_000, shareSatang: 5_000 }));
   });
 });

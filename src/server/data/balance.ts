@@ -5,30 +5,72 @@ import type { Satang } from "@/domain/money";
 import { poolWalletFigures } from "@/domain/pool-wallet";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo, type TripPhaseInfo } from "@/domain/trip-phase";
+import { repaidSatangOf } from "./advance-repayments";
+import { listApprovedAdvanceRecords, type ApprovedAdvanceRecords } from "./advances";
 import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows, poolWalletRoles } from "./collections";
 import type { MutationContext } from "./mutation";
 import { expenseAt, listCategories, listExpenseRows, listShareRowsOfTrip, type ShareRow } from "./pool-expenses";
 import { collectionRef, listPaymentRowsOfTrip, type PaymentRow, type PoolLogCollectionRef } from "./pool-log";
+import { listSideExpenseRows, listSideExpenseShareRowsOfTrip, type SideExpenseRow, type SideExpenseShareRow } from "./side-expenses";
 import { getTripRecord, rowId } from "./trips";
 
 /**
- * Balances (SUC-24): what each Member paid in, minus their shares of Pool expenses, calculated on the
- * server from the records every time, in satang. Every Member of a Trip may see every Member's
- * Balance; nobody else sees any. The LINE group never shows one (the bot's group reply has no amount).
+ * Balances (SUC-24): what each Member paid in and paid on others' behalf, minus their shares of costs,
+ * calculated on the server from the records every time, in satang (domain/balance.ts adds them up).
+ * Every Member of a Trip may see every Member's Balance; nobody else sees any. The LINE group never
+ * shows one (the bot's group reply has no amount). Only approved Advances count, and only they are
+ * read: a waiting or rejected Advance never reaches a Balance or its items.
  * Shapes match app/(app)/trips/[tripId]/balance/[memberId]/_components/types.ts and BalanceSummary.
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
 
-/** Confirmed payments and shares as the records memberBalances adds up. */
-export function balancesFromRows(
-  memberIds: readonly string[],
-  payments: readonly Pick<PaymentRow, "memberId" | "amountSatang" | "status">[],
-  shares: readonly Pick<ShareRow, "memberId" | "amountSatang">[],
-): Map<string, MemberBalance> {
+/** Every record a Trip's Balances are made of. The Balance screens, the Trip home and the bot all read this. */
+export type BalanceRows = {
+  /** Every payment, waiting ones included; only confirmed ones count. */
+  payments: PaymentRow[];
+  /** Shares of Pool expenses paid from the Pool wallet (not of Advances). */
+  shares: ShareRow[];
+  /** Approved Advances, their shares and their early pay-backs only. */
+  approved: ApprovedAdvanceRecords;
+  sideExpenses: SideExpenseRow[];
+  sideShares: SideExpenseShareRow[];
+};
+
+export async function listBalanceRows(db: Ctx["db"], tripId: string): Promise<BalanceRows> {
+  const [payments, shares, approved, sideExpenses, sideShares] = await Promise.all([
+    listPaymentRowsOfTrip(db, tripId),
+    listShareRowsOfTrip(db, tripId),
+    listApprovedAdvanceRecords(db, tripId),
+    listSideExpenseRows(db, tripId),
+    listSideExpenseShareRowsOfTrip(db, tripId),
+  ]);
+  return { payments, shares, approved, sideExpenses, sideShares };
+}
+
+function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) groups.set(key(row), [...(groups.get(key(row)) ?? []), row]);
+  return groups;
+}
+
+const share = (row: { memberId: string; amountSatang: number }) => ({ memberId: row.memberId, satang: row.amountSatang });
+
+/** Every Member's Balance from the rows: memberIds first, then anyone else the records name. */
+export function balancesOf(memberIds: readonly string[], rows: BalanceRows): Map<string, MemberBalance> {
+  const advanceShares = groupBy(rows.approved.shares, (s) => s.expenseId);
+  const sideShares = groupBy(rows.sideShares, (s) => s.sideExpenseId);
   return memberBalances(memberIds, {
-    payments: payments.filter((p) => p.status === "confirmed").map((p) => ({ memberId: p.memberId, satang: p.amountSatang })),
-    shares: shares.map((s) => ({ memberId: s.memberId, satang: s.amountSatang })),
+    payments: rows.payments.filter((p) => p.status === "confirmed").map(share),
+    shares: rows.shares.map(share),
+    advances: rows.approved.advances.map((a) => ({
+      paidByMemberId: a.paidByMemberId,
+      satang: a.amountSatang,
+      status: a.advanceStatus,
+      shares: (advanceShares.get(a.$id) ?? []).map(share),
+    })),
+    repayments: rows.approved.repayments.map(share),
+    sideExpenses: rows.sideExpenses.map((e) => ({ paidByMemberId: e.paidByMemberId, satang: e.amountSatang, shares: (sideShares.get(e.$id) ?? []).map(share) })),
   });
 }
 
@@ -58,7 +100,50 @@ export type BalanceItemView =
       at: string;
       satang: Satang;
       expense: { expenseId: string; title: string; satang: Satang; shareCount: number; categoryName: string };
+    }
+  | {
+      /** An approved Advance this Member paid: the whole amount, which the Pool wallet owes them. */
+      kind: "advance";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      advance: { expenseId: string; title: string; shareCount: number; categoryName: string };
+    }
+  | {
+      /** Their share of an approved Advance (theirs or another Member's). */
+      kind: "advanceShare";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      advance: { expenseId: string; title: string; satang: Satang; shareCount: number; paidByName: string };
+    }
+  | {
+      /** The Money holder paid them back early on their Advance: Pool money they have back. */
+      kind: "payback";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      advance: { expenseId: string; title: string };
+    }
+  | {
+      /** A Side expense they paid: what the others owe them, their own share left out. */
+      kind: "sideExpensePaid";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      sideExpense: { sideExpenseId: string; title: string; satang: Satang; shareCount: number };
+    }
+  | {
+      /** Their share of a Side expense another Member paid. */
+      kind: "sideExpenseShare";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      sideExpense: { sideExpenseId: string; title: string; satang: Satang; shareCount: number; paidByName: string };
     };
+
+/** What a Balance is made of: + paidIn + advances + sideExpensesPaid − repaid − shares. */
+export type BalanceTotals = Pick<MemberBalance, "paidInSatang" | "advancesSatang" | "sideExpensesPaidSatang" | "repaidSatang" | "sharesSatang">;
 
 /** S16 breakdown. hrefs are the page's job. */
 export type BalanceView = {
@@ -66,7 +151,7 @@ export type BalanceView = {
   member: { memberId: string; displayName: string; isLeft?: boolean };
   isViewer: boolean;
   balanceSatang: Satang;
-  totals: { paidInSatang: Satang; sharesSatang: Satang };
+  totals: BalanceTotals;
   /** Newest first. */
   items: BalanceItemView[];
   /** The Member's Slips still waiting; absent when none. */
@@ -92,24 +177,26 @@ export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, 
   const { db } = ctx;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const [trip, members, collections, { holderId }, payments, expenses, shares, categories] = await Promise.all([
+  const [trip, members, collections, { holderId }, rows, expenses, categories] = await Promise.all([
     getTripRecord(db, tripId),
     listMemberRows(db, tripId),
     listCollectionRows(db, tripId),
     poolWalletRoles(db, tripId),
-    listPaymentRowsOfTrip(db, tripId),
+    listBalanceRows(db, tripId),
     listExpenseRows(db, tripId),
-    listShareRowsOfTrip(db, tripId),
     listCategories(db, tripId),
   ]);
   const member = members.find((m) => m.$id === memberId);
   if (!trip || !member) return null;
+  const { payments, shares } = rows;
 
-  const figures = balancesFromRows([member.$id], payments, shares).get(member.$id)!;
+  const figures = balancesOf([member.$id], rows).get(member.$id)!;
   const mine = payments.filter((p) => p.memberId === member.$id);
   const collectionOf = new Map(collections.map((c) => [c.$id, c]));
   const expenseOf = new Map(expenses.map((e) => [e.$id, e]));
   const categoryName = new Map(categories.map((c) => [c.categoryId, c.name]));
+  const categoryOf = (categoryId: string) => categoryName.get(categoryId) ?? getStrings().expenses.categories.other;
+  const nameOf = (id: string) => members.find((m) => m.$id === id)?.name ?? getStrings().poolLog.history.formerMember;
 
   const maySeeSlips = member.$id === me.$id || me.$id === holderId || me.userId === trip.creatorUserId;
   const paid = mine.flatMap((p): BalanceItemView[] => {
@@ -129,7 +216,7 @@ export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, 
       ];
     }
     const collection = collectionOf.get(p.collectionId);
-    // A Collection that is gone still counts in the figures (balancesFromRows) but has nothing to link to.
+    // A Collection that is gone still counts in the figures (balancesOf) but has nothing to link to.
     if (!collection) return [];
     return [{ kind: "collectionPayment", itemId: p.$id, at, satang: p.amountSatang, collection: collectionRef(collection) }];
   });
@@ -149,19 +236,87 @@ export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, 
             title: expense.title,
             satang: expense.amountSatang,
             shareCount: shares.filter((x) => x.expenseId === expense.$id).length,
-            categoryName: categoryName.get(expense.categoryId) ?? getStrings().expenses.categories.other,
+            categoryName: categoryOf(expense.categoryId),
           },
         },
       ];
     });
+
+  // Approved Advances only: listApprovedAdvanceRecords leaves waiting and rejected ones out.
+  const { advances, shares: advanceShares, repayments } = rows.approved;
+  const shareCountOf = (expenseId: string) => advanceShares.filter((s) => s.expenseId === expenseId).length;
+  const advanced = advances
+    .filter((a) => a.paidByMemberId === member.$id)
+    .map(
+      (a): BalanceItemView => ({
+        kind: "advance",
+        itemId: a.$id,
+        at: expenseAt(a),
+        satang: a.amountSatang,
+        advance: { expenseId: a.$id, title: a.title, shareCount: shareCountOf(a.$id), categoryName: categoryOf(a.categoryId) },
+      }),
+    );
+  const advanceOwed = advanceShares
+    .filter((s) => s.memberId === member.$id)
+    .flatMap((s): BalanceItemView[] => {
+      const a = advances.find((x) => x.$id === s.expenseId);
+      if (!a) return [];
+      return [
+        {
+          kind: "advanceShare",
+          itemId: s.$id,
+          at: expenseAt(a),
+          satang: s.amountSatang,
+          advance: { expenseId: a.$id, title: a.title, satang: a.amountSatang, shareCount: shareCountOf(a.$id), paidByName: nameOf(a.paidByMemberId) },
+        },
+      ];
+    });
+  const paidBack = repayments
+    .filter((r) => r.memberId === member.$id)
+    .map(
+      (r): BalanceItemView => ({
+        kind: "payback",
+        itemId: r.$id,
+        at: expenseAt({ $createdAt: r.$createdAt, spentOn: r.paidOn }),
+        satang: r.amountSatang,
+        // A repaid Advance can't be deleted, so its title is always there.
+        advance: { expenseId: r.expenseId, title: advances.find((a) => a.$id === r.expenseId)?.title ?? "" },
+      }),
+    );
+
+  const sideSharesOf = (sideExpenseId: string) => rows.sideShares.filter((s) => s.sideExpenseId === sideExpenseId);
+  const sideItems = rows.sideExpenses.flatMap((e): BalanceItemView[] => {
+    const split = sideSharesOf(e.$id);
+    const ref = { sideExpenseId: e.$id, title: e.title ?? "", satang: e.amountSatang, shareCount: split.length };
+    if (e.paidByMemberId === member.$id) {
+      // Their own share nets out of what they paid: neither owed to them nor by them.
+      const own = split.find((s) => s.memberId === member.$id)?.amountSatang ?? 0;
+      return [{ kind: "sideExpensePaid", itemId: e.$id, at: expenseAt(e), satang: e.amountSatang - own, sideExpense: ref }];
+    }
+    return split
+      .filter((s) => s.memberId === member.$id)
+      .map((s) => ({
+        kind: "sideExpenseShare",
+        itemId: s.$id,
+        at: expenseAt(e),
+        satang: s.amountSatang,
+        sideExpense: { ...ref, paidByName: nameOf(e.paidByMemberId) },
+      }));
+  });
   const pendingSatang = mine.filter((p) => p.status === "waiting").reduce((sum, p) => sum + p.amountSatang, 0);
 
   return {
     member: { memberId: member.$id, displayName: member.name, isLeft: isLeftMember(member) },
     isViewer: member.$id === me.$id,
     balanceSatang: figures.balanceSatang,
-    totals: { paidInSatang: figures.paidInSatang, sharesSatang: figures.sharesSatang },
-    items: [...paid, ...owed].sort(newestFirst),
+    totals: {
+      paidInSatang: figures.paidInSatang,
+      advancesSatang: figures.advancesSatang,
+      sideExpensesPaidSatang: figures.sideExpensesPaidSatang,
+      repaidSatang: figures.repaidSatang,
+      sharesSatang: figures.sharesSatang,
+    },
+    items: [...paid, ...owed, ...advanced, ...advanceOwed, ...paidBack, ...sideItems].sort(newestFirst),
     ...(pendingSatang > 0 && { pendingSatang }),
     phase: tripPhaseInfo(trip, today).phase,
     archived: trip.archivedAt !== null,
@@ -182,16 +337,10 @@ export async function listBalancesFor(ctx: Ctx, tripId: string): Promise<Balance
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const { db } = ctx;
   if (!(await actorMemberRow(ctx, tripId))) return null;
-  const [members, payments, expenses, shares] = await Promise.all([
-    listMemberRows(db, tripId),
-    listPaymentRowsOfTrip(db, tripId, "confirmed"),
-    listExpenseRows(db, tripId),
-    listShareRowsOfTrip(db, tripId),
-  ]);
-  const all = balancesFromRows(
+  const [members, rows, expenses] = await Promise.all([listMemberRows(db, tripId), listBalanceRows(db, tripId), listExpenseRows(db, tripId)]);
+  const all = balancesOf(
     members.map((m) => m.$id),
-    payments,
-    shares,
+    rows,
   );
   const balances = new Map(
     members.map((m) => {
@@ -199,9 +348,10 @@ export async function listBalancesFor(ctx: Ctx, tripId: string): Promise<Balance
       return [m.$id, { balanceSatang: b.hasRecords ? b.balanceSatang : null, hasShares: b.hasShares }];
     }),
   );
+  // As the Pool log totals it: confirmed money in; Pool expenses and early Advance pay-backs out.
   const { walletSatang, shortfallSatang } = poolWalletFigures({
-    inSatang: payments.reduce((sum, p) => sum + p.amountSatang, 0),
-    outSatang: expenses.reduce((sum, e) => sum + e.amountSatang, 0),
+    inSatang: rows.payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0),
+    outSatang: expenses.reduce((sum, e) => sum + e.amountSatang, 0) + repaidSatangOf(rows.approved.repayments),
   });
   return { balances, poolSatang: walletSatang, shortfallSatang };
 }
@@ -217,7 +367,6 @@ export async function getLeftViewerFor(
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const me = await actorMemberRow(ctx, tripId);
   if (!me || !isLeftMember(me)) return null;
-  const [payments, shares] = await Promise.all([listPaymentRowsOfTrip(ctx.db, tripId, "confirmed"), listShareRowsOfTrip(ctx.db, tripId)]);
-  const mine = balancesFromRows([me.$id], payments, shares).get(me.$id)!;
+  const mine = balancesOf([me.$id], await listBalanceRows(ctx.db, tripId)).get(me.$id)!;
   return { memberId: me.$id, balanceSatang: mine.hasRecords ? mine.balanceSatang : null, hasShares: mine.hasShares };
 }

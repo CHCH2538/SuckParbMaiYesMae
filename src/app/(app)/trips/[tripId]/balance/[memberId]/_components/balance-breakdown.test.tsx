@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BalanceBreakdown } from "./balance-breakdown";
-import { breakdownProps, ITEMS, payment, share } from "./balance-fixtures";
+import { advance, breakdownProps, ITEMS, payment, share } from "./balance-fixtures";
 import { balanceWord } from "./balance-word";
 import { BALANCE_EFFECT, type BalanceBreakdownProps, type BalanceItem } from "./types";
 
@@ -59,11 +59,29 @@ describe("BalanceBreakdown", () => {
     expect(hero).not.toContain("ได้คืน");
   });
 
-  it("shows the equation line", () => {
+  /** The hero's equation: the share rows use the same words, so pick the line that starts with จ่ายเข้า ฿. */
+  const equation = () =>
+    screen
+      .getAllByText(/ส่วนที่ต้องหาร/)
+      .map((el) => el.closest("p")?.textContent)
+      .find((line) => line?.startsWith("จ่ายเข้า ฿"));
+
+  it("shows the equation line, with a term for each kind of record that moves the Balance", () => {
     renderBreakdown();
-    // The share rows use the same words, so pick the line that starts the equation.
-    const lines = screen.getAllByText(/ส่วนที่ต้องหาร/).map((el) => el.closest("p")?.textContent);
-    expect(lines.find((line) => line?.startsWith("จ่ายเข้า ฿"))).toBe("จ่ายเข้า ฿18,000 − ส่วนที่ต้องหาร ฿3,650 = +฿14,350");
+    expect(equation()).toBe(
+      "จ่ายเข้า ฿18,000 + สำรองจ่าย ฿1,200 + จ่ายแยกแทนคนอื่น ฿200 − ส่วนที่ต้องหาร ฿3,780 − คืนก่อนเคลียร์ ฿500 = +฿15,120",
+    );
+  });
+
+  it("leaves out the terms with nothing in them", () => {
+    renderBreakdown({ items: ITEMS.filter((i) => ["collectionPayment", "poolPayment", "poolExpenseShare"].includes(i.kind)) });
+    expect(equation()).toBe("จ่ายเข้า ฿18,000 − ส่วนที่ต้องหาร ฿3,650 = +฿14,350");
+  });
+
+  it("an Advance or a Side expense paid for others is owed money, never 'paid in only'", () => {
+    renderBreakdown({ items: [advance("a1", "2027-04-05T10:00:00Z", "ค่าแท็กซี่", 120_000, 1, "เดินทาง")] });
+    expect(screen.getByText("ได้คืน")).toBeTruthy();
+    expect(screen.queryByText("จ่ายเข้าแล้ว")).toBeNull();
   });
 
   it("groups items by Bangkok day, newest first, each row linking to its record", () => {
@@ -72,7 +90,7 @@ describe("BalanceBreakdown", () => {
     const days = screen
       .getAllByRole("heading", { level: 3 })
       .map((h) => h.textContent);
-    expect(days).toEqual(["6 เม.ย.", "4 เม.ย.", "10 ม.ค.", "3 ม.ค."]);
+    expect(days).toEqual(["6 เม.ย.", "5 เม.ย.", "4 เม.ย.", "10 ม.ค.", "3 ม.ค."]);
     const links = screen
       .getAllByRole("link")
       .filter((a) => a.getAttribute("href")?.startsWith("/trips/t1/"));
@@ -91,6 +109,37 @@ describe("BalanceBreakdown", () => {
     expect(ramen.textContent).toContain("−฿990");
     expect(ramen.textContent).toContain("ส่วนที่ต้องหาร");
     expect(ramen.textContent).toContain("อาหาร · ฿5,940 หาร 6 คน");
+  });
+
+  it("an Advance is + สำรองจ่าย; a share of another is − with who paid it; a pay-back is − คืนก่อนเคลียร์", () => {
+    renderBreakdown();
+    // Newest first: the pay-back (11:00) comes before the Advance (10:00).
+    const [back, own] = screen.getAllByRole("link", { name: /ค่าแท็กซี่ไปสนามบิน/ });
+    expect(own!.getAttribute("href")).toBe("/trips/t1/advances/a1");
+    expect(own!.textContent).toContain("+฿1,200");
+    expect(own!.textContent).toContain("สำรองจ่าย");
+    expect(own!.textContent).toContain("เดินทาง · หาร 6 คน");
+    const train = screen.getByRole("link", { name: /ค่ารถไฟ/ });
+    expect(train.textContent).toContain("−฿100");
+    expect(train.textContent).toContain("ต้นสำรองจ่าย · ฿600 หาร 6 คน");
+    expect(train.textContent).toContain("ส่วนที่ต้องหาร");
+    expect(back!.getAttribute("href")).toBe("/trips/t1/advances/a-pb1");
+    expect(back!.textContent).toContain("คืนเงินสำรองจ่าย");
+    expect(back!.textContent).toContain("−฿500");
+    expect(back!.textContent).toContain("คืนก่อนเคลียร์");
+  });
+
+  it("a Side expense she paid is + what the others owe; her share of another's is − with who paid it", () => {
+    renderBreakdown();
+    const coffee = screen.getByRole("link", { name: /กาแฟ/ });
+    expect(coffee.getAttribute("href")).toBe("/trips/t1/side-expenses/sp1");
+    expect(coffee.textContent).toContain("+฿200");
+    expect(coffee.textContent).toContain("จ่ายแยก · ฿300 หาร 3 คน");
+    expect(coffee.textContent).toContain("จ่ายแทน");
+    const snack = screen.getByRole("link", { name: /ขนมที่สถานี/ });
+    expect(snack.textContent).toContain("−฿30");
+    expect(snack.textContent).toContain("กายจ่ายแยก · ฿90 หาร 3 คน");
+    expect(snack.textContent).toContain("ส่วนที่ต้องหาร");
   });
 
   it("a payment with no Collection is โอนเข้ากองกลาง, sent in chat on its day; no link when the viewer can't see the Slip", () => {
@@ -170,11 +219,16 @@ describe("BalanceBreakdown", () => {
 });
 
 describe("BALANCE_EFFECT and balanceWord", () => {
-  it("a payment adds, a share takes away", () => {
+  it("money paid in or for others adds; a share or a pay-back takes away", () => {
     expect(BALANCE_EFFECT).toEqual({
       collectionPayment: "plus",
       poolPayment: "plus",
       poolExpenseShare: "minus",
+      advance: "plus",
+      advanceShare: "minus",
+      payback: "minus",
+      sideExpensePaid: "plus",
+      sideExpenseShare: "minus",
     });
   });
 
