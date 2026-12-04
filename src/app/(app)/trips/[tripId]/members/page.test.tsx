@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BalancesView } from "@/server/data/balance";
 import type { MembersPage as MembersData, MemberView } from "@/server/data/members";
 import { getStrings } from "@/strings";
+import type { MaskedPromptPayId } from "@/domain/promptpay-id";
 
 vi.mock("next/navigation", () => ({ notFound: vi.fn(), useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "ต้น" })) }));
@@ -32,8 +33,9 @@ const balances = vi.fn(
   }),
 );
 vi.mock("@/server/data/balance", () => ({ listBalancesFor: () => balances() }));
+const receivingAccount = vi.fn(async (): Promise<{ kind: "phone"; masked: MaskedPromptPayId; last4: string } | null> => null);
 const holderRequest = vi.fn(async (): Promise<{ requestedBy: string; currentHolder: string } | null> => null);
-vi.mock("@/server/data/pool-wallets", () => ({ getMoneyHolderRequestFor: () => holderRequest() }));
+vi.mock("@/server/data/pool-wallets", () => ({ getMoneyHolderRequestFor: () => holderRequest(), getReceivingAccountFor: () => receivingAccount() }));
 
 const { default: MembersPage } = await import("./page");
 const t = getStrings().members;
@@ -174,5 +176,25 @@ describe("Members page (S16)", () => {
     listMembers.mockResolvedValueOnce({ ...data(false), pendingClaims: claims });
     render(await MembersPage(props));
     expect(screen.queryByText("จูนจูนขอเป็นจูน")).toBeNull();
+  });
+
+  it("gives the current Money holder their way in to change the receiving account, masked (SUC-48)", async () => {
+    listMembers.mockResolvedValueOnce(data(false));
+    receivingAccount.mockResolvedValueOnce({ kind: "phone", masked: "xxx-xxx-5678" as MaskedPromptPayId, last4: "5678" });
+    render(await MembersPage(props));
+    expect(screen.getByRole("link", { name: /พร้อมเพย์รับเงิน/ }).getAttribute("href")).toBe("/trips/t1/promptpay");
+    expect(screen.getByText(/xxx-xxx-5678/)).toBeTruthy();
+  });
+
+  it("shows no such row to anyone else", async () => {
+    listMembers.mockResolvedValueOnce(data(true));
+    render(await MembersPage(props));
+    expect(screen.queryByRole("link", { name: /พร้อมเพย์รับเงิน/ })).toBeNull();
+  });
+
+  it("says the account changed after a change", async () => {
+    listMembers.mockResolvedValueOnce(data(false));
+    render(await MembersPage({ ...props, searchParams: Promise.resolve({ accountChanged: "1" }) }));
+    expect(await screen.findByText(getStrings().receivingAccount.change.toast)).toBeTruthy();
   });
 });

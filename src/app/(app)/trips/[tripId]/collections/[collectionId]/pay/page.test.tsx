@@ -20,6 +20,8 @@ vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ use
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
 const getPayFor = vi.fn(async (): Promise<PayView | null> => null);
 vi.mock("@/server/data/payments", () => ({ getPayFor: () => getPayFor() }));
+const accountChanged = vi.fn(async (): Promise<{ holderName: string; changedOn: string } | null> => null);
+vi.mock("@/server/data/pool-wallets", () => ({ getAccountChangedNotice: () => accountChanged() }));
 const qrSvg = vi.fn((payload: string) => `<svg xmlns="http://www.w3.org/2000/svg" data-payload-length="${payload.length}"/>`);
 vi.mock("@/server/qr-svg", () => ({ qrSvg: (payload: string) => qrSvg(payload) }));
 
@@ -74,5 +76,21 @@ describe("Pay page (S09)", () => {
     expect(sheet.textContent).toContain("xxx-xxx-5432");
     expect(document.body.innerHTML).not.toContain(RAW_ID);
     expect(screen.getByRole("link", { name: "โอนแล้ว ส่งสลิป" }).getAttribute("href")).toBe("/trips/t1/collections/c1/slip?new=1");
+  });
+
+  it("says the Money holder changed the account lately, with no ID (SUC-48)", async () => {
+    const id = { kind: "phone", value: RAW_ID } as const;
+    getPayFor.mockResolvedValueOnce({
+      state: "owes",
+      satang: 750000,
+      payload: promptPayPayload(id, 750000),
+      holder: { displayName: "แพร", maskedPromptPayId: maskPromptPayId(id) },
+      collection: { number: 1, name: null, dueDate: "2027-01-15" },
+      isEarly: false,
+    });
+    accountChanged.mockResolvedValueOnce({ holderName: "แพร", changedOn: "2027-01-10" });
+    render(await PayPage(props));
+    expect(screen.getByRole("dialog").textContent).toContain("แพรเปลี่ยนบัญชีรับเงินเมื่อ");
+    expect(document.body.innerHTML).not.toContain(RAW_ID);
   });
 });

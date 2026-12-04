@@ -3,6 +3,7 @@ import { Banner, TopBar } from "@/components/tp";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getPayFor } from "@/server/data/payments";
+import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { qrSvg } from "@/server/qr-svg";
 import { format, getStrings } from "@/strings";
 import { PaySheet } from "./_components/pay-sheet";
@@ -16,7 +17,8 @@ export default async function PayPage({ params }: PageProps<"/trips/[tripId]/col
   const { tripId, collectionId } = await params;
   const collectionPath = `/trips/${encodeURIComponent(tripId)}/collections/${encodeURIComponent(collectionId)}`;
   await requireActor(`${collectionPath}/pay`);
-  const view = await getPayFor(await getDataContext(), tripId, collectionId);
+  const ctx = await getDataContext();
+  const view = await getPayFor(ctx, tripId, collectionId);
   if (!view) notFound();
   if (view.state === "nothing") redirect(collectionPath);
   if (view.state === "slip_waiting") redirect(`${collectionPath}/slip`);
@@ -30,6 +32,8 @@ export default async function PayPage({ params }: PageProps<"/trips/[tripId]/col
     );
   }
 
+  // A Member only (getPayFor checked): the receiving account changed lately, so an old saved QR is stale.
+  const accountChanged = await getAccountChangedNotice(ctx.db, tripId);
   // The sheet's scrim covers this Collection's TopBar, not an empty page (B-25, from a LINE card link).
   const t = getStrings();
   const title = view.collection.name?.trim() || format(t.pay.collection, { number: view.collection.number });
@@ -46,6 +50,7 @@ export default async function PayPage({ params }: PageProps<"/trips/[tripId]/col
         holder={view.holder}
         slipHref={`${collectionPath}/slip?new=1`}
         closeHref={collectionPath}
+        accountChanged={accountChanged ?? undefined}
       />
     </main>
   );
