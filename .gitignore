@@ -8,3 +8,12 @@
 !.env.example
 .vercel
 .env*
+
+# Next.js app
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+!.env.example
