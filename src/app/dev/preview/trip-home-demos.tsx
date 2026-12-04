@@ -231,6 +231,15 @@ export function TripHomeDemos() {
           viewer: CREATOR,
           pool: { walletSatang: 0, collectedSatang: 6_000_000, targetSatang: 6_000_000, spentSatang: 6_324_000, shortfallSatang: 0 },
           collections: [],
+          closedSettlement: { href: "#closed", received: 4, total: 4 },
+        })}
+      </State>
+      <State id="closed-open" label="closed with 2 of 4 transfers still open (SUC-28): the hero says so">
+        {Home({
+          phaseInfo: { phase: "closed", closedOn: "2027-04-12" },
+          pool: { walletSatang: 0, collectedSatang: 6_000_000, targetSatang: 6_000_000, spentSatang: 6_324_000, shortfallSatang: 0 },
+          collections: [],
+          closedSettlement: { href: "#closed-open", received: 2, total: 4 },
         })}
       </State>
     </>
