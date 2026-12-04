@@ -19,6 +19,7 @@ vi.stubGlobal(
 
 const { CreateTripForm } = await import("./create-trip-form");
 const t = getStrings().createTrip;
+const back = getStrings().tp.back;
 
 afterEach(cleanup);
 
@@ -59,13 +60,29 @@ describe("CreateTripForm", () => {
 
     type(t.look.code, "pua!");
     expect(field(t.look.code).value).toBe("PUA");
-    press(t.back);
+    press(back);
     type(t.details.destination, "Tokyo");
     press(t.next);
     expect(field(t.look.code).value).toBe("PUA");
 
     press("ใช้ HND ตามปลายทาง");
     expect(field(t.look.code).value).toBe("HND");
+  });
+
+  it("steps back with the top bar's back button; the first step's back leaves for My Trips", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    expect(screen.getByRole("link", { name: back }).getAttribute("href")).toBe("/");
+    fillDetails();
+    press(t.next);
+    press(t.next);
+    expect(screen.getByLabelText(t.money.promptPay)).toBeTruthy();
+    // One back, in the top bar: no second back button under the form.
+    expect(screen.getAllByRole("button", { name: back })).toHaveLength(1);
+    press(back);
+    expect(field(t.look.code).value).toBe("HND");
+    press(back);
+    expect(field(t.details.name).value).toBe("โตเกียว 5 วัน");
+    expect(screen.getByRole("link", { name: back })).toBeTruthy();
   });
 
   it("picks a colour and a sticker, and shuffles to something new", () => {

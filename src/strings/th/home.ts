@@ -7,4 +7,5 @@ export const home = {
   groups: { current: "กำลังเที่ยว", upcoming: "กำลังจะไป", closed: "ปิดทริปแล้ว" },
   members: "{count} คน",
   signOut: "ออกจากระบบ",
+  loading: "กำลังโหลดทริป",
 };

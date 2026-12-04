@@ -71,6 +71,7 @@ export function LookPicker({ value, onChange, destination, preview, codeError }:
       </TripTiles>
 
       <Field
+        variant="code"
         label={t.code}
         value={value.code}
         onChange={(e) => onChange({ ...value, ...typeCode(e.target.value, destination) })}
@@ -79,6 +80,7 @@ export function LookPicker({ value, onChange, destination, preview, codeError }:
         spellCheck={false}
         help={codeHelp}
         error={codeError}
+        className="mt-[18px]"
       />
 
       <ColourPicker theme={value.theme} onChange={(theme) => onChange({ ...value, theme })} onShuffle={shuffle} />
