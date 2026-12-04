@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import Image from "next/image";
 import { Plane } from "lucide-react";
 import { Banner } from "@/components/tp";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,8 @@ const SHAPES = [
 
 /**
  * A decorative blob friend: a round blob in the Trip palette with two blinking eyes. Pure CSS (no
- * blobatar script) so the sign-in screen loads fast inside LINE.
+ * blobatar script) so the sign-in screen loads fast inside LINE. The blink is the brand's: a lid in
+ * the face colour slides down over each eye (docs/brand/README.md, Motion).
  */
 function Blob({
   paint,
@@ -53,6 +55,9 @@ function Blob({
           width: size,
           height: size,
           background: `var(--${paint})`,
+          // The lid takes the face colour; the shut eye's line is navy, cream on a navy face.
+          "--face": `var(--${paint})`,
+          "--lash": paint === "navy" ? "var(--cream)" : "var(--navy)",
           borderRadius: SHAPES[shape % SHAPES.length],
           "--d": `${delay}s`,
           ...style,
@@ -170,11 +175,19 @@ export function SignInScene({ error, startUrl }: Props) {
       />
 
       <header className="relative px-6 pt-8 pr-[104px]">
-        <h1 className="text-[46px] leading-[1.1] font-bold">
-          {strings.app.name}
+        {/* The brand's wordmark file, never retyped (docs/brand/README.md). Paper on cobalt: the -on-dark file. */}
+        <h1>
+          <Image
+            src="/brand/trip-puan-wordmark-on-dark.svg"
+            alt={strings.app.name}
+            width={176}
+            height={71}
+            preload
+            className="block h-auto w-[176px]"
+          />
           <span className="sr-only"> · {s.heading}</span>
         </h1>
-        <p className="mt-1.5 text-[18px] leading-[1.4]">{s.tagline}</p>
+        <p className="mt-3 text-[18px] leading-[1.4]">{s.tagline}</p>
       </header>
 
       <div aria-hidden="true" className="relative px-[30px] pt-7">

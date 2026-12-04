@@ -12,13 +12,24 @@ describe("SignInScene (S01, direction C)", () => {
 
   it("names the app as the heading, with the tagline and the official LINE button", () => {
     render(<SignInScene error={null} startUrl={START} />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`${getStrings().app.name} · ${s.heading}`);
+    const name = getStrings().app.name;
+    // The heading's name comes from the wordmark's alt plus the screen-reader-only words.
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.textContent).toBe(` · ${s.heading}`);
+    expect(heading.querySelector("img")?.getAttribute("alt")).toBe(name);
     expect(screen.getByText(s.tagline)).toBeTruthy();
     const button = screen.getByRole("link", { name: s.lineButton });
     expect(button.getAttribute("href")).toBe(START);
     expect(button.className).toContain("bg-line-green");
     expect(screen.getByText(s.privacy)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the brand's wordmark file, not retyped text, named ทริปป่วน", () => {
+    render(<SignInScene error={null} startUrl={START} />);
+    const wordmark = screen.getByRole("img", { name: getStrings().app.name });
+    expect(wordmark.getAttribute("src")).toBe("/brand/trip-puan-wordmark-on-dark.svg");
+    expect(wordmark.closest("h1")).toBeTruthy();
   });
 
   it("shows no place names or airport codes: the screen is not about any one Trip", () => {
