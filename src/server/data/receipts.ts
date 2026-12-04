@@ -9,7 +9,7 @@ import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, poolWalletRoles } from 
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import type { ReceiptImages } from "./receipt-images";
 import { DATABASE_ID, TABLES } from "./schema";
-import { getTripRecord, rowId } from "./trips";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
  * Receipts (SUC-21): a seller's proof of a purchase, attached to a Pool expense as a photo. The Member
@@ -63,7 +63,7 @@ async function attacherOf(ctx: Ctx, tripId: string, expenseId: string) {
     poolWalletRoles(ctx.db, tripId),
     getReceiptRow(ctx.db, tripId, expenseId),
   ]);
-  if (!trip || trip.closedAt !== null || !me || !row) return null;
+  if (!trip || !acceptsChanges(trip) || !me || !row) return null;
   const may = row.recordedByMemberId === me.$id || me.userId === trip.creatorUserId || me.$id === holderId;
   return may ? { me, row } : null;
 }

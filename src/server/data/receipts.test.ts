@@ -11,6 +11,7 @@ import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { deletePoolExpense, getPoolExpenseFor, recordPoolExpense } from "./pool-expenses";
 import { getPoolLogFor } from "./pool-log";
 import { attachReceipt, getReceiptImageFor, waiveReceipt } from "./receipts";
+import { archiveTrip } from "./trip-lifecycle";
 import { createTrip } from "./trips";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
@@ -265,6 +266,16 @@ describe("reading Receipts", () => {
     // Closed: nobody may attach or waive.
     fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
     expect(await getPoolExpenseFor(prae(), tripId, expenseId)).toMatchObject({ canAttachReceipt: false, canWaiveReceipt: false });
+  });
+
+  it("is refused on an archived Trip: nobody may attach or waive (SUC-46)", async () => {
+    const { tripId, expenseId } = await newTrip();
+    await archiveTrip.execute(ton(), { tripId });
+    await expect(attach(ton(), { tripId, expenseId, image: await photo() })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(waiveReceipt.execute(ton(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await getPoolExpenseFor(prae(), tripId, expenseId)).toMatchObject({ canAttachReceipt: false, canWaiveReceipt: false });
+    expect(expenseRow(expenseId).receiptFileId ?? null).toBeNull();
+    expect(expenseRow(expenseId).receiptWaivedAt ?? null).toBeNull();
   });
 
   it("names a waiver by the name it kept once that Member is gone", async () => {

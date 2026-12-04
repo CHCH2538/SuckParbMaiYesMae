@@ -10,6 +10,7 @@ import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext
 import { DATABASE_ID, TABLES } from "./schema";
 import { listExpenseRows } from "./pool-expenses";
 import { listPaymentRowsOfTrip } from "./pool-log";
+import type { ReceiptImages } from "./receipt-images";
 import type { SlipImages } from "./slip-images";
 import { creatorOfTrip, rowId } from "./trips";
 
@@ -86,7 +87,10 @@ const comparable = (name: string) => name.normalize("NFC").trim();
 /** The creator in the delete log: 16 hex characters of the SHA-256 of their LINE user ID (SUC-50). */
 export const creatorLogId = (lineUserId: string) => createHash("sha256").update(lineUserId).digest("hex").slice(0, 16);
 
-export function deleteTripMutation(images: SlipImages) {
+/** Where a Trip's image files live: Slip images and Receipt photos (SUC-21). */
+export type TripFiles = { slips: SlipImages; receipts: ReceiptImages };
+
+export function deleteTripMutation(images: TripFiles) {
   return defineMutation({
     name: "deleteTrip",
     input: tripIdInput.extend({ name: z.string().max(200) }),
@@ -162,8 +166,9 @@ export async function wasTripDeleted(db: Db, tripId: string): Promise<boolean> {
  * Every table holding a Trip's rows, in the order the job empties them. The group link goes first, so
  * the bot treats its group as unlinked at once; the Trip row goes last (finishTripDeletion), so a delete
  * cut off part-way can always be found and finished. `files`: the row's ID is also a Slip image's ID.
+ * `receiptFile`: the row's `receiptFileId`, when set, is a Receipt photo's ID (SUC-21).
  */
-export const TRIP_TABLES: ReadonlyArray<{ tableId: string; files?: true }> = [
+export const TRIP_TABLES: ReadonlyArray<{ tableId: string; files?: true; receiptFile?: true }> = [
   { tableId: TABLES.groupLinks },
   { tableId: TABLES.invites },
   { tableId: TABLES.claims },
@@ -173,7 +178,7 @@ export const TRIP_TABLES: ReadonlyArray<{ tableId: string; files?: true }> = [
   { tableId: TABLES.collectionAmounts },
   { tableId: TABLES.collections },
   { tableId: TABLES.poolExpenseShares },
-  { tableId: TABLES.poolExpenses },
+  { tableId: TABLES.poolExpenses, receiptFile: true },
   { tableId: TABLES.expenseCategories },
   { tableId: TABLES.poolWallets },
   { tableId: TABLES.remindersSent },
@@ -193,11 +198,11 @@ const BATCH = 100;
 export const DELETE_SETTLE_MS = 10 * 60_000;
 
 /**
- * Removes every row and Slip file of a Trip that is being deleted, then the Trip row. Safe to run again
+ * Removes every row, Slip image and Receipt photo of a Trip that is being deleted, then the Trip row. Safe to run again
  * at any point: each pass lists what is left. Refuses a Trip that was never marked, so it can never
  * empty a live Trip.
  */
-export async function finishTripDeletion(db: Db, images: SlipImages, tripId: string, now = Date.now()): Promise<void> {
+export async function finishTripDeletion(db: Db, images: TripFiles, tripId: string, now = Date.now()): Promise<void> {
   let trip: Models.Row & { deletingAt?: string | null };
   try {
     trip = await db.getRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: tripId });
@@ -207,19 +212,20 @@ export async function finishTripDeletion(db: Db, images: SlipImages, tripId: str
     throw error;
   }
   if (!trip.deletingAt) throw new Error("finishTripDeletion: the Trip is not being deleted");
-  for (const { tableId, files } of TRIP_TABLES) {
+  for (const { tableId, files, receiptFile } of TRIP_TABLES) {
     for (;;) {
-      const { rows } = await db.listRows({
+      const { rows } = await db.listRows<Models.Row & { receiptFileId?: string | null }>({
         databaseId: DATABASE_ID,
         tableId,
-        queries: [Query.equal("tripId", tripId), Query.select(["$id"]), Query.limit(BATCH)],
+        queries: [Query.equal("tripId", tripId), Query.select(receiptFile ? ["$id", "receiptFileId"] : ["$id"]), Query.limit(BATCH)],
         total: false,
       });
       if (rows.length === 0) break;
       await Promise.all(
         rows.map(async (row) => {
           // The file first: a row without its file is found again on a re-run; a file without a row is not.
-          if (files) await images.remove(row.$id);
+          if (files) await images.slips.remove(row.$id);
+          if (receiptFile && row.receiptFileId) await images.receipts.remove(row.receiptFileId);
           await deleteRowIfThere(db, tableId, row.$id);
         }),
       );
@@ -238,7 +244,7 @@ async function deleteRowIfThere(db: Db, tableId: string, rowId: string): Promise
 }
 
 /** Daily cron: finishes any delete that was cut off (a timeout, a failed call). A few per run. */
-export async function finishPendingTripDeletions(db: Db, images: SlipImages): Promise<number> {
+export async function finishPendingTripDeletions(db: Db, images: TripFiles): Promise<number> {
   const { rows } = await db.listRows<Models.Row & { deletingAt?: string | null }>({
     databaseId: DATABASE_ID,
     tableId: TABLES.trips,

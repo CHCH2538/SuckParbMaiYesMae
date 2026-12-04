@@ -38,14 +38,16 @@ export const TABLES = {
 /**
  * Storage buckets. `slips` holds Slip images: no permissions and file security off, so no browser can
  * read or list them; only the server API key can (SUC-12). The image route decides who may see one.
- * `receipts` holds Receipt photos the same way (SUC-21); every Member of the expense's Trip may see one.
+ * Receipt photos (SUC-21) live in the same bucket, the same way: the Appwrite plan allows one bucket.
+ * Every file ID is unique and only reached through its own row (a payment's Slip, an expense's
+ * `receiptFileId`), so sharing the bucket lets no route serve the other kind. Every Member of the
+ * expense's Trip may see its Receipt.
  */
-export const BUCKETS = { slips: "slips", receipts: "receipts" } as const;
+export const BUCKETS = { slips: "slips", receipts: "slips" } as const;
 
 /** Slips and Receipts are re-encoded on the server to a JPEG of at most 2000 px, so 3 MB is more than any needs. */
 export const BUCKET_SPECS = [
   { id: BUCKETS.slips, name: "Slips", maximumFileSize: 3 * 1024 * 1024, allowedFileExtensions: ["jpg"] },
-  { id: BUCKETS.receipts, name: "Receipts", maximumFileSize: 3 * 1024 * 1024, allowedFileExtensions: ["jpg"] },
 ];
 
 export type ColumnSpec =

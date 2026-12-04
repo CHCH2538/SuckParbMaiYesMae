@@ -5,7 +5,7 @@ import { createAdminClient } from "../appwrite";
 import { BUCKETS } from "./schema";
 
 /**
- * Where Receipt photos live (SUC-21): the private `receipts` bucket, one file per Receipt under its own
+ * Where Receipt photos live (SUC-21): the private bucket shared with Slips (schema.ts BUCKETS), one file per Receipt under its own
  * ID (a replaced Receipt gets a new ID). Only the server API key reaches it. Tests pass an in-memory store.
  */
 export type ReceiptImages = {
