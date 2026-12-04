@@ -16,6 +16,16 @@ const serverOnlyImports = {
   ],
 };
 
+// src/domain holds pure rules (money, trip themes, stickers): no UI framework, no IO.
+const domainImports = {
+  paths: [...serverOnlyImports.paths],
+  patterns: [
+    ...serverOnlyImports.patterns,
+    { group: ["react", "react/*", "react-dom", "react-dom/*", "next", "next/*"], message: "src/domain is pure: no react or next." },
+    { group: ["@/server", "@/server/*", "**/server/*", "server-only"], message: "src/domain is pure: no server code." },
+  ],
+};
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -23,6 +33,10 @@ export default defineConfig([
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/server/**"],
     rules: { "no-restricted-imports": ["error", serverOnlyImports] },
+  },
+  {
+    files: ["src/domain/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", domainImports] },
   },
   globalIgnores([".next/**", "out/**", "build/**", "coverage/**", "next-env.d.ts", ".agents/**", ".claude/**", "docs/**"]),
 ]);

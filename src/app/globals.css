@@ -1,21 +1,218 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* blobatar 2.7.0 (MIT): blink, look and breathe for avatars; stops itself under reduced motion. */
+@import "blobatar/motion.css";
+@import "../components/tp/tp.css";
 
-/* Base shell only. SUC-34 replaces these with the design system tokens (docs/design/system/tokens.css). */
-@custom-variant dark (&:is([data-theme="dark"] *));
+/*
+ * Trip Puan design tokens (SUC-34). Source: docs/design/system/tokens.json and tokens.css.
+ * Three layers:
+ *   1. Raw tokens below as CSS variables (--surface, --ink, ...). Paper (light) is the default;
+ *      Night (dark) applies with [data-theme="dark"], or with the system setting when no data-theme is set.
+ *   2. @theme maps them to Tailwind utilities: bg-surface, text-ink, border-ink, shadow-offset, rounded-0,
+ *      font-display, text-amount-lg, p-space-4...
+ *   3. Components in src/components/tp use the utilities; tp.css holds what utilities cannot say.
+ * Trip colours (--bg, --fg, --ac, --mg) are set per Trip by src/domain/trip-theme.ts.
+ */
 
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
+/* ---------- Colour: Paper (light, default) ---------- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --surface: #f4efe6;
+  --surface-raised: #ffffff;
+  --ink: #0a0f2c;
+  --ink-muted: #4a4f66;
+  --line: #d9d2c4;
+  --cobalt: #1f4bff;
+  --on-cobalt: #ffffff;
+  --cobalt-text: #1f4bff;
+  --sun: #ffd84d;
+  --on-sun: #0a0f2c;
+  --tomato: #ff5a3c;
+  --on-tomato: #0a0f2c;
+  --navy: #0a0f2c;
+  --cream: #f4efe6;
+  --line-green: #06c755;
+  --on-line-green: #ffffff;
+  --focus: #1f4bff;
+  --scrim: rgba(10, 15, 44, 0.45);
+}
+
+/* ---------- Colour: Night (dark) ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #0a0f2c;
+  --surface-raised: #161c3f;
+  --ink: #f4efe6;
+  --ink-muted: #b4b8cc;
+  --line: #2a3058;
+  --cobalt: #3358ff;
+  --cobalt-text: #7d96ff;
+  --tomato: #ff6b50;
+  --focus: #ffd84d;
+  --scrim: rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --surface: #0a0f2c;
+    --surface-raised: #161c3f;
+    --ink: #f4efe6;
+    --ink-muted: #b4b8cc;
+    --line: #2a3058;
+    --cobalt: #3358ff;
+    --cobalt-text: #7d96ff;
+    --tomato: #ff6b50;
+    --focus: #ffd84d;
+    --scrim: rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* ---------- Non-colour tokens (same in both themes) ---------- */
 :root {
-  --background: #f4efe6;
-  --foreground: #0a0f2c;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  /* next/font sets --font-anuphan and --font-unbounded on <html> (src/app/layout.tsx). */
+  --font-text: var(--font-anuphan), system-ui, sans-serif;
 }
 
+/* Static values: emitted as variables and as utilities. */
+@theme static {
+  --font-display: var(--font-unbounded), var(--font-anuphan), system-ui, sans-serif;
+
+  --radius-0: 0px;
+  --radius-sm: 8px;
+  --radius-lg: 28px;
+  --radius-full: 999px;
+
+  /* p-space-4 = 16px etc. Named so they never clash with Tailwind's numeric scale. */
+  --spacing-space-1: 4px;
+  --spacing-space-2: 8px;
+  --spacing-space-3: 12px;
+  --spacing-space-4: 16px;
+  --spacing-space-5: 24px;
+  --spacing-space-6: 32px;
+  --spacing-space-7: 48px;
+
+  /* The primary button's flat block takes the Trip's accent, else sun. */
+  --shadow-offset: 6px 6px 0 var(--ac, var(--sun));
+  --shadow-offset-sm: 4px 4px 0 var(--ac, var(--sun));
+  --shadow-offset-hover: 7px 7px 0 var(--ac, var(--sun));
+  --shadow-offset-pressed: 3px 3px 0 var(--ac, var(--sun));
+  --shadow-hard: 4px 4px 0 var(--ink);
+  --shadow-glass: inset 0 -1px 1.5px rgba(10, 15, 44, 0.12), 0 12px 26px -16px rgba(10, 15, 44, 0.6);
+  --shadow-sheet: 0 -12px 40px -20px rgba(10, 15, 44, 0.5);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Type scale. Display styles (Unbounded) are for codes and amounts only. */
+  --text-code-xl: 72px;
+  --text-code-xl--line-height: 0.86;
+  --text-code-xl--letter-spacing: -0.045em;
+  --text-code-xl--font-weight: 800;
+  --text-amount-lg: 44px;
+  --text-amount-lg--line-height: 1;
+  --text-amount-lg--letter-spacing: -0.03em;
+  --text-amount-lg--font-weight: 800;
+  --text-amount-md: 26px;
+  --text-amount-md--line-height: 1.1;
+  --text-amount-md--letter-spacing: -0.02em;
+  --text-amount-md--font-weight: 700;
+  --text-amount-sm: 17px;
+  --text-amount-sm--line-height: 1.2;
+  --text-amount-sm--letter-spacing: -0.01em;
+  --text-amount-sm--font-weight: 700;
+  --text-title: 24px;
+  --text-title--line-height: 1.25;
+  --text-title--font-weight: 700;
+  --text-heading: 18px;
+  --text-heading--line-height: 1.35;
+  --text-heading--font-weight: 700;
+  --text-body: 16px;
+  --text-body--line-height: 1.6;
+  --text-body--font-weight: 400;
+  --text-label: 14px;
+  --text-label--line-height: 1.4;
+  --text-label--font-weight: 600;
+  --text-small: 13px;
+  --text-small--line-height: 1.45;
+  --text-small--font-weight: 500;
+}
+
+/* Theme-dependent values: utilities read the raw variable, so they flip with the theme. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-text), system-ui, sans-serif;
+  --font-sans: var(--font-text);
+
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-cobalt: var(--cobalt);
+  --color-on-cobalt: var(--on-cobalt);
+  --color-cobalt-text: var(--cobalt-text);
+  --color-sun: var(--sun);
+  --color-on-sun: var(--on-sun);
+  --color-tomato: var(--tomato);
+  --color-on-tomato: var(--on-tomato);
+  --color-navy: var(--navy);
+  --color-cream: var(--cream);
+  --color-line-green: var(--line-green);
+  --color-on-line-green: var(--on-line-green);
+  --color-focus: var(--focus);
+  --color-scrim: var(--scrim);
+
+  /* The Trip's own colours, set by tripThemeStyle() on a wrapper. */
+  --color-trip: var(--bg);
+  --color-on-trip: var(--fg);
+  --color-trip-accent: var(--ac);
+  --color-trip-code: var(--mg);
+
+  /* shadcn/ui names, mapped onto Trip Puan tokens so generated primitives match. */
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-popover: var(--surface-raised);
+  --color-popover-foreground: var(--ink);
+  --color-muted-foreground: var(--ink-muted);
+  --color-border: var(--ink);
+  --color-input: var(--ink);
+  --color-ring: var(--focus);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-text);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Every interactive element: a 3px focus ring, 3px out. */
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
 }

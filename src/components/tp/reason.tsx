@@ -1,0 +1,33 @@
+import type { ComponentProps } from "react";
+import { format, getStrings } from "@/strings";
+import { cn } from "@/lib/utils";
+import { Avatar, type AvatarHead } from "./avatar";
+
+export type ReasonProps = Omit<ComponentProps<"div">, "children"> & {
+  /** The Money holder who wrote it. */
+  name: string;
+  head?: AvatarHead;
+  /** Their words, shown as written. */
+  text: string;
+  /** Overrides the "เหตุผลจาก<name> (คนถือเงิน)" line. */
+  heading?: string;
+};
+
+/** Why a Slip or expense was rejected, in the Money holder's own words. */
+export function Reason({ name, head, text, heading, className, ...props }: ReasonProps) {
+  return (
+    <div
+      className={cn(
+        "mt-[18px] grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 border-2 border-ink bg-surface-raised p-3.5 text-left",
+        className,
+      )}
+      {...props}
+    >
+      <Avatar name={name} head={head} size="sm" className="row-span-2" />
+      <p className="m-0 text-[14px] leading-[1.4] font-bold">
+        {heading ?? format(getStrings().tp.reasonFrom, { name })}
+      </p>
+      <p className="m-0 text-[15px] leading-[1.5] font-medium [overflow-wrap:anywhere]">“{text}”</p>
+    </div>
+  );
+}
