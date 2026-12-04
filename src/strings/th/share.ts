@@ -3,13 +3,13 @@
 // Owner rule: a share card never shows a Balance or a Settlement transfer amount.
 export const share = {
   opening: "กำลังเปิด LINE…",
-  sent: "ส่งเข้ากลุ่มแล้ว",
+  sent: "แชร์ในกลุ่มแล้ว",
   cancelled: "ยังไม่ได้แชร์ กดแชร์ได้อีกครั้ง",
 
   /** C1 Trip invite. */
   invite: {
     title: "{name}ชวนเข้าทริป",
-    alt: "{name}ชวนเข้าทริป {trip}",
+    alt: "{name}ชวนเข้าทริป{trip}",
     route: "เส้นทาง",
     dates: "วันที่",
     join: "เข้าร่วมทริป",
@@ -18,12 +18,12 @@ export const share = {
   /** C2 Collection started. */
   collectionStarted: {
     title: "เริ่มเก็บเงินรอบที่ {number}",
-    alt: "{trip}: {title} · ครบกำหนด {date}",
-    altPerMember: "{trip}: {title} · คนละ {amount} · ครบกำหนด {date}",
+    alt: "{trip}: {title} · ภายใน {date}",
+    altPerMember: "{trip}: {title} · คนละ {amount} · ภายใน {date}",
     perMember: "ต่อคน",
     /** When Members owe different amounts: no single amount on the card. */
-    perMemberVaries: "ยอดแต่ละคนไม่เท่ากัน กดจ่ายเลยเพื่อดูยอดของคุณ",
-    due: "ครบกำหนด",
+    perMemberVaries: "แต่ละคนจ่ายไม่เท่ากัน กดจ่ายเลยเพื่อดูว่าคุณจ่ายเท่าไร",
+    due: "ภายใน",
     total: "รวม",
     totalValue: "{amount} จาก {count} คน",
     pay: "จ่ายเลย",

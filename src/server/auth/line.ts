@@ -30,7 +30,11 @@ export function isLinePictureUrl(value: string): boolean {
   }
 }
 
-/** Sign-in failed. The message is safe to log; it never contains tokens or LINE's error text. */
+/**
+ * Sign-in failed. The message is safe to log: at most the step, LINE's HTTP status and LINE's own
+ * `error` / `error_description` (OAuth error codes), with anything we sent scrubbed out. Never a code,
+ * token, PKCE verifier or secret.
+ */
 export class LineAuthError extends Error {
   constructor(reason: string) {
     super(`LINE sign-in failed: ${reason}`);
@@ -62,14 +66,38 @@ export function buildAuthorizeUrl(params: {
   return url.toString();
 }
 
-async function postForm(fetch: Fetch, url: string, form: Record<string, string>): Promise<unknown> {
+/** Longest piece of LINE's error text we keep. */
+const ERROR_TEXT_MAX = 160;
+
+/**
+ * LINE's `error` and `error_description`, made safe to log: printable characters only, capped, and
+ * with every value we sent replaced, in case LINE ever echoes one back.
+ */
+async function lineErrorText(response: Response, sent: Record<string, string>): Promise<string> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return "";
+  }
+  const field = (key: string) => {
+    const value = (body as Record<string, unknown> | null)?.[key];
+    return typeof value === "string" ? value : "";
+  };
+  let text = [field("error"), field("error_description")].filter(Boolean).join(": ");
+  for (const value of Object.values(sent)) if (value.length >= 4) text = text.split(value).join("[redacted]");
+  text = text.replace(/[^\x20-\x7E]/g, " ").trim().slice(0, ERROR_TEXT_MAX);
+  return text ? ` (${text})` : "";
+}
+
+async function postForm(fetch: Fetch, step: "token" | "verify", url: string, form: Record<string, string>): Promise<unknown> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(form).toString(),
     cache: "no-store",
   });
-  if (!response.ok) throw new LineAuthError(`LINE returned ${response.status}`);
+  if (!response.ok) throw new LineAuthError(`LINE ${step} returned ${response.status}${await lineErrorText(response, form)}`);
   return response.json();
 }
 
@@ -80,7 +108,7 @@ export async function exchangeCode(
   params: { channelId: string; channelSecret: string; code: string; redirectUri: string; codeVerifier: string },
   fetch: Fetch = globalThis.fetch,
 ): Promise<string> {
-  const body = await postForm(fetch, TOKEN_URL, {
+  const body = await postForm(fetch, "token", TOKEN_URL, {
     grant_type: "authorization_code",
     code: params.code,
     redirect_uri: params.redirectUri,
@@ -115,7 +143,7 @@ export async function verifyIdToken(
   const form: Record<string, string> = { id_token: params.idToken, client_id: params.channelId };
   if (params.nonce !== undefined) form.nonce = params.nonce;
 
-  const parsed = idTokenClaims.safeParse(await postForm(fetch, VERIFY_URL, form));
+  const parsed = idTokenClaims.safeParse(await postForm(fetch, "verify", VERIFY_URL, form));
   if (!parsed.success) throw new LineAuthError("unexpected ID token claims");
   const claims = parsed.data;
 

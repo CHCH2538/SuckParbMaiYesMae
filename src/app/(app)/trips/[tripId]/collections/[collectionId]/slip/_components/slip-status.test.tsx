@@ -29,7 +29,7 @@ describe("SlipStatus waiting (S10 sent)", () => {
   it("says who has the Slip, that it is waiting, and when it was sent", () => {
     render(<SlipStatus {...context} newSlipHref={NEW} slip={{ status: "waiting", sentAt: "2027-01-15T07:32:00Z", isUnchecked: false }} />);
     expect(screen.getByRole("heading", { level: 2, name: "ส่งสลิปให้แพรแล้ว" })).toBeTruthy();
-    expect(screen.getByText("รอคนถือเงินตรวจ")).toBeTruthy();
+    expect(screen.getByText("รอตรวจสลิป")).toBeTruthy();
     expect(screen.getByText("14:32 น.")).toBeTruthy();
     expect(screen.getByText("เก็บเงินรอบที่ 1")).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
@@ -46,7 +46,7 @@ describe("SlipStatus waiting (S10 sent)", () => {
       />,
     );
     expect(screen.getByText(/อ่าน QR ในสลิปไม่ได้/)).toBeTruthy();
-    expect(screen.getByRole("img", { name: "สลิปที่ส่ง" }).getAttribute("src")).toBe("/api/trips/t1/slips/s1/image");
+    expect(screen.getByRole("img", { name: "สลิปที่ส่ง ค่ามัดจำที่พัก" }).getAttribute("src")).toBe("/api/trips/t1/slips/s1/image");
     expect(screen.getByText(`${formatThaiDate("2027-01-03")} 14:32 น.`)).toBeTruthy();
     expect(screen.getByText("ค่ามัดจำที่พัก")).toBeTruthy();
   });
@@ -83,7 +83,7 @@ describe("SlipStatus confirmed (S10 verified)", () => {
       <SlipStatus {...context} newSlipHref={NEW} slip={{ ...confirmed, satang: 600_000, remainingSatang: 400_000 }} />,
     );
     expect(container.querySelector(".tp-stamp")).toBeNull();
-    expect(screen.getByText("จ่ายแล้วบางส่วน · เหลือ ฿4,000")).toBeTruthy();
+    expect(screen.getByText("จ่ายบางส่วน · เหลือ ฿4,000")).toBeTruthy();
     expect(screen.getByRole("link", { name: "จ่ายส่วนที่เหลือ" }).getAttribute("href")).toBe(context.payHref);
     expect(window.localStorage.getItem("tp:slip-celebrated:s1")).toBeNull();
   });
@@ -99,11 +99,25 @@ describe("SlipStatus rejected (S10 rejected)", () => {
       />,
     );
     expect(screen.getByRole("heading", { level: 2, name: "สลิปไม่ผ่าน" })).toBeTruthy();
-    expect(screen.getByText("แพรตรวจแล้ว ยังไม่นับว่าจ่ายเก็บเงินรอบที่ 1")).toBeTruthy();
+    expect(screen.getByText("แพรตรวจแล้ว ยังไม่นับว่าจ่ายรอบนี้")).toBeTruthy();
     expect(screen.getByText("“ชื่อบัญชีคนรับไม่ใช่แพร”")).toBeTruthy();
     expect(screen.getByText("ตรวจเมื่อ 15:00 น.")).toBeTruthy();
-    expect(screen.getByText("ถ้าโอนไปแล้วจริง ให้แพรเช็กแอปธนาคาร แล้วบันทึกยอดให้เองในแอป ไม่ต้องส่งสลิปเดิมซ้ำ")).toBeTruthy();
+    expect(screen.getByText("ถ้าโอนไปแล้วจริง ให้แพรเช็กแอปธนาคาร แล้วบันทึกจำนวนที่ได้รับให้เองในแอป ไม่ต้องส่งสลิปเดิมซ้ำ")).toBeTruthy();
     expect(screen.getByRole("link", { name: "ส่งสลิปใหม่" }).getAttribute("href")).toBe(NEW);
+  });
+});
+
+describe("SlipStatus rejected by an earlier Money holder", () => {
+  it("names who rejected it, without calling them the Money holder", () => {
+    render(
+      <SlipStatus
+        {...context}
+        newSlipHref={NEW}
+        slip={{ status: "rejected", rejectedAt: "2027-01-15T08:00:00Z", reason: "ยอดไม่ตรง", byName: "ต้น" }}
+      />,
+    );
+    expect(screen.getByText("ต้นตรวจแล้ว ยังไม่นับว่าจ่ายรอบนี้")).toBeTruthy();
+    expect(screen.getByText("เหตุผลจากต้น")).toBeTruthy();
   });
 });
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeSlipImages } from "@/test/fake-slip-images";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import { createCollection } from "../data/collections";
 import { createGroupLinkCode, linkGroup } from "../data/group-links";
@@ -27,9 +28,10 @@ const accounts = new Map([TON, MINT, GUY, OUTSIDER].map((a) => [a.userId, a]));
 
 const deps = (): BotDeps => ({
   db: fake.db,
-  line: { reply: async (replyToken, messages) => void replies.push({ replyToken, messages }) },
+  line: { reply: async (replyToken, messages) => void replies.push({ replyToken, messages }), content: async () => "too_big" },
   findActor: async (lineUserId) => accounts.get(lineUserId) ?? null,
   links: appLinks({ liffId: "1234567890-AbCdEfGh", origin: "https://trippuan.example" }),
+  slips: { images: fakeSlipImages().images, check: async () => ({ qr: "unreadable" }) },
 });
 const as = (actor: Actor): MutationContext => ({ actor, db: fake.db });
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
@@ -128,7 +130,7 @@ describe("keywords", () => {
     }
     for (const word of ["ยอดของฉัน", "balance", "เช็คยอด"]) {
       await say(word, { userId: MINT.userId, groupId: GROUP });
-      expect(altText()).toContain("ยอดเงินของแต่ละคนไม่แสดงในกลุ่ม");
+      expect(altText()).toContain("ยอดของแต่ละคนไม่แสดงในกลุ่ม");
     }
     const before = replies.length;
     await say("สถานะเป็นไงบ้าง", { userId: MINT.userId, groupId: GROUP });
@@ -160,7 +162,7 @@ describe("in a linked group", () => {
     expect(altText()).toContain("รอต้นตรวจ กาย");
     expect(altText()).toContain("จ่ายแล้ว มิ้นท์");
     expect(altText()).toContain("ล่าสุด ต้นยืนยันของมิ้นท์");
-    expect(json()).toContain("ยอดต่อคนไม่เท่ากัน");
+    expect(json()).toContain("แต่ละคนจ่ายไม่เท่ากัน");
     expect(json()).not.toContain("฿");
     expect(json()).toContain(`${LIFF}/trips/${tripId}/collections/${collectionId}`);
   });
@@ -200,8 +202,8 @@ describe("in a linked group", () => {
 
     await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
     expect(json()).toContain("฿1,234");
-    expect(json()).toContain("มิ้นท์ จ่ายรอบที่ 1");
-    expect(json()).toContain("กาย จ่ายรอบที่ 1");
+    expect(json()).toContain("มิ้นท์ จ่ายรอบที่\u00a01");
+    expect(json()).toContain("กาย จ่ายรอบที่\u00a01");
     expect(json()).not.toContain("฿1,000");
     expect(json()).not.toContain("฿234");
     expect(json()).toContain(`${LIFF}/trips/${tripId}/pool-log`);
@@ -304,7 +306,7 @@ describe("in a 1:1 chat", () => {
     const { tripId, collectionId } = await newTrip();
     slipWaiting(tripId, collectionId, "กาย");
     await say("สถานะ", { userId: TON.userId });
-    expect(altText()).toContain("1 รออนุมัติ");
+    expect(altText()).toContain("1 รายการรออนุมัติ");
     expect(json()).toContain("สลิปของกาย");
     expect(json()).toContain(`${LIFF}/trips/${tripId}/approvals`);
   });
@@ -360,7 +362,7 @@ describe("in a 1:1 chat", () => {
 
   it("someone with no Trip gets their (empty) Trip list, and someone never signed in the sign-in link", async () => {
     await say("ยอดของฉัน", { userId: OUTSIDER.userId });
-    expect(altText()).toContain("ทริปของคุณ 0 ทริป");
+    expect(altText()).toContain("ทริปของฉัน 0 ทริป");
     await say("ยอดของฉัน", { userId: STRANGER_ID });
     expect(altText()).toContain("เข้าสู่ระบบ");
   });

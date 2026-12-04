@@ -40,7 +40,7 @@ function renderSheet<A extends FormAction>(action: A): A {
 
 const confirm = () =>
   act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "ลบเก็บเงินรอบนี้" }));
+    fireEvent.click(screen.getByRole("button", { name: "ลบรอบเก็บเงินนี้" }));
   });
 
 describe("DeleteCollectionSheet", () => {
@@ -64,7 +64,7 @@ describe("DeleteCollectionSheet", () => {
     await confirm();
     expect(screen.getByRole("alert").textContent).toBe("ลบไม่ได้แล้ว เพราะมีคนจ่ายหรือส่งสลิปแล้ว");
     expect(screen.queryByText(/ยังไม่มีใครจ่ายรอบนี้/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "ลบเก็บเงินรอบนี้" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "ลบรอบเก็บเงินนี้" })).toBeNull();
     const close = screen.getByRole("link", { name: "ปิด" });
     expect(close.getAttribute("href")).toBe("/trips/t1/collections/c2");
     expect(document.activeElement).toBe(close);
@@ -74,6 +74,6 @@ describe("DeleteCollectionSheet", () => {
     renderSheet(vi.fn<FormAction>(async () => ({ ok: false, error: "failed" })));
     await confirm();
     expect(screen.getByRole("alert").textContent).toBe("บันทึกไม่สำเร็จ ลองอีกครั้ง");
-    expect(screen.getByRole("button", { name: "ลบเก็บเงินรอบนี้" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ลบรอบเก็บเงินนี้" })).toBeTruthy();
   });
 });

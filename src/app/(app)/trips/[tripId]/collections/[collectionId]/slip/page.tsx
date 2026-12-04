@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { Banner, TopBar } from "@/components/tp";
+import Link from "next/link";
+import { Banner, TopBar, buttonVariants } from "@/components/tp";
 import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
@@ -39,7 +40,15 @@ export default async function SlipPage({ params, searchParams }: PageProps<"/tri
 
   let body;
   if (wantsNew && canSend && view.isHolderChanging) {
-    body = <Banner variant="info" title={t.pay.holderChangingTitle} body={t.pay.holderChangingBody} className="mt-2" />;
+    // Nothing to do here until the new Money holder answers: offer the way back to the Trip.
+    body = (
+      <div className="grid gap-4">
+        <Banner variant="info" title={t.pay.holderChangingTitle} body={t.pay.holderChangingBody} className="mt-2" />
+        <Link href={tripPath} className={buttonVariants({ variant: "secondary", block: true })}>
+          {t.slip.backToTrip}
+        </Link>
+      </div>
+    );
   } else if (wantsNew && canSend) {
     body = (
       <SlipSender

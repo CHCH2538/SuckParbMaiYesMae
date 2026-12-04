@@ -12,7 +12,7 @@ export const errors = {
   // S19 inside a Trip: the Trip or its page is gone, or the person isn't a Member. Never names the Trip.
   tripNotFound: {
     title: "เปิดหน้านี้ไม่ได้",
-    body: "ลิงก์อาจผิดหรือถูกลบไปแล้ว ถ้ายังไม่ได้เป็นสมาชิกทริปนี้ ขอลิงก์เชิญจากเพื่อนในทริป",
+    body: "ลิงก์อาจผิดหรือถูกลบไปแล้ว ถ้ายังไม่ได้เป็นสมาชิกทริปนี้ ขอลิงก์เชิญจากสมาชิกในทริป",
   },
   // S20 while online: the server failed. Offline uses tp.offline (เชื่อมต่อไม่ได้).
   failed: {

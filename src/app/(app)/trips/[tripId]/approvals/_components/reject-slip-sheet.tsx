@@ -1,13 +1,16 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
-import { Banner, Button, QuickPick, QuickPicks, Reason, Sheet, TextAreaField } from "@/components/tp";
+import { Banner, Button, QuickPick, QuickPicks, Reason, Sheet, TextAreaField, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
+import { cn } from "@/lib/utils";
 import type { SlipToReview } from "@/server/data/slip-review";
 import { format, getStrings } from "@/strings";
 import { formErrors } from "../../collections/_components/issues";
+import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
 import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
@@ -19,6 +22,8 @@ export type RejectSlipSheetProps = {
   /** The Server Action. FormData: `reason` (1–200 characters). */
   action: FormAction;
   closeHref: string;
+  /** The ID of the card button that opens this sheet: focus goes back to it after closing. */
+  openerId?: string;
   sentTime: string;
 };
 
@@ -28,10 +33,11 @@ const REASON_MAX = 200;
  * S14 reject: a required reason only the Member who sent the Slip sees. A quick pick puts a full,
  * editable sentence in the field; the preview shows it as the Member will.
  */
-export function RejectSlipSheet({ slip, holderName, action, closeHref, sentTime }: RejectSlipSheetProps) {
+export function RejectSlipSheet({ slip, holderName, action, closeHref, openerId, sentTime }: RejectSlipSheetProps) {
   const t = getStrings().approvals;
   const r = t.rejectSheet;
   const router = useRouter();
+  useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
   const [reason, setReason] = useState("");
   const errors = formErrors(state, r.issues, t.failed);
@@ -45,7 +51,7 @@ export function RejectSlipSheet({ slip, holderName, action, closeHref, sentTime 
 
   const name = slip.memberName;
   const values = { holder: holderName, amount: formatBaht(slip.owedSatang) };
-  // "ยอดไม่ตรง" compares with what is owed: a Slip with no Collection has nothing to compare with.
+  // "จำนวนไม่ตรง" compares with what is owed: a Slip with no Collection has nothing to compare with.
   const picks = r.picks
     .filter(([, sentence]) => slip.collection || !sentence.includes("{amount}"))
     .map(([label, sentence]) => ({ label, sentence: format(sentence, values) }));
@@ -54,13 +60,19 @@ export function RejectSlipSheet({ slip, holderName, action, closeHref, sentTime 
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open) router.push(closeHref);
+        // Replace, so Back does not reopen the sheet; keep the scroll, so the card is still in view.
+        if (!open) router.replace(closeHref, { scroll: false });
       }}
       title={r.title}
       footer={
-        <Button type="submit" form={formId} block icon={X} busy={isPending} busyLabel={r.saving}>
-          {r.submit}
-        </Button>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+          <Link href={closeHref} className={cn(buttonVariants({ variant: "secondary" }), "px-4")}>
+            {r.cancel}
+          </Link>
+          <Button type="submit" form={formId} icon={X} busy={isPending} busyLabel={r.saving} className="px-4">
+            {r.submit}
+          </Button>
+        </div>
       }
     >
       <form id={formId} ref={formRef} action={formAction} noValidate>

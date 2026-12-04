@@ -101,7 +101,7 @@ describe("Trip home page (S06)", () => {
     expect(screen.getByRole("link", { name: "จ่าย ฿10,000" }).getAttribute("href")).toBe("/trips/t1/collections/c1/pay");
     expect(screen.getByRole("link", { name: /จ่ายแล้ว 1 จาก 3 คน/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
     // The latest Pool log entry opens its Collection.
-    expect(screen.getByRole("link", { name: /แพร จ่ายรอบที่ 1/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
+    expect(screen.getByRole("link", { name: /แพร จ่ายรอบที่\u00a01/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
     expect(screen.getByRole("link", { name: strings.trip.settings.title }).getAttribute("href")).toBe("/trips/t1/settings");
     // The viewer's own Balance opens their breakdown.
     expect(screen.getByRole("link", { name: new RegExp(strings.tripHome.balance.title) }).getAttribute("href")).toBe("/trips/t1/balance/m1");

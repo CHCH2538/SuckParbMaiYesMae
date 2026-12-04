@@ -1,6 +1,7 @@
 // Balance (SUC-24): one Member's Balance and where it comes from, and every Member's Balance on S16.
 // Thai terms: ยอด = Balance, กองกลาง = Pool wallet, รอบเก็บเงิน = Collection, สลิป = Slip,
-// เคลียร์เงิน = Settlement. Balances stay in the app: never in the LINE group or a share card.
+// เคลียร์เงิน = Settlement, ลงตัวแล้ว = a Balance of ฿0 (เคลียร์แล้ว only after Settlement).
+// Balances stay in the app: never in the LINE group or a share card.
 export const balance = {
   title: {
     viewer: "ยอดของฉัน",
@@ -34,7 +35,7 @@ export const balance = {
 
   pending: {
     title: "รอยืนยัน {amount} ยังไม่นับ",
-    body: "สลิปที่ส่งแล้ว รอ{holder}เช็กยอดในบัญชีแล้วยืนยัน พอยืนยันแล้วจะนับในยอดนี้",
+    body: "สลิปที่ส่งแล้ว รอ{holder}เช็กเงินเข้าบัญชีแล้วกดยืนยัน พอยืนยันแล้วจะนับในยอดนี้",
   },
 
   list: {
@@ -48,7 +49,7 @@ export const balance = {
     /** "อาหาร · ฿5,940 หาร 6 คน" */
     shareSub: "{category} · {total} หาร {count} คน",
     in: "จ่ายเข้า",
-    out: "ส่วนที่หาร",
+    out: "ส่วนที่ต้องหาร",
   },
 
   empty: {

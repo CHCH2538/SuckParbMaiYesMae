@@ -15,7 +15,7 @@ export const botReminder = {
   more: "และอีก {count} คน",
   perMember: "คนละ",
   /** When Members owe different amounts: no amount on the card. Same words as the C2 share card. */
-  perMemberVaries: "ยอดแต่ละคนไม่เท่ากัน กดจ่ายเลยเพื่อดูยอดของคุณ",
+  perMemberVaries: "แต่ละคนจ่ายไม่เท่ากัน กดจ่ายเลยเพื่อดูว่าคุณจ่ายเท่าไร",
   pay: "จ่ายเลย",
   alt: "{trip}: {title} · {collection} ภายใน {date} · {paid} · ยังไม่จ่าย {names}",
   altPerMember: "{trip}: {title} · {collection} ภายใน {date} · คนละ {amount} · {paid} · ยังไม่จ่าย {names}",

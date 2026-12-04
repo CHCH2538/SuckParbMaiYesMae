@@ -6,6 +6,7 @@ import { Avatar, Banner, Button, Field, Icon } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
+import { DueHelp } from "../../_components/due-help";
 import { formErrors } from "../../_components/issues";
 import type { FormAction } from "../../_components/types";
 
@@ -18,6 +19,8 @@ export type NewCollectionFormProps = {
   collectionNumber: number;
   /** "YYYY-MM-DD". */
   defaultDueDate?: string;
+  /** "YYYY-MM-DD" from the server: the earliest due date the picker offers (the server checks too). */
+  today?: string;
   /**
    * Shortfall prompt (`?topUp=1`, Trip creator or Money holder): collect again to cover the
    * Shortfall. The server computes both: the Shortfall, and it divided by every Member, rounded up
@@ -53,7 +56,7 @@ function previewTotal(members: NewCollectionMember[], amount: string, overrides:
 }
 
 /** S07: start a Collection. Same amount for everyone, with an optional per-Member override list. */
-export function NewCollectionForm({ members, collectionNumber, defaultDueDate, topUp, action }: NewCollectionFormProps) {
+export function NewCollectionForm({ members, collectionNumber, defaultDueDate, today, topUp, action }: NewCollectionFormProps) {
   const t = getStrings().collections;
   const [state, formAction, isPending] = useActionState(action, null);
   // Controlled fields: React resets uncontrolled ones after every submit, and an error must keep them.
@@ -172,10 +175,11 @@ export function NewCollectionForm({ members, collectionNumber, defaultDueDate, t
         label={t.new.dueLabel}
         name="dueDate"
         type="date"
+        min={today}
         value={dueDate}
         onChange={(event) => setDueDate(event.target.value)}
         error={errors.fields.get("dueDate")}
-        help={t.new.dueHelp}
+        help={<DueHelp date={dueDate} help={t.new.dueHelp} />}
       />
 
       <Field

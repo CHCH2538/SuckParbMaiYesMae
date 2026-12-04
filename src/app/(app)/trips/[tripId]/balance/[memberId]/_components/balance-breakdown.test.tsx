@@ -52,9 +52,9 @@ describe("BalanceBreakdown", () => {
 
   it("shows the equation line", () => {
     renderBreakdown();
-    expect(screen.getByText(/ส่วนที่ต้องหาร/).closest("p")?.textContent).toBe(
-      "จ่ายเข้า ฿15,000 − ส่วนที่ต้องหาร ฿3,650 = +฿11,350",
-    );
+    // The share rows use the same words, so pick the line that starts the equation.
+    const lines = screen.getAllByText(/ส่วนที่ต้องหาร/).map((el) => el.closest("p")?.textContent);
+    expect(lines.find((line) => line?.startsWith("จ่ายเข้า ฿"))).toBe("จ่ายเข้า ฿15,000 − ส่วนที่ต้องหาร ฿3,650 = +฿11,350");
   });
 
   it("groups items by Bangkok day, newest first, each row linking to its record", () => {
@@ -72,7 +72,7 @@ describe("BalanceBreakdown", () => {
     expect(hrefs).toContain("/trips/t1/collections/c1");
   });
 
-  it("a payment is + with จ่ายเข้า; a share is − with ส่วนที่หาร and the split", () => {
+  it("a payment is + with จ่ายเข้า; a share is − with ส่วนที่ต้องหาร and the split", () => {
     renderBreakdown();
     const paid = screen.getByRole("link", { name: /จ่ายรอบที่ 1/ });
     expect(paid.textContent).toContain("+฿10,000");
@@ -80,7 +80,7 @@ describe("BalanceBreakdown", () => {
     expect(paid.textContent).toContain("เข้ากองกลาง");
     const ramen = screen.getByRole("link", { name: /ราเมนอิจิรัน/ });
     expect(ramen.textContent).toContain("−฿990");
-    expect(ramen.textContent).toContain("ส่วนที่หาร");
+    expect(ramen.textContent).toContain("ส่วนที่ต้องหาร");
     expect(ramen.textContent).toContain("อาหาร · ฿5,940 หาร 6 คน");
   });
 
@@ -96,7 +96,7 @@ describe("BalanceBreakdown", () => {
   it("notes pending Slips that don't count yet, naming the Money holder", () => {
     renderBreakdown({ pendingSatang: 500_000 });
     expect(screen.getByText("รอยืนยัน ฿5,000 ยังไม่นับ")).toBeTruthy();
-    expect(screen.getByText(/รอแพรเช็กยอด/)).toBeTruthy();
+    expect(screen.getByText(/รอแพรเช็กเงินเข้าบัญชี/)).toBeTruthy();
   });
 
   it("no pending note without pending Slips", () => {

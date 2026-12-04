@@ -11,7 +11,11 @@ describe("reuse is blocked across every Trip (SUC-13)", () => {
     const { tripId, collectionId } = await setup();
     await send(guy(), { tripId, collectionId, image: await slipImage("REF0100") });
     at("2026-12-04T03:00:00.000Z");
-    expect(await send(mint(), { tripId, collectionId, image: await slipImage("REF0100") })).toEqual({ outcome: "used", usedOn: "2026-12-03" });
+    expect(await send(mint(), { tripId, collectionId, image: await slipImage("REF0100") })).toEqual({
+      outcome: "used",
+      usedOn: "2026-12-03",
+      usedForCollectionId: collectionId,
+    });
 
     const other = await createTrip.execute(mint(), {
       details: { name: "เชียงใหม่", destination: "CNX", startDate: "2027-04-03", endDate: "2027-04-07" },
@@ -42,6 +46,7 @@ describe("reuse is blocked across every Trip (SUC-13)", () => {
     expect(await receiveSlip(fake.db, { tripId, collectionId: null, memberId: memberIdOf("มิ้นท์"), bytes: await slipImage("REF0600"), now }, slipDeps())).toEqual({
       outcome: "used",
       usedOn: "2026-12-03",
+      usedForCollectionId: collectionId,
     });
   });
 });

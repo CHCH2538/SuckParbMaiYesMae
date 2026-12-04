@@ -13,11 +13,17 @@ import { format, getStrings } from "@/strings";
 import { themeKey } from "../../../_components/look-draft";
 import { ShareToGroupButton } from "../../_components/share-to-group-button";
 import { deleteCollectionAction, recordPaymentAction, updateCollectionAction } from "../actions";
-import { CollectionDetail } from "./_components/collection-detail";
+import { CollectionDetail, openerId } from "./_components/collection-detail";
 import { DeleteCollectionSheet } from "./_components/delete-collection-sheet";
 import { EditCollectionSheet } from "./_components/edit-collection-sheet";
+import { PayBar } from "./_components/pay-bar";
 import { RecordPaymentSheet } from "./_components/record-payment-sheet";
 import { collectionShareText, samePerMember } from "./_components/share-text";
+
+/** Whole days from one "YYYY-MM-DD" to a later one (both Bangkok calendar days). */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
 
 // S08 Collection detail: every Member of the Trip sees who has paid; anyone else gets "not found".
 // `?created=1` is the first view after S07 (share prompt). For the Trip creator or Money holder:
@@ -73,19 +79,37 @@ export default async function CollectionPage({ params, searchParams }: PageProps
     );
   }
 
+  // The viewer's one action, pinned to the bottom: pay what is left, or see the Slip that waits.
+  let payAction;
+  if (me && me.remainingSatang > 0 && me.status !== "waiting") {
+    payAction = (
+      <Link href={`${path}/pay`} className={buttonVariants({ block: true })}>
+        {format(t.detail.pay, { amount: formatBaht(me.remainingSatang) })}
+      </Link>
+    );
+  } else if (me?.status === "waiting") {
+    payAction = (
+      <Link href={`${path}/slip`} className={buttonVariants({ variant: "secondary", block: true })}>
+        {t.detail.viewSlip}
+      </Link>
+    );
+  }
+
   return (
-    <main className="flex flex-1 flex-col pb-8">
+    <main className={payAction ? "flex flex-1 flex-col" : "flex flex-1 flex-col pb-8"}>
       <TopBar title={name} backHref={tripPath} />
       {view.canManage && view.isHolderChangePending ? (
         <Banner variant="info" title={t.detail.holderPendingTitle} body={t.detail.holderPendingBody} className="mt-2 mb-4" />
       ) : null}
       <CollectionDetail
+        theme={themeKey(trip.look.theme)}
         summary={{
           collectionId: view.id,
           collectionNumber: view.number,
           name,
           dueDate: view.dueDate,
           isOverdue: view.isOverdue,
+          overdueDays: view.isOverdue ? daysBetween(view.dueDate, today) : undefined,
           ...view.totals,
         }}
         members={view.members}
@@ -99,20 +123,9 @@ export default async function CollectionPage({ params, searchParams }: PageProps
             ? { displayName: recorded.displayName, amountSatang: recorded.latestPaidSatang, remainingSatang: recorded.remainingSatang }
             : undefined
         }
+        hasPayBar={Boolean(payAction)}
       />
-      {me && me.remainingSatang > 0 && me.status !== "waiting" ? (
-        <div className="mt-auto pt-6">
-          <Link href={`${path}/pay`} className={buttonVariants({ block: true })}>
-            {format(t.detail.pay, { amount: formatBaht(me.remainingSatang) })}
-          </Link>
-        </div>
-      ) : me?.status === "waiting" ? (
-        <div className="mt-auto pt-6">
-          <Link href={`${path}/slip`} className={buttonVariants({ variant: "secondary", block: true })}>
-            {t.detail.viewSlip}
-          </Link>
-        </div>
-      ) : null}
+      {payAction ? <PayBar>{payAction}</PayBar> : null}
       {recording ? (
         <RecordPaymentSheet
           key={recording.memberId}
@@ -121,6 +134,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
           today={today}
           action={recordPaymentAction.bind(null, tripId, collectionId)}
           closeHref={path}
+          openerId={openerId.record(recording.memberId)}
           holderName={view.holderName ?? undefined}
         />
       ) : null}
@@ -130,6 +144,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
           today={today}
           action={updateCollectionAction.bind(null, tripId, collectionId)}
           closeHref={path}
+          openerId={openerId.edit}
         />
       ) : null}
       {isDeleting ? (
@@ -137,6 +152,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
           collection={{ collectionId: view.id, collectionNumber: view.number, name: view.name }}
           action={deleteCollectionAction.bind(null, tripId, collectionId)}
           closeHref={path}
+          openerId={openerId.delete}
         />
       ) : null}
     </main>

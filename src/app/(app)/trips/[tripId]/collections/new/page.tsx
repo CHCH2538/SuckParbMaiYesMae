@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/tp";
+import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getNewCollectionFor } from "@/server/data/collections";
@@ -26,6 +27,7 @@ export default async function NewCollectionPage({ params, searchParams }: PagePr
         members={form.members}
         collectionNumber={form.collectionNumber}
         topUp={topUp ?? undefined}
+        today={bangkokToday()}
         action={createCollectionAction.bind(null, tripId)}
       />
     </main>

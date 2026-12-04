@@ -18,19 +18,22 @@ export type ListRowProps = {
   /** Rows that open something are links; the others are plain. */
   href?: string;
   chevron?: boolean;
+  /** On the link (or plain row): lets a sheet this row opened hand focus back to it on close. */
+  id?: string;
   className?: string;
 };
 
 /** A list row for expenses, Pool log entries, Members and approvals. 60px min, split by hairlines. */
-export function ListRow({ lead, title, sub, end, href, chevron, className }: ListRowProps) {
+export function ListRow({ lead, title, sub, end, href, chevron, id, className }: ListRowProps) {
   const inner = (
     <>
       {lead}
       <span className="min-w-0 flex-1">
-        <span className="block text-[16px] leading-[1.35] font-semibold group-hover/row:underline group-hover/row:underline-offset-3">
+        {/* Long unbroken Latin names (LINE display names) wrap instead of running under `end` (B-4). */}
+        <span className="block text-[16px] leading-[1.35] font-semibold [overflow-wrap:anywhere] group-hover/row:underline group-hover/row:underline-offset-3">
           {title}
         </span>
-        {sub ? <span className="block text-small text-ink-muted">{sub}</span> : null}
+        {sub ? <span className="block text-small text-ink-muted [overflow-wrap:anywhere]">{sub}</span> : null}
       </span>
       {end ? <span className="flex shrink-0 flex-col items-end gap-1 text-right">{end}</span> : null}
       {chevron ? <Icon icon={ChevronRight} size={18} className="text-ink-muted" /> : null}
@@ -43,11 +46,13 @@ export function ListRow({ lead, title, sub, end, href, chevron, className }: Lis
   return (
     <li>
       {href ? (
-        <Link href={href} className={cn("group/row", rowClass)}>
+        <Link id={id} href={href} className={cn("group/row", rowClass)}>
           {inner}
         </Link>
       ) : (
-        <div className={rowClass}>{inner}</div>
+        <div id={id} className={rowClass}>
+          {inner}
+        </div>
       )}
     </li>
   );

@@ -31,6 +31,11 @@ export type SlipState =
       rejectedAt: string;
       /** The Money holder's words, shown as written. */
       reason: string;
+      /**
+       * Who rejected it (the Slip's decidedByMemberId). Leave out to name the current Money holder,
+       * which is wrong after a holder change: dev to pass it from getSlipPageFor.
+       */
+      byName?: string;
     };
 
 /** What the action reports when the Slip went through intake. Unreadable and used are results, not input errors. */

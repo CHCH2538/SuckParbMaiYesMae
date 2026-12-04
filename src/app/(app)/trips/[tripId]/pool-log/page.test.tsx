@@ -90,7 +90,7 @@ describe("Pool log page (S12)", () => {
     getPoolLogFor.mockResolvedValueOnce(view({ hasMore: true, filters: { member: "m2" } }));
     render(await PoolLogPage(props({ member: "m2" })));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("บันทึกกองกลาง");
-    expect(screen.getByRole("link", { name: /คน1 จ่ายรอบที่ 1/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
+    expect(screen.getByRole("link", { name: /คน1 จ่ายรอบที่\u00a01/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
     expect(screen.getByRole("link", { name: "ดูเพิ่ม" }).getAttribute("href")).toBe("/trips/t1/pool-log?member=m2&limit=60");
   });
 

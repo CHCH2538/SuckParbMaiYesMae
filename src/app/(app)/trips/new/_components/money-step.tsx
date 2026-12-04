@@ -5,9 +5,9 @@ import { Plus, X } from "lucide-react";
 import { Amount, Avatar, Button, Field, IconButton, List, ListRow } from "@/components/tp";
 import { parseBaht } from "@/domain/money";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
+import { thaiDateLabel } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
 import type { CollectionDraft } from "./create-trip-steps";
-import { thaiDateLabel } from "./date-label";
 
 /** Where focus goes once the Collections list has re-rendered after an add or a remove. */
 type FocusAfter = { kind: "amount" | "remove"; key: number } | { kind: "add" };

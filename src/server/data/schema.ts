@@ -25,6 +25,7 @@ export const TABLES = {
   slips: "slips",
   unlinkedNotices: "unlinked_notices",
   remindersSent: "reminders_sent",
+  slipPicks: "slip_picks",
   poolExpenses: "pool_expenses",
   poolExpenseShares: "pool_expense_shares",
   expenseCategories: "expense_categories",
@@ -350,6 +351,21 @@ export const SCHEMA: TableSpec[] = [
       { key: "result", type: "enum", required: false, elements: ["sent", "quota", "no-group", "failed", "type-off"] },
     ],
     indexes: [{ key: "collection_kind_date", type: "unique", columns: ["collectionId", "kind", "date"] }],
+  },
+  {
+    // SUC-17: a Slip image sent to the bot while the sender owes more than one open Collection, kept
+    // until they tap which one it pays. Not a Slip yet: the tap sends it through receiveSlip. Its
+    // cleaned image is in the `slips` bucket under this row's ID, and the postback carries only that
+    // ID. The unique memberId index allows one per Member (a Member row is one person in one Trip), so
+    // a second image while one waits re-asks. Deleted with its image when tapped, or after 24 hours.
+    id: TABLES.slipPicks,
+    name: "Slip picks",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // The Member who sent the image: the only one whose tap counts.
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+    ],
+    indexes: [{ key: "member", type: "unique", columns: ["memberId"] }],
   },
   {
     // SUC-20: a cost paid from the Pool wallet. Who shares it is in pool_expense_shares, one row per

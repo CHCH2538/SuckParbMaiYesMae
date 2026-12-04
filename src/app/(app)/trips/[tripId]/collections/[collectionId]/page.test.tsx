@@ -93,7 +93,23 @@ describe("Collection page (S08)", () => {
     expect(screen.queryByRole("link", { name: t.share.button })).toBeNull();
     expect(screen.queryByText(t.detail.record)).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("link", { name: "จ่าย ฿4,000" }).getAttribute("href")).toBe("/trips/t1/collections/c1/pay");
+    const pay = screen.getByRole("link", { name: "จ่าย ฿4,000" });
+    expect(pay.getAttribute("href")).toBe("/trips/t1/collections/c1/pay");
+    // Pinned to the bottom of the screen (B-8).
+    expect(pay.parentElement?.className).toContain("sticky");
+  });
+
+  it("puts the Pool hero on the Trip's own colour (no wrapper sets it on this page)", async () => {
+    getCollectionFor.mockResolvedValueOnce(view());
+    const { container } = render(await CollectionPage(props()));
+    const hero = container.querySelector<HTMLElement>(".tp-on-trip")!;
+    expect(hero.style.getPropertyValue("--bg")).not.toBe("");
+  });
+
+  it("says how many days a Collection is overdue", async () => {
+    getCollectionFor.mockResolvedValueOnce(view({ isOverdue: true, dueDate: "2000-01-01" }));
+    render(await CollectionPage(props()));
+    expect(screen.getByText(/^เลยกำหนดแล้ว \d+ วัน$/)).toBeTruthy();
   });
 
   it("links a Member whose Slip waits to it, with no pay button", async () => {
