@@ -771,6 +771,18 @@ describe("listMyAdvancesFor", () => {
     expect((await listMyAdvancesFor(guy(), tripId))!.map((a) => a.expenseId)).toEqual([expenseId]);
     expect(await canRecordAdvanceFor(guy(), tripId)).toBe(false);
   });
+
+  it("still lists a Left member's own Advances, read-only: they may record no new one (SUC-26)", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    expect(await canRecordAdvanceFor(guy(), tripId)).toBe(true);
+    fake.tables("members").find((m) => m.$id === memberIdOf("Guy"))!.leftAt = "2027-01-02T03:00:00.000Z";
+
+    const list = (await listMyAdvancesFor(guy(), tripId))!;
+    expect(list.map((a) => a.expenseId)).toEqual([expenseId]);
+    expect(list[0]!.paidBy).toEqual(expect.objectContaining({ isViewer: true, isLeft: true }));
+    expect(await canRecordAdvanceFor(guy(), tripId)).toBe(false);
+  });
 });
 
 describe("getAdvanceFor and getNewAdvanceFor", () => {
