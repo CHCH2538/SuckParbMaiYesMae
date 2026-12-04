@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { formErrors } from "../../collections/_components/issues";
 import { useReturnFocus } from "../../collections/_components/return-focus";
+import { AdvanceChanged } from "./advance-changed";
+import { advanceBlock } from "./advance-format";
 import type { Advance, AdvanceFormAction } from "./types";
 
 export type PayBackAdvanceSheetProps = {
@@ -21,9 +23,11 @@ export type PayBackAdvanceSheetProps = {
   /** "YYYY-MM-DD" (Bangkok): the default and latest pay-back date. */
   today: string;
   /**
-   * Money holder only. FormData: `tripId`, `advanceId`, `amount` (baht text, more than 0, at most
-   * owedSatang: `too_big` over it), `paidOn` ("YYYY-MM-DD"), `method` ("transfer" | "cash"), `note`
-   * (optional, up to 200). On success it redirects with the toast (`?paidBack=<paybackId>`).
+   * Money holder only, never on their own Advance. FormData: `tripId`, `advanceId`, `amount` (baht
+   * text, more than 0, at most owedSatang: `too_big` over it), `paidOn` ("YYYY-MM-DD"), `method`
+   * ("transfer" | "cash"), `note` (optional, up to 200). On success it redirects with the toast
+   * (`?paidBack=<paybackId>`). `invalid` / `version` / `changed` when it changed after the sheet
+   * opened (another pay-back, an edit).
    */
   action: AdvanceFormAction;
   closeHref: string;
@@ -53,7 +57,7 @@ export function PayBackAdvanceSheet({ tripId, advance, owedSatang, today, action
   const [method, setMethod] = useState("");
   const [note, setNote] = useState("");
 
-  const blocked = state?.ok === false && (state.error === "forbidden" || state.error === "closed") ? state.error : null;
+  const blocked = advanceBlock(state);
   const errors = blocked ? { fields: new Map<string, string>() } : formErrors(state as ActionResult | null, p.issues, t.failed);
   const formRef = useRef<HTMLFormElement>(null);
   const touched = useRef(false);
@@ -109,7 +113,11 @@ export function PayBackAdvanceSheet({ tripId, advance, owedSatang, today, action
         <input type="hidden" name="advanceId" value={advance.advanceId} />
 
         {blocked ? (
-          <Banner live="alert" title={blocked === "closed" ? t.closed : t.forbidden} className="mt-2" />
+          blocked === "changed" ? (
+            <AdvanceChanged closeHref={closeHref} />
+          ) : (
+            <Banner live="alert" title={blocked === "closed" ? t.closed : t.forbidden} className="mt-2" />
+          )
         ) : errors.fields.size > 0 ? (
           <Banner live="alert" title={format(p.errorSummary, { count: errors.fields.size })} className="mt-2" />
         ) : errors.form ? (

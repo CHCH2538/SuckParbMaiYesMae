@@ -10,6 +10,8 @@ import { format, getStrings } from "@/strings";
 import { formErrors } from "../../collections/_components/issues";
 import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { ActionResult } from "@/lib/action-result";
+import { AdvanceChanged } from "./advance-changed";
+import { advanceBlock } from "./advance-format";
 import type { Advance, AdvanceFormAction } from "./types";
 
 export type RejectAdvanceSheetProps = {
@@ -19,7 +21,8 @@ export type RejectAdvanceSheetProps = {
   deciderName: string;
   /**
    * The Server Action. FormData: `tripId`, `advanceId`, `reason` (1–200 characters). `invalid` with
-   * path `reason` (`required`, `too_long`); `forbidden` once it is no longer pending.
+   * path `reason` (`required`, `too_long`); `forbidden` once it is no longer pending; `invalid` /
+   * `version` / `changed` when it changed after the sheet opened.
    */
   action: AdvanceFormAction;
   closeHref: string;
@@ -41,7 +44,7 @@ export function RejectAdvanceSheet({ tripId, advance, deciderName, action, close
   useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
   const [reason, setReason] = useState("");
-  const blocked = state?.ok === false && (state.error === "forbidden" || state.error === "closed") ? state.error : null;
+  const blocked = advanceBlock(state);
   const errors = blocked ? { fields: new Map<string, string>() } : formErrors(state as ActionResult | null, r.issues, t.failed);
   const formId = useId();
   const picksLabelId = useId();
@@ -76,7 +79,11 @@ export function RejectAdvanceSheet({ tripId, advance, deciderName, action, close
         <input type="hidden" name="tripId" value={tripId} />
         <input type="hidden" name="advanceId" value={advance.advanceId} />
         {blocked ? (
-          <Banner live="alert" title={blocked === "closed" ? t.closed : t.forbidden} className="mt-2" />
+          blocked === "changed" ? (
+            <AdvanceChanged closeHref={closeHref} />
+          ) : (
+            <Banner live="alert" title={blocked === "closed" ? t.closed : t.forbidden} className="mt-2" />
+          )
         ) : errors.form ? (
           <Banner live="alert" title={errors.form} className="mt-2" />
         ) : null}

@@ -6,6 +6,7 @@ import { Avatar, Icon, Reason } from "@/components/tp";
 import { format, getStrings } from "@/strings";
 import { ExpenseSheetForm } from "../../expenses/_components/pool-expense-form";
 import type { AddCategoryAction, ExpenseCategory, ExpenseMember } from "../../expenses/_components/types";
+import { AdvanceChanged } from "./advance-changed";
 import { approversText, payerLabel } from "./advance-format";
 import { PaidBySwitch } from "./advance-row";
 import type { AdvanceFormAction } from "./types";
@@ -49,7 +50,8 @@ export type AdvanceFormProps = {
   /**
    * The Server Action. FormData as S11's (`title`, `amount`, `spentOn`, `categoryId`, `note`,
    * `chargedTo`, `member`…) plus `tripId`. The payer is never sent: the server takes the signed-in
-   * Member on create and keeps the stored payer on edit.
+   * Member on create and keeps the stored payer on edit. Edit: `invalid` / `version` / `changed` when
+   * it changed after the sheet opened (dev binds the version).
    */
   action: AdvanceFormAction;
   closeHref: string;
@@ -130,6 +132,7 @@ export function AdvanceForm({
         titlePlaceholder: f.titlePlaceholder,
         forbidden: t.forbidden,
       }}
+      changedSlot={<AdvanceChanged closeHref={form.closeHref} />}
       paidBySlot={payerBlock}
       receiptSlot={receiptSlot}
     />
