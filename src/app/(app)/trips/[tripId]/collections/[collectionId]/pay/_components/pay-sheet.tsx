@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { formatThaiDate } from "@/domain/thai-date";
 import { saveQrImage } from "./save-qr";
+import { AccountChangedNotice, type AccountChangedNoticeProps } from "../../../../../_components/receiving-account";
 
 export type PaySheetProps = {
   qrSvg: string;                     // made by the server (EMVCo payload with the exact amount); shown by <PromptPayQR>
@@ -24,6 +25,8 @@ export type PaySheetProps = {
   holder: { displayName: string; maskedPromptPayId: MaskedPromptPayId };  // "xxx-xxx-4821" or "x-xxxx-xxxx0-70-8"; never the full ID (maskPromptPayId)
   slipHref: string;                  // "โอนแล้ว ส่งสลิป" → the Slip upload (SUC-12)
   closeHref: string;
+  /** The Money holder changed the receiving account in the last 7 days (SUC-48): who and the day. */
+  accountChanged?: AccountChangedNoticeProps;
 };
 
 type Notice = { ok: boolean; message: string };
@@ -38,6 +41,7 @@ export function PaySheet({
   holder,
   slipHref,
   closeHref,
+  accountChanged,
 }: PaySheetProps) {
   const t = getStrings().pay;
   const router = useRouter();
@@ -92,6 +96,7 @@ export function PaySheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={t.title} footer={footer}>
+      {accountChanged ? <AccountChangedNotice {...accountChanged} className="mb-3" /> : null}
       <div className="grid justify-items-center pt-1 text-center">
         <p className="m-0 text-label text-ink-muted">{collection}</p>
         {isEarly ? (

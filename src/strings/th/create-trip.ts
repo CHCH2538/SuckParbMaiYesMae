@@ -69,6 +69,8 @@ export const createTrip = {
     code: "ใส่ตัวอักษรอังกฤษ 3 ตัว",
     promptPayRequired: "ใส่เบอร์มือถือหรือเลขบัตรประชาชนที่ผูกพร้อมเพย์",
     promptPayInvalid: "ใช้เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน 13 หลัก ที่ผูกพร้อมเพย์",
+    /** The server refused a QR the browser had read: the picture is gone, so ask to type. */
+    promptPayQr: "ใช้ QR นี้ไม่ได้ พิมพ์เบอร์มือถือหรือเลขบัตรประชาชนที่ผูกพร้อมเพย์แทน",
     collectionAmount: {
       required: "ใส่จำนวนเงินต่อคน",
       invalid: "ใส่เป็นตัวเลข เช่น 1,500",

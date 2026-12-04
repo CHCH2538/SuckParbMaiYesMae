@@ -73,6 +73,15 @@ describe("Join page (S05)", () => {
     expect(screen.getByRole("radio", { name: /เอ็ม/ }).textContent).not.toContain("มีรายการเงิน");
   });
 
+  it("refuses an archived Trip's link with its own screen (SUC-46)", async () => {
+    preview.mockResolvedValueOnce({ state: "archived", tripName: "ญี่ปุ่น" });
+    render(await JoinPage(props));
+    const archived = getStrings().tripLifecycle.join;
+    expect(screen.getByRole("heading", { name: archived.archivedTitle })).toBeTruthy();
+    expect(screen.getByText(archived.archivedBody)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("says a claim waits for the Trip creator's OK", async () => {
     preview.mockResolvedValueOnce({ state: "claim-pending", tripName: "ญี่ปุ่น", memberName: "จูน" });
     render(await JoinPage(props));

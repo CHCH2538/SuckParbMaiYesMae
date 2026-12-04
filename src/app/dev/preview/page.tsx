@@ -42,10 +42,12 @@ import { BalanceDemos } from "./balance-demos";
 import { CollectionsDemos } from "./collections-demos";
 import { CreateTripDemos } from "./create-trip-demos";
 import { ExpensesDemos } from "./expenses-demos";
+import { SideExpensesDemos } from "./side-expenses-demos";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
 import { SlipDemos } from "./slip-demos";
+import { SpendingDemos } from "./spending-demos";
 import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
@@ -137,8 +139,10 @@ const BLOCKS = [
   ["approvals", "Approvals (SUC-13, S14)"],
   ["poollog", "Pool log + change history (SUC-14)"],
   ["expenses", "Pool expenses (SUC-20)"],
+  ["side-expenses", "Side expenses (SUC-23)"],
   ["triphome", "Trip home (SUC-15)"],
   ["itinerary", "Itinerary (SUC-19)"],
+  ["spending", "Spending charts (SUC-25)"],
   ["create-trip", "Create trip (SUC-8)"],
   ["themes", "Trip themes"],
 ] as const;
@@ -593,6 +597,10 @@ export default function PreviewPage() {
         <ExpensesDemos />
       </Block>
 
+      <Block id="side-expenses" name="Side expenses (SUC-23)">
+        <SideExpensesDemos />
+      </Block>
+
       <Block id="triphome" name="Trip home (SUC-15)">
         <TripHomeDemos />
       </Block>
@@ -624,6 +632,10 @@ export default function PreviewPage() {
             <LinkTripPicker newTripHref="#link-trip" trips={[]} />
           </div>
         </State>
+      </Block>
+
+      <Block id="spending" name="Spending charts (SUC-25)">
+        <SpendingDemos />
       </Block>
 
       <Block id="balance" name="Balance (SUC-24)">

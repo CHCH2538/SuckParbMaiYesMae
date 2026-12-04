@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { Lock, Plus } from "lucide-react";
+import { Archive, Lock, Plus } from "lucide-react";
 import { AddTripTile, Button, buttonVariants, Icon, Sticker, TopBar, TripTile, TripTiles, type TripTileProps } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDateRange } from "@/domain/thai-date";
@@ -12,18 +12,20 @@ import { format, getStrings } from "@/strings";
 import { isInsideLine } from "@/lib/inside-line";
 import { themeKey } from "../trips/_components/look-draft";
 import { signOut } from "../actions";
+import { SavedToast } from "../trips/[tripId]/collections/[collectionId]/_components/saved-toast";
 import { dealt } from "./_components/deal";
 
-/** My Trips sections: each Trip's phase from the server, or closed. */
-type Section = TripPhase | "closed";
-const SECTION_ORDER: Section[] = ["trip", "pre-trip", "settling", "closed"];
-const sectionOf = (trip: TripCard): Section => (trip.closed ? "closed" : trip.phase);
+/** My Trips sections: each Trip's phase from the server, or closed; archived Trips last (SUC-46). */
+type Section = TripPhase | "closed" | "archived";
+const SECTION_ORDER: Section[] = ["trip", "pre-trip", "settling", "closed", "archived"];
+const sectionOf = (trip: TripCard): Section => (trip.archived ? "archived" : trip.closed ? "closed" : trip.phase);
 
 // S02 All trips: tiles in each Trip's colours, grouped by phase (during the Trip, before it,
 // settling, closed). A Trip in its Trip phase gets a wide tile; Create trip is the dashed tile among
 // the Pre-trip ones. The tiles deal in one after another when the screen opens (deal.ts).
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<"/">) {
   await requireActor("/");
+  const deletedTrip = (await searchParams).deletedTrip === "1";
   const strings = getStrings();
   const trips = await listTripsFor(await getDataContext());
   // Sign-out belongs to the website (S18). Inside LINE it would log the person out of a screen they
@@ -48,7 +50,7 @@ export default async function HomePage() {
         dealSections(trips).map(({ section, inSection, first }) => (
           <section key={section} aria-labelledby={`group-${section}`}>
             <h2 id={`group-${section}`} className="m-0 mt-6 mb-2.5 text-label text-ink-muted">
-              {strings.home.groups[section]}
+              {section === "archived" ? strings.tripLifecycle.archived.group : strings.home.groups[section]}
             </h2>
             <TripTiles>
               {inSection.map((trip, i) => (
@@ -61,6 +63,9 @@ export default async function HomePage() {
           </section>
         ))
       )}
+
+      {/* After a delete (SUC-46): the Trip is gone, so the toast shows here. */}
+      {deletedTrip ? <SavedToast message={strings.tripLifecycle.toast.deleted} clearHref="/" /> : null}
 
       {insideLine ? null : (
         <form action={signOut} className="mt-auto self-center pt-8">
@@ -96,15 +101,17 @@ function tileProps(trip: TripCard): TripTileProps {
   // which is a word plus the lock. Owed leaves out what waiting Slips cover; when they cover it all,
   // the viewer only waits for the Money holder.
   const toPay = (trip.viewerRemainingSatang ?? 0) - trip.viewerWaitingSatang;
-  const status: TripTileProps["status"] = trip.closed
-    ? { text: strings.trip.phase.closed, variant: "line", icon: Lock }
-    : trip.viewerRemainingSatang === null
-      ? undefined
-      : toPay > 0
-        ? { text: format(strings.home.owes, { amount: formatBaht(toPay) }), variant: "unpaid" }
-        : trip.viewerRemainingSatang > 0
-          ? { text: strings.home.waiting, variant: "wait" }
-          : { text: strings.home.paid, variant: "paid" };
+  const status: TripTileProps["status"] = trip.archived
+    ? { text: strings.tripLifecycle.archived.pill, variant: "line", icon: Archive }
+    : trip.closed
+      ? { text: strings.trip.phase.closed, variant: "line", icon: Lock }
+      : trip.viewerRemainingSatang === null
+        ? undefined
+        : toPay > 0
+          ? { text: format(strings.home.owes, { amount: formatBaht(toPay) }), variant: "unpaid" }
+          : trip.viewerRemainingSatang > 0
+            ? { text: strings.home.waiting, variant: "wait" }
+            : { text: strings.home.paid, variant: "paid" };
   return {
     href: `/trips/${trip.id}`,
     theme: themeKey(trip.look.theme),
@@ -113,7 +120,8 @@ function tileProps(trip: TripCard): TripTileProps {
     name: trip.name,
     meta,
     status,
-    wide: !trip.closed && trip.phase === "trip",
+    wide: !trip.closed && !trip.archived && trip.phase === "trip",
     closed: trip.closed,
+    archived: trip.archived,
   };
 }

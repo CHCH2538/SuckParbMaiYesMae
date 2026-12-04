@@ -3,6 +3,7 @@ import { parsePromptPayId } from "@/domain/promptpay-id";
 import { isTripCode } from "@/domain/trip-code";
 import type { ActionIssue } from "@/lib/action-result";
 import type { LookDraft } from "../../_components/look-draft";
+import type { PromptPayEntry } from "../../_components/promptpay-entry";
 
 /** The three Create trip steps (S03), in order. */
 export const STEPS = ["details", "look", "money"] as const;
@@ -14,8 +15,11 @@ export type CollectionDraft = { key: number; amount: string; dueDate: string };
 export type CreateTripDraft = {
   details: { name: string; destination: string; startDate: string; endDate: string };
   look: LookDraft;
-  /** As typed. Sent once, on submit; never shown back unmasked after it is entered. */
-  promptPayId: string;
+  /**
+   * Typed, or read from the Money holder's own bank QR and confirmed (SUC-48). Sent once, on submit, as
+   * `promptPayId` or `promptPayQr`; never shown back unmasked after it is entered.
+   */
+  promptPay: PromptPayEntry;
   /** Saved as Collections "เก็บเงินรอบที่ 1, 2…". May be empty. */
   collections: CollectionDraft[];
 };
@@ -23,7 +27,8 @@ export type CreateTripDraft = {
 /** A collection's field, by its position: the server reports `collections.<index>.amount`. */
 export type CollectionFieldName = `collections.${number}.amount` | `collections.${number}.dueDate`;
 export type FieldName = "name" | "destination" | "startDate" | "endDate" | "code" | "promptPayId" | CollectionFieldName;
-export type FieldError = "required" | "invalid" | "beforeStart" | "too_small" | "past";
+/** `qr`: the server would not read the QR the browser accepted (rare); the field asks to type instead. */
+export type FieldError = "required" | "invalid" | "beforeStart" | "too_small" | "past" | "qr";
 export type FieldErrors = Partial<Record<FieldName, FieldError>>;
 
 const FIELD_STEP: Record<Exclude<FieldName, CollectionFieldName>, Step> = {
@@ -55,8 +60,11 @@ export function checkStep(step: Step, draft: CreateTripDraft): FieldErrors {
   }
   if (step === "look" && !isTripCode(draft.look.code)) errors.code = "invalid";
   if (step === "money") {
-    if (!draft.promptPayId.trim()) errors.promptPayId = "required";
-    else if (!parsePromptPayId(draft.promptPayId)) errors.promptPayId = "invalid";
+    // A QR was read and confirmed on this device; the server reads it again.
+    if (draft.promptPay.kind === "typed") {
+      if (!draft.promptPay.text.trim()) errors.promptPayId = "required";
+      else if (!parsePromptPayId(draft.promptPay.text)) errors.promptPayId = "invalid";
+    }
     draft.collections.forEach((collection, index) => {
       const satang = collection.amount.trim() ? parseBaht(collection.amount) : undefined;
       if (satang === undefined) errors[`collections.${index}.amount`] = "required";
@@ -82,7 +90,8 @@ function fieldError(path: string, code: string): [FieldName, FieldError] | null 
     case "look.code":
       return ["code", "invalid"];
     case "promptPayId":
-      return ["promptPayId", "invalid"];
+      // receivingAccountOf: required, invalid, both, or qr-not-payment / qr-not-promptpay / qr-damaged.
+      return ["promptPayId", code === "required" ? "required" : code.startsWith("qr-") ? "qr" : "invalid"];
     default:
       if (!COLLECTION_PATH.test(path)) return null;
       return [path as CollectionFieldName, COLLECTION_CODES.includes(code) ? (code as FieldError) : "invalid"];
