@@ -8,8 +8,8 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { getStrings } from "@/strings";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
 import { addChange, type FieldChange } from "./change-history";
-import { actorMemberRow, listMemberRows, poolWalletRoles } from "./collections";
-import { bahtAmount, requiredText, spentOn } from "./fields";
+import { actorMemberRow, isLeftMember, listMemberRows, poolWalletRoles, writerMemberRow } from "./collections";
+import { bahtAmount, choice, requiredText, spentOn } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import {
   chargedMemberIds,
@@ -103,10 +103,13 @@ type Standing = {
   isHolder: boolean;
 };
 
-/** The actor in a Trip they belong to that takes changes (not Closed, not archived), or null. Read in `authorize` and again in `run`. */
+/**
+ * The actor in a Trip they belong to, haven't left (SUC-26), and that takes changes (not Closed, not
+ * archived), or null. Read in `authorize` and again in `run`.
+ */
 async function standingIn(ctx: Ctx, tripId: string): Promise<Standing | null> {
   if (!ctx.actor) return null;
-  const [trip, me, { holderId }] = await Promise.all([getTripRecord(ctx.db, tripId), actorMemberRow(ctx, tripId), poolWalletRoles(ctx.db, tripId)]);
+  const [trip, me, { holderId }] = await Promise.all([getTripRecord(ctx.db, tripId), writerMemberRow(ctx, tripId), poolWalletRoles(ctx.db, tripId)]);
   if (!trip || !acceptsChanges(trip) || !me) return null;
   const isHolder = me.$id === holderId;
   return { me, isHolder, isManager: isHolder || me.userId === trip.creatorUserId };
@@ -414,7 +417,17 @@ export const rejectAdvance = defineMutation({
  */
 export const recordAdvanceRepayment = defineMutation({
   name: "recordAdvanceRepayment",
-  input: seenAdvance.extend({ amount: bahtAmount, paidOn: spentOn }),
+  input: seenAdvance.extend({
+    amount: bahtAmount,
+    paidOn: spentOn,
+    method: choice(["transfer", "cash"]),
+    note: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .transform((note) => note || null),
+  }),
   authorize: async (ctx, input) => {
     const s = await standingOn(ctx, input.tripId, input.expenseId);
     return s !== null && mayRepay(s);
@@ -444,6 +457,8 @@ export const recordAdvanceRepayment = defineMutation({
             fields: [
               { field: "amountSatang", after: input.amount, memberId: advance.paidByMemberId },
               { field: "paidOn", after: input.paidOn },
+              { field: "method", after: input.method },
+              ...(input.note ? [{ field: "note", after: input.note }] : []),
             ],
           },
           transactionId,
@@ -459,6 +474,8 @@ export const recordAdvanceRepayment = defineMutation({
             amountSatang: input.amount,
             paidOn: input.paidOn,
             recordedByMemberId: me.$id,
+            method: input.method,
+            note: input.note,
           },
           transactionId,
         });
@@ -473,7 +490,7 @@ export const recordAdvanceRepayment = defineMutation({
 function memberRef(memberId: string, members: readonly MemberRow[], viewerId: string): ExpenseMember {
   const row = members.find((m) => m.$id === memberId);
   if (!row) return { memberId, displayName: getStrings().poolLog.history.formerMember, isLeft: true };
-  return { memberId, displayName: row.name, ...(memberId === viewerId && { isViewer: true }) };
+  return { memberId, displayName: row.name, ...(memberId === viewerId && { isViewer: true }), ...(isLeftMember(row) && { isLeft: true }) };
 }
 
 const categoryOf = (categories: readonly ExpenseCategory[], categoryId: string): ExpenseCategory =>
@@ -667,7 +684,15 @@ export type AdvanceView = {
     /** Who approved or rejected it, when, and (rejected) why. */
     decision?: { byName: string; at: string; reason?: string };
     /** Paid back early by the Money holder, oldest first. */
-    repayments: Array<{ repaymentId: string; satang: Satang; paidOn: string; recordedBy: ExpenseMember }>;
+    repayments: Array<{
+      repaymentId: string;
+      satang: Satang;
+      paidOn: string;
+      recordedBy: ExpenseMember;
+      /** Missing on a repayment recorded before it was stored. */
+      method?: "transfer" | "cash";
+      note?: string;
+    }>;
     /** What the Pool wallet still owes on it: the amount less every repayment. */
     owedSatang: Satang;
     /** An edit of it is in the Change history. */
@@ -779,7 +804,14 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
       }),
       repayments: repayments
         .toSorted((a, b) => a.$createdAt.localeCompare(b.$createdAt))
-        .map((r) => ({ repaymentId: r.$id, satang: r.amountSatang, paidOn: r.paidOn, recordedBy: memberRef(r.recordedByMemberId, members, me.$id) })),
+        .map((r) => ({
+          repaymentId: r.$id,
+          satang: r.amountSatang,
+          paidOn: r.paidOn,
+          recordedBy: memberRef(r.recordedByMemberId, members, me.$id),
+          ...(r.method ? { method: r.method } : {}),
+          ...(r.note ? { note: r.note } : {}),
+        })),
       owedSatang,
       isEdited,
       ...receipt,

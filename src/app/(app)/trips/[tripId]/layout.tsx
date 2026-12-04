@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { getDataContext } from "@/server/data";
+import { getLeftViewerFor } from "@/server/data/balance";
 import { wasTripDeleted } from "@/server/data/trip-lifecycle";
 import { getTripFor, tripNameFor } from "@/server/data/trips";
 import { ArchivedBanner } from "../_components/archived-banner";
+import { HiddenOnPath } from "../_components/hidden-on-path";
+import { LeftMemberBanner } from "../_components/left-member-banner";
 import { TripDeletedScreen } from "../_components/trip-deleted-screen";
 import { unarchiveTripAction } from "./settings/actions";
 
@@ -17,21 +20,32 @@ export async function generateMetadata({ params }: LayoutProps<"/trips/[tripId]"
 // SUC-46, for every Trip screen: an Archived Trip shows its read-only banner on top (with "เอาทริป
 // กลับมา" for the Trip creator); a deleted Trip's old link shows "this Trip was deleted" instead of
 // "not found". Neither says anything to someone who isn't a Member of a live Trip.
+//
+// SUC-26: a Left member sees, on every Trip screen, that the Trip is view-only for them, with their own
+// Balance one tap away. Not on their own Balance screen, which shows the banner itself.
 export default async function TripLayout({ children, params }: LayoutProps<"/trips/[tripId]">) {
   const { tripId } = await params;
   const ctx = await getDataContext();
-  const trip = await getTripFor(ctx, tripId);
+  const [trip, left] = await Promise.all([getTripFor(ctx, tripId), getLeftViewerFor(ctx, tripId)]);
   if (!trip) return (await wasTripDeleted(ctx.db, tripId)) ? <TripDeletedScreen /> : children;
-  if (!trip.archived) return children;
+  if (!trip.archived && !left) return children;
+  const balancePath = left ? `/trips/${encodeURIComponent(trip.id)}/balance/${encodeURIComponent(left.memberId)}` : "";
   return (
     <>
-      <ArchivedBanner
-        // Edge to edge, like the Trip home hero: the root layout pads 16px.
-        className="-mx-4"
-        tripId={trip.id}
-        isCreator={trip.isCreator}
-        {...(trip.isCreator && { unarchiveAction: unarchiveTripAction.bind(null, trip.id) })}
-      />
+      {trip.archived ? (
+        <ArchivedBanner
+          // Edge to edge, like the Trip home hero: the root layout pads 16px.
+          className="-mx-4"
+          tripId={trip.id}
+          isCreator={trip.isCreator}
+          {...(trip.isCreator && { unarchiveAction: unarchiveTripAction.bind(null, trip.id) })}
+        />
+      ) : null}
+      {left ? (
+        <HiddenOnPath path={balancePath}>
+          <LeftMemberBanner className="-mx-4" balanceSatang={left.balanceSatang} hasShares={left.hasShares} balanceHref={balancePath} />
+        </HiddenOnPath>
+      ) : null}
       {children}
     </>
   );

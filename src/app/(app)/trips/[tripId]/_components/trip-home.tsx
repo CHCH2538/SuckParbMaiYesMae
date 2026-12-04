@@ -139,6 +139,7 @@ export function TripHome(props: TripHomeProps) {
       canCreateCollection={viewer.canCreateCollection}
       newCollectionHref={hrefs.newCollection}
       inviteHref={hrefs.invite}
+      viewOnly={viewer.isLeft}
     />
   );
   const balanceRow = balance ? <BalanceRow balance={balance} displayName={viewer.displayName} href={hrefs.balance} /> : null;

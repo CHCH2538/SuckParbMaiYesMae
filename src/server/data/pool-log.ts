@@ -8,9 +8,10 @@ import { bangkokDay } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
 import type { ChangeAction as StoredAction } from "./change-history";
-import { actorMemberRow, listCollectionRows, listMemberRows } from "./collections";
+import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows } from "./collections";
 import type { MutationContext } from "./mutation";
 import {
+  everyoneOf,
   expenseAt,
   inTripOrder,
   isAdvanceRow,
@@ -69,7 +70,8 @@ const DEFAULT_LIMIT = 30;
 
 // ---------------------------------------------------------------- shapes
 
-export type PoolLogMemberRef = { memberId: string; displayName: string; isViewer: boolean };
+/** `isLeft` (SUC-26): set only on a Left member, whose payments stay in the Pool log. */
+export type PoolLogMemberRef = { memberId: string; displayName: string; isViewer: boolean; isLeft?: boolean };
 export type PoolLogCollectionRef = { collectionId: string; collectionNumber: number; name: string };
 
 export type PoolLogCategoryRef = { categoryId: string; name: string };
@@ -205,12 +207,14 @@ export type Refs = { members: Map<string, PoolLogMemberRef>; collections: Map<st
 
 /** Members and Collections by ID, keeping the order they come in. */
 export function refsOf(
-  members: ReadonlyArray<{ $id: string; name: string }>,
+  members: ReadonlyArray<{ $id: string; name: string; leftAt?: string | null }>,
   collections: ReadonlyArray<{ $id: string; number: number; name: string | null }>,
   viewerMemberId: string,
 ): Refs {
   return {
-    members: new Map(members.map((m) => [m.$id, { memberId: m.$id, displayName: m.name, isViewer: m.$id === viewerMemberId }])),
+    members: new Map(
+      members.map((m) => [m.$id, { memberId: m.$id, displayName: m.name, isViewer: m.$id === viewerMemberId, ...(isLeftMember(m) && { isLeft: true }) }]),
+    ),
     collections: new Map(collections.map((c) => [c.$id, collectionRef(c)])),
   };
 }
@@ -540,7 +544,8 @@ export async function getChangeHistoryFor(
   ]);
   const paymentById = new Map(payments.map((p) => [p.$id, p]));
   const names: ExpenseNames = {
-    memberIds: inTripOrder(memberRows).map((m) => m.$id),
+    // "everyone" is the Members who haven't left (SUC-26).
+    memberIds: everyoneOf(inTripOrder(memberRows)).map((m) => m.$id),
     categoryName: new Map(categories.map((c) => [c.categoryId, c.name])),
   };
 

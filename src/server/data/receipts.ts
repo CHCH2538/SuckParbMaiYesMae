@@ -5,7 +5,7 @@ import { isPoolExpenseComplete } from "@/domain/receipts";
 import { format, getStrings } from "@/strings";
 import { cleanSlipImage } from "../slip-image";
 import { addChange } from "./change-history";
-import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, poolWalletRoles } from "./collections";
+import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, poolWalletRoles, writerMemberRow } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import type { ReceiptImages } from "./receipt-images";
 import { DATABASE_ID, TABLES } from "./schema";
@@ -68,7 +68,8 @@ async function attacherOf(ctx: Ctx, tripId: string, expenseId: string) {
   if (!ctx.actor) return null;
   const [trip, me, { holderId }, row] = await Promise.all([
     getTripRecord(ctx.db, tripId),
-    actorMemberRow(ctx, tripId),
+    // A Left member is read-only (SUC-26), even on an expense they recorded.
+    writerMemberRow(ctx, tripId),
     poolWalletRoles(ctx.db, tripId),
     getReceiptRow(ctx.db, tripId, expenseId),
   ]);

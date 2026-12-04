@@ -36,7 +36,10 @@ export type ChangeAction =
   /** SUC-23: Side expenses, written like a Pool expense's rows. The Pool log does not show them. */
   | "side_expense_created"
   | "side_expense_updated"
-  | "side_expense_deleted";
+  | "side_expense_deleted"
+  /** SUC-26: the Trip creator marks a Member as a Left member, or brings them back. targetId: that Member. No fields. */
+  | "member_left"
+  | "member_brought_back";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.

@@ -33,6 +33,7 @@ const view = (overrides: Partial<SlipPageView> = {}): SlipPageView => ({
   holderName: "แพร",
   remainingSatang: 1_000_000,
   isHolderChanging: false,
+  viewOnly: false,
   slip: { status: "none" },
   ...overrides,
 });
@@ -94,5 +95,13 @@ describe("Slip page (S09 upload, S10)", () => {
   it("sends a Member with nothing owed and no Slip back to the Collection", async () => {
     getSlipPageFor.mockResolvedValueOnce(view({ remainingSatang: 0 }));
     await expect(SlipPage(props({ new: "1" }))).rejects.toThrow("/trips/t1/collections/c1");
+  });
+
+  it("sends a Left member (SUC-26) back to the Collection, even with a rejected Slip to resend", async () => {
+    const rejected = { status: "rejected" as const, rejectedAt: "2026-12-02T03:00:00Z", reason: "ไม่ชัด", byName: "แพร" };
+    getSlipPageFor.mockResolvedValueOnce(view({ viewOnly: true }));
+    await expect(SlipPage(props({ new: "1" }))).rejects.toThrow(/^\/trips\/t1\/collections\/c1$/);
+    getSlipPageFor.mockResolvedValueOnce(view({ viewOnly: true, slip: rejected }));
+    await expect(SlipPage(props({}))).rejects.toThrow(/^\/trips\/t1\/collections\/c1$/);
   });
 });

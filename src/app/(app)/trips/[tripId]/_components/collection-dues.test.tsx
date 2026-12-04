@@ -57,6 +57,17 @@ describe("CollectionDues", () => {
     expect(screen.getByRole("link", { name: "ส่งสลิปใหม่" }).getAttribute("href")).toBe("/trips/t1/collections/c1/slip");
   });
 
+  it("gives a Left member (SUC-26) their statuses but no pay or new-Slip action: the Money holder records it", () => {
+    renderDues({
+      viewOnly: true,
+      collections: [collection(1), collection(2, { rejection: { byName: "แพร", reason: "ชื่อบัญชีไม่ใช่แพร" } })],
+    });
+    expect(screen.getAllByText("ยังไม่จ่าย").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: "จ่าย ฿10,000" })).toBeNull();
+    expect(screen.queryAllByRole("link").every((a) => !a.getAttribute("href")?.match(/\/(pay|slip)$/))).toBe(true);
+    expect(screen.queryByRole("link", { name: "ส่งสลิปใหม่" })).toBeNull();
+  });
+
   it("keeps paying early secondary while the due Collection waits for the Money holder", () => {
     renderDues({ collections: [collection(1, { status: "waiting" }), collection(2, { owedSatang: 500_000, remainingSatang: 500_000 })] });
     expect(screen.getByRole("link", { name: "จ่ายรอบที่ 2 ก่อน ฿5,000" }).className).toContain("rounded-full");

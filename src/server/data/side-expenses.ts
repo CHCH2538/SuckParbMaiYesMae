@@ -7,7 +7,7 @@ import { splitEqually } from "@/domain/split";
 import { bangkokToday } from "@/domain/trip-phase";
 import { getStrings } from "@/strings";
 import { addChange, type FieldChange } from "./change-history";
-import { actorMemberRow, listMemberRows } from "./collections";
+import { actorMemberRow, isLeftMember, listMemberRows, writerMemberRow } from "./collections";
 import { bahtAmount, choice, optionalName, requiredText, spentOn } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import {
@@ -205,7 +205,8 @@ async function loadTrip(ctx: Ctx, tripId: string) {
     categories,
     edited: new Set(edits.rows.map((r) => r.targetId)),
     me,
-    isOpen: trip !== null && acceptsChanges(trip),
+    // The viewer may write: the Trip takes changes and they aren't a Left member (read-only, SUC-26).
+    isOpen: trip !== null && acceptsChanges(trip) && me !== null && !isLeftMember(me),
   };
 }
 
@@ -325,10 +326,10 @@ const sideExpenseFields = {
 const recordInput = z.object({ tripId: rowId, ...sideExpenseFields }).refine(someoneChosen, noOneChosen());
 const updateInput = z.object({ tripId: rowId, sideExpenseId: rowId, ...sideExpenseFields }).refine(someoneChosen, noOneChosen());
 
-/** The actor's Member row while the Trip is open (any Member may record). Null otherwise. */
+/** The actor's Member row while the Trip is open (any Member who hasn't left may record). Null otherwise. */
 async function memberOfOpenTrip(ctx: Ctx, tripId: string): Promise<MemberRow | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
-  const [trip, me] = await Promise.all([getTripRecord(ctx.db, tripId), actorMemberRow(ctx, tripId)]);
+  const [trip, me] = await Promise.all([getTripRecord(ctx.db, tripId), writerMemberRow(ctx, tripId)]);
   return trip && acceptsChanges(trip) ? me : null;
 }
 

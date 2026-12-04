@@ -22,6 +22,9 @@ export type RepaymentRow = Models.Row & {
   /** The Bangkok day the money went out, YYYY-MM-DD. */
   paidOn: string;
   recordedByMemberId: string;
+  /** How the money went out. Missing on rows from before it was stored. */
+  method?: "transfer" | "cash" | null;
+  note?: string | null;
 };
 
 /** Enough for any Trip in v1. */
