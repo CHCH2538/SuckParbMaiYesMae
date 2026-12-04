@@ -26,6 +26,8 @@ export const TABLES = {
   unlinkedNotices: "unlinked_notices",
   remindersSent: "reminders_sent",
   slipPicks: "slip_picks",
+  loginRequests: "login_requests",
+  pendingSignIns: "pending_sign_ins",
 } as const;
 
 /**
@@ -354,5 +356,30 @@ export const SCHEMA: TableSpec[] = [
       { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
     ],
     indexes: [{ key: "member", type: "unique", columns: ["memberId"] }],
+  },
+  {
+    // A web sign-in attempt between /auth/line/start and /callback (sign-ins.ts). The row ID is a hash
+    // of the OAuth state, never the state itself. One use, 10 minutes; the daily cron deletes old ones.
+    id: TABLES.loginRequests,
+    name: "Login requests",
+    columns: [
+      { key: "nonce", type: "varchar", size: 64, required: true },
+      { key: "codeVerifier", type: "varchar", size: 128, required: true },
+      { key: "returnTo", type: "varchar", size: 1024, required: true },
+    ],
+    indexes: [],
+  },
+  {
+    // A verified LINE profile whose callback came back without the /start cookie, waiting for the
+    // person to confirm "continue as <name>" (sign-ins.ts). One use, 5 minutes.
+    id: TABLES.pendingSignIns,
+    name: "Pending sign-ins",
+    columns: [
+      { key: "lineUserId", type: "varchar", size: 64, required: true },
+      { key: "displayName", type: "varchar", size: 200, required: true },
+      { key: "pictureUrl", type: "varchar", size: 1024, required: false },
+      { key: "returnTo", type: "varchar", size: 1024, required: true },
+    ],
+    indexes: [],
   },
 ];

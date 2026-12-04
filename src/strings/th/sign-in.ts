@@ -14,4 +14,11 @@ export const signIn = {
   cancelledHelp: "กดปุ่มด้านล่างเพื่อลองอีกครั้ง",
   failed: "เข้าสู่ระบบไม่สำเร็จ",
   failedHelp: "ลองอีกครั้ง หรือเปิดทริปจากแชท LINE ของกลุ่ม",
+
+  // "Continue as": LINE came back in a different browser from the one that started, so the person
+  // checks it is their own LINE account before the session opens.
+  confirmTitle: "เข้าสู่ระบบเป็น {name}?",
+  confirmBody: "เช็กว่าเป็นชื่อบัญชี LINE ของคุณก่อนเข้าสู่ระบบ ถ้าไม่ใช่ กด “ไม่ใช่ฉัน”",
+  confirmButton: "ใช่ เข้าสู่ระบบ",
+  notMe: "ไม่ใช่ฉัน",
 };
