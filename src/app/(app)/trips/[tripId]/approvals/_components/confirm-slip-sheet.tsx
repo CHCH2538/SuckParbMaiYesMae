@@ -55,6 +55,12 @@ export function ConfirmSlipSheet({ slip, action, closeHref, sentTime }: ConfirmS
           : format(c.statusPartial, { name, owed: formatBaht(owed), left: formatBaht(owed - received) });
   }
   const bankError = errors.fields.get("checkedBank");
+  const bankErrorId = useId();
+  const reasons = [
+    slip.holderChanged ? c.whyHolderChanged : null,
+    slip.isUnchecked ? c.whyUnreadable : null,
+    !slip.collection ? format(c.whyNoCollection, { name }) : null,
+  ].filter((line): line is string => line !== null);
 
   return (
     <Sheet
@@ -94,6 +100,7 @@ export function ConfirmSlipSheet({ slip, action, closeHref, sentTime }: ConfirmS
           error={errors.fields.get("amount")}
           help={status}
         />
+        <p className="m-0 mt-1.5 text-small text-ink-muted">{format(c.friendHint, { name })}</p>
 
         <p className="m-0 mt-4 flex items-start gap-2 text-[14px] leading-normal font-medium">
           <Icon icon={Wallet} className="mt-0.5" />
@@ -102,7 +109,12 @@ export function ConfirmSlipSheet({ slip, action, closeHref, sentTime }: ConfirmS
 
         {slip.needsBankCheck ? (
           <div className="mt-4 grid gap-1.5" data-invalid={bankError ? "" : undefined}>
-            <p className="m-0 text-small">{slip.holderChanged ? t.holderChangedHelp : format(t.noCollectionHelp, { name })}</p>
+            {reasons.map((line) => (
+              <p key={line} className="m-0 text-small">
+                {line}
+              </p>
+            ))}
+            <p className="m-0 text-small font-semibold">{c.findInBank}</p>
             <CheckChoices
               label={c.checkedBank}
               layout="grid"
@@ -110,10 +122,12 @@ export function ConfirmSlipSheet({ slip, action, closeHref, sentTime }: ConfirmS
               value={ticked}
               onValueChange={setTicked}
               options={[{ value: "checkedBank", label: c.checkedBank }]}
+              describedBy={bankError ? bankErrorId : undefined}
+              invalid={Boolean(bankError)}
             />
             <input type="hidden" name="checkedBank" value={ticked.includes("checkedBank") ? "true" : "false"} />
             {bankError ? (
-              <p className="m-0 flex items-center gap-1.5 bg-tomato px-2.5 py-1.5 text-[13px] leading-[1.4] font-semibold text-on-tomato">
+              <p id={bankErrorId} className="m-0 flex items-center gap-1.5 bg-tomato px-2.5 py-1.5 text-[13px] leading-[1.4] font-semibold text-on-tomato">
                 <Icon icon={TriangleAlert} size={16} />
                 {bankError}
               </p>

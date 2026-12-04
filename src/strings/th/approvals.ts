@@ -44,6 +44,13 @@ export const approvals = {
     noteNoCollection: "QR ในสลิปไม่มียอดเงิน ใส่ยอดที่เข้าบัญชีจริงตามแอปธนาคาร",
     statusBalance: "นับเข้ายอดของ{name}ทั้งหมด",
     checkedBank: "ฉันเจอเงินก้อนนี้ในแอปธนาคารของฉันแล้ว",
+    // Why the tick is needed: one line per cause that applies, then the shared line.
+    whyHolderChanged: "รอบนี้เปลี่ยนคนถือเงินหลังเปิดเก็บ เงินอาจเข้าบัญชีคนถือเงินคนก่อน",
+    whyUnreadable: "อ่านสลิปนี้ไม่ได้ เลยเช็กไม่ได้ว่าสลิปนี้เคยใช้แล้วหรือยัง",
+    whyNoCollection: "สลิปนี้ไม่ได้ผูกกับรอบเก็บเงินไหน เงินที่ยืนยันจะนับเข้ายอดของ{name}",
+    findInBank: "หาเงินก้อนนี้ในแอปธนาคารของคุณให้เจอก่อนยืนยัน",
+    // A Slip pays only for its sender (PM, SUC-13): a friend's part is recorded by hand.
+    friendHint: "ถ้าโอนรวมของเพื่อนมาด้วย ยืนยันเฉพาะส่วนของ{name} แล้วบันทึกของเพื่อนเองในหน้ารอบเก็บเงิน",
     submit: "ยืนยัน {amount}",
     submitPlain: "ยืนยัน",
     saving: "กำลังยืนยัน…",
