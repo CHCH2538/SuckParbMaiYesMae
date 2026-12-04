@@ -87,9 +87,13 @@ describe("CollectionDues", () => {
     const members = whoPaid(["ต้น"], NAMES, ["กาย"]).map((m) => (m.displayName === "บอม" ? { ...m, status: "partial" as const } : m));
     renderDues({ collections: [collection(1, {}, { paidCount: 1, members })] });
     const grid = screen.getByRole("heading", { name: "ใครจ่ายแล้ว · เก็บเงินรอบที่ 1" }).closest("section")!;
-    const line = within(grid).getByText("จ่ายบางส่วน");
+    // The cell shows the short "ไม่ครบ" so it fits one line at 375px; screen readers hear the full term.
+    const short = within(grid).getByText("ไม่ครบ");
+    expect(short.getAttribute("aria-hidden")).toBe("true");
+    expect(within(grid).getByText("จ่ายบางส่วน").className).toContain("sr-only");
+    const line = short.parentElement!;
     expect(line.className).not.toContain("sr-only");
-    expect(line.closest("li")?.textContent).toBe("บอมจ่ายบางส่วน");
+    expect(line.closest("li")?.textContent).toBe("บอมไม่ครบ จ่ายบางส่วน");
     expect(within(grid).getByText("รอตรวจ").className).not.toContain("sr-only");
     // The name alone is clamped, so a long name never pushes the status line out of sight.
     expect(line.previousElementSibling?.className).toContain("line-clamp-2");
