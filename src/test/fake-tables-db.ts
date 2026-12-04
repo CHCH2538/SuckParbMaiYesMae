@@ -65,6 +65,9 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       if (options.failOnCreate?.(tableId)) throw Object.assign(new Error("boom"), { code: 500 });
       // Like Appwrite: when it was created, and an ever-growing sequence number.
       const row = { $createdAt: new Date().toISOString(), $sequence: String(nextSequence++), ...data, $id: rowId } as Row;
+      // Like Appwrite: a row ID already taken, committed or staged, is a 409.
+      const staged = [...transactions.values()].flat().filter((s) => s.tableId === tableId).map((s) => s.row);
+      if ([...table(tableId), ...staged].some((r) => r.$id === rowId)) throw Object.assign(new Error("duplicate"), { code: 409 });
       assertUnique(tableId, row);
       if (transactionId) transactions.get(transactionId)!.push({ tableId, row });
       else table(tableId).push(row);

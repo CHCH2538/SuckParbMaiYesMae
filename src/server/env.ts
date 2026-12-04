@@ -68,10 +68,13 @@ export type LineBotEnv = z.output<typeof lineBotEnvSchema>;
 /** LINE Messaging API channel (the bot), read when the webhook is called or a push is sent. */
 export const readLineBotEnv = (source?: EnvSource): LineBotEnv => parseEnv(lineBotEnvSchema, source);
 
+/** The one minimum for CRON_SECRET, for every scheduled job. Shorter counts as unset. */
+export const CRON_SECRET_MIN_LENGTH = 32;
+
 const cronEnvSchema = z.object({
-  // Vercel Cron sends it as "Authorization: Bearer <CRON_SECRET>". At least 16 characters.
-  CRON_SECRET: z.string().min(16),
+  // Vercel Cron sends it as "Authorization: Bearer <CRON_SECRET>".
+  CRON_SECRET: z.string().min(CRON_SECRET_MIN_LENGTH),
 });
 
-/** The shared secret that guards the scheduled jobs (SUC-37 reminders), read when a job is called. */
+/** The shared secret that guards the scheduled jobs (reminders, Slip drafts), read when a job is called. */
 export const readCronEnv = (source?: EnvSource): z.output<typeof cronEnvSchema> => parseEnv(cronEnvSchema, source);

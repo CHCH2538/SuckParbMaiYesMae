@@ -125,6 +125,7 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
       <p className="m-0 mt-2 text-small text-ink-muted">
         {format(t.rejectedAt, { time: formatThaiTime(slip.rejectedAt, context.today) })}
       </p>
+      <p className="m-0 mt-2 text-small text-ink-muted">{format(t.rejectedHelp, { name: holder })}</p>
     </SlipResult>
   );
 }

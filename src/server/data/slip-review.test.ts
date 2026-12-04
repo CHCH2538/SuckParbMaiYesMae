@@ -53,6 +53,20 @@ describe("confirmSlip (S14 amount)", () => {
     expect((await countPendingApprovals(fake.db, tripId)).count).toBe(0);
   });
 
+  it("confirms once: a double submit that passed the checks together writes nothing more", async () => {
+    const { tripId, slipId } = await waiting();
+    const [first, second] = await Promise.allSettled([
+      confirmSlip.execute(prae(), { tripId, slipId, amount: "10,000" }),
+      confirmSlip.execute(prae(), { tripId, slipId, amount: "9,000" }),
+    ]);
+    expect(first.status).toBe("fulfilled");
+    expect(second).toMatchObject({ status: "rejected", reason: expect.any(ForbiddenError) });
+    expect(fake.tables("payments")).toHaveLength(1);
+    expect(fake.tables("payments")[0]).toMatchObject({ status: "confirmed", amountSatang: 1_000_000 });
+    expect(fake.tables("change_history").filter((h) => h.action === "payment_confirmed")).toHaveLength(1);
+    expect(fake.openTransactions()).toBe(0);
+  });
+
   it("records less as part paid, and more in full (the excess stays in the Member's Balance)", async () => {
     const { tripId, collectionId, slipId } = await waiting();
     await confirmSlip.execute(prae(), { tripId, slipId, amount: "6,000" });
