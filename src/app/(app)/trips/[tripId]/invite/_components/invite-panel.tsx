@@ -57,6 +57,7 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
             </span>
             <p className="m-0 text-heading">{t.invite.createdTitle}</p>
             <p className="m-0 text-ink-muted">{format(t.invite.createdBody, { name: created.tripName })}</p>
+            <p className="m-0 text-small text-ink-muted">{t.invite.seesMembers}</p>
           </div>
           <div className="mt-auto grid gap-3 pt-6">
             <a href={link.shareHref} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "line" })}>
@@ -81,6 +82,7 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
             help={t.invite.help}
             onFocus={(event) => event.target.select()}
           />
+          <p className="m-0 mt-1.5 text-small text-ink-muted">{t.invite.seesMembers}</p>
           <div className="mt-1.5">
             <Button
               variant="ghost"

@@ -117,15 +117,20 @@ export async function actorMemberRow(ctx: Ctx, tripId: string): Promise<MemberRo
   return rows[0] ?? null;
 }
 
-async function moneyHolderMemberId(db: Ctx["db"], tripId: string): Promise<string | null> {
-  const { rows } = await db.listRows<Models.Row & { moneyHolderMemberId: string }>({
+type WalletRoles = { holderId: string | null; pendingHolderId: string | null };
+
+/** The Money holder, and the Member asked to take over while that request is open. */
+export async function poolWalletRoles(db: Ctx["db"], tripId: string): Promise<WalletRoles> {
+  const { rows } = await db.listRows<Models.Row & { moneyHolderMemberId: string; pendingHolderMemberId?: string | null }>({
     databaseId: DATABASE_ID,
     tableId: TABLES.poolWallets,
     queries: [Query.equal("tripId", tripId), Query.limit(1)],
     total: false,
   });
-  return rows[0]?.moneyHolderMemberId ?? null;
+  return { holderId: rows[0]?.moneyHolderMemberId ?? null, pendingHolderId: rows[0]?.pendingHolderMemberId ?? null };
 }
+
+const moneyHolderMemberId = async (db: Ctx["db"], tripId: string) => (await poolWalletRoles(db, tripId)).holderId;
 
 /** True when the Member may run the Trip's money: they are the Trip creator or the Money holder. */
 function canManageMoney(trip: TripRecord, me: MemberRow, holderId: string | null): boolean {
@@ -208,6 +213,8 @@ export type CollectionView = {
   canManage: boolean;
   /** Nothing is paid or waiting against it yet. */
   canDelete: boolean;
+  /** A new Money holder has been asked and hasn't answered: no payment can be confirmed until then. */
+  isHolderChangePending: boolean;
   holderName: string | null;
 };
 
@@ -222,11 +229,11 @@ export async function getCollectionFor(
   const { db } = ctx;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const [trip, collection, members, holderId] = await Promise.all([
+  const [trip, collection, members, { holderId, pendingHolderId }] = await Promise.all([
     getTripRecord(db, tripId),
     getCollectionRow(db, tripId, collectionId),
     listMemberRows(db, tripId),
-    moneyHolderMemberId(db, tripId),
+    poolWalletRoles(db, tripId),
   ]);
   if (!trip || !collection) return null;
   const [amounts, payments] = await Promise.all([listAmountRows(db, collectionId), listPaymentRows(db, collectionId)]);
@@ -239,7 +246,7 @@ export async function getCollectionFor(
     const { paidSatang, status, remainingSatang } = standingOf(owedSatang, mine);
     const latest = mine
       .filter((p) => p.status === "confirmed" && p.confirmedAt)
-      .reduce<PaymentRow | undefined>((last, p) => (!last || p.confirmedAt! > last.confirmedAt! ? p : last), undefined);
+      .reduce<PaymentRow | undefined>((last, p) => (!last || p.confirmedAt! >= last.confirmedAt! ? p : last), undefined);
     return {
       memberId: member.$id,
       displayName: member.name,
@@ -268,6 +275,7 @@ export async function getCollectionFor(
     members: rows,
     canManage: trip.closedAt === null && canManageMoney(trip, me, holderId),
     canDelete: payments.length === 0,
+    isHolderChangePending: pendingHolderId !== null,
     holderName: holderId ? (nameOf.get(holderId) ?? null) : null,
   };
 }
@@ -319,8 +327,8 @@ export const createCollection = defineMutation({
         },
         transactionId,
       });
-      for (const [memberId, amountSatang] of Object.entries(input.amounts)) {
-        if (amountSatang === input.amount) continue;
+      const ownAmounts = Object.entries(input.amounts).filter(([, amountSatang]) => amountSatang !== input.amount);
+      for (const [memberId, amountSatang] of ownAmounts) {
         await db.createRow({
           databaseId: DATABASE_ID,
           tableId: TABLES.collectionAmounts,
@@ -329,7 +337,22 @@ export const createCollection = defineMutation({
           transactionId,
         });
       }
-      await addChange(db, { tripId: input.tripId, memberId: me!.$id, action: "collection_created", targetId: collectionId }, transactionId);
+      await addChange(
+        db,
+        {
+          tripId: input.tripId,
+          memberId: me!.$id,
+          action: "collection_created",
+          targetId: collectionId,
+          fields: [
+            ...(input.name ? [{ field: "name", after: input.name }] : []),
+            { field: "dueDate", after: input.dueDate },
+            { field: "amountSatang", after: input.amount },
+            ...ownAmounts.map(([memberId, after]) => ({ field: "amountSatang", after, memberId })),
+          ],
+        },
+        transactionId,
+      );
       await db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
@@ -347,7 +370,10 @@ export const updateCollection = defineMutation({
     (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null &&
     (await getCollectionRow(ctx.db, input.tripId, input.collectionId)) !== null,
   run: async (ctx, input) => {
-    const me = (await actorMemberRow(ctx, input.tripId))!;
+    const [me, before] = await Promise.all([actorMemberRow(ctx, input.tripId), getCollectionRow(ctx.db, input.tripId, input.collectionId)]);
+    const fields = (["name", "dueDate"] as const)
+      .filter((field) => before![field] !== input[field])
+      .map((field) => ({ field, before: before![field], after: input[field] }));
     const { $id: transactionId } = await ctx.db.createTransaction();
     try {
       await ctx.db.updateRow({
@@ -357,7 +383,11 @@ export const updateCollection = defineMutation({
         data: { name: input.name, dueDate: input.dueDate },
         transactionId,
       });
-      await addChange(ctx.db, { tripId: input.tripId, memberId: me.$id, action: "collection_updated", targetId: input.collectionId }, transactionId);
+      await addChange(
+        ctx.db,
+        { tripId: input.tripId, memberId: me!.$id, action: "collection_updated", targetId: input.collectionId, fields },
+        transactionId,
+      );
       await ctx.db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await ctx.db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
@@ -376,14 +406,34 @@ export const deleteCollection = defineMutation({
     (await listPaymentRows(ctx.db, input.collectionId)).length === 0,
   run: async (ctx, input) => {
     const { db } = ctx;
-    const [me, amounts] = await Promise.all([actorMemberRow(ctx, input.tripId), listAmountRows(db, input.collectionId)]);
+    const [me, amounts, before] = await Promise.all([
+      actorMemberRow(ctx, input.tripId),
+      listAmountRows(db, input.collectionId),
+      getCollectionRow(db, input.tripId, input.collectionId),
+    ]);
     const { $id: transactionId } = await db.createTransaction();
     try {
       for (const row of amounts) {
         await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.collectionAmounts, rowId: row.$id, transactionId });
       }
       await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.collections, rowId: input.collectionId, transactionId });
-      await addChange(db, { tripId: input.tripId, memberId: me!.$id, action: "collection_deleted", targetId: input.collectionId }, transactionId);
+      await addChange(
+        db,
+        {
+          tripId: input.tripId,
+          memberId: me!.$id,
+          action: "collection_deleted",
+          targetId: input.collectionId,
+          fields: [
+            { field: "number", before: before!.number },
+            ...(before!.name ? [{ field: "name", before: before!.name }] : []),
+            { field: "dueDate", before: before!.dueDate },
+            { field: "amountSatang", before: before!.amountSatang },
+            ...amounts.map((a) => ({ field: "amountSatang", before: a.amountSatang, memberId: a.memberId })),
+          ],
+        },
+        transactionId,
+      );
       await db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatThaiDate, formatThaiDateRange } from "./thai-date";
+import { bangkokDay, formatThaiDate, formatThaiDateRange, formatThaiTime } from "./thai-date";
 
 describe("formatThaiDate", () => {
   it("writes day and short month", () => {
@@ -23,5 +23,27 @@ describe("formatThaiDateRange", () => {
 
   it("shows one day once", () => {
     expect(formatThaiDateRange("2027-04-03", "2027-04-03")).toBe("3 เม.ย.");
+  });
+});
+
+describe("bangkokDay", () => {
+  it("is the day in Bangkok, a day ahead of UTC late in the UTC evening", () => {
+    expect(bangkokDay("2027-01-03T16:59:59Z")).toBe("2027-01-03");
+    expect(bangkokDay("2027-01-03T17:00:00Z")).toBe("2027-01-04");
+    expect(bangkokDay("2027-12-31T18:30:00.000Z")).toBe("2028-01-01");
+    expect(bangkokDay("2027-01-04T01:00:00+07:00")).toBe("2027-01-04");
+  });
+});
+
+describe("formatThaiTime", () => {
+  it("gives only the time for a moment today in Bangkok", () => {
+    expect(formatThaiTime("2027-01-03T07:32:00Z", "2027-01-03")).toBe("14:32 น.");
+  });
+
+  it("adds the day otherwise, using the Bangkok day for a late UTC evening", () => {
+    expect(formatThaiTime("2027-01-02T07:05:00Z", "2027-01-03")).toBe("2 ม.ค. 14:05 น.");
+    // 18:30 UTC on 2 Jan is 01:30 on 3 Jan in Bangkok: today.
+    expect(formatThaiTime("2027-01-02T18:30:00Z", "2027-01-03")).toBe("01:30 น.");
+    expect(formatThaiTime("2027-01-02T18:30:00Z", "2027-01-02")).toBe("3 ม.ค. 01:30 น.");
   });
 });

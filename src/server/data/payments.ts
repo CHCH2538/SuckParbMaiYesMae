@@ -7,9 +7,17 @@ import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId } from "@/dom
 import { promptPayPayload } from "@/domain/promptpay-qr";
 import { bangkokToday } from "@/domain/trip-phase";
 import { addChange } from "./change-history";
-import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, getCollectionRow, listMemberRows, owedSatangOf, standingOf } from "./collections";
+import {
+  actorMemberRow,
+  creatorOrMoneyHolderOfOpenTrip,
+  getCollectionRow,
+  listMemberRows,
+  owedSatangOf,
+  poolWalletRoles,
+  standingOf,
+} from "./collections";
 import { bahtAmount, choice, receivedDate } from "./fields";
-import { defineMutation, type MutationContext } from "./mutation";
+import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 import { rowId } from "./trips";
 
@@ -40,12 +48,12 @@ async function anyPayment(db: Ctx["db"], queries: string[]): Promise<boolean> {
 }
 
 /** True when any payment (waiting or confirmed) is recorded for the Member: they can't be removed. */
-export function hasPaymentFor(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean> {
+export function hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean> {
   return anyPayment(db, [Query.equal("tripId", tripId), Query.equal("memberId", memberId)]);
 }
 
 /** True once any payment into the Trip's Pool wallet is confirmed: the Money holder is then fixed. */
-export function hasConfirmedPaymentIn(db: Ctx["db"], tripId: string): Promise<boolean> {
+export function hasConfirmedPayment(db: Ctx["db"], tripId: string): Promise<boolean> {
   return anyPayment(db, [Query.equal("tripId", tripId), Query.equal("status", "confirmed")]);
 }
 
@@ -149,13 +157,17 @@ export const recordPayment = defineMutation({
   }),
   authorize: async (ctx, input) => {
     if (!(await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId))) return false;
+    // While a new Money holder is asked, nobody knows whose account the money is in (security, SUC-9).
+    if ((await poolWalletRoles(ctx.db, input.tripId)).pendingHolderId !== null) return false;
     if (!(await getCollectionRow(ctx.db, input.tripId, input.collectionId))) return false;
     const members = await listMemberRows(ctx.db, input.tripId);
     return members.some((m) => m.$id === input.memberId);
   },
   run: async (ctx, input): Promise<{ paymentId: string }> => {
     const { db } = ctx;
-    const me = (await actorMemberRow(ctx, input.tripId))!;
+    // Re-read just before writing: the Trip creator may have asked a new Money holder since.
+    const [me, { pendingHolderId }] = await Promise.all([actorMemberRow(ctx, input.tripId), poolWalletRoles(db, input.tripId)]);
+    if (!me || pendingHolderId !== null) throw new ForbiddenError("recordPayment");
     const paymentId = ID.unique();
     const { $id: transactionId } = await db.createTransaction();
     try {
@@ -178,7 +190,22 @@ export const recordPayment = defineMutation({
         },
         transactionId,
       });
-      await addChange(db, { tripId: input.tripId, memberId: me.$id, action: "payment_recorded", targetId: paymentId }, transactionId);
+      await addChange(
+        db,
+        {
+          tripId: input.tripId,
+          memberId: me.$id,
+          action: "payment_recorded",
+          targetId: paymentId,
+          fields: [
+            { field: "amountSatang", after: input.amount, memberId: input.memberId },
+            { field: "method", after: input.method },
+            { field: "receivedDate", after: input.receivedDate },
+            ...(input.note ? [{ field: "note", after: input.note }] : []),
+          ],
+        },
+        transactionId,
+      );
       await db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);

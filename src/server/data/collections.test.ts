@@ -11,7 +11,7 @@ import {
 import { joinTrip, addNameOnlyMember } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { recordPayment } from "./payments";
-import { changeMoneyHolder } from "./pool-wallets";
+import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { createTrip } from "./trips";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
@@ -39,7 +39,8 @@ async function newTrip() {
   await joinTrip.execute(prae(), { token });
   await joinTrip.execute(guy(), { token });
   await addNameOnlyMember.execute(ton(), { tripId, name: "น้อง" });
-  await changeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร"), promptPayId: "0898765432" });
+  await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
+  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
   return tripId;
 }
 
@@ -248,6 +249,36 @@ describe("updateCollection and deleteCollection", () => {
     expect(fake.tables("collections")).toEqual([]);
     expect(fake.tables("collection_amounts")).toEqual([]);
     expect(fake.tables("change_history").map((c) => c.action)).toEqual(["collection_created", "collection_deleted"]);
+  });
+
+  it("keeps per-field changes in the change history: money in satang, dates as YYYY-MM-DD", async () => {
+    const tripId = await newTrip();
+    const nong = memberIdOf("น้อง");
+    const { collectionId } = await createCollection.execute(ton(), input(tripId, { amounts: { [nong]: "0", [memberIdOf("กาย")]: "10,000" } }));
+    await updateCollection.execute(prae(), { tripId, collectionId, name: "มัดจำ", dueDate: "2027-01-15" });
+    await deleteCollection.execute(prae(), { tripId, collectionId });
+    const fields = fake.tables("change_history").map((c) => [c.action, JSON.parse(c.fields as string)]);
+    expect(fields).toEqual([
+      [
+        "collection_created",
+        [
+          { field: "dueDate", after: "2027-01-15" },
+          { field: "amountSatang", after: 1000000 },
+          { field: "amountSatang", after: 0, memberId: nong },
+        ],
+      ],
+      ["collection_updated", [{ field: "name", before: null, after: "มัดจำ" }]],
+      [
+        "collection_deleted",
+        [
+          { field: "number", before: 1 },
+          { field: "name", before: "มัดจำ" },
+          { field: "dueDate", before: "2027-01-15" },
+          { field: "amountSatang", before: 1000000 },
+          { field: "amountSatang", before: 0, memberId: nong },
+        ],
+      ],
+    ]);
   });
 
   it("refuses to delete a Collection once anything is paid against it, or on a Closed Trip", async () => {
