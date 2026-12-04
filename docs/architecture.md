@@ -16,7 +16,8 @@ Terms come from GLOSSARY.md. Decisions are in docs/adr/. Ticket order is in docs
       app/                         Routes only: pages, layouts, route handlers, Server Actions
         (public)/sign-in/          Pages that need no session
         (app)/                     Signed-in pages
-          page.tsx                 My Trips
+          (my-trips)/page.tsx      My Trips, with its own loading.tsx (a route group, so the
+                                   skeleton never shows for the other signed-in pages)
           trips/new/               Create a Trip
           trips/[tripId]/...       One Trip's screens
           **/_components/          Pieces used by one route subtree only (private folder)

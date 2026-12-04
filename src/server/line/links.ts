@@ -3,7 +3,7 @@ import "server-only";
 /**
  * Where the bot's buttons go. With a LIFF ID the app opens inside LINE (https://liff.line.me/<id>/...,
  * which LIFF maps onto its endpoint URL, the site root); without one, the website itself. `origin` is
- * the site's origin: today the one LINE called the webhook on. Point it at APP_ORIGIN once that exists.
+ * the site's origin: APP_ORIGIN, fixed config, never a request header.
  */
 export type AppLinks = {
   trip(tripId: string): string;

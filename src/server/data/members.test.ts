@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
+import { STALE_BINDING_MS } from "./claims";
 import { createInviteLink, getInviteFor, turnOffInviteLink } from "./invites";
 import * as members from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
-import { changeMoneyHolder } from "./pool-wallets";
+import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { createTrip, getTripFor, MAX_OPEN_TRIPS } from "./trips";
 
 const { addNameOnlyMember, getJoinPreview, joinTrip, listMembersFor, removeMember } = members;
@@ -37,6 +38,12 @@ async function tripWithLink() {
 
 const memberIdOf = (name: string) => fake.tables("members").find((m) => m.name === name)!.$id;
 
+/** ต้น asks แพร to hold the money and แพร accepts with her own PromptPay ID. */
+async function makeHolder(tripId: string, name: "แพร") {
+  await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf(name) });
+  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0899991234" });
+}
+
 beforeEach(() => {
   fake = fakeTablesDb();
   vi.restoreAllMocks();
@@ -45,7 +52,7 @@ beforeEach(() => {
 describe("joinTrip", () => {
   it("adds the person as a Member at once and lets them see the Trip", async () => {
     const { tripId, token } = await tripWithLink();
-    expect(await joinTrip.execute(prae(), { token })).toEqual({ tripId });
+    expect(await joinTrip.execute(prae(), { token })).toEqual({ tripId, pending: false });
 
     expect(fake.tables("members")).toEqual(
       expect.arrayContaining([expect.objectContaining({ tripId, userId: PRAE, name: "แพร" })]),
@@ -56,7 +63,7 @@ describe("joinTrip", () => {
   it("is idempotent: joining twice makes one Member", async () => {
     const { tripId, token } = await tripWithLink();
     await joinTrip.execute(prae(), { token });
-    expect(await joinTrip.execute(prae(), { token })).toEqual({ tripId });
+    expect(await joinTrip.execute(prae(), { token })).toEqual({ tripId, pending: false });
     expect(fake.tables("members").filter((m) => m.userId === PRAE)).toHaveLength(1);
   });
 
@@ -85,9 +92,100 @@ describe("joinTrip", () => {
     await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
     const juneId = memberIdOf("จูน");
 
-    expect(await joinTrip.execute(prae(), { token, claimMemberId: juneId })).toEqual({ tripId });
+    expect(await joinTrip.execute(prae(), { token, claimMemberId: juneId })).toEqual({ tripId, pending: false });
     expect(fake.tables("members").find((m) => m.$id === juneId)).toMatchObject({ userId: PRAE, name: "จูน" });
     expect(fake.tables("members")).toHaveLength(2);
+    expect(fake.tables("claims")).toEqual([expect.objectContaining({ tripId, memberId: juneId, userId: PRAE, status: "done" })]);
+  });
+
+  it("gives a Name-only Member to whoever claims it first; the second is told it is taken", async () => {
+    const { tripId, token } = await tripWithLink();
+    await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
+    const juneId = memberIdOf("จูน");
+    // กาย's claim row landed a moment earlier (still pending): แพร's create hits the unique memberId.
+    fake.tables("claims").push({ $id: "c-guy", tripId, memberId: juneId, userId: GUY, name: "กาย", status: "pending" });
+
+    await expect(joinTrip.execute(prae(), { token, claimMemberId: juneId })).rejects.toMatchObject({
+      issues: [{ path: "claimMemberId", code: "already_claimed" }],
+    });
+    expect(fake.tables("members").find((m) => m.$id === juneId)).toMatchObject({ userId: null });
+    expect(fake.tables("claims")).toHaveLength(1);
+  });
+
+  it("drops the claim and refuses when binding the Member fails", async () => {
+    const { tripId, token } = await tripWithLink();
+    await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
+    const updateRow = fake.db.updateRow.bind(fake.db) as (params: unknown) => ReturnType<typeof fake.db.updateRow>;
+    vi.spyOn(fake.db, "updateRow").mockImplementation(async (params: unknown) => {
+      if ((params as { tableId: string }).tableId === "members") throw Object.assign(new Error("duplicate"), { code: 409 });
+      return updateRow(params);
+    });
+
+    await expect(joinTrip.execute(prae(), { token, claimMemberId: memberIdOf("จูน") })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(fake.tables("claims")).toEqual([]);
+  });
+
+  describe("a claim cut off between its two writes (SUC-41)", () => {
+    /** แพร's claim on จูน stops after the claims row and before the Member is bound, as in a crash. */
+    async function cutOffClaim() {
+      const { tripId, token } = await tripWithLink();
+      await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
+      const juneId = memberIdOf("จูน");
+      const crash = () => Object.assign(new Error("connection reset"), { code: 500 });
+      const updateRow = vi.spyOn(fake.db, "updateRow").mockRejectedValueOnce(crash());
+      const deleteRow = vi.spyOn(fake.db, "deleteRow").mockRejectedValueOnce(crash());
+      await expect(joinTrip.execute(prae(), { token, claimMemberId: juneId })).rejects.toThrow("connection reset");
+      updateRow.mockRestore();
+      deleteRow.mockRestore();
+      const claim = fake.tables("claims")[0]!;
+      return { tripId, token, juneId, claim };
+    }
+
+    it("never marks the claim done before the Member is bound", async () => {
+      const { juneId, claim } = await cutOffClaim();
+      expect(claim).toMatchObject({ memberId: juneId, userId: PRAE, status: "binding" });
+      expect(fake.tables("members").find((m) => m.$id === juneId)).toMatchObject({ userId: null });
+    });
+
+    it("lets the same person try again and finish the claim", async () => {
+      const { tripId, token, juneId } = await cutOffClaim();
+      expect(await joinTrip.execute(prae(), { token, claimMemberId: juneId })).toEqual({ tripId, pending: false });
+      expect(fake.tables("members").find((m) => m.$id === juneId)).toMatchObject({ userId: PRAE });
+      expect(fake.tables("claims")).toEqual([expect.objectContaining({ userId: PRAE, status: "done" })]);
+    });
+
+    it("keeps the name for the person who started it while their claim is fresh", async () => {
+      const { token, juneId, claim } = await cutOffClaim();
+      claim.$createdAt = new Date().toISOString();
+      await expect(joinTrip.execute(guy(), { token, claimMemberId: juneId })).rejects.toMatchObject({
+        issues: [{ path: "claimMemberId", code: "already_claimed" }],
+      });
+    });
+
+    it("lets someone else pick up the name once the cut-off claim is stale", async () => {
+      const { tripId, token, juneId, claim } = await cutOffClaim();
+      claim.$createdAt = new Date(Date.now() - STALE_BINDING_MS - 1000).toISOString();
+      expect(await joinTrip.execute(guy(), { token, claimMemberId: juneId })).toEqual({ tripId, pending: false });
+      expect(fake.tables("members").find((m) => m.$id === juneId)).toMatchObject({ userId: GUY });
+      expect(fake.tables("claims")).toEqual([expect.objectContaining({ userId: GUY, status: "done" })]);
+    });
+  });
+
+  it("waits for the Trip creator's OK when the Name-only Member already has money recorded", async () => {
+    const { tripId, token } = await tripWithLink();
+    await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
+    const juneId = memberIdOf("จูน");
+    vi.spyOn(members.moneyRecords, "hasMoneyRecorded").mockResolvedValue(true);
+
+    expect(await joinTrip.execute(prae(), { token, claimMemberId: juneId })).toEqual({ tripId, pending: true });
+    expect(fake.tables("members").find((m) => m.$id === juneId)).toMatchObject({ userId: null });
+    expect(fake.tables("claims")).toEqual([expect.objectContaining({ memberId: juneId, userId: PRAE, status: "pending" })]);
+    expect(await getTripFor(prae(), tripId)).toBeNull();
+    expect(await getJoinPreview(prae(), token)).toEqual({ state: "claim-pending", tripName: "ญี่ปุ่น", memberName: "จูน" });
+    // No second way in while the claim waits.
+    await expect(joinTrip.execute(prae(), { token })).rejects.toBeInstanceOf(ForbiddenError);
+    // Nobody else is offered the name meanwhile.
+    expect(await getJoinPreview(guy(), token)).toMatchObject({ state: "open", unclaimed: [] });
   });
 
   it("refuses a claim on a Member already claimed, a Member with LINE, or a Member of another Trip", async () => {
@@ -188,12 +286,23 @@ describe("removeMember", () => {
     expect(await getTripFor(prae(), tripId)).toBeNull();
   });
 
+  it("clears an open Money holder request and the claim when that Member goes", async () => {
+    const { tripId, token } = await tripWithLink();
+    await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
+    await joinTrip.execute(prae(), { token, claimMemberId: memberIdOf("จูน") });
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("จูน") });
+
+    await removeMember.execute(ton(), { tripId, memberId: memberIdOf("จูน") });
+    expect(fake.tables("pool_wallets")[0]).toMatchObject({ pendingHolderMemberId: null });
+    expect(fake.tables("claims")).toEqual([]);
+  });
+
   it("never removes the Trip creator or the Money holder", async () => {
     const { tripId, token } = await tripWithLink();
     await joinTrip.execute(prae(), { token });
     await expect(removeMember.execute(ton(), { tripId, memberId: memberIdOf("ต้น") })).rejects.toBeInstanceOf(ForbiddenError);
 
-    await changeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร"), promptPayId: "0899991234" });
+    await makeHolder(tripId, "แพร");
     await expect(removeMember.execute(ton(), { tripId, memberId: memberIdOf("แพร") })).rejects.toBeInstanceOf(ForbiddenError);
     expect(fake.tables("members")).toHaveLength(2);
   });
@@ -233,19 +342,34 @@ describe("listMembersFor", () => {
     const { tripId, token } = await tripWithLink();
     await joinTrip.execute(prae(), { token });
     await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
-    await changeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร"), promptPayId: "0899991234" });
+    await makeHolder(tripId, "แพร");
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("ต้น") });
 
     const page = await listMembersFor(prae(), tripId);
-    expect(page).toMatchObject({ isViewerCreator: false, isMoneyHolderLocked: false, closed: false });
+    expect(page).toMatchObject({ isViewerCreator: false, isMoneyHolderLocked: false, closed: false, pendingClaims: [] });
+    const flags = { isMe: false, isCreator: false, isMoneyHolder: false, isPendingMoneyHolder: false, isNameOnly: false, hasMoneyRecorded: false };
     expect(page?.members).toEqual([
-      { id: memberIdOf("ต้น"), name: "ต้น", isMe: false, isCreator: true, isMoneyHolder: false, isNameOnly: false, hasMoneyRecorded: false },
-      { id: memberIdOf("แพร"), name: "แพร", isMe: true, isCreator: false, isMoneyHolder: true, isNameOnly: false, hasMoneyRecorded: false },
-      { id: memberIdOf("จูน"), name: "จูน", isMe: false, isCreator: false, isMoneyHolder: false, isNameOnly: true, hasMoneyRecorded: false },
+      { ...flags, id: memberIdOf("ต้น"), name: "ต้น", isCreator: true, isPendingMoneyHolder: true },
+      { ...flags, id: memberIdOf("แพร"), name: "แพร", isMe: true, isMoneyHolder: true },
+      { ...flags, id: memberIdOf("จูน"), name: "จูน", isNameOnly: true },
     ]);
     const json = JSON.stringify(page);
     for (const id of [TON, PRAE]) expect(json).not.toContain(id);
     expect(json).not.toContain("0899991234");
     expect((await listMembersFor(ton(), tripId))?.isViewerCreator).toBe(true);
+  });
+
+  it("shows claims waiting for an OK to the Trip creator only, by name", async () => {
+    const { tripId, token } = await tripWithLink();
+    await joinTrip.execute(guy(), { token });
+    await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
+    vi.spyOn(members.moneyRecords, "hasMoneyRecorded").mockResolvedValue(true);
+    await joinTrip.execute(prae(), { token, claimMemberId: memberIdOf("จูน") });
+
+    const page = await listMembersFor(ton(), tripId);
+    expect(page?.pendingClaims).toEqual([{ id: fake.tables("claims")[0]!.$id, memberId: memberIdOf("จูน"), memberName: "จูน", claimantName: "แพร" }]);
+    expect(JSON.stringify(page)).not.toContain(PRAE);
+    expect((await listMembersFor(guy(), tripId))?.pendingClaims).toEqual([]);
   });
 
   it("is null for anyone who is not a Member", async () => {

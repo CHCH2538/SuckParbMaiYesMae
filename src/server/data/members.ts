@@ -1,16 +1,17 @@
 import "server-only";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
+import { AlreadyClaimedError, bindClaim, createClaim, deleteClaimsOn, listPendingClaims } from "./claims";
 import { findInviteTripId, inviteToken } from "./invites";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
-import { getMoneyHolderMemberId, moneyHolderLock } from "./pool-wallets";
+import { clearPendingHolderIf, getMoneyHolderMemberId, getPendingHolderMemberId, moneyHolderLock } from "./pool-wallets";
 import { DATABASE_ID, TABLES } from "./schema";
 import { countOpenTrips, creatorOfOpenTrip, getTripRecord, isMember, MAX_OPEN_TRIPS, rowId, type TripLook } from "./trips";
 
 /**
- * Members (SUC-9): the Members screen, name-only Members, joining by the invite link (with a claim
- * on a name-only Member), and removing a Member. LINE user IDs never leave this file: views carry
- * flags (isMe, isCreator, isMoneyHolder, isNameOnly) instead.
+ * Members (SUC-9): the Members screen, Name-only Members, joining by the Invite link (with a claim
+ * on a Name-only Member, see claims.ts), and removing a Member. LINE user IDs never leave the data
+ * layer: views carry flags (isMe, isCreator, isMoneyHolder, isNameOnly) and names instead.
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
@@ -50,8 +51,9 @@ export async function countMembers(db: Ctx["db"], tripId: string): Promise<numbe
 export const moneyRecords: {
   /**
    * True when anything is recorded for the Member: a payment, an expense share or an Advance. Such a
-   * Member cannot be removed. Always false today: none of those exist yet. Collections (SUC-10), Pool
-   * expenses and Advances must each extend this when they add their tables.
+   * Member cannot be removed, and a claim on them waits for the Trip creator. Always false today:
+   * none of those exist yet. TODO(SUC-10): Collections, Pool expenses and Advances must each extend
+   * this when they add their tables (money-stubs.test.ts fails until they do).
    */
   hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean>;
 } = {
@@ -69,7 +71,9 @@ export type MemberView = {
   isMe: boolean;
   isCreator: boolean;
   isMoneyHolder: boolean;
-  /** Added by name by the Trip creator; nobody has signed in as them yet. */
+  /** The Trip creator asked this Member to become Money holder; they haven't answered yet. */
+  isPendingMoneyHolder: boolean;
+  /** A Name-only Member: added by name by the Trip creator, nobody has signed in as them yet. */
   isNameOnly: boolean;
   hasMoneyRecorded: boolean;
 };
@@ -80,6 +84,8 @@ export type MembersPage = {
   isMoneyHolderLocked: boolean;
   closed: boolean;
   members: MemberView[];
+  /** Claims on Name-only Members waiting for the Trip creator's OK. Empty for everyone else. */
+  pendingClaims: Array<{ id: string; memberId: string; memberName: string; claimantName: string }>;
 };
 
 /** S16 Members: everyone in the Trip, for its Members only. Null for anyone else. */
@@ -88,13 +94,16 @@ export async function listMembersFor(ctx: Ctx, tripId: string): Promise<MembersP
   const { db } = ctx;
   const userId = ctx.actor.userId;
   if (!(await isMember(db, tripId, userId))) return null;
-  const [trip, rows, holderId, isMoneyHolderLocked] = await Promise.all([
+  const [trip, rows, holderId, pendingHolderId, isMoneyHolderLocked, claims] = await Promise.all([
     getTripRecord(db, tripId),
     listMemberRows(db, tripId),
     getMoneyHolderMemberId(db, tripId),
+    getPendingHolderMemberId(db, tripId),
     moneyHolderLock.hasConfirmedPayment(db, tripId),
+    listPendingClaims(db, tripId),
   ]);
   if (!trip) return null;
+  const isViewerCreator = trip.creatorUserId === userId;
   const members = await Promise.all(
     rows.map(async (row) => ({
       id: row.$id,
@@ -102,96 +111,125 @@ export async function listMembersFor(ctx: Ctx, tripId: string): Promise<MembersP
       isMe: row.userId === userId,
       isCreator: row.userId !== null && row.userId === trip.creatorUserId,
       isMoneyHolder: row.$id === holderId,
+      isPendingMoneyHolder: row.$id === pendingHolderId,
       isNameOnly: row.userId === null,
       hasMoneyRecorded: await moneyRecords.hasMoneyRecorded(db, tripId, row.$id),
     })),
   );
-  return { isViewerCreator: trip.creatorUserId === userId, isMoneyHolderLocked, closed: trip.closedAt !== null, members };
+  const nameOf = new Map(rows.map((r) => [r.$id, r.name]));
+  const pendingClaims = isViewerCreator
+    ? claims.map((c) => ({ id: c.id, memberId: c.memberId, memberName: nameOf.get(c.memberId) ?? "", claimantName: c.name }))
+    : [];
+  return { isViewerCreator, isMoneyHolderLocked, closed: trip.closedAt !== null, members, pendingClaims };
 }
 
-/** S05 Join: what an invite link shows the signed-in person. Never the Trip's ID unless they are already in. */
+/** S05 Join: what an Invite link shows the signed-in person. Never the Trip's ID unless they are already in. */
 export type JoinPreview =
   | { state: "invalid" }
   | { state: "member"; tripId: string }
   | { state: "closed"; tripName: string }
+  /** The person claimed a Name-only Member that has money recorded: waiting for the Trip creator. */
+  | { state: "claim-pending"; tripName: string; memberName: string }
   | {
       state: "open";
       trip: { name: string; destination: string; startDate: string; endDate: string; look: TripLook };
       inviterName: string | null;
       memberNames: string[];
-      /** Name-only Members the person may claim as themselves. */
+      /** Name-only Members the person may claim as themselves (nobody else has a claim on them). */
       unclaimed: Array<{ id: string; name: string }>;
     };
 
 export async function getJoinPreview(ctx: Ctx, token: string): Promise<JoinPreview> {
   if (!ctx.actor) return { state: "invalid" };
+  const userId = ctx.actor.userId;
   const tripId = await findInviteTripId(ctx.db, token);
   const trip = tripId ? await getTripRecord(ctx.db, tripId) : null;
   if (!tripId || !trip) return { state: "invalid" };
-  if (await isMember(ctx.db, tripId, ctx.actor.userId)) return { state: "member", tripId };
+  if (await isMember(ctx.db, tripId, userId)) return { state: "member", tripId };
   if (trip.closedAt !== null) return { state: "closed", tripName: trip.name };
-  const rows = await listMemberRows(ctx.db, tripId);
+  const [rows, claims] = await Promise.all([listMemberRows(ctx.db, tripId), listPendingClaims(ctx.db, tripId)]);
+  const mine = claims.find((c) => c.userId === userId);
+  if (mine) return { state: "claim-pending", tripName: trip.name, memberName: rows.find((r) => r.$id === mine.memberId)?.name ?? "" };
+  const claimed = new Set(claims.map((c) => c.memberId));
   return {
     state: "open",
     trip: { name: trip.name, destination: trip.destination, startDate: trip.startDate, endDate: trip.endDate, look: trip.look },
     inviterName: rows.find((r) => r.userId === trip.creatorUserId)?.name ?? null,
     memberNames: rows.map((r) => r.name),
-    unclaimed: rows.filter((r) => r.userId === null).map((r) => ({ id: r.$id, name: r.name })),
+    unclaimed: rows.filter((r) => r.userId === null && !claimed.has(r.$id)).map((r) => ({ id: r.$id, name: r.name })),
   };
 }
 
 // ---------------------------------------------------------------- mutations
 
 /**
- * Anyone signed in with an active invite link joins the Trip at once, no approval. They either
- * become a new Member or claim a name-only Member (which keeps its records). Joining again is a
+ * Anyone signed in with an active Invite link joins the Trip at once, no approval. They either
+ * become a new Member or claim a Name-only Member (which keeps its records). Joining again is a
  * no-op, so a double tap never makes two Members.
+ *
+ * A claim creates the claims row first; its unique memberId index means only the first claimant
+ * gets the name (the second is told `already_claimed`). Then the Member is bound to the person. A
+ * Member with money recorded is not bound yet: the claim waits for the Trip creator (`pending`).
  */
 export const joinTrip = defineMutation({
   name: "joinTrip",
   input: z.object({ token: inviteToken, claimMemberId: rowId.optional() }),
   authorize: async (ctx, input) => {
     if (!ctx.actor) return false;
+    const userId = ctx.actor.userId;
     const tripId = await findInviteTripId(ctx.db, input.token);
     if (!tripId) return false;
-    if (await isMember(ctx.db, tripId, ctx.actor.userId)) return true;
+    if (await isMember(ctx.db, tripId, userId)) return true;
     const trip = await getTripRecord(ctx.db, tripId);
     if (!trip || trip.closedAt !== null) return false;
+    // One way in at a time: not while a claim of theirs waits for the Trip creator.
+    if ((await listPendingClaims(ctx.db, tripId)).some((c) => c.userId === userId)) return false;
     if (input.claimMemberId === undefined) return true;
     const target = await getMemberOfTrip(ctx.db, tripId, input.claimMemberId);
     return target !== null && target.userId === null;
   },
-  run: async ({ actor, db }, input): Promise<{ tripId: string }> => {
+  run: async ({ actor, db }, input): Promise<{ tripId: string; pending: boolean }> => {
     const { userId, name } = actor!;
     const tripId = (await findInviteTripId(db, input.token))!;
-    if (await isMember(db, tripId, userId)) return { tripId };
+    if (await isMember(db, tripId, userId)) return { tripId, pending: false };
     // The same cap as creating a Trip (SUC-8): at most MAX_OPEN_TRIPS Trips that are not Closed.
     if ((await countOpenTrips(db, userId)) >= MAX_OPEN_TRIPS) {
       throw new InvalidInputError(joinTrip.name, [{ path: "trip", code: "too_many_trips" }]);
     }
-    try {
-      if (input.claimMemberId !== undefined) {
-        // Narrows (doesn't close) the window where two people claim the same name at once.
-        const target = await getMemberOfTrip(db, tripId, input.claimMemberId);
-        if (!target || target.userId !== null) throw new ForbiddenError(joinTrip.name);
-        await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: input.claimMemberId, data: { userId } });
-      } else {
-        await db.createRow({
-          databaseId: DATABASE_ID,
-          tableId: TABLES.members,
-          rowId: ID.unique(),
-          data: { tripId, userId, name: name.slice(0, 80) },
-        });
+
+    if (input.claimMemberId !== undefined) {
+      const target = await getMemberOfTrip(db, tripId, input.claimMemberId);
+      if (!target || target.userId !== null) throw new ForbiddenError(joinTrip.name);
+      const pending = await moneyRecords.hasMoneyRecorded(db, tripId, target.$id);
+      let claimId: string;
+      try {
+        claimId = await createClaim(db, { tripId, memberId: target.$id, userId, name: name.slice(0, 80), status: pending ? "pending" : "binding" });
+      } catch (error) {
+        if (error instanceof AlreadyClaimedError) {
+          throw new InvalidInputError(joinTrip.name, [{ path: "claimMemberId", code: "already_claimed" }]);
+        }
+        throw error;
       }
+      if (!pending) await bindClaim(db, claimId, target.$id, userId, joinTrip.name);
+      return { tripId, pending };
+    }
+
+    try {
+      await db.createRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.members,
+        rowId: ID.unique(),
+        data: { tripId, userId, name: name.slice(0, 80) },
+      });
     } catch (error) {
       // The unique (tripId, userId) index: a second tap got there first, and the person is in.
       if (!isConflict(error)) throw error;
     }
-    return { tripId };
+    return { tripId, pending: false };
   },
 });
 
-/** The Trip creator adds someone by name only (a child, or someone who won't sign in). */
+/** The Trip creator adds a Name-only Member (a child, or someone who won't sign in). */
 export const addNameOnlyMember = defineMutation({
   name: "addNameOnlyMember",
   input: z.object({ tripId: rowId, name: z.string().trim().min(1).max(80) }),
@@ -208,7 +246,7 @@ export const addNameOnlyMember = defineMutation({
 
 /**
  * The Trip creator removes a Member who has nothing recorded. Never the Trip creator themself, never
- * the current Money holder.
+ * the current Money holder. An open Money holder request to them and any claim on them go too.
  */
 export const removeMember = defineMutation({
   name: "removeMember",
@@ -223,5 +261,6 @@ export const removeMember = defineMutation({
   },
   run: async ({ db }, input) => {
     await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: input.memberId });
+    await Promise.all([clearPendingHolderIf(db, input.tripId, input.memberId), deleteClaimsOn(db, input.memberId)]);
   },
 });

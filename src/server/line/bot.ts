@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { findBotActor } from "../auth/session";
 import { tablesDb } from "../data/db";
-import { readLineBotEnv, type LineBotEnv } from "../env";
+import { readAppOriginEnv, readLineBotEnv, type LineBotEnv } from "../env";
 import { createLineClient } from "./client";
 import { appLinks } from "./links";
 import { isValidLineSignature } from "./signature";
@@ -29,7 +29,8 @@ function describeEvents(events: unknown[]): string {
 
 export async function receiveLineWebhook(
   request: Request,
-  options: { origin: string; defer: (task: () => Promise<void>) => void },
+  /** `origin` is for tests only; the app always uses APP_ORIGIN, never the request's host. */
+  options: { defer: (task: () => Promise<void>) => void; origin?: string },
 ): Promise<Response> {
   let env: LineBotEnv;
   try {
@@ -60,7 +61,7 @@ export async function receiveLineWebhook(
           db: tablesDb(),
           line: createLineClient({ channelAccessToken: env.channelAccessToken }),
           findActor: findBotActor,
-          links: appLinks({ liffId: env.liffId, origin: options.origin }),
+          links: appLinks({ liffId: env.liffId, origin: options.origin ?? readAppOriginEnv().APP_ORIGIN }),
         },
         events,
       ),

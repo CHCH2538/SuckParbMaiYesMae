@@ -36,6 +36,7 @@ import { STICKER_CATEGORIES } from "@/domain/stickers";
 import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
 import { getStrings } from "@/strings";
 import { CollectionsDemos } from "./collections-demos";
+import { CreateTripDemos } from "./create-trip-demos";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
@@ -115,6 +116,7 @@ const BLOCKS = [
   ["paysheet", "PaySheet (S09)"],
   ["offline", "OfflineState"],
   ["collections", "Collections (SUC-10)"],
+  ["create-trip", "Create trip (SUC-8)"],
   ["themes", "Trip themes"],
 ] as const;
 
@@ -478,6 +480,10 @@ export default function PreviewPage() {
 
       <Block id="collections" name="Collections (SUC-10)">
         <CollectionsDemos />
+      </Block>
+
+      <Block id="create-trip" name="Create trip (SUC-8)">
+        <CreateTripDemos />
       </Block>
 
       <Block id="themes" name="Trip themes">
