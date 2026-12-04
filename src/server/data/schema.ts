@@ -22,13 +22,26 @@ export const TABLES = {
   groupLinks: "group_links",
   pushLog: "push_log",
   claims: "claims",
+  slips: "slips",
 } as const;
+
+/**
+ * Storage buckets. `slips` holds Slip images: no permissions and file security off, so no browser can
+ * read or list them; only the server API key can (SUC-12). The image route decides who may see one.
+ */
+export const BUCKETS = { slips: "slips" } as const;
+
+/** Slips are re-encoded on the server to a JPEG of at most 2000 px, so 3 MB is more than any needs. */
+export const BUCKET_SPECS = [
+  { id: BUCKETS.slips, name: "Slips", maximumFileSize: 3 * 1024 * 1024, allowedFileExtensions: ["jpg"] },
+];
 
 export type ColumnSpec =
   | { key: string; type: "varchar"; size: number; required: boolean; encrypt?: boolean }
   | { key: string; type: "integer"; required: boolean; min: number; max: number }
   | { key: string; type: "enum"; required: boolean; elements: string[] }
-  | { key: string; type: "datetime"; required: boolean };
+  | { key: string; type: "datetime"; required: boolean }
+  | { key: string; type: "boolean"; required: boolean };
 
 export type IndexSpec = { key: string; type: "key" | "unique"; columns: string[] };
 
@@ -91,6 +104,10 @@ export const SCHEMA: TableSpec[] = [
       // The Member the Trip creator asked to become Money holder (SUC-9). Empty when nobody is asked.
       // Only that Member can accept, with their own PromptPay ID.
       { key: "pendingHolderMemberId", type: "varchar", size: ID_SIZE, required: false },
+      // When the current Money holder took over: written when the Trip is made and when a new holder
+      // accepts. Empty on older rows, which means "since the Trip began". A Slip for a Collection made
+      // before this time may have paid an earlier holder's QR, so it is flagged (SUC-13).
+      { key: "holderSince", type: "datetime", required: false },
     ],
     indexes: [{ key: "trip", type: "unique", columns: ["tripId"] }],
   },
@@ -142,7 +159,8 @@ export const SCHEMA: TableSpec[] = [
     name: "Payments",
     columns: [
       { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
-      { key: "collectionId", type: "varchar", size: ID_SIZE, required: true },
+      // Empty: a confirmed Slip sent with no Collection open. It only adds to the Member's Balance.
+      { key: "collectionId", type: "varchar", size: ID_SIZE, required: false },
       // Who paid: any Member, name-only Members included.
       { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
       { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
@@ -157,8 +175,11 @@ export const SCHEMA: TableSpec[] = [
       // The Member who recorded or confirmed it. Every Member of the Trip sees who.
       { key: "recordedByMemberId", type: "varchar", size: ID_SIZE, required: false },
       { key: "confirmedAt", type: "datetime", required: false },
+      // via slip: the Slip behind it. Unique, so one Slip backs at most one payment.
+      { key: "slipId", type: "varchar", size: ID_SIZE, required: false },
     ],
     indexes: [
+      { key: "slip", type: "unique", columns: ["slipId"] },
       { key: "collection", type: "key", columns: ["collectionId"] },
       { key: "trip_member", type: "key", columns: ["tripId", "memberId"] },
       { key: "trip_status", type: "key", columns: ["tripId", "status"] },
@@ -238,6 +259,44 @@ export const SCHEMA: TableSpec[] = [
     indexes: [
       { key: "member", type: "unique", columns: ["memberId"] },
       { key: "trip", type: "key", columns: ["tripId"] },
+    ],
+  },
+  {
+    // A Slip a Member sent (SUC-12, SUC-13). Its image is in the `slips` bucket under the same ID.
+    // `draft`: the QR could not be read and the Member has not chosen to send it anyway; a draft older
+    // than 24 hours is deleted with its image. Of the Slip's contents only `qrKey` is kept.
+    id: TABLES.slips,
+    name: "Slips",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // Empty: sent with no Collection open (the bot, SUC-17). Confirmed, it only adds to the Balance.
+      { key: "collectionId", type: "varchar", size: ID_SIZE, required: false },
+      // The Member who sent it.
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "status", type: "enum", required: true, elements: ["draft", "waiting", "confirmed", "rejected"] },
+      // ok: the QR was read and not used before. unreadable: reuse could not be checked.
+      { key: "qrStatus", type: "enum", required: true, elements: ["ok", "unreadable"] },
+      // SHA-256 (hex) of the sending bank code and transaction reference in the QR. Unique across every
+      // Trip, so one bank transfer backs one Slip, ever. Empty when the QR was unreadable.
+      { key: "qrKey", type: "varchar", size: 64, required: false },
+      // The Money holder when it was sent, read on the server. It is confirmed only while still holder.
+      { key: "holderMemberId", type: "varchar", size: ID_SIZE, required: true },
+      // The Money holder changed after the Collection was made, so the Member may have paid an earlier
+      // holder's QR. Confirming it needs the holder to say they found the transfer in their bank app.
+      { key: "holderChanged", type: "boolean", required: true },
+      { key: "sentAt", type: "datetime", required: false },
+      // The waiting payment made when it was sent: confirmed with it, deleted when it is rejected.
+      { key: "paymentId", type: "varchar", size: ID_SIZE, required: false },
+      // Who confirmed or rejected it, when, and why (rejected: 1–200 characters, shown to the Member).
+      { key: "decidedByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      { key: "decidedAt", type: "datetime", required: false },
+      { key: "rejectReason", type: "varchar", size: 200, required: false },
+    ],
+    indexes: [
+      { key: "qr", type: "unique", columns: ["qrKey"] },
+      { key: "trip_status", type: "key", columns: ["tripId", "status"] },
+      { key: "collection_member", type: "key", columns: ["collectionId", "memberId"] },
+      { key: "status", type: "key", columns: ["status"] },
     ],
   },
 ];

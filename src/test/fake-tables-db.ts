@@ -12,12 +12,15 @@ const UNIQUE: Record<string, string[][]> = {
   collection_amounts: [["collectionId", "memberId"]],
   group_links: [["tripId"], ["groupId"], ["code"]],
   claims: [["memberId"]],
+  payments: [["slipId"]],
+  slips: [["qrKey"]],
 };
 
 /**
  * An in-memory stand-in for the TablesDB calls the data layer uses. It understands the Query
- * strings node-appwrite builds (equal, limit, select), stages rows in transactions, and refuses
- * a row that breaks a unique index (on create and on update) like the real database.
+ * strings node-appwrite builds (equal and lessThan filter; limit, select and order are ignored),
+ * stages rows in transactions, stamps `$createdAt` from the clock, and refuses a row that breaks a
+ * unique index (on create and on update) like the real database.
  */
 export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => boolean } = {}) {
   const tables = new Map<string, Row[]>();
@@ -28,7 +31,11 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
   const matches = (row: Row, queries: string[] = []) =>
     queries
       .map((q) => JSON.parse(q) as { method: string; attribute?: string; values?: unknown[] })
-      .every((q) => q.method !== "equal" || (q.values ?? []).includes(row[q.attribute!]));
+      .every((q) => {
+        if (q.method === "equal") return (q.values ?? []).includes(row[q.attribute!]);
+        if (q.method === "lessThan") return (row[q.attribute!] as string | number) < (q.values![0] as string | number);
+        return true;
+      });
 
   const assertUnique = (tableId: string, row: Row) => {
     for (const columns of UNIQUE[tableId] ?? []) {
@@ -53,7 +60,7 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
     },
     async createRow({ tableId, rowId, data, transactionId }: { tableId: string; rowId: string; data: object; transactionId?: string }) {
       if (options.failOnCreate?.(tableId)) throw Object.assign(new Error("boom"), { code: 500 });
-      const row = { ...data, $id: rowId } as Row;
+      const row = { $createdAt: new Date().toISOString(), ...data, $id: rowId } as Row;
       assertUnique(tableId, row);
       if (transactionId) transactions.get(transactionId)!.push({ tableId, row });
       else table(tableId).push(row);

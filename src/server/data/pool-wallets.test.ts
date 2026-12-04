@@ -82,6 +82,33 @@ describe("acceptMoneyHolder", () => {
     expect(wallet()).toMatchObject({ moneyHolderMemberId: "m-prae", promptPayId: "0899991234", pendingHolderMemberId: null });
   });
 
+  it("records when the new holder took over in the same write as the change (SUC-13 check b)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T03:00:00.000Z"));
+    const { tripId } = await trip();
+    expect(wallet().holderSince).toBe("2026-12-01T03:00:00.000Z");
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: "m-prae" });
+    vi.setSystemTime(new Date("2026-12-02T05:00:00.000Z"));
+    const updateRow = vi.spyOn(fake.db, "updateRow");
+    await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0899991234" });
+    expect(updateRow).toHaveBeenCalledTimes(1);
+    expect((updateRow.mock.calls[0]![0] as unknown as { data: object }).data).toMatchObject({ moneyHolderMemberId: "m-prae", holderSince: "2026-12-02T05:00:00.000Z" });
+    vi.useRealTimers();
+  });
+
+  it("puts holderSince back with the holder when a confirmed payment wins the race", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T03:00:00.000Z"));
+    const { tripId, tonMemberId } = await trip();
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: "m-prae" });
+    vi.setSystemTime(new Date("2026-12-02T05:00:00.000Z"));
+    // Unlocked for authorize and the first re-check, locked once the change is written.
+    vi.spyOn(poolWallets.moneyHolderLock, "hasConfirmedPayment").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
+    await expect(acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0899991234" })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(wallet()).toMatchObject({ moneyHolderMemberId: tonMemberId, holderSince: "2026-12-01T03:00:00.000Z" });
+    vi.useRealTimers();
+  });
+
   it("is the nominee's only: not the Trip creator, not another Member, not without a request", async () => {
     const { tripId, tonMemberId } = await trip();
     await expect(acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0899991234" })).rejects.toBeInstanceOf(ForbiddenError);

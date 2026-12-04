@@ -9,10 +9,14 @@ import { describe, expect, it } from "vitest";
  *   none           : no caller identity needed, returns nothing private
  *   line-signature : verifies the X-Line-Signature header against the channel secret
  *   session        : calls requireActor() / getActor() and refuses without a session
+ *   cron-secret    : isCronRequest(): `Authorization: Bearer <CRON_SECRET>`, sent by Vercel Cron
  */
-const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session"> = {
+const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session" | "cron-secret"> = {
+  "/api/cron/slip-drafts": "cron-secret",
   "/api/health": "none",
   "/api/line/webhook": "line-signature",
+  // getSlipImageFor: the Slip's sender, the Money holder or the Trip creator; 404 for everyone else.
+  "/api/trips/[tripId]/slips/[slipId]/image": "session",
 };
 
 function apiRoutes(): string[] {

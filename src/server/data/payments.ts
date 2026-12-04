@@ -77,6 +77,8 @@ export type PayView =
     }
   /** Paid, exempt, or nothing left to pay. */
   | { state: "nothing" }
+  /** A Slip waits for the Money holder: the Member is not asked to pay again (SUC-13). */
+  | { state: "slip_waiting" }
   /** A new Money holder is asked and hasn't answered: whose account the QR should pay is unknown, so no QR. */
   | { state: "holder_changing" };
 
@@ -104,6 +106,7 @@ export async function getPayFor(ctx: Ctx, tripId: string, collectionId: string, 
   ]);
   const { remainingSatang } = standingOf(owedSatang, mine);
   if (remainingSatang === 0) return { state: "nothing" };
+  if (mine.some((p) => p.status === "waiting")) return { state: "slip_waiting" };
 
   const [{ rows: wallets }, members, { rows: collections }] = await Promise.all([
     db.listRows<PoolWalletRow>({
