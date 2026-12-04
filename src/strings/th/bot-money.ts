@@ -9,7 +9,8 @@ export const botMoney = {
   paidCount: "จ่ายแล้ว {paid} จาก {count} คน",
   paidAll: "จ่ายครบ {paid} จาก {count} คน",
   dueOpen: "ภายใน {date}",
-  duePassed: "ครบกำหนด {date}",
+  /** Once the due date has passed. Neutral on purpose: no overdue word (เลยกำหนด, ค้าง) in a LINE group. */
+  duePassed: "ครบกำหนดเมื่อ {date}",
 
   // A: pool card. Goes to groups too, so a group card's Pool log rows carry no amounts.
   pool: {
@@ -47,7 +48,7 @@ export const botMoney = {
     title: "ใครจ่ายแล้ว",
     perPerson: "คนละ {amount}",
     /** v1 Collections have one amount; when amounts differ the card never shows one Member's. */
-    perPersonVaries: "ยอดต่อคนไม่เท่ากัน",
+    perPersonVaries: "แต่ละคนจ่ายไม่เท่ากัน",
     collected: "เก็บได้ {amount}",
     latest: "ล่าสุด: {by}ยืนยันของ{name} {time}",
     unpaid: "ยังไม่จ่าย",
@@ -60,7 +61,7 @@ export const botMoney = {
     groupCount: "{label} · {count} คน",
     openCollection: "ดูรอบเก็บเงินในแอป",
     /** 1:1 with the Money holder only, never in a group. */
-    approvals: "{count} รออนุมัติ",
+    approvals: "{count} รายการรออนุมัติ",
     approvalsSlips: "สลิปของ{names}",
     approvalsMixed: "สลิป {slips} · รายจ่าย {expenses}",
     none: "ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่",
@@ -70,26 +71,27 @@ export const botMoney = {
     alt: "ใครจ่ายแล้ว · {label} ({per} {due}): {count}",
     altMany: "ใครจ่ายแล้ว {count} รอบที่เปิดอยู่",
     altLatest: "ล่าสุด {by}ยืนยันของ{name} {time}",
-    altApprovals: "{count} รออนุมัติ",
+    altApprovals: "{count} รายการรออนุมัติ",
     altNone: "ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่",
     altLast: "รอบล่าสุด {label} {count}",
   },
 
   // C: Balance. Figures only in a 1:1 chat; a group gets a short reply with no amount.
+  // ฿0 is ลงตัวแล้ว; after Settlement the sub line (settledOn) says เคลียร์เงินครบ.
   balance: {
     title: "ยอดของ{name}",
     owe: "ต้องจ่าย",
     owed: "ได้คืน",
-    clear: "เคลียร์แล้ว",
+    clear: "ลงตัวแล้ว",
     asOf: "ณ {date} ยังเปลี่ยนได้จนจบทริป",
     settledOn: "เคลียร์เงินครบเมื่อ {date}",
     paidIn: "จ่ายเข้ากองกลาง",
     advances: "สำรองจ่าย",
-    share: "ส่วนของ{name}",
+    share: "ส่วนที่ต้องหาร",
     settlement: "โอนตอนเคลียร์เงิน",
     total: "ยอด",
     alt: "ยอดของ{name} ทริป{trip}: {amount} {word} · {rows}",
-    altClear: "ยอดของ{name} ทริป{trip}: ฿0 เคลียร์แล้ว",
+    altClear: "ยอดของ{name} ทริป{trip}: ฿0 ลงตัวแล้ว",
     // Stage 1: no Pool expense yet, so no Balance: what they paid in and their Collections.
     paidInSoFar: "จ่ายเข้ากองกลางแล้ว",
     noExpenses: "ยังไม่มีรายจ่าย ยอดได้คืนหรือต้องจ่ายจะเริ่มคิดเมื่อมีรายจ่าย",
@@ -106,9 +108,9 @@ export const botMoney = {
     altPreRejected: "{label} สลิปไม่ผ่าน ส่งใหม่ได้",
     altPreWaiting: "{label} ส่งสลิปแล้ว รอตรวจ",
     // In a group: no amount anywhere, the altText included (it shows in the chat list).
-    groupTitle: "ยอดเงินดูในแอปได้เลย",
-    groupBody: "ในกลุ่มไม่แสดงยอดเงินของใคร",
+    groupTitle: "ดูยอดในแอปได้เลย",
+    groupBody: "ในกลุ่มไม่แสดงยอดของใคร",
     groupHint: "เปิดในแอป หรือพิมพ์ “ยอดของฉัน” ในแชทส่วนตัวกับทริปป่วน",
-    groupAlt: "ยอดเงินของแต่ละคนไม่แสดงในกลุ่ม · เปิดในแอป หรือพิมพ์ “ยอดของฉัน” ในแชทส่วนตัวกับทริปป่วน",
+    groupAlt: "ยอดของแต่ละคนไม่แสดงในกลุ่ม · เปิดในแอป หรือพิมพ์ “ยอดของฉัน” ในแชทส่วนตัวกับทริปป่วน",
   },
 };

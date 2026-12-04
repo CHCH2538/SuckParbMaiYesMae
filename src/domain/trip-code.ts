@@ -44,11 +44,11 @@ const PLACES: ReadonlyArray<[code: string, names: ReadonlyArray<string>]> = [
   ["CJM", ["chumphon", "ชุมพร"]],
   // East Asia
   ["HND", ["tokyo", "โตเกียว", "japan", "ญี่ปุ่น"]],
-  ["KIX", ["osaka", "โอซาก้า", "โอซากะ", "kyoto", "เกียวโต", "nara", "นารา"]],
+  ["KIX", ["osaka", "โอซากะ", "โอซาก้า", "kyoto", "เกียวโต", "nara", "นารา"]],
   ["CTS", ["sapporo", "ซัปโปโร", "hokkaido", "ฮอกไกโด"]],
   ["FUK", ["fukuoka", "ฟุกุโอกะ"]],
-  ["NGO", ["nagoya", "นาโกย่า"]],
-  ["OKA", ["okinawa", "โอกินาว่า"]],
+  ["NGO", ["nagoya", "นาโงยะ", "นาโกย่า"]],
+  ["OKA", ["okinawa", "โอกินาวะ", "โอกินาว่า"]],
   ["ICN", ["seoul", "โซล", "korea", "เกาหลี"]],
   ["PUS", ["busan", "ปูซาน"]],
   ["CJU", ["jeju", "เชจู"]],
@@ -133,7 +133,7 @@ const PLACES: ReadonlyArray<[code: string, names: ReadonlyArray<string>]> = [
   ["ARN", ["stockholm", "สตอกโฮล์ม", "sweden", "สวีเดน"]],
   ["CPH", ["copenhagen", "โคเปนเฮเกน", "denmark", "เดนมาร์ก"]],
   ["OSL", ["oslo", "ออสโล", "norway", "นอร์เวย์"]],
-  ["TOS", ["tromso", "tromsø", "ทรอมโซ"]],
+  ["TOS", ["tromso", "ทรอมโซ", "tromsø"]],
   // The Americas and Oceania
   ["JFK", ["new york", "นิวยอร์ก"]],
   ["LAX", ["los angeles", "ลอสแองเจลิส", "แอลเอ"]],
@@ -153,6 +153,60 @@ const PLACES: ReadonlyArray<[code: string, names: ReadonlyArray<string>]> = [
   ["CHC", ["christchurch", "ไครสต์เชิร์ช"]],
 ];
 
+/**
+ * The Thai name of an airport, where travellers know it by a name other than its city's (Tokyo →
+ * ฮาเนดะ). Any other airport is called by its city's Thai name, the first Thai name in PLACES.
+ */
+const AIRPORT_NAMES: Readonly<Record<string, string>> = {
+  BKK: "สุวรรณภูมิ",
+  UTP: "อู่ตะเภา",
+  HND: "ฮาเนดะ",
+  KIX: "คันไซ",
+  CTS: "นิวชิโตเสะ",
+  NGO: "ชูบุ",
+  OKA: "นาฮะ",
+  ICN: "อินชอน",
+  PUS: "กิมแฮ",
+  TPE: "เถาหยวน",
+  PVG: "ผู่ตง",
+  TFU: "เทียนฝู่",
+  KMG: "ฉางสุ่ย",
+  CAN: "ไป๋หยุน",
+  SZX: "เป่าอัน",
+  XIY: "เสียนหยาง",
+  CKG: "เจียงเป่ย",
+  UBN: "เจงกิสข่าน",
+  SIN: "ชางงี",
+  DPS: "งูระห์ไร",
+  CGK: "ซูการ์โน-ฮัตตา",
+  HAN: "โหน่ยบ่าย",
+  SGN: "เตินเซินเญิ้ต",
+  CXR: "กามรัญ",
+  VTE: "วัดไต",
+  MNL: "นินอย อากีโน",
+  CEB: "มักตัน-เซบู",
+  MPH: "กาติกลัน",
+  BOM: "ฉัตรปติ ศิวาจี",
+  DEL: "อินทิรา คานธี",
+  KTM: "ตรีภูวัน",
+  PBH: "พาโร",
+  CMB: "บันดารนายเก",
+  MLE: "เวลานา",
+  DOH: "ฮาหมัด",
+  NAV: "เนฟเชฮีร์",
+  LHR: "ฮีทโธรว์",
+  CDG: "ชาร์ล เดอ โกล",
+  FCO: "ฟีอูมีชีโน",
+  MXP: "มัลเปนซา",
+  VCE: "มาร์โค โปโล",
+  AMS: "สคิปโฮล",
+  KEF: "เคฟลาวิก",
+  ARN: "อาร์ลันดา",
+  JFK: "เจเอฟเค",
+  ORD: "โอแฮร์",
+  YYZ: "เพียร์สัน",
+};
+
 const isLatin = (name: string) => /^[a-z' ]+$/.test(name);
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -167,14 +221,29 @@ const MATCHERS = PLACES.flatMap(([code, names]) =>
   })),
 ).sort((a, b) => b.length - a.length);
 
+const normalized = (destination: string) => destination.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+const airportIn = (text: string) => (text ? (MATCHERS.find((m) => m.test(text))?.code ?? null) : null);
+
 /** The suggested code for a destination, or null when there is nothing sensible to suggest. */
 export function suggestTripCode(destination: string): string | null {
-  const text = destination.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+  const text = normalized(destination);
   if (!text) return null;
-  const match = MATCHERS.find((m) => m.test(text));
-  if (match) return match.code;
+  const code = airportIn(text);
+  if (code) return code;
   const letters = text.replace(/[^a-z]/g, "");
   return letters.length >= 3 ? letters.slice(0, 3).toUpperCase() : null;
+}
+
+/**
+ * Where suggestTripCode's code comes from, in Thai: the airport and the city it serves
+ * (โตเกียว → ฮาเนดะ, โตเกียว). Null when the code is not an airport's (the first three letters).
+ */
+export function tripCodeAirport(destination: string): { airport: string; city: string } | null {
+  const code = airportIn(normalized(destination));
+  const names = PLACES.find(([c]) => c === code)?.[1];
+  const city = names?.find((name) => !isLatin(name));
+  if (!code || !city) return null;
+  return { airport: AIRPORT_NAMES[code] ?? city, city };
 }
 
 export type CodeState = { code: string; typed: boolean };

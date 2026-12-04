@@ -23,7 +23,7 @@ import { createCollection, getCollectionFor } from "./collections";
 import { ForbiddenError } from "./mutation";
 import { countPendingApprovals, getPayFor } from "./payments";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
-import { confirmSlip, listSlipsToReviewFor, rejectSlip } from "./slip-review";
+import { confirmSlip, getSlipDecisionFor, listSlipsToReviewFor, rejectSlip } from "./slip-review";
 import { getSlipPageFor, myRejectionsFor, receiveSlip, sendUnreadableSlip } from "./slips";
 
 beforeEach(resetSlipTrip);
@@ -273,5 +273,58 @@ describe("the queue and the badge", () => {
     await confirmSlip.execute(prae(), { tripId, slipId, amount: "10,000", checkedBank: true });
     expect(slipRow()).toMatchObject({ status: "confirmed" });
     expect(fake.tables("change_history").at(-1)!.fields).toContain("checkedBank");
+  });
+});
+
+describe("getSlipDecisionFor (the S14 toast, read back from the records)", () => {
+  it("a confirmed Slip: the Member, the amount, and what is left or extra in that Collection", async () => {
+    const { tripId, collectionId, slipId } = await waiting();
+    await confirmSlip.execute(prae(), { tripId, slipId, amount: "6,000" });
+    expect(await getSlipDecisionFor(prae(), tripId, slipId)).toEqual({
+      status: "confirmed",
+      memberName: "กาย",
+      amountSatang: 600_000,
+      hasCollection: true,
+      leftSatang: 400_000,
+      extraSatang: 0,
+    });
+
+    await send(mint(), { tripId, collectionId, image: await slipImage("REF0701") });
+    const over = slipRow().$id;
+    await confirmSlip.execute(prae(), { tripId, slipId: over, amount: "12,000" });
+    expect(await getSlipDecisionFor(prae(), tripId, over)).toMatchObject({ memberName: "มิ้นท์", amountSatang: 1_200_000, leftSatang: 0, extraSatang: 200_000 });
+  });
+
+  it("a confirmed Slip with no Collection goes to the Balance", async () => {
+    const { tripId } = await setup();
+    const now = new Date("2026-12-03T05:00:00.000Z");
+    await receiveSlip(fake.db, { tripId, collectionId: null, memberId: memberIdOf("กาย"), bytes: await slipImage("REF0702"), now }, slipDeps());
+    const slipId = slipRow().$id;
+    await confirmSlip.execute(prae(), { tripId, slipId, amount: "1,500", checkedBank: true });
+    expect(await getSlipDecisionFor(prae(), tripId, slipId)).toEqual({
+      status: "confirmed",
+      memberName: "กาย",
+      amountSatang: 150_000,
+      hasCollection: false,
+      leftSatang: 0,
+      extraSatang: 0,
+    });
+  });
+
+  it("a rejected Slip names the Member only: the reason is the sender's alone", async () => {
+    const { tripId, slipId } = await waiting();
+    await rejectSlip.execute(prae(), { tripId, slipId, reason: "ชื่อบัญชีคนรับไม่ใช่แพร" });
+    const decision = await getSlipDecisionFor(prae(), tripId, slipId);
+    expect(decision).toEqual({ status: "rejected", memberName: "กาย" });
+  });
+
+  it("is null for a waiting Slip, another Trip's id, or anyone but the Money holder who decided it", async () => {
+    const { tripId, slipId } = await waiting();
+    expect(await getSlipDecisionFor(prae(), tripId, slipId)).toBeNull();
+    await confirmSlip.execute(prae(), { tripId, slipId, amount: "10,000" });
+    for (const who of [ton(), guy(), mint(), stranger(), as(null)]) expect(await getSlipDecisionFor(who, tripId, slipId)).toBeNull();
+    expect(await getSlipDecisionFor(prae(), "other-trip", slipId)).toBeNull();
+    expect(await getSlipDecisionFor(prae(), tripId, "no-such-slip")).toBeNull();
+    expect(await getSlipDecisionFor(prae(), tripId, "../x")).toBeNull();
   });
 });

@@ -27,13 +27,13 @@ describe("TripHome", () => {
   it("hides the Balance row while the Balance is null (Stage 1) and the Itinerary when there is no data", () => {
     renderHome();
     expect(screen.queryByText("ยอดของฉัน")).toBeNull();
-    expect(screen.queryByRole("heading", { name: "แผนเที่ยว" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "กำหนดการ" })).toBeNull();
   });
 
   it("shows the Balance row and the Itinerary when the server sends them", () => {
     renderHome({ balance: { satang: 0, hasShares: false }, itinerary: [] });
     expect(screen.getByText("ยอดของฉัน")).toBeTruthy();
-    expect(screen.getByText("ยังไม่มีแผนเที่ยว")).toBeTruthy();
+    expect(screen.getByText("ยังไม่มีกำหนดการ")).toBeTruthy();
   });
 
   it("says the Pool log is empty in the phase's words", () => {
@@ -47,7 +47,7 @@ describe("TripHome", () => {
   it("pre-trip: one waiting banner when a Slip waits for the Money holder", () => {
     renderHome({ collections: [collection(1, { status: "waiting", slipSentOn: "2027-01-03" })] });
     expect(screen.getAllByRole("status").map((s) => s.textContent)).toEqual([
-      "สลิปรอคนถือเงินตรวจแพรจะเช็กยอดในบัญชีแล้วยืนยัน ผลจะขึ้นที่หน้านี้ ไม่ต้องจ่ายซ้ำ",
+      "สลิปรอคนถือเงินตรวจแพรจะเช็กเงินเข้าบัญชีแล้วกดยืนยัน ผลจะขึ้นที่หน้านี้ ไม่ต้องจ่ายซ้ำ",
     ]);
   });
 
@@ -194,7 +194,7 @@ describe("TripHome", () => {
     expect(h2s()).toEqual(["รอบเก็บเงิน", "บันทึกกองกลาง"]);
     const section = screen.getByRole("heading", { name: "รอบเก็บเงิน" }).closest("section")!;
     expect(within(section).getByRole("link", { name: "เก็บเงินรอบใหม่" }).getAttribute("href")).toBe(homeProps().hrefs.newCollection);
-    expect(within(section).getByText("จ่ายครบทุกรอบแล้ว")).toBeTruthy();
+    expect(within(section).getByText("ทุกคนจ่ายครบทุกรอบแล้ว")).toBeTruthy();
     // No who-paid grid and no empty-state button.
     expect(screen.queryByRole("link", { name: "เริ่มเก็บเงิน" })).toBeNull();
   });
@@ -202,13 +202,13 @@ describe("TripHome", () => {
   it("trip, every Collection paid, plain Member: no Collections section", () => {
     renderHome({ phaseInfo: { phase: "trip", day: 2, days: 5 }, collections: ALL_PAID });
     expect(screen.queryByRole("heading", { name: "รอบเก็บเงิน" })).toBeNull();
-    expect(screen.queryByText("จ่ายครบทุกรอบแล้ว")).toBeNull();
+    expect(screen.queryByText("ทุกคนจ่ายครบทุกรอบแล้ว")).toBeNull();
   });
 
   it("trip, a Collection still owed, Trip creator: the Collection with the head link, no all-paid line", () => {
     renderHome({ phaseInfo: { phase: "trip", day: 2, days: 5 }, viewer: CREATOR, collections: [...ALL_PAID, collection(2)] });
     expect(screen.getByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeTruthy();
-    expect(screen.queryByText("จ่ายครบทุกรอบแล้ว")).toBeNull();
+    expect(screen.queryByText("ทุกคนจ่ายครบทุกรอบแล้ว")).toBeNull();
   });
 
   it("settling: the Trip creator keeps the Collections head after the Settlement slot; a plain Member does not", () => {
@@ -216,7 +216,7 @@ describe("TripHome", () => {
     renderHome({ ...settling, viewer: CREATOR });
     expect(h2s()).toEqual(["ที่ฉันต้องโอน", "รอบเก็บเงิน", "บันทึกกองกลาง"]);
     expect(screen.getByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeTruthy();
-    expect(screen.getByText("จ่ายครบทุกรอบแล้ว")).toBeTruthy();
+    expect(screen.getByText("ทุกคนจ่ายครบทุกรอบแล้ว")).toBeTruthy();
     cleanup();
     renderHome(settling);
     expect(h2s()).toEqual(["ที่ฉันต้องโอน", "บันทึกกองกลาง"]);
@@ -225,7 +225,7 @@ describe("TripHome", () => {
   it("pre-trip, no Collection yet, Trip creator: still the empty state, not the all-paid line", () => {
     renderHome({ viewer: CREATOR, collections: [] });
     expect(screen.getByRole("link", { name: "เริ่มเก็บเงิน" })).toBeTruthy();
-    expect(screen.queryByText("จ่ายครบทุกรอบแล้ว")).toBeNull();
+    expect(screen.queryByText("ทุกคนจ่ายครบทุกรอบแล้ว")).toBeNull();
   });
 
   it("a plain Member gets no new Collection link", () => {

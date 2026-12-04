@@ -9,6 +9,12 @@ import { format, getStrings } from "@/strings";
 import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
 import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
 
+/** Element IDs of the card's buttons, so a closed sheet can hand focus back to the one that opened it. */
+export const slipOpenerId = {
+  confirm: (slipId: string) => `confirm-${slipId}`,
+  reject: (slipId: string) => `reject-${slipId}`,
+};
+
 export type SlipCardProps = {
   slip: SlipToReview;
   /** "YYYY-MM-DD", Bangkok: times today show without the day. */
@@ -73,11 +79,11 @@ export function SlipCard({ slip, today, confirmHref, rejectHref, canDecide }: Sl
       </div>
       {canDecide ? (
         <div className="mt-3.5 grid grid-cols-2 gap-3">
-          <Link href={rejectHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          <Link id={slipOpenerId.reject(slip.slipId)} href={rejectHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t.reject}
           </Link>
           {slip.isForEarlierHolder ? null : (
-            <Link href={confirmHref} className={buttonVariants({ size: "sm" })}>
+            <Link id={slipOpenerId.confirm(slip.slipId)} href={confirmHref} className={buttonVariants({ size: "sm" })}>
               {t.received}
             </Link>
           )}

@@ -4,7 +4,7 @@ import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getPayFor } from "@/server/data/payments";
 import { qrSvg } from "@/server/qr-svg";
-import { getStrings } from "@/strings";
+import { format, getStrings } from "@/strings";
 import { PaySheet } from "./_components/pay-sheet";
 
 // S09 Pay: the viewer's own amount still owed for this Collection, as a PromptPay QR to the Money
@@ -30,8 +30,12 @@ export default async function PayPage({ params }: PageProps<"/trips/[tripId]/col
     );
   }
 
+  // The sheet's scrim covers this Collection's TopBar, not an empty page (B-25, from a LINE card link).
+  const t = getStrings();
+  const title = view.collection.name?.trim() || format(t.pay.collection, { number: view.collection.number });
   return (
     <main className="flex flex-1 flex-col">
+      <TopBar title={title} backHref={collectionPath} />
       <PaySheet
         qrSvg={qrSvg(view.payload)}
         satang={view.satang}

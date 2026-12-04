@@ -13,6 +13,8 @@ export type CollectionSummary = {
   dueDate: string;
   /** From the server; never computed in the browser. */
   isOverdue: boolean;
+  /** How many days past the due date, from the server: "เลยกำหนดแล้ว 2 วัน". */
+  overdueDays?: number;
   /** Confirmed money in for this Collection. */
   collectedSatang: Satang;
   /** The sum of every Member's owedSatang. */

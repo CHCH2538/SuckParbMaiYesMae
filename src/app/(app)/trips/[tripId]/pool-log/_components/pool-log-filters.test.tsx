@@ -51,7 +51,7 @@ describe("PoolLogFilterBar", () => {
   it("opens a sheet of links that keep the other filters and start paging over", () => {
     render(<PoolLogFilterBar basePath={BASE} filters={{ q: "ก", date: "2027-01-03", limit: 90 }} options={options} />);
     fireEvent.click(screen.getByRole("button", { name: "สมาชิก" }));
-    const sheet = screen.getByRole("dialog", { name: "กรองตามสมาชิกที่จ่าย" });
+    const sheet = screen.getByRole("dialog", { name: "กรองตามสมาชิก" });
     const links = within(sheet).getAllByRole("link");
     expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
       ["ทุกคน", `${BASE}?q=%E0%B8%81&date=2027-01-03`],

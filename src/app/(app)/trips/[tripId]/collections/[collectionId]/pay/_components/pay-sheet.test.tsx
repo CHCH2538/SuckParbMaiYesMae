@@ -73,7 +73,9 @@ describe("PaySheet", () => {
     expect(sheet.textContent).toContain("฿10,000");
     expect(within(sheet).getByRole("img", { name: "QR พร้อมเพย์ ฿10,000 ให้แพร" })).toBeTruthy();
     expect(within(sheet).getByText("พร้อมเพย์ แพร (คนถือเงิน)")).toBeTruthy();
-    expect(within(sheet).getByText("xxx-xxx-4821")).toBeTruthy();
+    // Screen readers hear the last four digits, not "x x x x x x"; the mask itself is hidden from them.
+    expect(within(sheet).getByText("xxx-xxx-4821").getAttribute("aria-hidden")).toBe("true");
+    expect(within(sheet).getByText("พร้อมเพย์ลงท้าย 4821")).toBeTruthy();
     // Only the masked form ever reaches the page.
     expect(sheet.textContent).not.toMatch(/\d{9,}/);
   });
@@ -82,6 +84,7 @@ describe("PaySheet", () => {
     const sheet = renderSheet({ holder: { displayName: "แพร", maskedPromptPayId: NATIONAL_ID_MASK } });
     const id = within(sheet).getByText(NATIONAL_ID_MASK);
     expect(id.className).toContain("whitespace-nowrap");
+    expect(within(sheet).getByText(/^พร้อมเพย์ลงท้าย \d{4}$/)).toBeTruthy();
   });
 
   it("says when a Collection is not due yet and that paying early is fine", () => {

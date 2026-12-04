@@ -240,6 +240,31 @@ describe("getJoinPreview", () => {
     expect(JSON.stringify(preview)).not.toContain(tripId);
   });
 
+  it("says whether a name has money recorded, never how much: amounts are for Members only (A-32)", async () => {
+    const { tripId, token } = await tripWithLink();
+    await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
+    await addNameOnlyMember.execute(ton(), { tripId, name: "เอ็ม" });
+    fake.tables("payments").push({
+      $id: "p1",
+      tripId,
+      collectionId: null,
+      memberId: memberIdOf("จูน"),
+      amountSatang: 1_234_500,
+      status: "confirmed",
+      via: "manual",
+    });
+
+    const preview = await getJoinPreview(prae(), token);
+    expect(preview).toMatchObject({
+      state: "open",
+      unclaimed: [
+        { id: memberIdOf("จูน"), name: "จูน", hasMoneyRecorded: true },
+        { id: memberIdOf("เอ็ม"), name: "เอ็ม", hasMoneyRecorded: false },
+      ],
+    });
+    expect(JSON.stringify(preview)).not.toMatch(/1234500|12,345/);
+  });
+
   it("sends a Member to the Trip home, and says when the link is dead or the Trip is Closed", async () => {
     const { tripId, token } = await tripWithLink();
     expect(await getJoinPreview(ton(), token)).toEqual({ state: "member", tripId });

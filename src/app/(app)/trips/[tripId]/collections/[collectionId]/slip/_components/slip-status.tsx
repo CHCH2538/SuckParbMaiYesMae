@@ -55,7 +55,7 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
           rows={[
             { label: t.kvCollection, value: collection },
             { label: t.kvSent, value: formatThaiTime(slip.sentAt, context.today) },
-            ...(src ? [{ label: t.kvSlip, value: <span className="flex justify-end"><SlipThumb src={src} alt={t.sentAlt} size="sm" /></span> }] : []),
+            ...(src ? [{ label: t.kvSlip, value: <span className="flex justify-end"><SlipThumb src={src} alt={format(t.sentAlt, { collection })} size="sm" /></span> }] : []),
           ]}
         />
       </SlipResult>
@@ -107,11 +107,13 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
     );
   }
 
+  // The Member who rejected it, who may no longer be the Money holder.
+  const decider = slip.byName?.trim() || holder;
   return (
     <SlipResult
       visual={<SlipGlyph tone="err" icon={X} />}
       title={t.rejectedTitle}
-      body={format(t.rejectedBody, { name: holder, collection })}
+      body={format(t.rejectedBody, { name: decider })}
       actions={
         <>
           <Link href={newSlipHref} className={buttonVariants({ block: true })}>
@@ -121,7 +123,11 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
         </>
       }
     >
-      <Reason name={holder} text={slip.reason} />
+      <Reason
+        name={decider}
+        text={slip.reason}
+        heading={decider === holder ? undefined : format(t.reasonFromEarlier, { name: decider })}
+      />
       <p className="m-0 mt-2 text-small text-ink-muted">
         {format(t.rejectedAt, { time: formatThaiTime(slip.rejectedAt, context.today) })}
       </p>

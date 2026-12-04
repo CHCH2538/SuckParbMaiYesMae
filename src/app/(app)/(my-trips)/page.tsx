@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { Lock, Plus } from "lucide-react";
 import { AddTripTile, Button, buttonVariants, Icon, Sticker, TopBar, TripTile, TripTiles, type TripTileProps } from "@/components/tp";
+import { formatBaht } from "@/domain/money";
 import { formatThaiDateRange } from "@/domain/thai-date";
 import type { TripPhase } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
@@ -77,9 +78,15 @@ export default async function HomePage() {
 function tileProps(trip: TripCard): TripTileProps {
   const strings = getStrings();
   const meta = `${formatThaiDateRange(trip.startDate, trip.endDate)} · ${format(strings.home.members, { count: trip.memberCount })}`;
-  // The section heading names the phase; the pill is kept for what the viewer must do (A-5, to come)
-  // and for closed, which is a word plus the lock.
-  const status: TripTileProps["status"] = trip.closed ? { text: strings.trip.phase.closed, variant: "line", icon: Lock } : undefined;
+  // The section heading names the phase; the pill is for what the viewer must do (A-5) and for closed,
+  // which is a word plus the lock.
+  const status: TripTileProps["status"] = trip.closed
+    ? { text: strings.trip.phase.closed, variant: "line", icon: Lock }
+    : trip.viewerRemainingSatang === null
+      ? undefined
+      : trip.viewerRemainingSatang > 0
+        ? { text: format(strings.home.owes, { amount: formatBaht(trip.viewerRemainingSatang) }), variant: "unpaid" }
+        : { text: strings.home.paid, variant: "paid" };
   return {
     href: `/trips/${trip.id}`,
     theme: themeKey(trip.look.theme),

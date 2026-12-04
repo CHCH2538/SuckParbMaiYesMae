@@ -15,6 +15,7 @@ const text = (formData: FormData, key: string) => {
 /**
  * S14 amount. FormData: `amount` (baht text) and `checkedBank` ("true" when ticked). The Slip, the
  * Member and every rule come from the server's records; the server decides whether the tick is needed.
+ * Done, it goes back to the queue with `?confirmed=<slipId>`: the page reads the toast from the records.
  */
 export async function confirmSlipAction(tripId: string, slipId: string, _state: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const result = await runAction(confirmSlip, {
@@ -25,13 +26,16 @@ export async function confirmSlipAction(tripId: string, slipId: string, _state: 
   });
   if (!result.ok) return result;
   revalidatePath("/trips/[tripId]", "layout");
-  redirect(approvalsPath(tripId));
+  redirect(`${approvalsPath(tripId)}?confirmed=${encodeURIComponent(slipId)}`);
 }
 
-/** S14 reject. FormData: `reason` (1–200 characters), shown only to the Member who sent the Slip. */
+/**
+ * S14 reject. FormData: `reason` (1–200 characters), shown only to the Member who sent the Slip.
+ * Done, it goes back to the queue with `?rejected=<slipId>` for the toast.
+ */
 export async function rejectSlipAction(tripId: string, slipId: string, _state: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const result = await runAction(rejectSlip, { tripId, slipId, reason: text(formData, "reason") });
   if (!result.ok) return result;
   revalidatePath("/trips/[tripId]", "layout");
-  redirect(approvalsPath(tripId));
+  redirect(`${approvalsPath(tripId)}?rejected=${encodeURIComponent(slipId)}`);
 }

@@ -1,5 +1,8 @@
 // Collections (SUC-10): New Collection (S07), Collection detail (S08) and recording a payment by hand.
-// The Thai term for a Collection is รอบเก็บเงิน ("เก็บเงินรอบที่ 1").
+// Words (PM, 5 Dec 2026):
+// - A Collection is รอบเก็บเงิน as a noun ("ลบรอบเก็บเงินนี้"); "เก็บเงินรอบที่ 1" is only its default name.
+// - ยอด means a Balance only. Collection amounts are ต้องจ่าย, จ่ายแล้ว, จำนวน or เงิน.
+// - The Money holder tag is "แพร · คนถือเงิน" in a list row's title, and "แพร (คนถือเงิน)" inside a sentence.
 export const collections = {
   defaultName: "เก็บเงินรอบที่ {number}",
   /** One generic line for `{ ok: false, error: "failed" | "forbidden" }`. */
@@ -19,10 +22,11 @@ export const collections = {
     amountLabel: "จำนวนต่อคน",
     amountHelp: "ทุกคนจ่ายเท่ากัน ปรับรายคนได้ข้างล่าง",
     total: "รวม {amount} จาก {count} คน",
-    perMember: "ปรับยอดรายคน",
+    perMember: "ปรับจำนวนรายคน",
     perMemberChanged: "ปรับแล้ว {count} คน",
-    perMemberHelp: "เว้นว่างไว้ = จ่ายเท่าคนอื่น · ใส่ 0 ถ้าคนนี้ไม่ต้องจ่าย",
-    memberAmountLabel: "ยอดของ",
+    perMemberHelp: "เว้นว่างไว้ถ้าจ่ายเท่าคนอื่น · ใส่ 0 ถ้าคนนี้ไม่ต้องจ่าย",
+    /** Screen readers only, before the Member's name: "จำนวนของต้น". */
+    memberAmountLabel: "จำนวนของ",
     dueLabel: "ครบกำหนด",
     dueHelp: "บอทจะเตือนคนที่ยังไม่จ่ายก่อนถึงวันนี้",
     nameLabel: "ชื่อรอบ (ไม่ใส่ก็ได้)",
@@ -31,7 +35,7 @@ export const collections = {
     saving: "กำลังบันทึก…",
     errorSummary: "แก้ {count} ช่องก่อนเริ่มเก็บเงิน",
     /** The Shortfall prompt (`?topUp=1`): the amount is prefilled with the Shortfall per Member. */
-    topUp: "เก็บเพิ่มเพื่อปิดยอดที่ขาด {amount}",
+    topUp: "เก็บเพิ่มเพื่อปิดเงินที่ขาด {amount}",
     issues: {
       amount: {
         required: "ใส่จำนวนเงินต่อคน",
@@ -57,11 +61,14 @@ export const collections = {
     perMember: "{amount} ต่อคน",
     due: "ภายใน {date}",
     collected: "เข้ากองกลางแล้ว จาก {total} · {paid} จาก {count} คน",
-    progress: "จ่ายครบแล้ว {paid} จาก {count} คน",
-    overdueTitle: "เลยกำหนดแล้ว",
+    /** The progress bar's name: it measures money, so it says money (the people count is in `collected`). */
+    progress: "เข้ากองกลางแล้ว {amount} จาก {total}",
+    overdueTitle: "เลยกำหนดแล้ว {days} วัน",
+    /** Due today or the server sent no day count. */
+    overdueTitleToday: "เลยกำหนดแล้ว",
     overdueBody: "ครบกำหนด {date} · ยังไม่จ่าย {count} คน",
     createdTitle: "เริ่มเก็บเงินรอบที่ {number} แล้ว",
-    createdBody: "แชร์ในกลุ่ม LINE ให้ทุกคนเห็นยอดและกดจ่ายได้เลย ข้อความจะส่งในชื่อคุณ",
+    createdBody: "แชร์ในกลุ่ม LINE ให้ทุกคนเห็นว่าต้องจ่ายเท่าไร แล้วกดจ่ายได้เลย ข้อความจะส่งในชื่อคุณ",
     sections: {
       unpaid: "ยังไม่จ่าย ({count})",
       partial: "จ่ายบางส่วน ({count})",
@@ -78,7 +85,7 @@ export const collections = {
       received: "ได้รับ {amount}",
       slip: "ยืนยันสลิปแล้ว {date}",
       manual: "{name}บันทึกเอง {date}",
-      over: "เกินมา {amount} เก็บไว้ในยอด",
+      over: "เกินมา {amount} นับเข้ายอดของ{name}",
     },
     method: {
       transfer: "โอน",
@@ -87,7 +94,7 @@ export const collections = {
     pill: {
       owes: "ต้องจ่าย {amount}",
       left: "เหลือ {amount}",
-      waiting: "รอตรวจ",
+      waiting: "รอตรวจสลิป",
       paid: "จ่ายแล้ว",
     },
     viewer: "{name} (ฉัน)",
@@ -102,9 +109,9 @@ export const collections = {
     holderPendingBody: "ระหว่างนี้ยังบันทึกการจ่ายไม่ได้",
     /** S08 manage: the Trip creator or Money holder, at the end of the screen. */
     manage: {
-      title: "จัดการเก็บเงินรอบนี้",
+      title: "จัดการรอบเก็บเงินนี้",
       edit: "แก้ไขชื่อและวันครบกำหนด",
-      delete: "ลบเก็บเงินรอบนี้",
+      delete: "ลบรอบเก็บเงินนี้",
       deleteOk: "ลบได้ เพราะยังไม่มีใครจ่าย",
       deleteBlocked: "ลบไม่ได้ เพราะมีคนจ่ายหรือส่งสลิปแล้ว",
     },
@@ -117,7 +124,7 @@ export const collections = {
     nameHelp: "ไม่ใส่ จะใช้ชื่อ {name}",
     dueLabel: "ครบกำหนด",
     dueHelp: "บอทจะเตือนคนที่ยังไม่จ่ายก่อนถึงวันนี้",
-    amountsFixed: "ยอดเงินแก้ไม่ได้ เพราะเริ่มเก็บเงินรอบนี้แล้ว",
+    amountsFixed: "จำนวนเงินแก้ไม่ได้ เพราะเริ่มเก็บเงินรอบนี้แล้ว",
     history: "การแก้ไขจะอยู่ในประวัติการแก้ไขที่ทุกคนเห็น",
     submit: "บันทึกการแก้ไข",
     saving: "กำลังบันทึก…",
@@ -139,7 +146,7 @@ export const collections = {
   delete: {
     title: "ลบเก็บเงินรอบที่ {number}?",
     body: "ยังไม่มีใครจ่ายรอบนี้ ลบแล้วรอบนี้จะหายจากทริป แต่ยังอยู่ในประวัติการแก้ไข",
-    confirm: "ลบเก็บเงินรอบนี้",
+    confirm: "ลบรอบเก็บเงินนี้",
     cancel: "ยกเลิก",
     close: "ปิด",
     deleting: "กำลังลบ…",
@@ -151,10 +158,10 @@ export const collections = {
     title: "บันทึกการจ่ายเอง",
     owes: "ต้องจ่าย",
     amountLabel: "ได้รับ",
-    statusPaid: "ครบยอด {name}จะเป็นจ่ายแล้ว",
-    statusOver: "ครบยอด {name}จะเป็นจ่ายแล้ว · เกินมา {amount} เก็บไว้ในยอด",
-    statusPartial: "น้อยกว่า {owed} = จ่ายบางส่วน · {name}จะเหลือ {left}",
-    statusHint: "ใส่ยอดที่ได้รับ เช่น 5,000",
+    statusPaid: "ครบตามที่ต้องจ่าย {name}จะเป็นจ่ายแล้ว",
+    statusOver: "ครบตามที่ต้องจ่าย {name}จะเป็นจ่ายแล้ว · เกินมา {amount} นับเข้ายอดของ{name}",
+    statusPartial: "น้อยกว่า {owed} จะเป็นจ่ายบางส่วน · {name}จะเหลือ {left}",
+    statusHint: "ใส่จำนวนเงินที่ได้รับ เช่น 5,000",
     methodLabel: "จ่ายยังไง",
     transfer: "โอนเข้าบัญชี",
     transferTo: "โอนเข้าบัญชี{name}",
@@ -170,9 +177,9 @@ export const collections = {
     doneLeft: "บันทึกแล้ว {name}จ่าย {amount} เหลือ {left}",
     issues: {
       amount: {
-        required: "ใส่ยอดที่ได้รับ",
+        required: "ใส่จำนวนเงินที่ได้รับ",
         invalid: "ใส่เป็นตัวเลข เช่น 5,000",
-        too_small: "ใส่ยอดมากกว่า ฿0",
+        too_small: "ใส่จำนวนเงินมากกว่า ฿0",
       },
       receivedDate: {
         invalid: "เลือกวันจากปฏิทิน",

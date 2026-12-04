@@ -171,6 +171,119 @@ describe("listTripsFor", () => {
   });
 });
 
+describe("listTripsFor: what the viewer still owes (A-5)", () => {
+  const OTHER = "Ufedcba9876543210fedcba9876543210";
+  let seq = 0;
+  const memberOf = (tripId: string, userId: string) =>
+    fake.tables("members").find((m) => m.tripId === tripId && m.userId === userId)!.$id as string;
+  const collectionsOf = (tripId: string) =>
+    fake
+      .tables("collections")
+      .filter((c) => c.tripId === tripId)
+      .toSorted((a, b) => (a.number as number) - (b.number as number))
+      .map((c) => c.$id);
+  const pay = (tripId: string, collectionId: string | null, memberId: string, amountSatang: number, status = "confirmed") =>
+    fake.tables("payments").push({ $id: `p${++seq}`, tripId, collectionId, memberId, amountSatang, status, via: "manual" });
+  const joinAs = (tripId: string, userId: string, name: string) =>
+    fake.tables("members").push({ $id: `m${++seq}`, tripId, userId, name });
+  const tripWith = async (name: string, collections: Array<{ amount: string; dueDate: string }>) =>
+    (await createTrip.execute(creator(), { ...newTrip({ name }), collections })).tripId;
+
+  it("sums the viewer's own remaining amount across the Trip's Collections, waiting Slips still owed", async () => {
+    const tripId = await tripWith("ญี่ปุ่น", [
+      { amount: "10,000", dueDate: "2027-01-15" },
+      { amount: "5,000", dueDate: "2027-02-15" },
+    ]);
+    joinAs(tripId, OTHER, "แพร");
+    const [first, second] = collectionsOf(tripId);
+    const me = memberOf(tripId, LINE_ID);
+    pay(tripId, first!, me, 1_000_000);
+    pay(tripId, second!, me, 200_000, "waiting");
+    // Someone else's payments and a Slip with no Collection never change the viewer's amount.
+    pay(tripId, second!, memberOf(tripId, OTHER), 500_000);
+    pay(tripId, null, me, 300_000);
+
+    const [card] = await listTripsFor(creator(), "2027-01-01");
+    expect(card!.viewerRemainingSatang).toBe(500_000);
+  });
+
+  it("uses the viewer's own amount when they have one, and gives each viewer only their own", async () => {
+    const tripId = await tripWith("ญี่ปุ่น", [
+      { amount: "10,000", dueDate: "2027-01-15" },
+      { amount: "5,000", dueDate: "2027-02-15" },
+    ]);
+    joinAs(tripId, OTHER, "แพร");
+    const [first, second] = collectionsOf(tripId);
+    const prae = memberOf(tripId, OTHER);
+    fake.tables("collection_amounts").push(
+      { $id: "a1", tripId, collectionId: first!, memberId: prae, amountSatang: 0 },
+      { $id: "a2", tripId, collectionId: second!, memberId: prae, amountSatang: 300_000 },
+    );
+    pay(tripId, second!, prae, 100_000);
+
+    expect((await listTripsFor(other(), "2027-01-01"))[0]!.viewerRemainingSatang).toBe(200_000);
+    // The Trip creator still owes both Collections in full: Prae's own amounts are hers alone.
+    expect((await listTripsFor(creator(), "2027-01-01"))[0]!.viewerRemainingSatang).toBe(1_500_000);
+  });
+
+  it("is 0 when everything is paid, an overpayment never lowering another Collection", async () => {
+    const tripId = await tripWith("ญี่ปุ่น", [
+      { amount: "1,000", dueDate: "2027-01-15" },
+      { amount: "1,000", dueDate: "2027-02-15" },
+    ]);
+    const [first, second] = collectionsOf(tripId);
+    const me = memberOf(tripId, LINE_ID);
+    pay(tripId, first!, me, 150_000);
+    expect((await listTripsFor(creator(), "2027-01-01"))[0]!.viewerRemainingSatang).toBe(100_000);
+    pay(tripId, second!, me, 100_000);
+    expect((await listTripsFor(creator(), "2027-01-01"))[0]!.viewerRemainingSatang).toBe(0);
+  });
+
+  it("is null when nothing is asked of the viewer: no Collections, exempt from all, or the Trip is Closed", async () => {
+    await tripWith("ไม่มีรอบ", []);
+    const exempt = await tripWith("ไม่ต้องจ่าย", [{ amount: "1,000", dueDate: "2027-01-15" }]);
+    fake.tables("collection_amounts").push({
+      $id: "a1",
+      tripId: exempt,
+      collectionId: collectionsOf(exempt)[0]!,
+      memberId: memberOf(exempt, LINE_ID),
+      amountSatang: 0,
+    });
+    const closed = await tripWith("ปิดแล้ว", [{ amount: "1,000", dueDate: "2027-01-15" }]);
+    fake.tables("trips").find((t) => t.$id === closed)!.closedAt = "2027-05-01T00:00:00.000Z";
+
+    const byName = Object.fromEntries((await listTripsFor(creator(), "2027-01-01")).map((t) => [t.name, t.viewerRemainingSatang]));
+    expect(byName).toEqual({ ไม่มีรอบ: null, ไม่ต้องจ่าย: null, ปิดแล้ว: null });
+  });
+
+  it("reads the same number of times however many Trips and Collections there are", async () => {
+    const countReads = async () => {
+      const listRows = fake.db.listRows.bind(fake.db);
+      let reads = 0;
+      fake.db.listRows = ((...args: Parameters<typeof listRows>) => {
+        reads += 1;
+        return listRows(...args);
+      }) as typeof listRows;
+      try {
+        await listTripsFor(creator(), "2027-01-01");
+      } finally {
+        fake.db.listRows = listRows;
+      }
+      return reads;
+    };
+    await tripWith("หนึ่ง", [{ amount: "1,000", dueDate: "2027-01-15" }]);
+    const oneTrip = await countReads();
+    for (const name of ["สอง", "สาม", "สี่"]) {
+      await tripWith(name, [
+        { amount: "1,000", dueDate: "2027-01-15" },
+        { amount: "2,000", dueDate: "2027-02-15" },
+        { amount: "3,000", dueDate: "2027-03-15" },
+      ]);
+    }
+    expect(await countReads()).toBe(oneTrip);
+  });
+});
+
 describe("getTripFor", () => {
   it("returns the Trip to a Member and null to anyone else", async () => {
     const { tripId } = await createTrip.execute(creator(), newTrip());

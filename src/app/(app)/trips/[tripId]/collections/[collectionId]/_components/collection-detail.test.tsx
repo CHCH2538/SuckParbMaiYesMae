@@ -67,7 +67,7 @@ describe("CollectionDetail", () => {
     expect(screen.getByText("ยังไม่ส่งสลิป")).toBeTruthy();
     expect(screen.getByText(`ได้รับ ฿5,000 · แพรบันทึกเอง ${formatThaiDate("2027-01-16")} · เงินสด`)).toBeTruthy();
     expect(screen.getByText("เหลือ ฿5,000")).toBeTruthy();
-    expect(screen.getByText("รอตรวจ")).toBeTruthy();
+    expect(screen.getByText("รอตรวจสลิป", { selector: "span" })).toBeTruthy();
     expect(screen.getByText("ส่งสลิปแล้ว รอคนถือเงินตรวจ")).toBeTruthy();
     expect(screen.getByText(`ยืนยันสลิปแล้ว ${formatThaiDate("2027-01-03")}`)).toBeTruthy();
     // Paid is a filled pill with a tick, unpaid a dashed outline: the shape differs too.
@@ -122,7 +122,7 @@ describe("CollectionDetail", () => {
       members: [row("บอม", "paid", { paidSatang: 1_200_000, remainingSatang: 0, paidVia: "slip", confirmedAt: "2027-01-05T05:00:00Z" })],
     });
     expect(screen.getByText("จ่ายแล้ว", { selector: "span" })).toBeTruthy();
-    expect(screen.getByText(`ยืนยันสลิปแล้ว ${formatThaiDate("2027-01-05")} · เกินมา ฿2,000 เก็บไว้ในยอด`)).toBeTruthy();
+    expect(screen.getByText(`ยืนยันสลิปแล้ว ${formatThaiDate("2027-01-05")} · เกินมา ฿2,000 นับเข้ายอดของบอม`)).toBeTruthy();
   });
 
   it("lists exempt Members last, never as unpaid, and leaves them out of 'ต่อคน'", () => {
@@ -165,7 +165,7 @@ describe("CollectionDetail", () => {
 
   it("has no manage section without `manage` (a Member who is not the creator or Money holder)", () => {
     renderDetail({ members: [row("นุ่น", "unpaid")] });
-    expect(screen.queryByRole("heading", { name: "จัดการเก็บเงินรอบนี้" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "จัดการรอบเก็บเงินนี้" })).toBeNull();
   });
 
   it("offers edit and delete links at the end when delete is allowed", () => {
@@ -173,19 +173,19 @@ describe("CollectionDetail", () => {
       members: [row("นุ่น", "unpaid")],
       manage: { editHref: "/c1?edit=1", deleteHref: "/c1?delete=1" },
     });
-    expect(headings().at(-1)).toBe("จัดการเก็บเงินรอบนี้");
-    const section = screen.getByRole("heading", { name: "จัดการเก็บเงินรอบนี้" }).closest("section")!;
+    expect(headings().at(-1)).toBe("จัดการรอบเก็บเงินนี้");
+    const section = screen.getByRole("heading", { name: "จัดการรอบเก็บเงินนี้" }).closest("section")!;
     expect(within(section).getByRole("link", { name: "แก้ไขชื่อและวันครบกำหนด" }).getAttribute("href")).toBe("/c1?edit=1");
-    const del = within(section).getByRole("link", { name: /ลบเก็บเงินรอบนี้/ });
+    const del = within(section).getByRole("link", { name: /ลบรอบเก็บเงินนี้/ });
     expect(del.getAttribute("href")).toBe("/c1?delete=1");
     expect(del.textContent).toContain("ลบได้ เพราะยังไม่มีใครจ่าย");
   });
 
   it("shows delete disabled, with why, when there is no deleteHref", () => {
     renderDetail({ members: [row("นุ่น", "paid")], manage: { editHref: "/c1?edit=1" } });
-    const section = screen.getByRole("heading", { name: "จัดการเก็บเงินรอบนี้" }).closest("section")!;
+    const section = screen.getByRole("heading", { name: "จัดการรอบเก็บเงินนี้" }).closest("section")!;
     expect(within(section).getAllByRole("link").map((a) => a.textContent)).toEqual(["แก้ไขชื่อและวันครบกำหนด"]);
-    expect(within(section).getByText("ลบเก็บเงินรอบนี้")).toBeTruthy();
+    expect(within(section).getByText("ลบรอบเก็บเงินนี้")).toBeTruthy();
     expect(within(section).getByText("ลบไม่ได้ เพราะมีคนจ่ายหรือส่งสลิปแล้ว")).toBeTruthy();
   });
 

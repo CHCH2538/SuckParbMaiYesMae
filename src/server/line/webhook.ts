@@ -7,6 +7,7 @@ import { findLinkedTrip, findTripByLinkCode, lineGroupId, linkGroup } from "../d
 import { countMembers } from "../data/members";
 import { ForbiddenError, type Actor } from "../data/mutation";
 import { getMoneyHolderName } from "../data/pool-wallets";
+import type { SlipDeps } from "../data/slips";
 import { isMember, listTripsFor, type TripRecord } from "../data/trips";
 import { claimUnlinkedNotice } from "../data/unlinked-notices";
 import { slipReply } from "./cards/slip-replies";
@@ -24,13 +25,15 @@ import {
   unknownMessage,
 } from "./messages";
 import { forTripMessage, moneyReply, nearestOpenTrip, type MoneyCommand } from "./money-replies";
+import { slipImageReply, slipPostbackReply } from "./slips";
 
 /**
  * What the bot does with each webhook event (SUC-16). Every answer is a reply (free), never a push.
  * Group rule (SUC-36): in a group the bot answers only an exact keyword or the link command and stays
  * silent on everything else; in a 1:1 chat it answers everything. Group replies carry no Balance and no
  * one Member's amount (SUC-18). A group with no linked Trip hears "not linked" at most once a day, and
- * a sender who isn't a Member of the linked Trip gets no reply about it.
+ * a sender who isn't a Member of the linked Trip gets no reply about it. Images and the Slip buttons
+ * (SUC-17) are handled in slips.ts: in a group, only an image with a Slip QR gets a reply.
  *
  * The events come from a signature-checked request, so their user and group IDs are LINE's own.
  * Never log them, nor message text or reply tokens: errors are logged by name only.
@@ -38,10 +41,12 @@ import { forTripMessage, moneyReply, nearestOpenTrip, type MoneyCommand } from "
 
 export type BotDeps = {
   db: TablesDB;
-  line: Pick<LineClient, "reply">;
+  line: Pick<LineClient, "reply" | "content">;
   /** The account behind a LINE user ID, or null for someone who never signed in. */
   findActor(lineUserId: string): Promise<Actor | null>;
   links: AppLinks;
+  /** Where Slip images are kept and how a Slip is checked (SUC-17), as the app's send uses. */
+  slips: SlipDeps;
 };
 
 const lineUserId = z.string().regex(/^U[0-9a-f]{32}$/);
@@ -49,14 +54,15 @@ const source = z.discriminatedUnion("type", [
   z.object({ type: z.literal("user"), userId: lineUserId }),
   z.object({ type: z.literal("group"), groupId: lineGroupId, userId: lineUserId.optional() }),
 ]);
+const message = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("text"), text: z.string().max(5000) }),
+  // Only content LINE holds: an "external" image is someone else's URL and is never fetched.
+  z.object({ type: z.literal("image"), id: z.string().regex(/^\d{1,32}$/), contentProvider: z.object({ type: z.literal("line") }) }),
+]);
 const event = z.discriminatedUnion("type", [
   z.object({ type: z.literal("join"), replyToken: z.string().min(1), source }),
-  z.object({
-    type: z.literal("message"),
-    replyToken: z.string().min(1),
-    source,
-    message: z.object({ type: z.literal("text"), text: z.string().max(5000) }),
-  }),
+  z.object({ type: z.literal("message"), replyToken: z.string().min(1), source, message }),
+  z.object({ type: z.literal("postback"), replyToken: z.string().min(1), source, postback: z.object({ data: z.string().max(300) }) }),
 ]);
 type BotEvent = z.output<typeof event>;
 type Source = z.output<typeof source>;
@@ -108,6 +114,8 @@ const one = async (message: Promise<LineMessage | null> | LineMessage | null): P
 
 async function answer(deps: BotDeps, e: BotEvent): Promise<LineMessage[]> {
   if (e.type === "join") return one(e.source.type === "group" ? joinedMessage({ trips: deps.links.trips() }) : null);
+  if (e.type === "postback") return slipPostbackReply(deps, e.source, e.postback.data);
+  if (e.message.type === "image") return slipImageReply(deps, e.source, e.message.id);
   const text = e.message.text.trim();
   if (e.source.type === "group") {
     const link = LINK_COMMAND.exec(text);

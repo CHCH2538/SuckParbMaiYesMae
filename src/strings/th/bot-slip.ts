@@ -10,19 +10,19 @@ export const botSlip = {
   holder: "คนถือเงิน",
   /** The keyword quick reply: sends "สถานะ" (SUC-18 answers it). */
   status: "สถานะ",
-  openInApp: "ดูในแอป",
+  openInApp: "เปิดในแอป",
   openApp: "เปิดแอป",
   signIn: "เข้าสู่ระบบ",
   noResend: "ไม่ต้องส่งซ้ำ",
 
   // 1. Received: the Slip is with the Money holder
   received: {
-    alt: "ส่งสลิปให้{holder}แล้ว · {collection} ยอดที่ต้องจ่าย {amount} · รอ{holder}ตรวจ ดูผลได้ในแอป หรือพิมพ์ “สถานะ” ไม่ต้องส่งซ้ำ",
+    alt: "ส่งสลิปให้{holder}แล้ว · {collection} ต้องจ่าย {amount} · รอ{holder}ตรวจ ดูผลได้ในแอป หรือพิมพ์ “สถานะ” ไม่ต้องส่งซ้ำ",
     title: "ส่งสลิปให้{holder}แล้ว",
     pill: "รอ{holder}ตรวจ",
     kvCollection: "รอบ",
-    kvOwed: "ยอดที่ต้องจ่าย",
-    body: "{holder}จะเช็กยอดในแอปธนาคารแล้วกดยืนยัน ดูผลได้ในแอป หรือพิมพ์ “สถานะ”",
+    kvOwed: "ต้องจ่าย",
+    body: "{holder}จะเช็กเงินเข้าบัญชีแล้วกดยืนยัน ดูผลได้ในแอป หรือพิมพ์ “สถานะ”",
     unchecked: "อ่าน QR ในสลิปไม่ได้ {holder}จะเห็นว่าสลิปนี้ยังเช็กไม่ได้ว่าเคยใช้หรือยัง",
   },
   receivedGroup: {
@@ -44,8 +44,8 @@ export const botSlip = {
     picked: "สลิปนี้จ่ายรอบที่ {number}",
   },
   pickGroup: {
-    alt: "{sender} ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน: {choices}",
-    title: "{sender} ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน",
+    alt: "{sender}ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน: {choices}",
+    title: "{sender}ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน",
     body: "{sender}กดเลือกรอบด้านล่าง แล้ว{holder}จะตรวจให้",
     /** When two labels would read the same: "รอบที่ 1 · 15 ม.ค.". */
     choiceDue: "{label} · {date}",
@@ -54,7 +54,7 @@ export const botSlip = {
 
   // The Member owes no open Collection: still queued; once confirmed it counts toward their Balance.
   noOpenCollection: {
-    alt: "ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้{holder}ดูแล้ว · ถ้า{holder}ยืนยัน จะนับรวมในยอดของคุณ ไม่ต้องส่งซ้ำ",
+    alt: "ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้{holder}ดูแล้ว · ถ้า{holder}ยืนยัน จะนับรวมใน “ยอดของฉัน” ไม่ต้องส่งซ้ำ",
     title: "ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้{holder}ดูแล้ว",
     body: "ถ้า{holder}ยืนยัน เงินนี้จะนับรวมใน “ยอดของฉัน” ดูผลได้ในแอป หรือพิมพ์ “สถานะ”",
   },
@@ -77,13 +77,13 @@ export const botSlip = {
 
   // 4. Already used. The group hears "ส่งไปแล้ว", never "ใช้ซ้ำ"; another Trip is never named.
   used: {
-    alt: "สลิปนี้ใช้ไปแล้วเมื่อ {date} ({collection}) ส่งซ้ำไม่ได้",
-    altElsewhere: "สลิปนี้ใช้ไปแล้วกับทริปอื่น ส่งซ้ำไม่ได้",
+    alt: "สลิปนี้ใช้ไปแล้วเมื่อ {date} ({collection}) ใช้ซ้ำไม่ได้",
+    altElsewhere: "สลิปนี้ใช้ไปแล้วกับทริปอื่น ใช้ซ้ำไม่ได้",
     title: "สลิปนี้ใช้ไปแล้ว",
     kvWhen: "ใช้เมื่อ",
     kvFor: "ใช้กับ",
     elsewhere: "ทริปอื่น",
-    body: "ส่งซ้ำไม่ได้ ถ้าโอนเพิ่มอีกครั้ง ส่งสลิปของการโอนครั้งนั้นได้เลย",
+    body: "ใช้ซ้ำไม่ได้ ถ้าโอนเพิ่มอีกครั้ง ส่งสลิปของการโอนครั้งนั้นได้เลย",
   },
   usedGroup: {
     alt: "สลิปนี้ส่งไปแล้วเมื่อ {date} ({collection}) ไม่ต้องส่งซ้ำ",
@@ -122,12 +122,18 @@ export const botSlip = {
     title: "ได้สลิปแล้ว ส่งให้คนถือเงินดูแล้ว",
     pill: "ยังไม่ได้อยู่ในทริปนี้",
     body: "บัญชี LINE นี้ยังไม่ได้อยู่ในทริปนี้ คนถือเงินจะดูเองว่าเป็นของใคร",
-    next: "ถ้าจะร่วมทริป ขอลิงก์เชิญจากคนสร้างทริป",
+    next: "ถ้าจะเข้าร่วมทริป ขอลิงก์เชิญจากคนสร้างทริป",
   },
   noTrip: {
     alt: "บัญชี LINE นี้ยังไม่ได้อยู่ในทริปไหน บอทเลยยังส่งสลิปให้ใครไม่ได้ ขอลิงก์เชิญจากคนสร้างทริปก่อน",
     title: "ยังไม่ได้อยู่ในทริปไหน",
     body: "บอทเลยยังไม่รู้ว่าจะส่งสลิปนี้ให้ใคร",
-    next: "ขอลิงก์เชิญจากคนสร้างทริป เข้าทริปแล้วส่งสลิปนี้อีกครั้ง",
+    next: "ขอลิงก์เชิญจากคนสร้างทริป เข้าร่วมทริปแล้วส่งสลิปนี้อีกครั้ง",
+  },
+  // Refusals, as plain text. too_big and already_waiting reuse the app's slip.issues wording; these two
+  // read wrong in a chat (designer, #77).
+  refusal: {
+    notImage: "เปิดไฟล์นี้เป็นรูปไม่ได้ ส่งรูปสลิปมาใหม่อีกครั้ง",
+    holderChanging: "กำลังเปลี่ยนคนถือเงิน รอคนถือเงินคนใหม่ตอบรับก่อน แล้วค่อยส่งสลิปมาอีกครั้ง",
   },
 };

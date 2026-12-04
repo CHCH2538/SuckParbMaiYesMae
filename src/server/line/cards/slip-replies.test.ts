@@ -219,7 +219,7 @@ describe("slipReply: which Collection (group)", () => {
       expect(a.type).toBe("postback");
       expect(parseSlipPostback(a.data as string)).toEqual({ a: "slip_collection", slipId: "slip1", collectionId: `col${i + 1}` });
     }
-    expect(m.altText).toContain("นุ่น ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
+    expect(m.altText).toContain("นุ่นส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
   });
 
   it("posts nothing into the group on a tap: no displayText or inputOption on any group postback", () => {

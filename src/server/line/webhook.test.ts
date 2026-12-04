@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeSlipImages } from "@/test/fake-slip-images";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import { createGroupLinkCode, findLinkedTrip, linkGroup } from "../data/group-links";
 import { createInviteLink } from "../data/invites";
@@ -26,9 +27,10 @@ const accounts = new Map([CREATOR, MEMBER, OUTSIDER].map((a) => [a.userId, a]));
 
 const deps = (withLiff = true): BotDeps => ({
   db: fake.db,
-  line: { reply: async (replyToken, messages) => void replies.push({ replyToken, messages }) },
+  line: { reply: async (replyToken, messages) => void replies.push({ replyToken, messages }), content: async () => "too_big" },
   findActor: async (lineUserId) => accounts.get(lineUserId) ?? null,
   links: appLinks({ liffId: withLiff ? "1234567890-AbCdEfGh" : undefined, origin: "https://trippuan.example" }),
+  slips: { images: fakeSlipImages().images, check: async () => ({ qr: "unreadable" }) },
 });
 const as = (actor: Actor): MutationContext => ({ actor, db: fake.db });
 
@@ -238,7 +240,7 @@ describe("app link", () => {
 
     const khaoYai = await newTrip("เขาใหญ่ 2 วัน");
     await handleLineEvents(deps(), [text("แอป", { userId: CREATOR.userId })]);
-    expect(altText()).toContain("ทริปของคุณ 2 ทริป");
+    expect(altText()).toContain("ทริปของฉัน 2 ทริป");
     expect(json()).toContain(`${LIFF}/trips/${khaoYai}`);
   });
 

@@ -28,6 +28,7 @@ const line: LineClient = {
     if (pushFails) throw new Error("LINE refused");
     pushes.push({ to, messages });
   },
+  content: async () => new Uint8Array(),
 };
 const deps = () => ({ db: fake.db, line, links: appLinks({ liffId: "1234567890-AbCdEfGh", origin: "https://trippuan.example" }) });
 const as = (actor: Actor): MutationContext => ({ actor, db: fake.db });
