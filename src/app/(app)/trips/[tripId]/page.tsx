@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation";
+import { Banner } from "@/components/tp";
 import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
+import { getMyPromptPayFor } from "@/server/data/account-promptpay";
 import { canRecordAdvanceFor, listMyAdvancesFor, listPendingAdvancesFor } from "@/server/data/advances";
 import { getItineraryFor } from "@/server/data/itinerary";
+import { getSettlementFor, isTryAgain } from "@/server/data/settlement";
 import { getMoneyHolderRequestFor } from "@/server/data/pool-wallets";
 import { listSideExpensesFor } from "@/server/data/side-expenses";
 import { listSlipsToReviewFor } from "@/server/data/slip-review";
@@ -11,10 +14,14 @@ import { myRejectionsFor } from "@/server/data/slips";
 import { getTripHomeFor } from "@/server/data/trip-home";
 import { format, getStrings } from "@/strings";
 import { themeKey } from "../_components/look-draft";
+import { MyPromptPayRow } from "../_components/my-promptpay";
 import { MyAdvancesSection } from "./advances/_components/my-advances";
 import { advanceHref, advancePaybackEntry, myAdvanceRowData, myAdvancesPath } from "./advances/row-data";
 import { ApprovalsBlock } from "./approvals/_components/approvals-block";
 import { SavedToast } from "./collections/[collectionId]/_components/saved-toast";
+import { startSettlementAction } from "./settlement/actions";
+import { SettlementSection } from "./settlement/_components/settlement-section";
+import { settlementPath, uiTransferOf } from "./settlement/view-data";
 import { PoolLogList } from "./pool-log/_components/pool-log-list";
 import { itineraryDayAnchor, nextItinerary } from "./itinerary/_components/itinerary-order";
 import { SideExpensesSection } from "./side-expenses/_components/side-expense-list";
@@ -50,6 +57,9 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
     getItineraryFor(ctx, tripId, today),
   ]);
   if (!home) notFound();
+  // SUC-27: the Settlement, in the Settling phase only (TripHome places it there).
+  const [settlement, myPromptPay] =
+    home.phaseInfo.phase === "settling" ? await Promise.all([getSettlementFor(ctx, tripId, { today }), getMyPromptPayFor(ctx)]) : [null, null];
 
   const strings = getStrings();
   const collectionPath = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
@@ -99,6 +109,33 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const itineraryPath = `${tripPath}/itinerary`;
   const nextItems = plan ? nextItinerary(plan.items, plan.startDate, plan.endDate, plan.today) : [];
   const itinerary = plan && (nextItems.length > 0 || plan.items.length === 0) ? nextItems : undefined;
+  let settlementSlot;
+  if (settlement && isTryAgain(settlement)) {
+    settlementSlot = <Banner live="alert" title={getStrings().settlement.tryAgain} />;
+  } else if (settlement?.started) {
+    const transfers = settlement.transfers.map((x) => uiTransferOf(tripId, x));
+    // Money still to come to the viewer's own account (not the Pool wallet's): the way in to add a PromptPay.
+    const receives = transfers.some((x) => x.status !== "received" && x.to.kind === "member" && x.to.isMe);
+    settlementSlot = (
+      <SettlementSection
+        started
+        transfers={transfers}
+        listHref={settlementPath(tripId)}
+        myPromptPaySlot={
+          receives && !myPromptPay ? <MyPromptPayRow current={null} href={`/account/promptpay?from=${encodeURIComponent(tripId)}`} /> : undefined
+        }
+      />
+    );
+  } else if (settlement) {
+    settlementSlot = (
+      <SettlementSection
+        started={false}
+        canStart={settlement.canStart}
+        startAction={settlement.canStart ? startSettlementAction.bind(null, tripId) : undefined}
+        starterNames={settlement.starterNames}
+      />
+    );
+  }
   const duringTrip = plan !== null && plan.today >= plan.startDate && plan.today <= plan.endDate;
 
   return (
@@ -126,6 +163,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         spendingSlot={<SpendingSection {...spending} today={today} poolLogHref={`${tripPath}/pool-log?dir=out`} />}
         sideExpensesSlot={sideExpensesSlot}
         myAdvancesSlot={myAdvancesSlot}
+        settlementSlot={settlementSlot}
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
         }

@@ -31,7 +31,7 @@ type PoolWalletRow = Models.Row & {
 };
 type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string; leftAt?: string | null };
 
-async function getPoolWalletRow(db: Ctx["db"], tripId: string): Promise<PoolWalletRow | null> {
+export async function getPoolWalletRow(db: Ctx["db"], tripId: string): Promise<PoolWalletRow | null> {
   const { rows } = await db.listRows<PoolWalletRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.poolWallets,

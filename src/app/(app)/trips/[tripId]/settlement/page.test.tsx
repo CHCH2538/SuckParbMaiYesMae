@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Satang } from "@/domain/money";
+import type { MaskedPromptPayId } from "@/domain/promptpay-id";
+import type { SettlementTransferView, SettlementView, TryAgain } from "@/server/data/settlement";
+import { getStrings } from "@/strings";
+
+class NotFound extends Error {}
+class Redirect extends Error {}
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new NotFound();
+  },
+  redirect: (url: string) => {
+    throw new Redirect(url);
+  },
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "ต้น" })) }));
+vi.mock("@/server/data", () => ({ getDataContext: async () => ({ db: {} }) }));
+vi.mock("@/server/app-url", () => ({ appUrl: (path: string) => `https://trippuan.example${path}` }));
+vi.mock("@/lib/liff", () => ({ canShareToLine: async () => false, shareToLine: vi.fn() }));
+vi.mock("./actions", () => ({ markTransferSentAction: vi.fn(), receiveTransferAction: vi.fn(), startSettlementAction: vi.fn() }));
+const accountChanged = vi.fn(async (): Promise<{ holderName: string; changedOn: string } | null> => null);
+vi.mock("@/server/data/pool-wallets", () => ({ getAccountChangedNotice: () => accountChanged() }));
+const qrSvg = vi.fn((payload: string) => `<svg data-payload="${payload}"/>`);
+vi.mock("@/server/qr-svg", () => ({ qrSvg: (payload: string) => qrSvg(payload) }));
+const getSettlementFor = vi.fn(async (): Promise<SettlementView | TryAgain | null> => null);
+vi.mock("@/server/data/settlement", () => ({
+  getSettlementFor: () => getSettlementFor(),
+  isTryAgain: (state: object | null) => state !== null && "tryAgain" in state,
+}));
+
+const { default: SettlementPage } = await import("./page");
+const t = getStrings().settlement;
+
+const T1 = "aaaaaaaaaaaaaaaaaaaaaaaa";
+const T2 = "bbbbbbbbbbbbbbbbbbbbbbbb";
+const party = (memberId: string, displayName: string, isMe = false) => ({ kind: "member" as const, memberId, displayName, isMe });
+/** ต้น (the viewer) pays กาย ฿200 with a QR; แพร pays มิ้นท์ ฿123.45, none of the viewer's. */
+const transfers: SettlementTransferView[] = [
+  {
+    transferId: T1,
+    from: party("m1", "ต้น", true),
+    to: party("m2", "กาย"),
+    satang: 20_000 as Satang,
+    status: "todo",
+    receiverHasPromptPay: true,
+    qr: { masked: "xxx-xxx-5678" as MaskedPromptPayId, payload: "PAYLOAD-T1" },
+  },
+  { transferId: T2, from: party("m3", "แพร"), to: party("m4", "มิ้นท์"), satang: 12_345 as Satang, status: "sent", sentAt: "2027-01-13T04:00:00.000Z", receiverHasPromptPay: false },
+];
+const view = (overrides: Partial<SettlementView> = {}): SettlementView => ({
+  tripName: "เชียงใหม่",
+  started: true,
+  startedAt: "2027-01-13T03:00:00.000Z",
+  settled: false,
+  settledAt: null,
+  version: "0123456789abcdef",
+  canStart: false,
+  starterNames: ["ต้น"],
+  transfers,
+  ...overrides,
+});
+const props = (query: Record<string, string> = {}) =>
+  ({ params: Promise.resolve({ tripId: "t1" }), searchParams: Promise.resolve(query) }) as PageProps<"/trips/[tripId]/settlement">;
+
+beforeEach(() => {
+  qrSvg.mockClear();
+  getSettlementFor.mockResolvedValue(view());
+});
+afterEach(cleanup);
+
+describe("Settlement page (S06c progress, S15)", () => {
+  it("is not found for anyone the data layer refuses, and goes to the Trip home before it starts", async () => {
+    getSettlementFor.mockResolvedValueOnce(null);
+    await expect(SettlementPage(props())).rejects.toBeInstanceOf(NotFound);
+    getSettlementFor.mockResolvedValueOnce(view({ started: false }));
+    await expect(SettlementPage(props())).rejects.toBeInstanceOf(Redirect);
+  });
+
+  it("asks to try again when the reads disagreed, and shows no transfer", async () => {
+    getSettlementFor.mockResolvedValueOnce({ tryAgain: true });
+    render(await SettlementPage(props()));
+    expect(screen.getByText(t.tryAgain)).toBeTruthy();
+    expect(screen.queryByText("฿200")).toBeNull();
+  });
+
+  it("lists every transfer, links each to its sheet, and makes no QR without an open sheet", async () => {
+    render(await SettlementPage(props()));
+    const links = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(links).toEqual(expect.arrayContaining([`/trips/t1/settlement?transfer=${T1}`, `/trips/t1/settlement?transfer=${T2}`]));
+    expect(qrSvg).not.toHaveBeenCalled();
+  });
+
+  it("the share link carries counts only: no amount and no Member", async () => {
+    render(await SettlementPage(props()));
+    const share = screen.getAllByRole("link").find((a) => a.getAttribute("href")?.startsWith("https://line.me/R/share"))!;
+    const text = decodeURIComponent(share.getAttribute("href")!.split("text=")[1]!);
+    expect(text).toContain("0 จาก 2");
+    expect(text).not.toMatch(/฿|200|123/);
+    for (const name of ["ต้น", "กาย", "แพร", "มิ้นท์"]) expect(text).not.toContain(name);
+  });
+
+  it("the payer's sheet gets the QR made from the data layer's payload, with the exact amount in it", async () => {
+    render(await SettlementPage(props({ transfer: T1 })));
+    expect(qrSvg).toHaveBeenCalledExactlyOnceWith("PAYLOAD-T1");
+    expect(screen.getByRole("img", { name: /฿200/ })).toBeTruthy();
+  });
+
+  it("a sheet the data layer gave no QR shows none: nothing is made for a viewer who doesn't pay", async () => {
+    render(await SettlementPage(props({ transfer: T2 })));
+    expect(qrSvg).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img", { name: /QR/ })).toBeNull();
+  });
+});

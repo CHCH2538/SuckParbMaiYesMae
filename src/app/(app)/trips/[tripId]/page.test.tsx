@@ -44,6 +44,17 @@ vi.mock("@/server/data/itinerary", () => ({
   getItineraryFor: (ctx: unknown, tripId: string, today?: string) => getItineraryFor(ctx, tripId, today),
 }));
 
+type Settlement = Awaited<ReturnType<typeof import("@/server/data/settlement").getSettlementFor>>;
+const getSettlementFor = vi.fn(async (): Promise<Settlement> => null);
+vi.mock("@/server/data/settlement", () => ({
+  getSettlementFor: () => getSettlementFor(),
+  isTryAgain: (state: object | null) => state !== null && "tryAgain" in state,
+}));
+type MyPromptPay = Awaited<ReturnType<typeof import("@/server/data/account-promptpay").getMyPromptPayFor>>;
+const getMyPromptPayFor = vi.fn(async (): Promise<MyPromptPay> => null);
+vi.mock("@/server/data/account-promptpay", () => ({ getMyPromptPayFor: () => getMyPromptPayFor() }));
+vi.mock("./settlement/actions", () => ({ startSettlementAction: vi.fn() }));
+
 const { default: TripPage } = await import("./page");
 const strings = getStrings();
 
@@ -458,5 +469,66 @@ describe("Trip home page (S06)", () => {
       render(await TripPage(props()));
       expect(section()).toBeNull();
     });
+  });
+});
+
+describe("the Settlement (SUC-27, Settling phase)", () => {
+  type View = Extract<NonNullable<Settlement>, { started: boolean }>;
+  const settlementView = (overrides: Partial<View> = {}): View => ({
+    tripName: "ญี่ปุ่น",
+    started: true,
+    startedAt: "2027-04-08T03:00:00.000Z",
+    settled: false,
+    settledAt: null,
+    version: "0123456789abcdef",
+    canStart: false,
+    starterNames: ["ต้น", "แพร"],
+    transfers: [
+      {
+        transferId: "aaaaaaaaaaaaaaaaaaaaaaaa",
+        from: { kind: "member", memberId: "m2", displayName: "แพร", isMe: false },
+        to: { kind: "member", memberId: "m1", displayName: "ต้น", isMe: true },
+        satang: 25_000 as never,
+        status: "todo",
+        receiverHasPromptPay: false,
+      },
+    ],
+    ...overrides,
+  });
+  const settling = () => getTripHomeFor.mockResolvedValueOnce(home({ phaseInfo: { phase: "settling" } }));
+
+  it("is not read outside the Settling phase", async () => {
+    getSettlementFor.mockClear();
+    getTripHomeFor.mockResolvedValueOnce(home());
+    render(await TripPage(props()));
+    expect(getSettlementFor).not.toHaveBeenCalled();
+  });
+
+  it("before it starts: the Trip creator or Money holder gets the button, everyone else whom it waits for", async () => {
+    settling();
+    getSettlementFor.mockResolvedValueOnce(settlementView({ started: false, canStart: true, transfers: [] }));
+    render(await TripPage(props()));
+    expect(screen.getByRole("button", { name: strings.settlement.start.button })).toBeTruthy();
+    cleanup();
+    settling();
+    getSettlementFor.mockResolvedValueOnce(settlementView({ started: false, canStart: false, transfers: [] }));
+    render(await TripPage(props()));
+    expect(screen.queryByRole("button", { name: strings.settlement.start.button })).toBeNull();
+  });
+
+  it("once started: the viewer's transfers link to their sheet, and a receiver with no PromptPay gets the way in to add one", async () => {
+    settling();
+    getSettlementFor.mockResolvedValueOnce(settlementView());
+    render(await TripPage(props()));
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/trips/t1/settlement?transfer=aaaaaaaaaaaaaaaaaaaaaaaa");
+    expect(hrefs).toContain("/account/promptpay?from=t1");
+  });
+
+  it("asks to try again when the reads disagreed", async () => {
+    settling();
+    getSettlementFor.mockResolvedValueOnce({ tryAgain: true });
+    render(await TripPage(props()));
+    expect(screen.getByText(strings.settlement.tryAgain)).toBeTruthy();
   });
 });

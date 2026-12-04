@@ -123,6 +123,14 @@ export const settlement = {
     body: "มีคนแก้รายการเงิน แอปคิดรายการโอนใหม่แล้ว ยังไม่ได้บันทึกอะไร ดูรายการล่าสุดก่อน",
     action: "ดูรายการล่าสุด",
   },
+  /** C7 progress, shared to the group as text: counts only, never an amount or a name. */
+  share: {
+    button: "แชร์ความคืบหน้าในกลุ่ม",
+    text: "ทริป “{trip}” เคลียร์เงินแล้ว {done} จาก {total} รายการ ดูของคุณ: {url}",
+    textDone: "ทริป “{trip}” เคลียร์เงินครบ {total} รายการแล้ว ดูรายการ: {url}",
+  },
+  /** The reads disagreed twice (a record was changing): nothing was saved. */
+  tryAgain: "ข้อมูลกำลังเปลี่ยน ลองอีกครั้ง",
   forbidden: "รายการนี้ไม่ใช่ของคุณ",
   closed: "ทริปนี้ปิดแล้ว แก้ไขไม่ได้",
   failed: "บันทึกไม่สำเร็จ ลองอีกครั้ง",

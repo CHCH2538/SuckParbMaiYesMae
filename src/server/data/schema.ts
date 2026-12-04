@@ -38,6 +38,9 @@ export const TABLES = {
   deletedTrips: "deleted_trips",
   itineraryItems: "itinerary_items",
   accountPromptPay: "account_promptpay",
+  settlements: "settlements",
+  settlementTransfers: "settlement_transfers",
+  settlementSent: "settlement_sent",
 } as const;
 
 /**
@@ -269,6 +272,10 @@ export const SCHEMA: TableSpec[] = [
           // SUC-26. targetId: the Member marked as a Left member, or brought back.
           "member_left",
           "member_brought_back",
+          // SUC-27. targetId: the Trip (started, settled) or the settlement_transfers row (received).
+          "settlement_started",
+          "settlement_transfer_received",
+          "settlement_settled",
         ],
       },
       // The Collection, payment, Pool expense or Side expense that changed; the Trip itself for trip_archived/unarchived.
@@ -649,5 +656,53 @@ export const SCHEMA: TableSpec[] = [
       { key: "promptPayId", type: "varchar", size: 15, required: true },
     ],
     indexes: [{ key: "user", type: "unique", columns: ["userId"] }],
+  },
+  {
+    // SUC-27: a Trip's Settlement, once the Trip creator or Money holder starts it in the Settling phase.
+    // One per Trip: the row ID is the Trip's ID, so a second start can only collide (409).
+    id: TABLES.settlements,
+    name: "Settlements",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "startedAt", type: "datetime", required: true },
+      { key: "startedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+      // When the last transfer was marked received. A record changed afterwards can open new transfers;
+      // the next last one writes it again.
+      { key: "settledAt", type: "datetime", required: false },
+    ],
+    indexes: [{ key: "trip", type: "unique", columns: ["tripId"] }],
+  },
+  {
+    // SUC-27: a Settlement transfer its receiver marked received. Only completed ones are stored: the
+    // rest are always worked out again from the records (domain/settlement.ts). The row ID is fixed by
+    // the Trip, the two Members and how many transfers between them were received before, so a double tap
+    // collides, while a pair a later record change opens again can be received again.
+    id: TABLES.settlementTransfers,
+    name: "Settlement transfers",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "fromMemberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "toMemberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
+      { key: "receivedAt", type: "datetime", required: true },
+      // Always the receiver (toMemberId): only they may mark it.
+      { key: "receivedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+    ],
+    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
+  },
+  {
+    // SUC-27: the payer's "โอนแล้ว", a heads-up the receiver sees in the app. It completes nothing and
+    // moves no money. Its row ID is the one the transfer gets when received, so a double tap collides;
+    // it counts only while the transfer's amount is still `amountSatang` (a record change ends it).
+    id: TABLES.settlementSent,
+    name: "Settlement sent",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "fromMemberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "toMemberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
+      { key: "sentAt", type: "datetime", required: true },
+    ],
+    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },
 ];
