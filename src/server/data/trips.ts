@@ -320,6 +320,7 @@ export const createTrip = defineMutation({
           {
             tripId,
             memberId,
+            memberName: creator.name,
             action: "collection_created",
             targetId: collectionId,
             fields: [

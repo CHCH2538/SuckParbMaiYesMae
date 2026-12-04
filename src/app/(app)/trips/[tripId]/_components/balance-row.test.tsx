@@ -9,7 +9,7 @@ describe("BalanceRow", () => {
   it.each([
     [27_500, "+฿275", "ได้คืน"],
     [-86_000, "−฿860", "ต้องจ่าย"],
-    [0, "฿0", "ไม่ค้าง"],
+    [0, "฿0", "ลงตัวแล้ว"],
   ])("shows %i with its sign and a word", (satang, amount, word) => {
     render(<BalanceRow balance={{ satang, hasShares: true }} displayName="นุ่น" href="/trips/t1/members" />);
     const link = screen.getByRole("link");

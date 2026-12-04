@@ -178,6 +178,17 @@ export function TripHomeDemos() {
           recentPoolLog: RECENT_OUT,
         })}
       </State>
+      <State id="trip-shortfall-topup" label="Shortfall · Money holder: เก็บเงินเพิ่ม opens a new Collection with ?topUp=1">
+        {Home({
+          phaseInfo: { phase: "trip", day: 4, days: 5 },
+          viewer: HOLDER,
+          pool: { walletSatang: 0, collectedSatang: 6_000_000, targetSatang: 6_000_000, spentSatang: 6_324_000, shortfallSatang: 324_000 },
+          balance: { satang: 54_000, hasShares: true },
+          collections: [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 })],
+          spendingSlot: SPENDING,
+          recentPoolLog: RECENT_OUT,
+        })}
+      </State>
 
       <h3 className="m-0 mt-8 text-[15px] font-bold" lang="en">Settling (S06c)</h3>
       <State id="settle-owes" label="my Balance: owes · mixed Trip colour">

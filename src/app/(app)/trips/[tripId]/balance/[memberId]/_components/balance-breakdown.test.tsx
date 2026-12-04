@@ -1,0 +1,173 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { BalanceBreakdown } from "./balance-breakdown";
+import { breakdownProps, ITEMS, payment, share } from "./balance-fixtures";
+import { balanceWord } from "./balance-word";
+import { BALANCE_EFFECT, type BalanceBreakdownProps } from "./types";
+
+afterEach(cleanup);
+
+const renderBreakdown = (extra: Partial<BalanceBreakdownProps> = {}) =>
+  render(<BalanceBreakdown {...breakdownProps(extra)} />);
+
+describe("BalanceBreakdown", () => {
+  it("titles the viewer's own screen ยอดของฉัน and someone else's by name", () => {
+    renderBreakdown();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "ยอดของฉัน",
+    );
+    cleanup();
+    renderBreakdown({
+      isViewer: false,
+      member: { memberId: "m0", displayName: "ต้น" },
+    });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "ยอดของต้น",
+    );
+  });
+
+  it.each([
+    [27_500, "ได้คืน", "+฿275"],
+    [-86_000, "ต้องจ่าย", "−฿860"],
+    [0, "ลงตัวแล้ว", "฿0"],
+  ])(
+    "hero: %i reads with a word, never colour alone",
+    (balanceSatang, word, amount) => {
+      renderBreakdown({ balanceSatang });
+      const hero = screen.getByText(word).closest("div")!;
+      expect(hero.textContent).toContain(amount);
+    },
+  );
+
+  it("paid in with nothing shared yet: no sign and no ได้คืน, as the home row", () => {
+    renderBreakdown({ items: [payment(1, "2027-01-03T08:15:00Z", 1_000_000)] });
+    const hero =
+      screen.getByText("จ่ายเข้าแล้ว").closest("div")!.textContent ?? "";
+    expect(hero).toContain("฿10,000");
+    expect(hero).toContain("ยังไม่มีรายจ่ายให้หาร");
+    expect(hero).not.toContain("+");
+    expect(hero).not.toContain("ได้คืน");
+  });
+
+  it("shows the equation line", () => {
+    renderBreakdown();
+    expect(screen.getByText(/ส่วนที่ต้องหาร/).closest("p")?.textContent).toBe(
+      "จ่ายเข้า ฿15,000 − ส่วนที่ต้องหาร ฿3,650 = +฿11,350",
+    );
+  });
+
+  it("groups items by Bangkok day, newest first, each row linking to its record", () => {
+    renderBreakdown();
+    // 2027-04-06T12:30Z is 19:30 in Bangkok, still the 6th; 2027-01-03T08:15Z is the 3rd.
+    const days = screen
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(days).toEqual(["6 เม.ย.", "4 เม.ย.", "10 ม.ค.", "3 ม.ค."]);
+    const links = screen
+      .getAllByRole("link")
+      .filter((a) => a.getAttribute("href")?.startsWith("/trips/t1/"));
+    const hrefs = links.map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/trips/t1/expenses/e3");
+    expect(hrefs).toContain("/trips/t1/collections/c1");
+  });
+
+  it("a payment is + with จ่ายเข้า; a share is − with ส่วนที่หาร and the split", () => {
+    renderBreakdown();
+    const paid = screen.getByRole("link", { name: /จ่ายรอบที่ 1/ });
+    expect(paid.textContent).toContain("+฿10,000");
+    expect(paid.textContent).toContain("จ่ายเข้า");
+    expect(paid.textContent).toContain("เข้ากองกลาง");
+    const ramen = screen.getByRole("link", { name: /ราเมนอิจิรัน/ });
+    expect(ramen.textContent).toContain("−฿990");
+    expect(ramen.textContent).toContain("ส่วนที่หาร");
+    expect(ramen.textContent).toContain("อาหาร · ฿5,940 หาร 6 คน");
+  });
+
+  it("a Collection's own name replaces เข้ากองกลาง", () => {
+    renderBreakdown({
+      items: [payment(3, "2027-02-01T03:00:00Z", 200_000, "ค่าตั๋วรถไฟ")],
+    });
+    expect(
+      screen.getByRole("link", { name: /จ่ายรอบที่ 3/ }).textContent,
+    ).toContain("ค่าตั๋วรถไฟ");
+  });
+
+  it("notes pending Slips that don't count yet, naming the Money holder", () => {
+    renderBreakdown({ pendingSatang: 500_000 });
+    expect(screen.getByText("รอยืนยัน ฿5,000 ยังไม่นับ")).toBeTruthy();
+    expect(screen.getByText(/รอแพรเช็กยอด/)).toBeTruthy();
+  });
+
+  it("no pending note without pending Slips", () => {
+    renderBreakdown({ pendingSatang: 0 });
+    expect(screen.queryByText(/รอยืนยัน/)).toBeNull();
+  });
+
+  it("empty: ยังไม่มีรายการ, worded for the viewer or by name", () => {
+    renderBreakdown({ items: [] });
+    expect(screen.getByText("ยังไม่มีรายการ")).toBeTruthy();
+    // The hero says nothing is recorded instead of ลงตัวแล้ว over zeros.
+    expect(screen.getByText("ยังไม่มีรายการเงิน")).toBeTruthy();
+    expect(screen.queryByText("ลงตัวแล้ว")).toBeNull();
+    expect(screen.queryByText(/ส่วนที่ต้องหาร/)).toBeNull();
+    expect(screen.getByText(/พอคุณจ่ายเข้ากองกลาง/)).toBeTruthy();
+    cleanup();
+    renderBreakdown({
+      items: [],
+      isViewer: false,
+      member: { memberId: "m4", displayName: "บอม" },
+    });
+    expect(screen.getByText(/พอบอมจ่ายเข้ากองกลาง/)).toBeTruthy();
+  });
+
+  it("links back and to the Pool log, and has no share button", () => {
+    renderBreakdown();
+    expect(
+      screen.getByRole("link", { name: "ย้อนกลับ" }).getAttribute("href"),
+    ).toBe("/trips/t1");
+    const section = screen
+      .getByRole("heading", { name: "ที่มาของยอด" })
+      .closest("section")!;
+    expect(
+      within(section)
+        .getByRole("link", { name: "บันทึกกองกลาง" })
+        .getAttribute("href"),
+    ).toBe("/trips/t1/pool-log");
+    expect(screen.queryByText(/แชร์/)).toBeNull();
+  });
+
+  it.each([
+    ["trip", "ยอดเปลี่ยนได้จนจบทริป"],
+    ["settling", "ทริปจบแล้ว"],
+    ["closed", "ปิดทริปแล้ว ยอดนี้แก้ไขไม่ได้"],
+  ] as const)("phase %s has its note", (phase, note) => {
+    renderBreakdown({ phase });
+    expect(screen.getByText(new RegExp(note))).toBeTruthy();
+  });
+});
+
+describe("BALANCE_EFFECT and balanceWord", () => {
+  it("a payment adds, a share takes away", () => {
+    expect(BALANCE_EFFECT).toEqual({
+      collectionPayment: "plus",
+      poolExpenseShare: "minus",
+    });
+  });
+
+  it("the fixtures' items cover every kind", () => {
+    const kinds = new Set(ITEMS.map((i) => i.kind));
+    expect([...kinds].sort()).toEqual(Object.keys(BALANCE_EFFECT).sort());
+    expect(share("x", "2027-04-04T00:00:00Z", "x", 100, 3, "อื่นๆ").satang).toBe(
+      34,
+    );
+  });
+
+  it.each([
+    [1, "owed"],
+    [-1, "owes"],
+    [0, "even"],
+  ] as const)("%i is %s", (satang, word) => {
+    expect(balanceWord(satang)).toBe(word);
+  });
+});
