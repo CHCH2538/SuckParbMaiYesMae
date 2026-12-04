@@ -153,6 +153,17 @@ describe("TripHome", () => {
     expect(screen.queryByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeNull();
   });
 
+  it("closed: no new Collection entry point, even if a viewer flag says otherwise", () => {
+    renderHome({
+      phaseInfo: { phase: "closed", closedOn: "2027-04-12" },
+      viewer: { memberId: "m0", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true },
+      collections: [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 })],
+    });
+    expect(screen.queryByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "เริ่มเก็บเงิน" })).toBeNull();
+    expect(screen.queryAllByRole("link").some((a) => a.getAttribute("href") === homeProps().hrefs.newCollection)).toBe(false);
+  });
+
   it("a plain Member gets no new Collection link", () => {
     renderHome();
     expect(screen.queryByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeNull();
