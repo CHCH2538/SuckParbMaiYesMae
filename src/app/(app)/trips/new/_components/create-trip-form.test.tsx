@@ -259,4 +259,60 @@ describe("CreateTripForm", () => {
     await submit();
     expect(screen.getByRole("alert").textContent).toContain(t.failed);
   });
+
+  it("moves focus to the new step's heading, which names the step", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    const focused = document.activeElement as HTMLElement;
+    expect(focused.tagName).toBe("H2");
+    expect(focused.textContent).toBe(`ขั้นที่ 2 จาก 3 · ${t.steps.look}`);
+  });
+
+  it("focuses the first field to fix, and counts down the Banner as fields are fixed", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    press(t.next);
+    expect(document.activeElement).toBe(field(t.details.name));
+    expect(screen.getByRole("alert").textContent).toContain("แก้อีก 4 ช่อง");
+    type(t.details.name, "โตเกียว 5 วัน");
+    type(t.details.destination, "Tokyo");
+    expect(screen.getByRole("alert").textContent).toContain("แก้อีก 2 ช่อง");
+    type(t.details.startDate, "2027-04-03");
+    type(t.details.endDate, "2027-04-07");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("writes each chosen date in Thai under its field", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    type(t.details.startDate, "2027-04-03");
+    expect(field(t.details.startDate).getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByText("3 เม.ย. 2570")).toBeTruthy();
+  });
+
+  it("focuses a new Collection's amount, and after a remove the X before it, else Add", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    press(t.next);
+    press(t.money.addCollection);
+    press(t.money.addCollection);
+    expect(document.activeElement).toBe(screen.getAllByLabelText(t.money.collectionAmount)[1]);
+
+    press("ลบเก็บเงินรอบที่ 2");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "ลบเก็บเงินรอบที่ 1" }));
+    press("ลบเก็บเงินรอบที่ 1");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: t.money.addCollection }));
+  });
+
+  it("reads out the per-person total as it changes", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    press(t.next);
+    press(t.money.addCollection);
+    fireEvent.change(screen.getByLabelText(t.money.collectionAmount), { target: { value: "1,500" } });
+    const live = screen.getByText(t.money.total).closest("[aria-live]");
+    expect(live?.getAttribute("aria-live")).toBe("polite");
+    expect(live?.textContent).toContain("1,500");
+  });
 });

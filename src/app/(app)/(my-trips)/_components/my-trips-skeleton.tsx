@@ -16,7 +16,9 @@ export function MyTripsSkeleton() {
   return (
     <>
       <TopBar title={t.heading} />
-      <div role="status" aria-label={t.loading}>
+      {/* A live region reads its content, not its label: the loading line is in it as text. */}
+      <div role="status">
+        <span className="sr-only">{t.loading}</span>
         <div aria-hidden="true">
           <Bone className="mt-6 mb-2.5 h-3 w-[70px]" />
           <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0">

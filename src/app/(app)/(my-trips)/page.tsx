@@ -1,23 +1,32 @@
+import { headers } from "next/headers";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Lock, Plus } from "lucide-react";
 import { AddTripTile, Button, buttonVariants, Icon, Sticker, TopBar, TripTile, TripTiles, type TripTileProps } from "@/components/tp";
 import { formatThaiDateRange } from "@/domain/thai-date";
-import type { TripGroup } from "@/domain/trip-phase";
+import type { TripPhase } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { listTripsFor, type TripCard } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
+import { isInsideLine } from "../../(public)/sign-in/inside-line";
 import { themeKey } from "../trips/_components/look-draft";
 import { signOut } from "../actions";
 
-const GROUP_ORDER: TripGroup[] = ["current", "upcoming", "closed"];
+/** My Trips sections: each Trip's phase from the server, or closed. */
+type Section = TripPhase | "closed";
+const SECTION_ORDER: Section[] = ["trip", "pre-trip", "settling", "closed"];
+const sectionOf = (trip: TripCard): Section => (trip.closed ? "closed" : trip.phase);
 
-// S02 All trips: tiles in each Trip's colours, grouped current / upcoming / closed. The Trip in
-// progress gets a wide tile; Create trip is the dashed tile among the upcoming ones.
+// S02 All trips: tiles in each Trip's colours, grouped by phase (during the Trip, before it,
+// settling, closed). A Trip in its Trip phase gets a wide tile; Create trip is the dashed tile among
+// the Pre-trip ones.
 export default async function HomePage() {
   await requireActor("/");
   const strings = getStrings();
   const trips = await listTripsFor(await getDataContext());
+  // Sign-out belongs to the website (S18). Inside LINE it would log the person out of a screen they
+  // reach from their group chat.
+  const insideLine = isInsideLine((await headers()).get("user-agent"));
 
   return (
     <main className="flex flex-1 flex-col pb-8">
@@ -27,38 +36,40 @@ export default async function HomePage() {
         <section className="flex flex-col items-center pt-7 text-center">
           <Sticker id="luggage" size={96} priority />
           <h2 className="m-0 mt-4 text-heading">{strings.home.empty}</h2>
-          <p className="m-0 mt-1.5 text-[16px] leading-normal text-ink-muted">{strings.home.emptyLead}</p>
+          <p className="m-0 mt-1.5 text-body text-ink-muted">{strings.home.emptyLead}</p>
           <Link href="/trips/new" className={buttonVariants({ block: true, className: "mt-6" })}>
             <Icon icon={Plus} />
             {strings.home.createTrip}
           </Link>
         </section>
       ) : (
-        GROUP_ORDER.map((group) => {
-          const inGroup = trips.filter((t) => t.group === group);
-          // Upcoming always shows: it holds the Create trip tile.
-          if (inGroup.length === 0 && group !== "upcoming") return null;
+        SECTION_ORDER.map((section) => {
+          const inSection = trips.filter((t) => sectionOf(t) === section);
+          // Pre-trip always shows: it holds the Create trip tile.
+          if (inSection.length === 0 && section !== "pre-trip") return null;
           return (
-            <section key={group} aria-labelledby={`group-${group}`}>
-              <h2 id={`group-${group}`} className="m-0 mt-6 mb-2.5 text-label text-ink-muted">
-                {strings.home.groups[group]}
+            <section key={section} aria-labelledby={`group-${section}`}>
+              <h2 id={`group-${section}`} className="m-0 mt-6 mb-2.5 text-label text-ink-muted">
+                {strings.home.groups[section]}
               </h2>
               <TripTiles>
-                {inGroup.map((trip) => (
+                {inSection.map((trip) => (
                   <TripTile key={trip.id} {...tileProps(trip)} />
                 ))}
-                {group === "upcoming" ? <AddTripTile href="/trips/new" label={strings.home.createTrip} /> : null}
+                {section === "pre-trip" ? <AddTripTile href="/trips/new" label={strings.home.createTrip} /> : null}
               </TripTiles>
             </section>
           );
         })
       )}
 
-      <form action={signOut} className="mt-auto self-center pt-8">
-        <Button type="submit" variant="ghost" size="sm">
-          {strings.home.signOut}
-        </Button>
-      </form>
+      {insideLine ? null : (
+        <form action={signOut} className="mt-auto self-center pt-8">
+          <Button type="submit" variant="ghost" size="sm">
+            {strings.home.signOut}
+          </Button>
+        </form>
+      )}
     </main>
   );
 }
@@ -66,12 +77,9 @@ export default async function HomePage() {
 function tileProps(trip: TripCard): TripTileProps {
   const strings = getStrings();
   const meta = `${formatThaiDateRange(trip.startDate, trip.endDate)} · ${format(strings.home.members, { count: trip.memberCount })}`;
-  const status: TripTileProps["status"] =
-    trip.group === "closed"
-      ? { text: strings.trip.phase.closed, variant: "line" }
-      : trip.group === "current"
-        ? { text: strings.trip.phase[trip.phase], variant: "sun" }
-        : undefined;
+  // The section heading names the phase; the pill is kept for what the viewer must do (A-5, to come)
+  // and for closed, which is a word plus the lock.
+  const status: TripTileProps["status"] = trip.closed ? { text: strings.trip.phase.closed, variant: "line", icon: Lock } : undefined;
   return {
     href: `/trips/${trip.id}`,
     theme: themeKey(trip.look.theme),
@@ -80,7 +88,7 @@ function tileProps(trip: TripCard): TripTileProps {
     name: trip.name,
     meta,
     status,
-    wide: trip.group === "current",
-    closed: trip.group === "closed",
+    wide: !trip.closed && trip.phase === "trip",
+    closed: trip.closed,
   };
 }

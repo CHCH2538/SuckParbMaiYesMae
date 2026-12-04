@@ -24,6 +24,8 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/t
   if (!trip || !invite) notFound();
 
   const t = getStrings().members.invite;
+  // The created view needs the link it was made with; a link turned off since falls back to manage.
+  const created = justCreated && invite.state === "on";
   let link = null;
   if (invite.state === "on") {
     const url = inviteLinkUrl(invite.token);
@@ -42,17 +44,25 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/t
 
   return (
     <main className="flex flex-1 flex-col pb-8">
-      <TopBar title={t.title} backHref={justCreated ? tripPath : `${tripPath}/members`} />
-      <TripLookCover look={trip.look} height={112} codeSize={84} className="mt-2" />
-      <p className="m-0 mt-3 text-heading">{trip.name}</p>
-      <p className="m-0 text-small text-ink-muted">
-        {trip.destination} · {formatThaiDateRange(trip.startDate, trip.endDate)}
-      </p>
+      {/* Just created: a bleed cover and the result say it all (the name is in the result's body), and
+          "ไปหน้าทริป" is the way on. Otherwise the manage screen: title, cover, name and dates. */}
+      {created ? (
+        <TripLookCover look={trip.look} height={176} codeSize={124} bleed className="-mx-4" />
+      ) : (
+        <>
+          <TopBar title={t.title} backHref={`${tripPath}/members`} />
+          <TripLookCover look={trip.look} height={112} codeSize={84} className="mt-2" />
+          <p className="m-0 mt-3 text-heading">{trip.name}</p>
+          <p className="m-0 text-small text-ink-muted">
+            {trip.destination} · {formatThaiDateRange(trip.startDate, trip.endDate)}
+          </p>
+        </>
+      )}
       <InvitePanel
         tripId={trip.id}
         state={invite.state}
         link={link}
-        created={justCreated ? { tripName: trip.name, tripHref: tripPath } : undefined}
+        created={created ? { tripName: trip.name, tripHref: tripPath } : undefined}
       />
     </main>
   );

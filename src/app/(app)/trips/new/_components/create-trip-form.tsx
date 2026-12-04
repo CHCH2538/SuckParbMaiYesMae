@@ -9,6 +9,7 @@ import { format, getStrings } from "@/strings";
 import { LookPicker } from "../../_components/look-picker";
 import { toTripLook } from "../../_components/look-draft";
 import { createTripAction } from "../../actions";
+import { thaiDateLabel } from "./date-label";
 import {
   checkStep,
   errorsFromIssues,
@@ -30,7 +31,8 @@ const EMPTY: CreateTripDraft = {
   collections: [],
 };
 
-type Problem = { kind: "fields"; count: number } | { kind: "failed" } | { kind: "tooManyTrips" };
+/** "fields" counts the field errors still showing, so the Banner keeps up as they are fixed. */
+type Problem = { kind: "fields" } | { kind: "failed" } | { kind: "tooManyTrips" };
 
 /** S03 Create trip: details, look, money. Saves once, at the end, through createTripAction. */
 export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: string; maxOpenTrips: number }) {
@@ -41,19 +43,26 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
   const [problem, setProblem] = useState<Problem | null>(null);
   const [saving, startSaving] = useTransition();
   const topRef = useRef<HTMLDivElement>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const step = STEPS[stepIndex]!;
   const isLast = stepIndex === STEPS.length - 1;
   const errorFor = (field: FieldName) => fieldErrorText(t.errors, errors, field);
 
+  const errorCount = Object.values(errors).filter(Boolean).length;
+
+  // Focus goes to the new step's heading, so a screen reader says which step this is; the screen
+  // scrolls back to the top bar.
   const show = (index: number) => {
     flushSync(() => setStepIndex(index));
-    topRef.current?.focus(); // also scrolls the new step's top into view
+    stepHeadingRef.current?.focus({ preventScroll: true });
+    topRef.current?.scrollIntoView?.({ block: "start" });
   };
 
   const showErrors = (found: FieldErrors) => {
     setErrors(found);
     const count = Object.keys(found).length;
-    setProblem(count > 0 ? { kind: "fields", count } : null);
+    setProblem(count > 0 ? { kind: "fields" } : null);
     return count === 0;
   };
 
@@ -92,7 +101,14 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saving || !showErrors(checkStep(step, draft))) return;
+    if (saving) return;
+    const found = checkStep(step, draft);
+    if (Object.keys(found).length > 0) {
+      flushSync(() => showErrors(found));
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      return;
+    }
+    showErrors(found);
     if (!isLast) return forward(stepIndex + 1);
     startSaving(async () => {
       const result = await createTripAction({
@@ -115,7 +131,7 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
   const dates = startDate && endDate ? `${formatThaiDateRange(startDate, endDate)} · ` : "";
 
   return (
-    <div ref={topRef} tabIndex={-1} className="scroll-mt-4 py-2 outline-none">
+    <div ref={topRef} className="scroll-mt-4 py-2">
       {/* Back steps back through the form (S03), the same as the phone's back; on the first step it leaves for My Trips. */}
       <TopBar
         title={t.title}
@@ -125,13 +141,13 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
         }}
         steps={{ current: stepIndex + 1, total: STEPS.length, label: t.steps[step] }}
       />
-      {problem ? (
+      {problem && (problem.kind !== "fields" || errorCount > 0) ? (
         <Banner
           live="alert"
           className="mt-4"
           title={
             problem.kind === "fields"
-              ? format(t.fix, { count: problem.count })
+              ? format(t.fix, { count: errorCount })
               : problem.kind === "tooManyTrips"
                 ? format(t.tooManyTrips, { max: maxOpenTrips })
                 : t.failed
@@ -140,13 +156,17 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
         />
       ) : null}
 
-      <form method="post" noValidate onSubmit={submit} className="pb-8">
+      <form ref={formRef} method="post" noValidate onSubmit={submit} className="pb-8">
+        {/* Where focus lands on each step change. The top bar shows the same words. */}
+        <h2 ref={stepHeadingRef} tabIndex={-1} className="sr-only">
+          {format(getStrings().tp.steps, { current: stepIndex + 1, total: STEPS.length })} · {t.steps[step]}
+        </h2>
         {step === "details" ? (
           <>
             <Field label={t.details.name} value={name} maxLength={60} placeholder={t.details.namePlaceholder} onChange={(e) => setDetail("name", e.target.value)} error={errorFor("name")} />
             <Field label={t.details.destination} value={destination} maxLength={60} placeholder={t.details.destinationPlaceholder} onChange={(e) => setDetail("destination", e.target.value)} error={errorFor("destination")} />
-            <Field label={t.details.startDate} type="date" value={startDate} onChange={(e) => setDetail("startDate", e.target.value)} error={errorFor("startDate")} />
-            <Field label={t.details.endDate} type="date" value={endDate} min={startDate || undefined} onChange={(e) => setDetail("endDate", e.target.value)} error={errorFor("endDate")} />
+            <Field label={t.details.startDate} type="date" value={startDate} onChange={(e) => setDetail("startDate", e.target.value)} help={thaiDateLabel(startDate)} error={errorFor("startDate")} />
+            <Field label={t.details.endDate} type="date" value={endDate} min={startDate || undefined} onChange={(e) => setDetail("endDate", e.target.value)} help={thaiDateLabel(endDate)} error={errorFor("endDate")} />
           </>
         ) : step === "look" ? (
           <>

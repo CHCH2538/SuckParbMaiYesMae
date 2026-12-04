@@ -2,9 +2,10 @@
 
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { Link as LinkIcon, Plus, Users } from "lucide-react";
-import { Button, Field, Icon, Sheet, Toast } from "@/components/tp";
+import { Banner, Button, Field, Icon, Sheet, Toast } from "@/components/tp";
 import { format, getStrings } from "@/strings";
 import { addNameOnlyMemberAction } from "../actions";
+import { TOAST_REGION } from "./toast-region";
 
 /** S16 "add": the Trip creator adds a name-only Member. */
 export function AddMemberSheet({ tripId }: { tripId: string }) {
@@ -12,6 +13,8 @@ export function AddMemberSheet({ tripId }: { tripId: string }) {
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  /** A wrong name shows under the field; a save that failed or isn't allowed shows at the top. */
+  const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [pending, startTransition] = useTransition();
@@ -23,11 +26,18 @@ export function AddMemberSheet({ tripId }: { tripId: string }) {
       if (result.ok) {
         setToast(format(t.list.added, { name: name.trim() }));
         setName("");
+        setNameError(null);
         setError(null);
         setOpen(false);
         return;
       }
-      setError(result.error === "invalid" ? t.add.nameError : result.error === "forbidden" ? t.errors.forbidden : t.errors.failed);
+      if (result.error === "invalid") {
+        setNameError(t.add.nameError);
+        setError(null);
+      } else {
+        setNameError(null);
+        setError(result.error === "forbidden" ? t.errors.forbidden : t.errors.failed);
+      }
     });
   };
 
@@ -35,7 +45,13 @@ export function AddMemberSheet({ tripId }: { tripId: string }) {
     <>
       <Sheet
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) {
+            setNameError(null);
+            setError(null);
+          }
+        }}
         trigger={
           <Button variant="secondary" size="sm" icon={Plus}>
             {t.list.addName}
@@ -48,11 +64,12 @@ export function AddMemberSheet({ tripId }: { tripId: string }) {
           </Button>
         }
       >
+        {error ? <Banner live="alert" title={error} className="mt-3" /> : null}
         <form id={formId} onSubmit={submit} noValidate>
           <Field
             label={t.add.name}
             help={t.add.nameHelp}
-            error={error ?? undefined}
+            error={nameError ?? undefined}
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={80}
@@ -69,7 +86,7 @@ export function AddMemberSheet({ tripId }: { tripId: string }) {
           </p>
         </form>
       </Sheet>
-      <Toast message={toast} onDismiss={() => setToast("")} className="fixed inset-x-0 bottom-6 z-50" />
+      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
     </>
   );
 }

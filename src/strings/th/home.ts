@@ -4,7 +4,8 @@ export const home = {
   empty: "ยังไม่มีทริป",
   emptyLead: "สร้างทริปแล้วชวนเพื่อนในกลุ่ม LINE มาร่วม หรือกดลิงก์เชิญที่เพื่อนส่งมา",
   createTrip: "สร้างทริป",
-  groups: { current: "กำลังเที่ยว", upcoming: "กำลังจะไป", closed: "ปิดทริปแล้ว" },
+  /** Section headings, one per phase, in the order My Trips lists them. */
+  groups: { trip: "ระหว่างทริป", "pre-trip": "ก่อนเดินทาง", settling: "ช่วงเคลียร์เงิน", closed: "ปิดแล้ว" },
   members: "{count} คน",
   signOut: "ออกจากระบบ",
   loading: "กำลังโหลดทริป",

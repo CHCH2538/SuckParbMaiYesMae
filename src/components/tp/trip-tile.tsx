@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
-import { Plus } from "lucide-react";
+import { Plus, type LucideIcon } from "lucide-react";
 import { getStrings } from "@/strings";
 import type { StickerId } from "@/domain/stickers";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,7 @@ export type TripTileProps = {
   /** Dates and member count: "3–7 เม.ย. · 6 คน". */
   meta: string;
   /** What the viewer must do, as a pill: "ต้องจ่าย ฿10,000". */
-  status?: { text: string; variant: PillVariant };
+  status?: { text: string; variant: PillVariant; icon?: LucideIcon };
   wide?: boolean;
   closed?: boolean;
 };
@@ -36,7 +36,7 @@ export type TripTileProps = {
 export function TripTile({ href, theme, code, sticker, name, meta, status, wide, closed }: TripTileProps) {
   const label = [name, meta, status?.text].filter(Boolean).join(" · ");
   return (
-    <li className={cn(wide && "col-span-2")}>
+    <li className={cn("min-w-0", wide && "col-span-2")}>
       <Link href={href} aria-label={label} className={tileBase} style={tripStyle(theme)}>
         <span
           aria-hidden="true"
@@ -67,10 +67,12 @@ export function TripTile({ href, theme, code, sticker, name, meta, status, wide,
           />
         </span>
         <span className="flex flex-1 flex-col gap-0.5 px-3 pt-2.5 pb-3">
-          <span className="text-[16px] leading-[1.3] font-bold">{name}</span>
+          {/* Two lines at most, so tiles in a row stay even; a long unbroken name wraps inside the tile. The
+              link's aria-label carries the full name. */}
+          <span className="line-clamp-2 text-body leading-[1.3] font-bold break-words [overflow-wrap:anywhere]">{name}</span>
           <span className="text-small text-ink-muted">{meta}</span>
           {status ? (
-            <Pill variant={status.variant} className="mt-auto translate-y-1.5 self-start">
+            <Pill variant={status.variant} icon={status.icon} className="mt-auto translate-y-1.5 self-start">
               {status.text}
             </Pill>
           ) : null}
@@ -88,7 +90,7 @@ export function AddTripTile({ href, label }: { href: string; label?: string }) {
         href={href}
         className={cn(
           tileBase,
-          "min-h-[190px] items-center justify-center gap-2.5 border-dashed bg-transparent text-[16px] font-bold",
+          "min-h-[190px] items-center justify-center gap-2.5 border-dashed bg-transparent text-body font-bold",
         )}
       >
         <span className="grid size-14 place-items-center rounded-full bg-sun text-on-sun">

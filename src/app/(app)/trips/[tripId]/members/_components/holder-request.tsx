@@ -6,6 +6,7 @@ import { Banner, Button, Field, Section, Toast } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
 import { format, getStrings } from "@/strings";
 import { acceptMoneyHolderAction, declineMoneyHolderRequestAction } from "../actions";
+import { TOAST_REGION } from "./toast-region";
 
 type Props = {
   tripId: string;
@@ -29,6 +30,10 @@ export function HolderRequest({ tripId, request }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [pending, startTransition] = useTransition();
+  /** Which answer is being sent: only that button spins, the other waits. */
+  const [running, setRunning] = useState<"accept" | "decline" | null>(null);
+  const busyProps = (which: "accept" | "decline") =>
+    pending && running ? (running === which ? { busy: true } : { busy: false, disabled: true }) : { busy: false };
 
   const parsed = parsePromptPayId(promptPayId);
   const shown = editing || !parsed ? promptPayId : maskPromptPayId(parsed);
@@ -38,6 +43,7 @@ export function HolderRequest({ tripId, request }: Props) {
       setFieldError(r.promptPayError);
       return;
     }
+    setRunning("accept");
     startTransition(async () => {
       const result = await acceptMoneyHolderAction({ tripId, promptPayId });
       if (result.ok) {
@@ -51,6 +57,7 @@ export function HolderRequest({ tripId, request }: Props) {
   };
 
   const decline = () => {
+    setRunning("decline");
     startTransition(async () => {
       const result = await declineMoneyHolderRequestAction({ tripId });
       if (result.ok) setToast(r.declined);
@@ -80,16 +87,16 @@ export function HolderRequest({ tripId, request }: Props) {
             error={fieldError}
           />
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <Button variant="secondary" icon={X} busy={pending} onClick={decline}>
+            <Button variant="secondary" icon={X} {...busyProps("decline")} onClick={decline}>
               {r.decline}
             </Button>
-            <Button icon={Check} busy={pending} onClick={accept}>
+            <Button icon={Check} {...busyProps("accept")} onClick={accept}>
               {r.accept}
             </Button>
           </div>
         </Section>
       ) : null}
-      <Toast message={toast} onDismiss={() => setToast("")} className="fixed inset-x-0 bottom-6 z-50" />
+      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
     </>
   );
 }
