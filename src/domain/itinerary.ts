@@ -1,16 +1,16 @@
-// The Itinerary's rules the server shares with the screen (SUC-19). Pure.
-// Same rules as itinerary-order.ts in the Itinerary UI (PR #125): once that merges, keep one copy.
+// The Itinerary's rules the server shares with the screen (SUC-19). Pure. The screen's own helpers
+// (days, labels, sheet links) are in the Itinerary UI's itinerary-order.ts, which uses these.
 
 /** One Itinerary item as the screen gets it. */
 export type ItineraryEntry = {
   itemId: string;
   /** "YYYY-MM-DD". */
   date: string;
-  /** "HH:mm", 24-hour. Left out for no time. */
+  /** "HH:mm", 24-hour. Leave out for no time. */
   time?: string;
   title: string;
   note?: string;
-  /** An http(s) link to a map. */
+  /** An http(s) link to a map. Anything else is never shown as a link. */
   mapUrl?: string;
 };
 
@@ -19,7 +19,7 @@ export const NOTE_MAX = 300;
 export const MAP_URL_MAX = 2000;
 
 /** Items swap places only with their neighbours that sort the same: the same day and the same time, or no time. */
-const sameSlot = (a: Pick<ItineraryEntry, "date" | "time">, b: Pick<ItineraryEntry, "date" | "time">) =>
+export const sameSlot = (a: Pick<ItineraryEntry, "date" | "time">, b: Pick<ItineraryEntry, "date" | "time">) =>
   a.date === b.date && (a.time ?? "") === (b.time ?? "");
 
 /**
