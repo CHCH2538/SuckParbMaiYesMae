@@ -1,7 +1,8 @@
 // A server component (client leaves only: Avatar). Slots are rendered by the page.
 import type { ReactNode } from "react";
-import { Clock, Home, List as ListIcon, Lock, UserRoundCheck, Users, Wallet } from "lucide-react";
-import { Amount, Banner, Icon, List, ListRow, RowIcon, Section, TabBar } from "@/components/tp";
+import Link from "next/link";
+import { Clock, Home, List as ListIcon, Lock, Plus, UserRoundCheck, Users, Wallet } from "lucide-react";
+import { Amount, Banner, buttonVariants, Icon, List, ListRow, RowIcon, Section, TabBar } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { format, getStrings } from "@/strings";
 import { BalanceRow } from "./balance-row";
@@ -94,12 +95,23 @@ export function TripHome(props: TripHomeProps) {
   const request = open ? props.moneyHolderRequest : undefined;
   // One banner per screen: a Shortfall, then a Money holder request (the viewer's to answer), then a
   // waiting Slip (its Collection's pill still says so).
+  // The Trip creator and the Money holder get a way to cover the Shortfall: a new Collection, prefilled
+  // (`?topUp=1`). The action sits on the Banner's tomato, outside its status region.
   const banner = shortfall ? (
-    <Banner
-      title={format(t.banner.shortfallTitle, { amount: formatBaht(pool.shortfallSatang) })}
-      body={format(t.banner.shortfallBody, { holder: moneyHolderName })}
-      className="mt-4"
-    />
+    <div className="mt-4 bg-tomato text-on-tomato">
+      <Banner
+        title={format(t.banner.shortfallTitle, { amount: formatBaht(pool.shortfallSatang) })}
+        body={format(t.banner.shortfallBody, { holder: moneyHolderName })}
+      />
+      {viewer.canCreateCollection ? (
+        <div className="px-4 pb-3.5 pl-12">
+          <Link href={`${hrefs.newCollection}?topUp=1`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Icon icon={Plus} size={18} />
+            <span>{t.banner.topUp}</span>
+          </Link>
+        </div>
+      ) : null}
+    </div>
   ) : request ? (
     <Banner
       variant="info"
@@ -129,7 +141,7 @@ export function TripHome(props: TripHomeProps) {
       inviteHref={hrefs.invite}
     />
   );
-  const balanceRow = balance ? <BalanceRow balance={balance} displayName={viewer.displayName} href={hrefs.members} /> : null;
+  const balanceRow = balance ? <BalanceRow balance={balance} displayName={viewer.displayName} href={hrefs.balance} /> : null;
   const poolLog = <PoolLogSection slot={props.recentPoolLog} href={hrefs.poolLog} phase={phase} t={t} />;
   const itineraryNext = itinerary ? <ItineraryNext items={itinerary} href={hrefs.itinerary} /> : null;
   // During the Trip, only Collections someone still owes stay on the home.

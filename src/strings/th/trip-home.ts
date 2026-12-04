@@ -32,6 +32,8 @@ export const tripHome = {
     waitingBody: "{holder}จะเช็กยอดในบัญชีแล้วยืนยัน ผลจะขึ้นที่หน้านี้ ไม่ต้องจ่ายซ้ำ",
     shortfallTitle: "เงินกองกลางขาด {amount}",
     shortfallBody: "ใช้ไปมากกว่าที่เก็บ {holder} (คนถือเงิน) ออกเงินตัวเองไปก่อน จะเคลียร์ตอนจบทริป",
+    /** Under the Shortfall Banner, Trip creator and Money holder only: opens a new Collection to cover it. */
+    topUp: "เก็บเงินเพิ่ม",
   },
 
   collections: {

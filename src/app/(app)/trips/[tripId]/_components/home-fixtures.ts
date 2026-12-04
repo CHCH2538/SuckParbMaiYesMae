@@ -66,6 +66,7 @@ export function homeProps(extra: Partial<TripHomeProps> = {}): TripHomeProps {
       trips: "/",
       settings: "/trips/t1/settings",
       members: "/trips/t1/members",
+      balance: "/trips/t1/balance/m2",
       poolLog: "/trips/t1/pool-log",
       newCollection: "/trips/t1/collections/new",
       invite: "/trips/t1/invite",
