@@ -162,6 +162,7 @@ export function TripHome(props: TripHomeProps) {
           {dues(collections)}
           {balanceRow}
           {poolLog}
+          {props.myAdvancesSlot}
           {props.sideExpensesSlot}
           {itineraryNext}
         </>
@@ -174,6 +175,7 @@ export function TripHome(props: TripHomeProps) {
           {owedOrNew(stillOwed)}
           {props.spendingSlot}
           {poolLog}
+          {props.myAdvancesSlot}
           {props.sideExpensesSlot}
           {itineraryNext}
         </>
@@ -185,6 +187,7 @@ export function TripHome(props: TripHomeProps) {
           {props.settlementSlot}
           {viewer.canCreateCollection ? owedOrNew(stillOwed) : null}
           {poolLog}
+          {props.myAdvancesSlot}
           {props.sideExpensesSlot}
         </>
       );
@@ -193,6 +196,7 @@ export function TripHome(props: TripHomeProps) {
       body = (
         <>
           <ClosedBody props={props} t={t} />
+          {props.myAdvancesSlot}
           {props.sideExpensesSlot}
         </>
       );

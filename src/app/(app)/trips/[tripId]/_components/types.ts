@@ -175,6 +175,12 @@ export type TripHomeProps = {
    */
   sideExpensesSlot?: ReactNode;
   /**
+   * SUC-22: the "สำรองจ่ายของฉัน" section (MyAdvancesSection), with its own heading. Every phase, right
+   * after the Pool log: an Advance is a Trip cost, paid outside the Pool wallet. It is every Member's
+   * way in to record one. Closed: no add link, and nothing at all when the viewer has none.
+   */
+  myAdvancesSlot?: ReactNode;
+  /**
    * The Trip creator asked the viewer to become Money holder: a sun Banner under the hero that links to
    * the request (Members screen). It takes the place of the waiting-Slip Banner; a Shortfall still wins.
    */

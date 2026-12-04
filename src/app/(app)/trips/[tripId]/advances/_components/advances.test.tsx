@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { splitEqually } from "@/domain/split";
 import { AdvanceCard, type AdvanceToReview } from "../../approvals/_components/advance-card";
+import { approvalsReviewLabel } from "../../approvals/_components/review-label";
+import { MyAdvancesScreen, MyAdvancesSection } from "./my-advances";
 import { PoolLogRow } from "../../pool-log/_components/pool-log-list";
 import type { ExpenseCategory, ExpenseMember } from "../../expenses/_components/types";
 import { AdvanceDetail } from "./advance-detail";
@@ -350,6 +352,56 @@ describe("DeleteAdvanceSheet, changed meanwhile", () => {
     expect(screen.getByText("รายการนี้เพิ่งเปลี่ยน")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "ลบสำรองจ่ายนี้" })).toBeNull();
     expect(screen.getByRole("link", { name: "ดูรายการล่าสุด" }).getAttribute("href")).toBe("/c");
+  });
+});
+
+describe("สำรองจ่ายของฉัน", () => {
+  const row = (advanceId: string, title: string, state: "pending" | "approved" | "rejected" | "paidBack") => ({
+    advanceId,
+    title,
+    satang: 80_000,
+    paidBy: { ...BEAM, isViewer: true },
+    category: DRINKS,
+    shareCount: 3,
+    state,
+  });
+  const ROWS = [row("a1", "ค่าน้ำแข็ง", "approved"), row("a2", "ค่าห่วงยาง", "pending"), row("a3", "ค่าที่จอดรถ", "rejected"), row("a4", "ค่าน้ำมัน", "paidBack")];
+  const titles = () => screen.getAllByRole("link").map((l) => l.textContent ?? "");
+
+  it("puts what needs the payer first, shows 3, and links to the rest", () => {
+    render(<MyAdvancesSection rows={ROWS} hrefFor={(id) => `/a/${id}`} listHref="/mine" addHref="?advance=new" />);
+    const links = titles();
+    expect(links[0]).toContain("ดูทั้งหมด");
+    const order = ["ค่าที่จอดรถ", "ค่าห่วงยาง", "ค่าน้ำแข็ง"];
+    order.forEach((title, i) => expect(links[i + 1]!.startsWith(title)).toBe(true));
+    expect(screen.queryByText("ค่าน้ำมัน")).toBeNull();
+    expect(screen.getByRole("link", { name: "บันทึกสำรองจ่าย" }).getAttribute("href")).toBe("?advance=new");
+  });
+
+  it("with none yet, says what it is and offers to record one", () => {
+    render(<MyAdvancesSection rows={[]} hrefFor={(id) => id} addHref="?advance=new" />);
+    expect(screen.getByRole("heading", { name: "สำรองจ่ายของฉัน" })).toBeTruthy();
+    expect(screen.getByText(/กองกลางจะคืนให้/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "บันทึกสำรองจ่าย" })).toBeTruthy();
+  });
+
+  it("renders nothing on a Closed Trip with none", () => {
+    const { container } = render(<MyAdvancesSection rows={[]} hrefFor={(id) => id} />);
+    expect(container.textContent).toBe("");
+  });
+
+  it("the full list keeps the same order and shows them all", () => {
+    render(<MyAdvancesScreen rows={ROWS} hrefFor={(id) => `/a/${id}`} backHref="/t" />);
+    expect(screen.getByText("ค่าน้ำมัน")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "บันทึกสำรองจ่าย" })).toBeNull();
+  });
+});
+
+describe("approvalsReviewLabel", () => {
+  it("names what is waiting", () => {
+    expect(approvalsReviewLabel(2, 0)).toBe("ตรวจสลิป");
+    expect(approvalsReviewLabel(0, 1)).toBe("ตรวจสำรองจ่าย");
+    expect(approvalsReviewLabel(2, 1)).toBe("ตรวจทั้งหมด");
   });
 });
 

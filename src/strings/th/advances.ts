@@ -127,6 +127,18 @@ export const advances = {
     },
   },
 
+  /**
+   * The payer's own Advances: a Trip home section (every Member, the way in to record one) and its
+   * full list. Rows that need them come first: rejected, then waiting.
+   */
+  mine: {
+    title: "สำรองจ่ายของฉัน",
+    all: "ดูทั้งหมด",
+    empty: "จ่ายค่าของทริปด้วยเงินตัวเองไปก่อน บันทึกไว้ที่นี่ แล้วกองกลางจะคืนให้",
+    emptyClosed: "ทริปนี้ไม่มีสำรองจ่ายของคุณ",
+    add: "บันทึกสำรองจ่าย",
+  },
+
   /** S14 Approvals: the Advances section and its cards. */
   queue: {
     title: "สำรองจ่ายรออนุมัติ ({count})",

@@ -16,7 +16,9 @@ import { DeleteAdvanceSheet } from "@/app/(app)/trips/[tripId]/advances/_compone
 import { PayBackAdvanceSheet } from "@/app/(app)/trips/[tripId]/advances/_components/pay-back-advance-sheet";
 import { RejectAdvanceSheet } from "@/app/(app)/trips/[tripId]/advances/_components/reject-advance-sheet";
 import type { Advance, AdvanceFormAction } from "@/app/(app)/trips/[tripId]/advances/_components/types";
+import { MyAdvancesScreen, MyAdvancesSection } from "@/app/(app)/trips/[tripId]/advances/_components/my-advances";
 import { AdvanceQueue, type AdvanceToReview } from "@/app/(app)/trips/[tripId]/approvals/_components/advance-card";
+import { approvalsReviewLabel } from "@/app/(app)/trips/[tripId]/approvals/_components/review-label";
 import { SavedToast } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/saved-toast";
 import { splitLine } from "@/app/(app)/trips/[tripId]/expenses/_components/expense-format";
 import type { ExpenseCategory, ExpenseMember } from "@/app/(app)/trips/[tripId]/expenses/_components/types";
@@ -359,6 +361,15 @@ const QUEUE: AdvanceToReview[] = [
   toReview({ ...ICE, advanceId: "q3", title: "ค่าเช่าห่วงยาง", satang: 60_000, category: CATEGORIES[4]!, paidBy: M.fah }, { hasReceipt: false, receiptWaived: true }),
 ];
 
+// The viewer's own Advances, newest first as the server sends them: the section puts the rejected
+// one first, then the waiting one.
+const MINE = [
+  { ...ICE, advanceId: "m1", title: "ค่าน้ำแข็งกับน้ำดื่ม", state: "approved" as const },
+  { ...ICE, advanceId: "m2", title: "ค่าเช่าห่วงยาง", satang: 60_000, state: "pending" as const },
+  { ...ICE, advanceId: "m3", title: "ค่าที่จอดรถ", satang: 12_000, state: "rejected" as const },
+  { ...ICE, advanceId: "m4", title: "ค่าน้ำมันรถ", satang: 150_000, state: "paidBack" as const },
+].map((a) => ({ ...a, paidBy: { ...M.beam, isViewer: true }, shareCount: a.shares.length }));
+
 const reviewHref = (advanceId: string) => `${HERE}?advance-sheet=reject&advance=${advanceId}#advances`;
 
 // The Pool log around a pay-back: money in, a Pool expense, then the pay-back (money out).
@@ -454,6 +465,42 @@ export function AdvancesDemos() {
 
       <State label="ใครจ่าย switch, as S11 shows it to the Trip creator and the Money holder (in the paidBySlot)">
         <PaidBySwitch current="pool" otherHref={sheetHref("new-switch")} />
+      </State>
+
+      <State label="Trip home, สำรองจ่ายของฉัน: the payer's own, most in need first (rejected, then waiting), 3 shown, ดูทั้งหมด while there are more; the way in to record one">
+        <Screen>
+          <MyAdvancesSection
+            rows={MINE}
+            hrefFor={() => CLOSE}
+            listHref={`${HERE}#advances`}
+            addHref={sheetHref("new")}
+          />
+        </Screen>
+      </State>
+
+      <State label="Trip home, สำรองจ่ายของฉัน with none yet: one line on what it is, and บันทึกสำรองจ่าย (every Member sees this)">
+        <Screen>
+          <MyAdvancesSection rows={[]} hrefFor={() => CLOSE} addHref={sheetHref("new")} />
+        </Screen>
+      </State>
+
+      <State label="The full list behind ดูทั้งหมด (same order)">
+        <Screen>
+          <MyAdvancesScreen rows={MINE} hrefFor={() => CLOSE} backHref={CLOSE} addHref={sheetHref("new")} />
+        </Screen>
+      </State>
+
+      <State label="Trip home รออนุมัติ button, by what is waiting: Slips only, Advances only, both">
+        <ul className="m-0 grid list-none gap-2 p-0">
+          {([[2, 0], [0, 1], [2, 1]] as const).map(([slips, advances]) => (
+            <li key={`${slips}-${advances}`} className="flex flex-wrap items-center gap-3">
+              <span className={buttonVariants({ size: "sm" })}>{approvalsReviewLabel(slips, advances)}</span>
+              <span className="text-small text-ink-muted" lang="en">
+                {slips} Slips, {advances} Advances
+              </span>
+            </li>
+          ))}
+        </ul>
       </State>
 
       <State label="Rows, every state (Trip home recent expenses, a Member's list); the last has a long name and title">
