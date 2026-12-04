@@ -47,7 +47,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
       isPendingMoneyHolder: member.isPendingMoneyHolder,
       isNameOnly: member.isNameOnly,
       ...(balances.balances.get(member.id) ?? { balanceSatang: null, hasShares: false }),
-      href: `${tripPath}/balance/${encodeURIComponent(member.id)}`,
+      href: `${tripPath}/balance/${encodeURIComponent(member.id)}?from=members`,
     }),
   );
 
@@ -57,7 +57,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
       <HolderRequest tripId={tripId} request={holderRequest} />
       {canManage ? <PendingClaims tripId={tripId} claims={page.pendingClaims} /> : null}
       {canManage ? (
-        <div className="mb-1.5 grid grid-cols-2 gap-3">
+        <div className="mb-space-4 grid grid-cols-2 gap-3">
           <AddMemberSheet tripId={tripId} />
           <Link href={`${tripPath}/invite`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             <Icon icon={LinkIcon} />

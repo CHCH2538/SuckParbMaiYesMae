@@ -111,4 +111,24 @@ describe("Expense page (S13)", () => {
     render(await ExpensePage(props({ delete: "1" })));
     expect(screen.getByRole("dialog", { name: /ลบรายจ่าย ราเมน/ })).toBeTruthy();
   });
+
+  it("goes Back where the person came from, keeping it through the sheets; anything else goes to the Pool log", async () => {
+    getPoolExpenseFor.mockResolvedValue(view(true));
+    const backOf = () => screen.getByRole("link", { name: "ย้อนกลับ" }).getAttribute("href");
+    render(await ExpensePage(props({ from: "home" })));
+    expect(backOf()).toBe("/trips/t1");
+    expect(screen.getByRole("link", { name: /แก้ไขรายจ่าย/ }).getAttribute("href")).toBe("/trips/t1/expenses/x1?from=home&edit=1");
+    cleanup();
+    render(await ExpensePage(props({ from: "balance", member: "m2" })));
+    expect(backOf()).toBe("/trips/t1/balance/m2");
+    cleanup();
+    render(await ExpensePage(props({ from: "balance", member: "../x" })));
+    expect(backOf()).toBe("/trips/t1/pool-log");
+  });
+
+  it("says the edit was saved, once", async () => {
+    getPoolExpenseFor.mockResolvedValue(view(true));
+    render(await ExpensePage(props({ edited: "1" })));
+    expect(await screen.findByText("บันทึกการแก้ไขแล้ว")).toBeTruthy();
+  });
 });

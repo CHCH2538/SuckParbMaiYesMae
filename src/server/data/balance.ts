@@ -1,4 +1,5 @@
 import "server-only";
+import { getStrings } from "@/strings";
 import { memberBalances, type MemberBalance } from "@/domain/balance";
 import type { Satang } from "@/domain/money";
 import { poolWalletFigures } from "@/domain/pool-wallet";
@@ -145,7 +146,7 @@ export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, 
             title: expense.title,
             satang: expense.amountSatang,
             shareCount: shares.filter((x) => x.expenseId === expense.$id).length,
-            categoryName: categoryName.get(expense.categoryId) ?? "",
+            categoryName: categoryName.get(expense.categoryId) ?? getStrings().expenses.categories.other,
           },
         },
       ];
