@@ -4,7 +4,7 @@ import { checkStep, errorsFromIssues, type CreateTripDraft } from "./create-trip
 const draft: CreateTripDraft = {
   details: { name: "โตเกียว 5 วัน", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
   look: { code: "HND", typed: false, theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
-  promptPayId: "081-234-5678",
+  promptPay: { kind: "typed", text: "081-234-5678" },
   collections: [],
 };
 
@@ -35,9 +35,15 @@ describe("checkStep", () => {
   });
 
   it("money: a PromptPay ID is required and must be a mobile number or a valid national ID", () => {
-    expect(checkStep("money", { ...draft, promptPayId: " " })).toEqual({ promptPayId: "required" });
-    expect(checkStep("money", { ...draft, promptPayId: "12345" })).toEqual({ promptPayId: "invalid" });
-    expect(checkStep("money", { ...draft, promptPayId: "1-1017-00230-70-8" })).toEqual({});
+    const typed = (text: string) => ({ ...draft, promptPay: { kind: "typed" as const, text } });
+    expect(checkStep("money", typed(" "))).toEqual({ promptPayId: "required" });
+    expect(checkStep("money", typed("12345"))).toEqual({ promptPayId: "invalid" });
+    expect(checkStep("money", typed("1-1017-00230-70-8"))).toEqual({});
+  });
+
+  it("money: a QR read and confirmed on the device passes; the server reads it again", () => {
+    const promptPay = { kind: "qr" as const, payload: "example", id: { kind: "phone" as const, value: "0812345678" }, hadAmount: false };
+    expect(checkStep("money", { ...draft, promptPay })).toEqual({});
   });
 
   it("money: each planned collection needs an amount above ฿0 and a due date", () => {
@@ -57,6 +63,13 @@ describe("checkStep", () => {
 });
 
 describe("errorsFromIssues", () => {
+  it("a QR the server would not read asks to type instead; required stays required", () => {
+    expect(errorsFromIssues([{ path: "promptPayId", code: "qr-damaged" }]).errors).toEqual({ promptPayId: "qr" });
+    expect(errorsFromIssues([{ path: "promptPayId", code: "qr-not-promptpay" }]).errors).toEqual({ promptPayId: "qr" });
+    expect(errorsFromIssues([{ path: "promptPayId", code: "required" }]).errors).toEqual({ promptPayId: "required" });
+    expect(errorsFromIssues([{ path: "promptPayId", code: "both" }]).errors).toEqual({ promptPayId: "invalid" });
+  });
+
   it("opens the earliest step with a problem and puts each issue under its field", () => {
     expect(
       errorsFromIssues([
