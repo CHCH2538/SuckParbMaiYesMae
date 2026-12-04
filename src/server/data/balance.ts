@@ -72,6 +72,8 @@ export type BalanceView = {
   /** The Member's Slips still waiting; absent when none. */
   pendingSatang?: Satang;
   phase: TripPhaseInfo["phase"];
+  /** SUC-46: the Trip is Archived, so its banner is the only one (no Left member banner, SUC-26). */
+  archived: boolean;
   moneyHolderName: string;
 };
 
@@ -162,6 +164,7 @@ export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, 
     items: [...paid, ...owed].sort(newestFirst),
     ...(pendingSatang > 0 && { pendingSatang }),
     phase: tripPhaseInfo(trip, today).phase,
+    archived: trip.archivedAt !== null,
     moneyHolderName: members.find((m) => m.$id === holderId)?.name ?? "",
   };
 }

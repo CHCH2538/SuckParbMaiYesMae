@@ -68,6 +68,29 @@ describe("CollectionDues", () => {
     expect(screen.queryByRole("link", { name: "ส่งสลิปใหม่" })).toBeNull();
   });
 
+  it("tells a Left member who still owes to pay the Money holder directly, in place of the pay action", () => {
+    const note = "จ่ายให้แพรโดยตรง แล้วแพรจะบันทึกให้";
+    renderDues({ viewOnly: true, collections: [collection(1)] });
+    expect(screen.getByText(note)).toBeTruthy();
+    cleanup();
+    renderDues({ viewOnly: true, collections: [collection(1, { status: "partial", paidSatang: 300_000, remainingSatang: 700_000 })] });
+    expect(screen.getByText(note)).toBeTruthy();
+  });
+
+  it("gives a Left member no pay note once paid in full, while a Slip waits, or with no Money holder name", () => {
+    const paid = collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0, paidVia: "manual", confirmedOn: "2027-01-16" });
+    const waiting = collection(2, { status: "waiting", slipSentOn: "2027-01-03" });
+    renderDues({ viewOnly: true, collections: [paid, waiting] });
+    expect(screen.queryByText(/โดยตรง/)).toBeNull();
+    cleanup();
+    renderDues({ viewOnly: true, moneyHolderName: " ", collections: [collection(1)] });
+    expect(screen.queryByText(/โดยตรง|\{name\}/)).toBeNull();
+    cleanup();
+    // Not for a Member who hasn't left: they get the pay action.
+    renderDues({ collections: [collection(1)] });
+    expect(screen.queryByText(/โดยตรง/)).toBeNull();
+  });
+
   it("keeps paying early secondary while the due Collection waits for the Money holder", () => {
     renderDues({ collections: [collection(1, { status: "waiting" }), collection(2, { owedSatang: 500_000, remainingSatang: 500_000 })] });
     expect(screen.getByRole("link", { name: "จ่ายรอบที่ 2 ก่อน ฿5,000" }).className).toContain("rounded-full");

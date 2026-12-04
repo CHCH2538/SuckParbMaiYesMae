@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Check, ChevronRight, Clock, Plus, X } from "lucide-react";
+import { Check, ChevronRight, Clock, Plus, Wallet, X } from "lucide-react";
 import { Avatar, DueBlock, Icon, Pill, Reason, Section, Sticker, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDate } from "@/domain/thai-date";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
+import { leftPayNote } from "../../_components/left-pill";
 import type { HomeCollection, WhoPaidMember } from "./types";
 
 export type CollectionDuesProps = {
@@ -56,6 +57,8 @@ function Due({ c, primary, viewOnly, holder, t }: { c: HomeCollection; primary: 
   const v = c.viewer;
   const due = format(s.due, { date: formatThaiDate(c.dueDate) });
   const owes = formatBaht(v.remainingSatang);
+  // SUC-26: a Left member sends no Slip; where the pay action would be, they're told who records it.
+  const payNote = viewOnly ? leftPayNote(holder) : null;
 
   let status: ReactNode = null;
   let note: ReactNode = null;
@@ -160,6 +163,9 @@ function Due({ c, primary, viewOnly, holder, t }: { c: HomeCollection; primary: 
         role="group"
       />
       {after}
+      {viewOnly && hasAction(c) && payNote ? (
+        <p className="m-0 mt-3 text-[13px] leading-[1.3] font-medium text-ink-muted">{noteRow(Wallet, payNote)}</p>
+      ) : null}
       {action && !viewOnly ? (
         <Link
           href={action.href}

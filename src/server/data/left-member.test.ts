@@ -16,6 +16,7 @@ import { attachReceipt } from "./receipts";
 import { deleteSideExpense, getNewSideExpenseFor, listSideExpensesFor, recordSideExpense, updateSideExpense } from "./side-expenses";
 import { getSlipPageFor, receiveSlip } from "./slips";
 import { getTripHomeFor } from "./trip-home";
+import { archiveTrip } from "./trip-lifecycle";
 
 // SUC-26 Left member. ต้น created the Trip, แพร holds the money, กาย and มิ้นท์ are Members, น้อง is
 // name-only; one ฿10,000 Collection (the shared Slip-trip set-up).
@@ -206,6 +207,13 @@ describe("a Left member is read-only on the server (security, SUC-26)", () => {
     // A Member who hasn't left still pays here.
     expect(await getPayFor(mint(), tripId, collectionId)).toMatchObject({ state: "owes" });
     expect(await getSlipPageFor(mint(), tripId, collectionId)).toMatchObject({ viewOnly: false });
+  });
+
+  it("says on their Balance whether the Trip is Archived (its banner then stands alone)", async () => {
+    const { tripId } = await guyLeft();
+    expect(await getBalanceFor(guy(), tripId, memberIdOf("กาย"))).toMatchObject({ archived: false });
+    await archiveTrip.execute(ton(), { tripId });
+    expect(await getBalanceFor(guy(), tripId, memberIdOf("กาย"))).toMatchObject({ archived: true });
   });
 
   it("still opens the Trip: the home, their Balance and the Pool log", async () => {

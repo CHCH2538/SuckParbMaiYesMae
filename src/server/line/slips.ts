@@ -172,10 +172,9 @@ async function sendAnyway(deps: BotDeps, actor: Actor, where: Where, slipId: str
 const gone = (where: Where): LineMessage | null =>
   where === "dm" ? { type: "text", text: getStrings().slip.issues.slipId.invalid } : null;
 
-/** SUC-26: the sender is a Left member, so the Trip is view-only for them. The banner's own words. */
+/** SUC-26: the sender is a Left member, who sends no Slips. Names no Trip and no person. */
 function leftMemberMessage(): LineMessage {
-  const { title, body } = getStrings().leftMember.banner;
-  return { type: "text", text: `${title} ${body}` };
+  return { type: "text", text: getStrings().leftMember.bot.noSlip };
 }
 
 /** Said in 1:1 only; a group hears nothing. */
