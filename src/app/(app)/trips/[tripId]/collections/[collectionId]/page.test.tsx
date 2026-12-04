@@ -126,6 +126,15 @@ describe("Collection page (S08)", () => {
     expect(screen.getByText(/^เลยกำหนดแล้ว \d+ วัน$/)).toBeTruthy();
   });
 
+  it.each(["partial", "waiting"] as const)("gives a Left member (SUC-26) who is %s no pay or Slip action", async (status) => {
+    getCollectionFor.mockResolvedValueOnce(
+      view({ canManage: false, members: [row({ memberId: "m2", displayName: "กาย", isViewer: true, isLeft: true, remainingSatang: 400000, status })] }),
+    );
+    render(await CollectionPage(props()));
+    expect(screen.queryByRole("link", { name: "จ่าย ฿4,000" })).toBeNull();
+    expect(screen.queryByRole("link", { name: t.detail.viewSlip })).toBeNull();
+  });
+
   it("links a Member whose Slip waits to it, with no pay button", async () => {
     getCollectionFor.mockResolvedValueOnce(
       view({ canManage: false, members: [row({ memberId: "m2", displayName: "กาย", isViewer: true, remainingSatang: 400000, status: "waiting" })] }),

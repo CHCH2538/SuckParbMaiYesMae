@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/server/data";
 import { approveClaim, rejectClaim } from "@/server/data/claims";
-import { addNameOnlyMember, removeMember } from "@/server/data/members";
+import { addNameOnlyMember, bringBackMember, markMemberLeft, removeMember } from "@/server/data/members";
 import type { Mutation } from "@/server/data/mutation";
 import {
   acceptMoneyHolder,
@@ -45,3 +45,12 @@ export const approveClaimAction = async (input: unknown) => run(approveClaim, in
 
 /** S16: the Trip creator turns that claim down. */
 export const rejectClaimAction = async (input: unknown) => run(rejectClaim, input);
+
+/** The Member sheet's form fields: `tripId` and `memberId`. */
+const memberFields = (formData: FormData) => ({ tripId: formData.get("tripId"), memberId: formData.get("memberId") });
+
+/** SUC-26 Member sheet: the Trip creator records that a Member with money recorded left the Trip. */
+export const markMemberLeftAction = async (_state: ActionResult | null, formData: FormData) => run(markMemberLeft, memberFields(formData));
+
+/** SUC-26 Member sheet: the Trip creator brings a Left member back. */
+export const bringBackMemberAction = async (_state: ActionResult | null, formData: FormData) => run(bringBackMember, memberFields(formData));

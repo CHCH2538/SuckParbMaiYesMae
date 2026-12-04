@@ -25,6 +25,7 @@ export default async function NewCollectionPage({ params, searchParams }: PagePr
       <TopBar title={getStrings().collections.new.title} backHref={tripPath} />
       <NewCollectionForm
         members={form.members}
+        leftMembers={form.leftMembers}
         collectionNumber={form.collectionNumber}
         topUp={topUp ?? undefined}
         today={bangkokToday()}

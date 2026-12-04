@@ -368,6 +368,8 @@ export type SlipPageView = {
   /** What the viewer still owes for this Collection, from the records. */
   remainingSatang: Satang;
   isHolderChanging: boolean;
+  /** SUC-26: a Left member sends no Slip (sendSlip refuses them); the Money holder records what they pay. */
+  viewOnly: boolean;
   slip: MemberSlipState;
 };
 
@@ -406,6 +408,7 @@ export async function getSlipPageFor(ctx: Ctx, tripId: string, collectionId: str
     holderName: members.find((m) => m.$id === wallet.moneyHolderMemberId)?.name ?? "",
     remainingSatang,
     isHolderChanging: Boolean(wallet.pendingHolderMemberId),
+    viewOnly: isLeftMember(me),
     slip,
   };
 }

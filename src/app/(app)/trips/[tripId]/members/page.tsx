@@ -10,6 +10,7 @@ import { getMoneyHolderRequestFor, getReceivingAccountFor } from "@/server/data/
 import { format, getStrings } from "@/strings";
 import { ReceivingAccountRow } from "../../_components/receiving-account";
 import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
+import { bringBackMemberAction, markMemberLeftAction } from "./actions";
 import { AddMemberSheet } from "./_components/add-member-sheet";
 import { BalanceSummary, type BalanceSummaryRow } from "./_components/balance-summary";
 import { HolderRequest } from "./_components/holder-request";
@@ -18,7 +19,7 @@ import { PendingClaims } from "./_components/pending-claims";
 
 // S16 Members. Everyone sees every Member's Balance and opens its breakdown; the Trip creator also adds
 // name-only Members, manages the invite link, approves waiting claims, and opens each Member's sheet
-// (?member=<id>, with &step=remove or &step=holder). A Member the Trip creator asked to be Money holder
+// (?member=<id>, with &step=remove, &step=holder or &step=leave). A Member the Trip creator asked to be Money holder
 // answers here. The current Money holder changes the receiving account from here (SUC-48).
 export default async function MembersPage({ params, searchParams }: PageProps<"/trips/[tripId]/members">) {
   const { tripId } = await params;
@@ -39,7 +40,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
   const t = getStrings().members;
   const canManage = page.isViewerCreator && !page.closed;
   const selected = canManage ? page.members.find((m) => m.id === query.member) : undefined;
-  const step: SheetStep = query.step === "remove" || query.step === "holder" ? query.step : "actions";
+  const step: SheetStep = query.step === "remove" || query.step === "holder" || query.step === "leave" ? query.step : "actions";
   const holder = page.members.find((m) => m.isMoneyHolder);
   const rows = page.members.map(
     (member): BalanceSummaryRow => ({
@@ -50,6 +51,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
       isMoneyHolder: member.isMoneyHolder,
       isPendingMoneyHolder: member.isPendingMoneyHolder,
       isNameOnly: member.isNameOnly,
+      isLeft: member.isLeft,
       ...(balances.balances.get(member.id) ?? { balanceSatang: null, hasShares: false }),
       href: `${tripPath}/balance/${encodeURIComponent(member.id)}?from=members`,
     }),
@@ -88,6 +90,8 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
           step={step}
           holderName={holder?.name ?? null}
           isMoneyHolderLocked={page.isMoneyHolderLocked}
+          markLeftAction={markMemberLeftAction}
+          bringBackAction={bringBackMemberAction}
         />
       ) : null}
       {query.accountChanged === "1" ? <SavedToast message={getStrings().receivingAccount.change.toast} clearHref={base} /> : null}

@@ -20,7 +20,8 @@ export default async function PayPage({ params }: PageProps<"/trips/[tripId]/col
   const ctx = await getDataContext();
   const view = await getPayFor(ctx, tripId, collectionId);
   if (!view) notFound();
-  if (view.state === "nothing") redirect(collectionPath);
+  // A Left member (SUC-26) sends no Slip, so gets no QR: the Money holder records what they pay.
+  if (view.state === "nothing" || view.state === "view_only") redirect(collectionPath);
   if (view.state === "slip_waiting") redirect(`${collectionPath}/slip`);
   if (view.state === "holder_changing") {
     const t = getStrings().pay;

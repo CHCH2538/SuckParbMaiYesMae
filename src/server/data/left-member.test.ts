@@ -8,13 +8,13 @@ import { createInviteLink } from "./invites";
 import { saveItineraryItem } from "./itinerary";
 import { bringBackMember, listMembersFor, markMemberLeft, moneyRecords, removeMember } from "./members";
 import { ForbiddenError } from "./mutation";
-import { recordPayment } from "./payments";
+import { getPayFor, recordPayment } from "./payments";
 import { getNewPoolExpenseFor, getPoolExpenseFor, getTopUpFor, recordPoolExpense } from "./pool-expenses";
 import { getChangeHistoryFor, getPoolLogFor } from "./pool-log";
 import { proposeMoneyHolder } from "./pool-wallets";
 import { attachReceipt } from "./receipts";
 import { deleteSideExpense, getNewSideExpenseFor, listSideExpensesFor, recordSideExpense, updateSideExpense } from "./side-expenses";
-import { receiveSlip } from "./slips";
+import { getSlipPageFor, receiveSlip } from "./slips";
 import { getTripHomeFor } from "./trip-home";
 
 // SUC-26 Left member. ต้น created the Trip, แพร holds the money, กาย and มิ้นท์ are Members, น้อง is
@@ -197,6 +197,15 @@ describe("a Left member is read-only on the server (security, SUC-26)", () => {
       removeMember.execute(guy(), { tripId, memberId: memberIdOf("มิ้นท์") }),
     ];
     for (const write of refused) await expect(write).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("gets no QR and no Slip picker for what they still owe: the Money holder records it", async () => {
+    const { tripId, collectionId } = await guyLeft();
+    expect(await getPayFor(guy(), tripId, collectionId)).toEqual({ state: "view_only" });
+    expect(await getSlipPageFor(guy(), tripId, collectionId)).toMatchObject({ viewOnly: true, remainingSatang: 600_000 });
+    // A Member who hasn't left still pays here.
+    expect(await getPayFor(mint(), tripId, collectionId)).toMatchObject({ state: "owes" });
+    expect(await getSlipPageFor(mint(), tripId, collectionId)).toMatchObject({ viewOnly: false });
   });
 
   it("still opens the Trip: the home, their Balance and the Pool log", async () => {

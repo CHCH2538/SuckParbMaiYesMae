@@ -33,6 +33,16 @@ describe("TripHome", () => {
     expect(addExpense()).toBeNull();
   });
 
+  it("gives a Left member (SUC-26) their Collections with no pay action", () => {
+    const viewer = homeProps().viewer;
+    renderHome({ viewer: { ...viewer, isLeft: true } });
+    expect(screen.getByRole("heading", { level: 2, name: "รอบเก็บเงิน" })).toBeTruthy();
+    expect(screen.queryAllByRole("link").filter((a) => a.getAttribute("href")?.endsWith("/pay"))).toEqual([]);
+    cleanup();
+    renderHome();
+    expect(screen.queryAllByRole("link").filter((a) => a.getAttribute("href")?.endsWith("/pay")).length).toBeGreaterThan(0);
+  });
+
   it("pre-trip: Collections, who has paid, the Pool log, in that order", () => {
     renderHome({ recentPoolLog: RECENT });
     expect(h2s()).toEqual(["รอบเก็บเงิน", "ใครจ่ายแล้ว · เก็บเงินรอบที่ 1", "บันทึกกองกลาง"]);

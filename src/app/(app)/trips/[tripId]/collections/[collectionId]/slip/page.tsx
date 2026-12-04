@@ -22,6 +22,9 @@ export default async function SlipPage({ params, searchParams }: PageProps<"/tri
   await requireActor(`${collectionPath}/slip`);
   const view = await getSlipPageFor(await getDataContext(), tripId, collectionId);
   if (!view) notFound();
+  // A Left member (SUC-26) sends no Slip: the Money holder records what they pay. Their row on the
+  // Collection still shows where they stand.
+  if (view.viewOnly) redirect(collectionPath);
 
   const t = getStrings();
   const title = collectionLabel(view.collection.number, view.collection.name ?? undefined);
