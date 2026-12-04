@@ -64,4 +64,22 @@ describe("HomePage (my Trips)", () => {
     );
     expect(within(container).getAllByText(/3–7 เม.ย. · 6 คน/)).toHaveLength(3);
   });
+
+  it("shows each Trip as a tile with its code and what phase it is in, and Create trip among the upcoming", async () => {
+    listMyTrips.mockResolvedValueOnce([
+      card({ id: "now", name: "น่าน", group: "current", phase: "trip", look: { code: "NNT", theme: { kind: "mix", hue: 40, tone: "sod" }, sticker: "snow-capped_mountain" } }),
+      card({ id: "old", name: "เชียงใหม่", group: "closed", closed: true }),
+    ]);
+    const { container } = render(await HomePage());
+    const now = within(container).getByRole("link", { name: /น่าน/ });
+    expect(now.textContent).toContain("NNT");
+    expect(now.getAttribute("aria-label")).toContain(strings.trip.phase.trip);
+    expect(within(container).getByRole("link", { name: /เชียงใหม่/ }).getAttribute("aria-label")).toContain(strings.trip.phase.closed);
+
+    const upcoming = within(container).getByRole("region", { name: strings.home.groups.upcoming });
+    expect(within(upcoming).getByRole("link", { name: strings.home.createTrip })).toHaveProperty(
+      "href",
+      expect.stringMatching(/\/trips\/new$/),
+    );
+  });
 });
