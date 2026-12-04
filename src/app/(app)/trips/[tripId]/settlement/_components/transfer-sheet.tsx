@@ -1,0 +1,238 @@
+"use client";
+
+import { useActionState, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Check, Clock, MessageCircleQuestion, RotateCw, Send } from "lucide-react";
+import { Amount, Banner, Button, Celebration, Icon, Pill, PromptPayQR, Sheet } from "@/components/tp";
+import { formatBaht } from "@/domain/money";
+import { formatThaiTime } from "@/domain/thai-date";
+import { format, getStrings } from "@/strings";
+import { useReturnFocus } from "../../collections/_components/return-focus";
+import { AccountChangedNotice, type AccountChangedNoticeProps } from "../../../_components/receiving-account";
+import { PartyFace, actorName, partyName } from "./settlement-parts";
+import { roleOf, type SettlementAction, type SettlementActionResult, type SettlementQr, type SettlementTransfer } from "./types";
+
+export type TransferSheetProps = {
+  transfer: SettlementTransfer;
+  /** "YYYY-MM-DD" in Bangkok: times today read "20:12 น.", other days with the date. */
+  today: string;
+  /** Sent as the forms' hidden `version`, so an answer to an old version comes back `changed`. */
+  version?: string;
+  /** Payer, when the receiver has a PromptPay on file: the server makes the SVG with the exact amount. */
+  qr?: SettlementQr;
+  /** The receiver changed their account in the last 7 days (SUC-38, SUC-48). */
+  accountChanged?: AccountChangedNoticeProps;
+  /** Payer, while the transfer is todo: "โอนแล้ว" (FormData `transferId`, `version`). It does not close the transfer. */
+  markSentAction?: SettlementAction;
+  /** Receiver, until received: "ได้รับแล้ว" closes the transfer. On success the page renders it received. */
+  receiveAction?: SettlementAction;
+  /** Received, and this person hasn't seen it yet: the celebration plays once. Otherwise its end frame. */
+  celebrate?: boolean;
+  /** Received: "แชร์ในกลุ่ม" (C7 progress, no amounts). */
+  shareSlot?: ReactNode;
+  closeHref: string;
+  /** The row that opened it: focus goes back there on close. */
+  openerId?: string;
+};
+
+/**
+ * S15, one Settlement transfer, in a sheet. The payer gets the QR with the exact amount (or, with no
+ * PromptPay on file, a plain "pay them directly") and "โอนแล้ว", which only tells the receiver. The
+ * receiver checks their bank and taps "ได้รับแล้ว": that alone closes it. Both then see the same done
+ * state. Anyone else sees where it stands. If the transfers were worked out again in the meantime,
+ * nothing is saved and the only way on is the latest.
+ */
+export function TransferSheet(props: TransferSheetProps) {
+  const { transfer: x, today, closeHref } = props;
+  const t = getStrings().settlement;
+  const router = useRouter();
+  useReturnFocus(props.openerId);
+  const [open, setOpen] = useState(true);
+  const close = () => {
+    setOpen(false);
+    router.replace(closeHref, { scroll: false });
+  };
+
+  const role = roleOf(x);
+  const fallback: SettlementAction = async () => ({ ok: false, error: "failed" });
+  const [sentState, markSent, sending] = useActionState(props.markSentAction ?? fallback, null);
+  const [receiveState, receive, receiving] = useActionState(props.receiveAction ?? fallback, null);
+  const answer: SettlementActionResult | null = (role === "payer" ? sentState : receiveState) ?? null;
+  const error = answer && !answer.ok ? answer.error : null;
+
+  const fromName = partyName(x.from, t);
+  const toName = partyName(x.to, t);
+  const done = x.status === "received";
+
+  const hidden = (
+    <>
+      <input type="hidden" name="transferId" value={x.transferId} />
+      {props.version ? <input type="hidden" name="version" value={props.version} /> : null}
+    </>
+  );
+
+  const changed =
+    error === "changed" ? (
+      <div className="mt-2">
+        <Banner live="alert" title={t.changed.title} body={t.changed.body} />
+        <Button variant="secondary" icon={RotateCw} onClick={close} className="mt-3">
+          {t.changed.action}
+        </Button>
+      </div>
+    ) : error ? (
+      <Banner live="alert" title={error === "closed" ? t.closed : error === "forbidden" ? t.forbidden : t.failed} className="mt-2" />
+    ) : null;
+
+  let title: string;
+  let body: ReactNode;
+  let footer: ReactNode;
+
+  if (done) {
+    title = role === "receiver" ? t.receive.title : role === "payer" ? t.pay.title : t.view.title;
+    body = (
+      <div className="grid justify-items-center pt-1 text-center">
+        <Celebration stamp={t.done.stamp} still={!props.celebrate} confetti={Boolean(props.celebrate)} />
+        <h3 className="m-0 mt-2 text-[20px] leading-[1.3] font-bold">{t.done.title}</h3>
+        <p className="m-0 mt-1 text-body">
+          {format(t.done.line, { from: fromName, to: toName, amount: formatBaht(x.satang) })}
+        </p>
+        {x.receivedAt ? (
+          <p className="m-0 text-small text-ink-muted">{format(t.done.confirmedBy, { name: actorName(x.to), when: formatThaiTime(x.receivedAt, today) })}</p>
+        ) : null}
+      </div>
+    );
+    footer = props.shareSlot ? (
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+        {props.shareSlot}
+        <Button onClick={close} className="px-4">
+          {t.done.finish}
+        </Button>
+      </div>
+    ) : (
+      <Button block onClick={close}>
+        {t.done.finish}
+      </Button>
+    );
+  } else if (role === "payer") {
+    const sent = x.status === "sent";
+    const receiver = actorName(x.to);
+    title = t.pay.title;
+    body = (
+      <>
+        {props.accountChanged ? <AccountChangedNotice {...props.accountChanged} className="mb-3" /> : null}
+        {changed}
+        <div className="grid justify-items-center pt-1 text-center">
+          <p className="m-0 text-[16px] leading-[1.4] font-bold">{format(x.from.kind === "pool" ? t.pay.fromPool : t.pay.to, { name: toName })}</p>
+          <Amount satang={x.satang} size="lg" className="mt-1" />
+          {props.qr ? (
+            <div data-vaul-no-drag="" className="mt-3.5 grid justify-items-center">
+              <PromptPayQR
+                svg={props.qr.svg}
+                label={format(t.pay.qrLabel, { amount: formatBaht(x.satang), name: receiver })}
+                to={format(t.pay.qrTo, { name: receiver, masked: props.qr.masked })}
+              />
+              <p className="m-0 mt-2 text-small text-ink-muted">
+                {t.pay.amountInQr} · {t.pay.longPressSave}
+              </p>
+            </div>
+          ) : (
+            <section className="mt-3.5 w-full border-2 border-dashed border-ink px-4 py-3.5 text-left">
+              <h3 className="m-0 flex items-center gap-2 text-[15px] leading-[1.35] font-bold">
+                <Icon icon={MessageCircleQuestion} size={18} />
+                {format(t.pay.noQrTitle, { name: receiver })}
+              </h3>
+              <p className="m-0 mt-1.5 text-[14px] leading-[1.45] font-medium text-pretty">{format(t.pay.noQrBody, { name: receiver })}</p>
+            </section>
+          )}
+        </div>
+        {sent ? (
+          <p className="m-0 mt-4 flex items-start gap-2 text-[14px] leading-normal font-semibold">
+            <Icon icon={Clock} className="mt-0.5 shrink-0" />
+            {format(t.pay.waiting, { name: receiver, when: x.sentAt ? formatThaiTime(x.sentAt, today) : "" })}
+          </p>
+        ) : (
+          <p className="m-0 mt-4 flex items-start gap-2 text-[14px] leading-normal font-medium">
+            <Icon icon={Clock} className="mt-0.5 shrink-0" />
+            {format(t.pay.note, { name: receiver })}
+          </p>
+        )}
+      </>
+    );
+    footer =
+      sent || !props.markSentAction || error === "changed" ? (
+        <Button variant="secondary" block onClick={close}>
+          {t.pay.close}
+        </Button>
+      ) : (
+        <form action={markSent}>
+          {hidden}
+          <Button type="submit" block icon={Send} busy={sending} busyLabel={t.pay.sending}>
+            {t.pay.sent}
+          </Button>
+        </form>
+      );
+  } else if (role === "receiver") {
+    const payer = actorName(x.from);
+    title = t.receive.title;
+    body = (
+      <>
+        {changed}
+        <div className="grid justify-items-center pt-2 text-center">
+          <PartyFace party={x.from} size="lg" />
+          <p className="m-0 mt-2.5 text-[16px] leading-[1.4] font-bold">{format(x.to.kind === "pool" ? t.receive.intoPool : t.receive.from, { name: fromName })}</p>
+          <Amount satang={x.satang} size="lg" className="mt-1" />
+          <div className="mt-3">
+            {x.status === "sent" && x.sentAt ? (
+              <Pill variant="wait" className="h-auto min-h-7 py-1 whitespace-normal">
+                {format(t.receive.sentAt, { name: payer, when: formatThaiTime(x.sentAt, today) })}
+              </Pill>
+            ) : (
+              <p className="m-0 text-small text-ink-muted">{format(t.receive.notSent, { name: payer })}</p>
+            )}
+          </div>
+          <p className="m-0 mt-3 text-[14px] leading-normal font-semibold">{t.receive.check}</p>
+        </div>
+      </>
+    );
+    footer =
+      !props.receiveAction || error === "changed" ? (
+        <Button variant="secondary" block onClick={close}>
+          {t.pay.close}
+        </Button>
+      ) : (
+        <form action={receive}>
+          {hidden}
+          <Button type="submit" block icon={Check} busy={receiving} busyLabel={t.receive.confirming}>
+            {t.receive.confirm}
+          </Button>
+        </form>
+      );
+  } else {
+    title = t.view.title;
+    body = (
+      <div className="grid justify-items-center pt-2 text-center">
+        <span className="flex items-center gap-2">
+          <PartyFace party={x.from} />
+          <span aria-hidden="true" className="font-display text-[20px] font-bold">
+            →
+          </span>
+          <PartyFace party={x.to} />
+        </span>
+        <p className="m-0 mt-2.5 text-[16px] leading-[1.4] font-bold">{format(t.list.from, { from: fromName, to: toName })}</p>
+        <Amount satang={x.satang} size="lg" className="mt-1" />
+        <p className="m-0 mt-3 text-small text-ink-muted">{format(t.view.waitingFor, { name: actorName(x.to) })}</p>
+      </div>
+    );
+    footer = (
+      <Button variant="secondary" block onClick={close}>
+        {t.pay.close}
+      </Button>
+    );
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={(next) => !next && close()} title={title} footer={footer}>
+      {body}
+    </Sheet>
+  );
+}
