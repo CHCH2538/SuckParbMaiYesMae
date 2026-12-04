@@ -10,6 +10,7 @@ import { home } from "./home";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
 import { pay } from "./pay";
+import { poolLog } from "./pool-log";
 import { signIn } from "./sign-in";
 import { slip } from "./slip";
 import { stickers } from "./stickers";
@@ -31,6 +32,7 @@ export const th = {
   collections,
   pay,
   slip,
+  poolLog,
   tripHome,
   bot,
   lineGroup,

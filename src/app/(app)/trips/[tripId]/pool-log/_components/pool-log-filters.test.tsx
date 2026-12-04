@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { C1, C2 } from "./fixtures.test-data";
+import { PoolLogFilterBar } from "./pool-log-filter-bar";
+import { PoolLogSearch } from "./pool-log-search";
+import type { PoolLogFilterOptions } from "./types";
+
+beforeAll(() => {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+afterEach(cleanup);
+
+const BASE = "/trips/t1/pool-log";
+const options: PoolLogFilterOptions = {
+  members: [
+    { memberId: "m1", displayName: "นุ่น", isViewer: true },
+    { memberId: "m2", displayName: "กาย" },
+  ],
+  collections: [C2, C1],
+  days: ["2027-01-15", "2027-01-03"],
+};
+
+describe("PoolLogFilterBar", () => {
+  it("shows a chip per filter with two or more choices", () => {
+    render(<PoolLogFilterBar basePath={BASE} filters={{}} options={{ ...options, collections: [C1] }} />);
+    const chips = within(screen.getByRole("group", { name: "ตัวกรอง" })).getAllByRole("button");
+    expect(chips.map((c) => c.textContent)).toEqual(["สมาชิก", "วันที่"]);
+  });
+
+  it("a chip that is on names its value, in words as well as fill", () => {
+    render(<PoolLogFilterBar basePath={BASE} filters={{ collection: "c2" }} options={options} />);
+    expect(screen.getByRole("button", { name: "รอบเก็บเงิน: ค่าที่พัก เปลี่ยนตัวกรอง" }).textContent).toContain("ค่าที่พัก");
+  });
+
+  it("opens a sheet of links that keep the other filters and start paging over", () => {
+    render(<PoolLogFilterBar basePath={BASE} filters={{ q: "ก", date: "2027-01-03", limit: 90 }} options={options} />);
+    fireEvent.click(screen.getByRole("button", { name: "สมาชิก" }));
+    const sheet = screen.getByRole("dialog", { name: "กรองตามสมาชิกที่จ่าย" });
+    const links = within(sheet).getAllByRole("link");
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["ทุกคน", `${BASE}?q=%E0%B8%81&date=2027-01-03`],
+      ["นุ่น (ฉัน)", `${BASE}?q=%E0%B8%81&member=m1&date=2027-01-03`],
+      ["กาย", `${BASE}?q=%E0%B8%81&member=m2&date=2027-01-03`],
+    ]);
+    expect(links[0]?.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("marks the current choice and offers to clear it", () => {
+    render(<PoolLogFilterBar basePath={BASE} filters={{ date: "2027-01-03" }} options={options} />);
+    fireEvent.click(screen.getByRole("button", { name: /วันที่: 3 ม.ค./ }));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByRole("link", { name: "3 ม.ค." }).getAttribute("aria-current")).toBe("true");
+    expect(within(sheet).getByRole("link", { name: "ทุกวัน" }).getAttribute("href")).toBe(BASE);
+  });
+});
+
+describe("PoolLogSearch", () => {
+  it("is a GET form to the Pool log that carries the other filters", () => {
+    render(<PoolLogSearch basePath={BASE} filters={{ member: "m1", date: "2027-01-03", limit: 60 }} />);
+    const form = screen.getByRole("search");
+    expect(form.getAttribute("method")).toBe("get");
+    expect(form.getAttribute("action")).toBe(BASE);
+    const hidden = [...form.querySelectorAll<HTMLInputElement>("input[type=hidden]")].map((i) => [i.name, i.value]);
+    expect(hidden).toEqual([
+      ["member", "m1"],
+      ["date", "2027-01-03"],
+    ]);
+    expect(screen.getByRole("button", { name: "ค้นหา" }).getAttribute("type")).toBe("submit");
+    expect(screen.queryByRole("link", { name: "ล้างคำค้น" })).toBeNull();
+  });
+
+  it("keeps the search text and offers to clear it", () => {
+    render(<PoolLogSearch basePath={BASE} filters={{ q: "นุ่น", member: "m1" }} />);
+    expect((screen.getByRole("searchbox", { name: "ค้นหาในบันทึกกองกลาง" }) as HTMLInputElement).value).toBe("นุ่น");
+    expect(screen.getByRole("link", { name: "ล้างคำค้น" }).getAttribute("href")).toBe(`${BASE}?member=m1`);
+  });
+});
