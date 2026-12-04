@@ -1,0 +1,123 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { Dialog } from "radix-ui";
+import { ImageOff, Maximize2, X } from "lucide-react";
+import { Icon } from "@/components/tp";
+import { cn } from "@/lib/utils";
+import { getStrings } from "@/strings";
+import { safeReceiptSrc } from "./receipt-src";
+
+export type ReceiptViewerProps = {
+  /** The Receipt image: an object URL, the private image route or a signed URL (see safeReceiptSrc). */
+  src: string;
+  /** What the picture is, for screen readers: "รูปใบเสร็จของ ราเมน". */
+  alt: string;
+  /** The element that opens the viewer (the thumbnail button). Focus goes back to it on close. */
+  trigger?: ReactNode;
+  /** Controlled open state, for a viewer opened without a trigger. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
+
+const fade = "data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none";
+
+/**
+ * A Receipt, full screen on navy, with one round close button (44px) in the corner. A Radix dialog:
+ * focus moves in and is trapped, Escape closes it, and focus returns to the thumbnail. The image is a
+ * plain <img> (the route is private and no-store; next/image would cache it on our server), so pinch
+ * zoom and the browser's own long-press save still work in LINE.
+ */
+export function ReceiptViewer({ src, alt, trigger, open, onOpenChange }: ReceiptViewerProps) {
+  const t = getStrings().receipts.viewer;
+  const safeSrc = safeReceiptSrc(src);
+  // Keyed by src, so a new src (a fresh signed URL) tries again.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const isFailed = safeSrc === null || failedSrc === safeSrc;
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
+      <Dialog.Portal>
+        <Dialog.Overlay className={cn("fixed inset-0 z-50 bg-navy", fade)} />
+        <Dialog.Content aria-describedby={undefined} className={cn("fixed inset-0 z-50 flex flex-col text-cream outline-none", fade)}>
+          <div className="flex shrink-0 items-center gap-2 pt-[max(8px,env(safe-area-inset-top))] pr-[max(8px,env(safe-area-inset-right))] pl-[max(20px,env(safe-area-inset-left))]">
+            <Dialog.Title className="m-0 flex-1 text-[17px] leading-[1.3] font-bold">{t.title}</Dialog.Title>
+            <Dialog.Close
+              aria-label={t.close}
+              // Glass is always round: a lens over the navy, so the X reads on any photo edge.
+              className="tp-glass inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 text-cream"
+            >
+              <Icon icon={X} />
+            </Dialog.Close>
+          </div>
+          <div className="grid min-h-0 flex-1 place-items-center px-3 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
+            {isFailed ? (
+              <p role="status" className="m-0 grid justify-items-center gap-2 px-6 text-center">
+                <Icon icon={ImageOff} size={32} />
+                <span className="text-[16px] leading-[1.4] font-bold">{t.failed}</span>
+                <span className="text-[14px] leading-[1.45] font-medium">{t.failedBody}</span>
+              </p>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element -- private, no-store image (dev-lead)
+              <img
+                src={safeSrc}
+                alt={alt}
+                onError={() => setFailedSrc(safeSrc)}
+                className="block max-h-full max-w-full bg-cream object-contain"
+              />
+            )}
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export type ReceiptThumbProps = {
+  src: string;
+  /** The full-screen image's alt: "รูปใบเสร็จของ {title}". */
+  alt: string;
+  /** sm: inside the S11 field (64px wide). md: Expense detail (96px wide). */
+  size?: "sm" | "md";
+  className?: string;
+};
+
+/**
+ * The Receipt as a thumbnail button that opens the full-screen viewer. Its name says what it does
+ * ("ดูรูปใบเสร็จเต็มจอ"); the small round glass lens in the corner shows it opens bigger. Straight
+ * edges and an ink rule, like the Slip thumbnail, so a photo never reads as a card.
+ */
+export function ReceiptThumb({ src, alt, size = "md", className }: ReceiptThumbProps) {
+  const t = getStrings().receipts;
+  const safeSrc = safeReceiptSrc(src);
+  return (
+    <ReceiptViewer
+      src={src}
+      alt={alt}
+      trigger={
+        <button
+          type="button"
+          aria-label={t.field.view}
+          className={cn(
+            "relative block shrink-0 cursor-pointer border-2 border-ink bg-surface p-0",
+            size === "sm" ? "h-[84px] w-16" : "h-32 w-24",
+            className,
+          )}
+        >
+          {safeSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element -- private, no-store image (dev-lead)
+            <img src={safeSrc} alt="" className="block size-full object-cover object-top" />
+          ) : (
+            <span className="grid size-full place-items-center text-ink-muted">
+              <Icon icon={ImageOff} />
+            </span>
+          )}
+          <span aria-hidden="true" className="tp-glass absolute -right-2 -bottom-2 grid size-7 place-items-center rounded-full text-ink">
+            <Icon icon={Maximize2} size={14} strokeWidth={2.5} />
+          </span>
+        </button>
+      }
+    />
+  );
+}
