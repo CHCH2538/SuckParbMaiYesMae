@@ -5,6 +5,7 @@ import { fakeTablesDb } from "@/test/fake-tables-db";
 import {
   advanceAmountsOf,
   advanceVersionOf,
+  canRecordAdvanceFor,
   approveAdvance as approveAdvanceMutation,
   deleteAdvance as deleteAdvanceMutation,
   getAdvanceFor,
@@ -648,6 +649,9 @@ describe("listPendingAdvancesFor", () => {
       chargedToAll: true,
       canDecide: true,
       hasReceiptOrWaiver: false,
+      shares: expect.arrayContaining([{ memberId: memberIdOf("มิ้นท์"), satang: 10_000 }]),
+      receipt: null,
+      receiptWaived: false,
       version: expect.stringMatching(/^[0-9a-f]{16}$/),
     });
     expect(list[1]).toEqual(expect.objectContaining({ shareCount: 1, chargedToAll: false, hasReceiptOrWaiver: true }));
@@ -696,8 +700,104 @@ describe("getAdvanceFor and getNewAdvanceFor", () => {
     const form = (await getNewAdvanceFor(guy(), tripId))!;
     expect(form.members.map((m) => m.displayName)).toEqual(["ต้น", "แพร", "Guy", "มิ้นท์", "น้อง"]);
     expect(form.defaultCategoryId).toBe("food");
+    expect(form).toEqual(expect.objectContaining({ approverNames: ["ต้น", "แพร"], isCreatorOrHolder: false }));
+    expect(await canRecordAdvanceFor(guy(), tripId)).toBe(true);
     expect(await getNewAdvanceFor(stranger(), tripId)).toBeNull();
+    expect(await canRecordAdvanceFor(stranger(), tripId)).toBe(false);
     closeTrip();
     expect(await getNewAdvanceFor(guy(), tripId)).toBeNull();
+    expect(await canRecordAdvanceFor(guy(), tripId)).toBe(false);
+  });
+
+  it("names who may approve: the Trip creator and the Money holder, never the payer", async () => {
+    const { tripId } = await newTrip();
+    expect((await getNewAdvanceFor(ton(), tripId))!).toEqual(expect.objectContaining({ approverNames: ["แพร"], isCreatorOrHolder: true }));
+    expect((await getNewAdvanceFor(prae(), tripId))!.approverNames).toEqual(["ต้น"]);
+    const expenseId = await guysAdvance(tripId);
+    expect((await getAdvanceFor(guy(), tripId, expenseId))!.approverNames).toEqual(["ต้น", "แพร"]);
+    // One person is both: nobody else can approve their own.
+    fake.tables("pool_wallets")[0]!.moneyHolderMemberId = memberIdOf("ต้น");
+    expect((await getNewAdvanceFor(ton(), tripId))!.approverNames).toEqual([]);
+    expect((await getNewAdvanceFor(guy(), tripId))!.approverNames).toEqual(["ต้น"]);
+  });
+
+  it("gives the detail what its screen needs: the edit form, the Receipt and who may attach or waive it", async () => {
+    const { tripId } = await newTrip();
+    const { expenseId } = await recordAdvance.execute(guy(), advance(tripId, { note: "สนามบิน" }));
+    const mine = (await getAdvanceFor(guy(), tripId, expenseId))!;
+    expect(mine.viewer).toEqual({ memberId: memberIdOf("Guy"), displayName: "Guy", isViewer: true });
+    expect(mine.advance).toEqual(expect.objectContaining({ isEdited: false, receipt: null, receiptWaiver: null, isIncomplete: true }));
+    expect(mine).toEqual(expect.objectContaining({ canAttachReceipt: true, canWaiveReceipt: false }));
+    expect(mine.form).toEqual(
+      expect.objectContaining({
+        initial: { title: "ค่าแท็กซี่", satang: 50_000, spentOn: "2027-01-01", categoryId: "transport", note: "สนามบิน", chargedTo: "all" },
+        canAddCategory: false,
+      }),
+    );
+    expect(mine.form!.members.map((m) => m.displayName)).toEqual(["ต้น", "แพร", "Guy", "มิ้นท์", "น้อง"]);
+    const holder = (await getAdvanceFor(prae(), tripId, expenseId))!;
+    expect(holder).toEqual(expect.objectContaining({ canWaiveReceipt: true, canAttachReceipt: true, form: null }));
+
+    await updateAdvance.execute(guy(), { ...advance(tripId, { amount: "450" }), expenseId });
+    withReceipt(expenseId);
+    const edited = (await getAdvanceFor(prae(), tripId, expenseId))!;
+    expect(edited.advance).toEqual(
+      expect.objectContaining({ isEdited: true, receipt: { imageSrc: `/api/trips/${tripId}/expenses/${expenseId}/receipt` }, isIncomplete: false }),
+    );
+    expect(edited.canWaiveReceipt).toBe(false);
+
+    // Approved: the Receipt is what it was approved on.
+    await approveAdvance.execute(prae(), { tripId, expenseId });
+    for (const who of [guy(), ton(), prae()]) {
+      expect(await getAdvanceFor(who, tripId, expenseId)).toEqual(expect.objectContaining({ canAttachReceipt: false, canWaiveReceipt: false }));
+    }
+    expect((await getAdvanceFor(ton(), tripId, expenseId))!.form).toEqual(expect.objectContaining({ canAddCategory: true }));
+  });
+
+  it("says who paid each repayment back", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await approvedAdvance(tripId);
+    await recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "100"));
+    expect((await getAdvanceFor(guy(), tripId, expenseId))!.advance.repayments).toEqual([
+      { repaymentId: expect.any(String), satang: 10_000, paidOn: "2027-01-01", recordedBy: { memberId: memberIdOf("แพร"), displayName: "แพร" } },
+    ]);
+  });
+});
+
+describe("what the screens get back", () => {
+  it("updateAdvance says when an edit sent a rejected Advance back to wait", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    expect(await updateAdvance.execute(guy(), { ...advance(tripId, { amount: "400" }), expenseId })).toEqual({ resubmitted: false });
+    await rejectAdvance.execute(ton(), { tripId, expenseId, reason: "ยอดผิด" });
+    expect(await updateAdvance.execute(guy(), { ...advance(tripId, { amount: "450" }), expenseId })).toEqual({ resubmitted: true });
+  });
+
+  it("deleteAdvance hands back the Receipt photo to remove", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    expect(await deleteAdvance.execute(guy(), { tripId, expenseId })).toEqual({ receiptFileId: "receipt-file-1" });
+    const { expenseId: bare } = await recordAdvance.execute(guy(), advance(tripId));
+    expect(await deleteAdvance.execute(guy(), { tripId, expenseId: bare })).toEqual({ receiptFileId: null });
+  });
+
+  it("listPendingAdvancesFor gives S14 each share and the Receipt facts", async () => {
+    const { tripId } = await newTrip();
+    const withPhoto = await guysAdvance(tripId, { amount: "0.07", chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("ต้น")] });
+    const { expenseId: waived } = await recordAdvance.execute(mint(), advance(tripId));
+    withWaiver(waived);
+    const [first, second] = (await listPendingAdvancesFor(ton(), tripId))!;
+    expect(first).toEqual(
+      expect.objectContaining({
+        expenseId: withPhoto,
+        shares: [
+          { memberId: memberIdOf("ต้น"), satang: 4 },
+          { memberId: memberIdOf("Guy"), satang: 3 },
+        ],
+        receipt: { imageSrc: `/api/trips/${tripId}/expenses/${withPhoto}/receipt` },
+        receiptWaived: false,
+      }),
+    );
+    expect(second).toEqual(expect.objectContaining({ expenseId: waived, receipt: null, receiptWaived: true }));
   });
 });
