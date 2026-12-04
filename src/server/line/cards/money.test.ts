@@ -211,6 +211,15 @@ describe.each(every)("%s", (_name, message) => {
   });
 });
 
+describe.each(every)("%s: Trip name", (name, message) => {
+  it("keeps the Trip name on one line with non-breaking spaces", () => {
+    if (name === "balance group") return; // names no Trip
+    const kicker = all(message, (n) => n.type === "text" && String(n.text).startsWith("ทริปป่วน · "))[0];
+    expect(kicker?.text).toBe("ทริปป่วน · โตเกียว\u00A05\u00A0วัน");
+    expect(String(kicker?.text).slice("ทริปป่วน · ".length)).not.toContain(" ");
+  });
+});
+
 // ---------------------------------------------------------------- B: status
 
 describe("statusReply", () => {
