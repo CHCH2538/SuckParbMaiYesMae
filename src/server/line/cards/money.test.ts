@@ -132,6 +132,7 @@ const balanceOwe: BalanceUserInput = {
     asOf: "2027-04-05",
     paidInSatang: baht(15_000),
     advancesSatang: baht(1_200),
+    sideExpensesSatang: 0,
     shareSatang: baht(16_970),
     settlementSatang: 0,
     settledOn: null,
@@ -153,6 +154,7 @@ const balanceClear: BalanceUserInput = {
     asOf: "2027-04-09",
     paidInSatang: baht(15_000),
     advancesSatang: 0,
+    sideExpensesSatang: 0,
     shareSatang: baht(15_310),
     settlementSatang: baht(310),
     settledOn: "2027-04-09",
@@ -488,6 +490,15 @@ describe("balanceReply", () => {
     expect(clear).toContain("ลงตัวแล้ว");
     expect(clear).toContain("เคลียร์เงินครบเมื่อ 9 เม.ย.");
     expect(clear).toContain("โอนตอนเคลียร์เงิน");
+  });
+
+  it("1:1: shows Side expenses paid for others as their own row, only when there are any", () => {
+    expect(visibleText(balanceReply(balanceOwe))).not.toContain(getStrings().botMoney.balance.sideExpenses);
+    const withSide: BalanceUserInput = { ...balanceOwe, balance: { ...balanceOwe.balance!, satang: baht(-470), sideExpensesSatang: baht(300) } };
+    const message = balanceReply(withSide);
+    expect(visibleText(message)).toContain(getStrings().botMoney.balance.sideExpenses);
+    expect(visibleText(message)).toContain("+฿300");
+    expect(message.altText).toContain(`${getStrings().botMoney.balance.sideExpenses} +฿300`);
   });
 
   it("1:1: names whose Balance it is and opens their Balance in the app", () => {

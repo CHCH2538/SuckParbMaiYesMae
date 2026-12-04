@@ -6,7 +6,7 @@ import { bangkokDay } from "@/domain/thai-date";
 import { spendingTotals, type SpendingTotals } from "@/domain/spending";
 import { bangkokToday, tripPhaseInfo, type TripPhaseInfo } from "@/domain/trip-phase";
 import type { BalanceFigures } from "@/server/line/cards/money";
-import { balancesFromRows } from "./balance";
+import { balancesOf, listBalanceRows } from "./balance";
 import { actorMemberRow, isLeftMember, listAmountRows, listCollectionRows, listMemberRows, poolWalletRoles, standingOf } from "./collections";
 import type { MutationContext } from "./mutation";
 import { listRepaymentRows, repaidSatangOf } from "./advance-repayments";
@@ -97,7 +97,7 @@ export type TripHomeView = {
   collections: HomeCollectionView[];
   /** The viewer's own Balance (SUC-24), for the home's "ยอดของฉัน" row. */
   myBalance: { satang: Satang; hasShares: boolean };
-  /** The same Balance as the bot's 1:1 card figures; null until the Trip has a Pool expense. */
+  /** The same Balance as the bot's 1:1 card figures; null until the Trip has a Pool expense, approved Advance or Side expense. */
   balance: BalanceFigures | null;
   /** The latest Pool log entries, newest first. */
   recentPoolLog: PoolLogEntry[];
@@ -113,7 +113,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
   const { db } = ctx;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const [trip, members, collectionRows, { holderId }, payments, edited, allExpenses, shares, categories, repayments] = await Promise.all([
+  const [trip, members, collectionRows, { holderId }, payments, edited, allExpenses, shares, categories, repayments, balanceRows] = await Promise.all([
     getTripRecord(db, tripId),
     listMemberRows(db, tripId),
     listCollectionRows(db, tripId),
@@ -124,6 +124,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
     listShareRowsOfTrip(db, tripId),
     listCategories(db, tripId),
     listRepaymentRows(db, tripId),
+    listBalanceRows(db, tripId),
   ]);
   if (!trip) return null;
   // SUC-22: Advances are not money out of the Pool wallet; their early repayments are.
@@ -197,7 +198,8 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
   const collectedSatang = payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0);
   const spentSatang = expenses.reduce((sum, e) => sum + e.amountSatang, 0);
   const { walletSatang, shortfallSatang } = poolWalletFigures({ inSatang: collectedSatang, outSatang: spentSatang + repaidSatangOf(repayments) });
-  const mine = balancesFromRows([me.$id], payments, shares).get(me.$id)!;
+  // The same calculation as the Balance screens (SUC-24).
+  const mine = balancesOf([me.$id], balanceRows).get(me.$id)!;
   const isCreator = trip.creatorUserId === ctx.actor.userId;
   const isMoneyHolder = me.$id === holderId;
   // The same rule as createCollection's authorize: nobody adds a Collection to a Closed Trip.
@@ -234,13 +236,14 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
     myBalance: { satang: mine.balanceSatang, hasShares: mine.hasShares },
     spending: spendingTotals(expenses, categories, trip, "other"),
     balance:
-      expenses.length > 0
+      expenses.length > 0 || balanceRows.approved.advances.length > 0 || balanceRows.sideExpenses.length > 0
         ? {
             satang: mine.balanceSatang,
             asOf: today,
             paidInSatang: mine.paidInSatang,
-            // Advances are SUC-22; Settlement comes later.
-            advancesSatang: 0,
+            // What the Pool wallet still owes them for their Advances. Settlement comes later.
+            advancesSatang: mine.advancesSatang - mine.repaidSatang,
+            sideExpensesSatang: mine.sideExpensesPaidSatang,
             shareSatang: mine.sharesSatang,
             settlementSatang: 0,
             settledOn: null,

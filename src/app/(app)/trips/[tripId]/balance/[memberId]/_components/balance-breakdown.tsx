@@ -82,14 +82,14 @@ function BalanceHero({
   totals,
   t,
 }: Pick<BalanceBreakdownProps, "balanceSatang" | "totals"> & { t: Strings }) {
-  // Before any expense is shared, a positive Balance is only money paid in. Like the home row it
-  // shows no sign and no "ได้คืน", so it never reads as a refund.
-  const paidOnly = balanceSatang > 0 && totals.sharesSatang === 0;
+  // Paid in, and nothing else recorded: a positive Balance is only money paid in. Like the home row
+  // it shows no sign and no "ได้คืน", so it never reads as a refund. An Advance or a Side expense
+  // paid for others is money owed back, so it reads as ได้คืน.
+  const beyondPaidIn =
+    totals.sharesSatang + totals.advancesSatang + totals.sideExpensesPaidSatang + totals.repaidSatang > 0;
+  const paidOnly = balanceSatang > 0 && !beyondPaidIn;
   // Nothing recorded yet: say so, rather than "ลงตัวแล้ว" over an equation of zeros.
-  const nothing =
-    balanceSatang === 0 &&
-    totals.paidInSatang === 0 &&
-    totals.sharesSatang === 0;
+  const nothing = balanceSatang === 0 && totals.paidInSatang === 0 && !beyondPaidIn;
   const word = balanceWord(balanceSatang);
   const look = HERO[paidOnly ? "even" : word];
   // Eleven characters or more (−฿123,456.78) step down so the amount fits a 375px screen.
@@ -134,11 +134,38 @@ function BalanceHero({
                 {t.hero.paidIn}{" "}
                 <Amount satang={totals.paidInSatang} size="inline" />
               </Term>{" "}
+              {totals.advancesSatang > 0 ? (
+                <>
+                  +{" "}
+                  <Term>
+                    {t.hero.advances}{" "}
+                    <Amount satang={totals.advancesSatang} size="inline" />
+                  </Term>{" "}
+                </>
+              ) : null}
+              {totals.sideExpensesPaidSatang > 0 ? (
+                <>
+                  +{" "}
+                  <Term>
+                    {t.hero.sideExpensesPaid}{" "}
+                    <Amount satang={totals.sideExpensesPaidSatang} size="inline" />
+                  </Term>{" "}
+                </>
+              ) : null}
               −{" "}
               <Term>
                 {t.hero.shares}{" "}
                 <Amount satang={totals.sharesSatang} size="inline" />
               </Term>{" "}
+              {totals.repaidSatang > 0 ? (
+                <>
+                  −{" "}
+                  <Term>
+                    {t.hero.repaid}{" "}
+                    <Amount satang={totals.repaidSatang} size="inline" />
+                  </Term>{" "}
+                </>
+              ) : null}
               <Term>
                 = <Amount satang={balanceSatang} size="inline" plus />
               </Term>
@@ -153,8 +180,11 @@ function BalanceHero({
 /** One record: the round ink tile for money paid in, the square sun tile for a share; sign and word at the end. */
 function BalanceItemRow({ item, t }: { item: BalanceItem; t: Strings }) {
   const effect = BALANCE_EFFECT[item.kind];
+  const plus = effect === "plus";
   let title: string;
   let sub: string;
+  // The word beside the amount: what kind of money it is, never the sign alone.
+  let word = plus ? t.row.in : t.row.out;
   switch (item.kind) {
     case "collectionPayment":
       title = format(t.row.payment, {
@@ -176,15 +206,45 @@ function BalanceItemRow({ item, t }: { item: BalanceItem; t: Strings }) {
         total: formatBaht(item.expense.satang),
       });
       break;
+    case "advance":
+      title = item.advance.title;
+      sub = format(t.row.advanceSub, { category: item.advance.categoryName, count: item.advance.shareCount });
+      word = t.row.advance;
+      break;
+    case "advanceShare":
+      title = item.advance.title;
+      sub = format(t.row.advanceShareSub, {
+        name: item.advance.paidByName,
+        count: item.advance.shareCount,
+        total: formatBaht(item.advance.satang),
+      });
+      break;
+    case "payback":
+      title = t.row.payback;
+      sub = item.advance.title;
+      word = t.row.paidBack;
+      break;
+    case "sideExpensePaid":
+      title = item.sideExpense.title;
+      sub = format(t.row.sideExpenseSub, { count: item.sideExpense.shareCount, total: formatBaht(item.sideExpense.satang) });
+      word = t.row.sideExpensePaid;
+      break;
+    case "sideExpenseShare":
+      title = item.sideExpense.title;
+      sub = format(t.row.sideExpenseShareSub, {
+        name: item.sideExpense.paidByName,
+        count: item.sideExpense.shareCount,
+        total: formatBaht(item.sideExpense.satang),
+      });
+      break;
     default: {
-      // A new kind (SUC-22, SUC-23) must be drawn here before it compiles.
+      // A new kind must be drawn here before it compiles.
       const unhandled: never = item;
       throw new Error(
         `Unknown Balance item: ${String((unhandled as { kind: string }).kind)}`,
       );
     }
   }
-  const plus = effect === "plus";
   return (
     <ListRow
       href={item.href}
@@ -204,9 +264,7 @@ function BalanceItemRow({ item, t }: { item: BalanceItem; t: Strings }) {
             plus={plus}
             size="sm"
           />
-          <span className="text-small text-ink-muted">
-            {plus ? t.row.in : t.row.out}
-          </span>
+          <span className="text-small text-ink-muted">{word}</span>
         </>
       }
     />

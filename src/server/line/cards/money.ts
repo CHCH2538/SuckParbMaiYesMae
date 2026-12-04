@@ -676,13 +676,15 @@ export type BalanceGroupInput = {
 
 /** The sender's Balance and how it adds up (from SUC-24). Every amount in satang. */
 export type BalanceFigures = {
-  /** Paid in + Advances − share + Settlement transfers. Above 0: ได้คืน; below: ต้องจ่าย; 0: เคลียร์แล้ว. */
+  /** Paid in + Advances + Side expenses − share + Settlement transfers. Above 0: ได้คืน; below: ต้องจ่าย; 0: เคลียร์แล้ว. */
   satang: Satang;
   /** "YYYY-MM-DD": the day the figures are from. */
   asOf: string;
   paidInSatang: Satang;
-  /** Pool expenses this Member paid with their own money (Advances). */
+  /** Pool expenses this Member paid with their own money (approved Advances), less what was paid back early. */
   advancesSatang: Satang;
+  /** Side expenses this Member paid, less their own share: what the others owe them. */
+  sideExpensesSatang: Satang;
   /** Their share of costs, as a positive amount; shown with a minus. */
   shareSatang: Satang;
   /** Settlement transfers, signed: + what they sent, − what they received. 0 before Settlement. */
@@ -811,6 +813,7 @@ function balanceUser(input: BalanceUserInput, b: BalanceFigures): LineMessage {
   const rows: Array<[string, string]> = [
     [s.paidIn, plus(b.paidInSatang)],
     ...(b.advancesSatang ? [[s.advances, plus(b.advancesSatang)] as [string, string]] : []),
+    ...(b.sideExpensesSatang ? [[s.sideExpenses, plus(b.sideExpensesSatang)] as [string, string]] : []),
     [format(s.share, { name: input.memberName }), plus(-b.shareSatang)],
     ...(b.settlementSatang ? [[s.settlement, plus(b.settlementSatang)] as [string, string]] : []),
   ];

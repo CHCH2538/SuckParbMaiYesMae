@@ -94,6 +94,8 @@ export const botMoney = {
     settledOn: "เคลียร์เงินครบเมื่อ {date}",
     paidIn: "จ่ายเข้ากองกลาง",
     advances: "สำรองจ่าย",
+    /** Side expenses they paid for others (จ่ายแยก, outside the Pool wallet). */
+    sideExpenses: "จ่ายแยกแทนคนอื่น",
     share: "ส่วนที่ต้องหาร",
     settlement: "โอนตอนเคลียร์เงิน",
     total: "ยอด",

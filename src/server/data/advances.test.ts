@@ -426,14 +426,27 @@ async function approvedAdvance(tripId: string) {
 const repay = (tripId: string, expenseId: string, amount: string, paidOn = "2027-01-01") => ({ tripId, expenseId, amount, paidOn, method: "transfer" });
 
 describe("an approved Advance", () => {
-  it("is not money out of the Pool wallet: the Pool log, Trip home and Balances are unchanged", async () => {
+  it("is not money out of the Pool wallet: the Pool log and Trip home are unchanged", async () => {
     const { tripId } = await newTrip();
     const before = await poolFigures(tripId);
-    const balancesBefore = await listBalancesFor(guy(), tripId);
     await approvedAdvance(tripId);
     expect(await poolFigures(tripId)).toEqual(before);
-    // SUC-24 folds Advances into Balances; until then they are untouched (credit and shares alike).
-    expect(await listBalancesFor(guy(), tripId)).toEqual(balancesBefore);
+  });
+
+  it("counts in Balances (SUC-24): the payer is owed it, and each Member owes their share", async () => {
+    const { tripId } = await newTrip();
+    await approvedAdvance(tripId);
+    // Guy's ฿500 split across 5: ฿100 each. Guy: +500 − 100.
+    const { balances, poolSatang } = (await listBalancesFor(guy(), tripId))!;
+    expect(Object.fromEntries([...balances].map(([id, b]) => [fake.tables("members").find((m) => m.$id === id)!.name, b.balanceSatang]))).toEqual({
+      ต้น: 990_000,
+      แพร: -10_000,
+      Guy: 40_000,
+      มิ้นท์: -10_000,
+      น้อง: -10_000,
+    });
+    // Still adds up to the Pool wallet, which the Advance didn't touch.
+    expect([...balances.values()].reduce((sum, b) => sum + b.balanceSatang!, 0)).toBe(poolSatang);
   });
 
   it("gives SUC-24 each Member's paid and repaid amounts, and only approved Advances count", async () => {

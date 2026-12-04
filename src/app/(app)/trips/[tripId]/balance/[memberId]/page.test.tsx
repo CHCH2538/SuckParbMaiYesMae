@@ -23,7 +23,7 @@ const view: BalanceView = {
   member: { memberId: "m2", displayName: "Guy" },
   isViewer: false,
   balanceSatang: 74_998,
-  totals: { paidInSatang: 100_000, sharesSatang: 25_002 },
+  totals: { paidInSatang: 100_000, advancesSatang: 0, sideExpensesPaidSatang: 0, repaidSatang: 0, sharesSatang: 25_002 },
   items: [
     {
       kind: "poolExpenseShare",
@@ -71,6 +71,33 @@ describe("Balance page (S16 breakdown)", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Guy");
     expect(screen.getByRole("link", { name: /ราเมน/ }).getAttribute("href")).toBe("/trips/t1/expenses/x1?from=balance&member=m2");
     expect(screen.getByRole("link", { name: /จ่ายรอบที่ 1/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
+  });
+
+  it("links Advances, their shares and pay-backs to the Advance, and Side expenses to the Side expense", async () => {
+    const at = "2027-01-03T06:00:00.000Z";
+    getBalanceFor.mockResolvedValue({
+      ...view,
+      items: [
+        { kind: "advance", itemId: "a1", at, satang: 60_000, advance: { expenseId: "a1", title: "แท็กซี่", shareCount: 5, categoryName: "เดินทาง" } },
+        { kind: "advanceShare", itemId: "as1", at, satang: 4_500, advance: { expenseId: "a2", title: "รถไฟ", satang: 9_000, shareCount: 2, paidByName: "ต้น" } },
+        { kind: "payback", itemId: "r1", at, satang: 20_000, advance: { expenseId: "a1", title: "แท็กซี่" } },
+        { kind: "sideExpensePaid", itemId: "se1", at, satang: 5_000, sideExpense: { sideExpenseId: "se1", title: "กาแฟ", satang: 10_000, shareCount: 2 } },
+        {
+          kind: "sideExpenseShare",
+          itemId: "ss1",
+          at,
+          satang: 600,
+          sideExpense: { sideExpenseId: "se2", title: "ขนมปัง", satang: 3_001, shareCount: 5, paidByName: "แพร" },
+        },
+      ],
+    });
+    render(await BalancePage(props()));
+    const hrefOf = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
+    expect(hrefOf(/รถไฟ/)).toBe("/trips/t1/advances/a2");
+    expect(hrefOf(/คืนเงินสำรองจ่าย/)).toBe("/trips/t1/advances/a1");
+    expect(screen.getAllByRole("link", { name: /แท็กซี่/ }).map((a) => a.getAttribute("href"))).toEqual(["/trips/t1/advances/a1", "/trips/t1/advances/a1"]);
+    expect(hrefOf(/กาแฟ/)).toBe("/trips/t1/side-expenses/se1");
+    expect(hrefOf(/ขนมปัง/)).toBe("/trips/t1/side-expenses/se2");
   });
 
   it("lists a payment with no Collection as โอนเข้ากองกลาง, linking its Slip only when the viewer may see it", async () => {

@@ -26,8 +26,9 @@ export type BalanceSummaryRow = {
   /** null: nothing recorded for this Member yet ("ยังไม่มีรายการเงิน" instead of a figure). */
   balanceSatang: Satang | null;
   /**
-   * As HomeBalance.hasShares: false until any Pool expense is shared to this Member. Until then a
-   * Balance is only what they paid in, shown with no sign and no word, so it never reads as "ได้คืน".
+   * As HomeBalance.hasShares: false until anything besides payments in is recorded for this Member (a
+   * share of any cost, or an Advance or Side expense they paid). Until then a Balance is only what they
+   * paid in, shown with no sign and no word, so it never reads as "ได้คืน".
    */
   hasShares: boolean;
   /** Their Balance breakdown: /trips/[tripId]/balance/[memberId]. */

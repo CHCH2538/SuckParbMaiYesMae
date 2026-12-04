@@ -50,10 +50,57 @@ export type BalanceItem =
       };
       /** The expense detail (S13). */
       href: string;
+    }
+  | {
+      /** An approved Advance this Member paid (SUC-22): the whole amount, which the Pool wallet owes them. */
+      kind: "advance";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      advance: { title: string; shareCount: number; categoryName: string };
+      /** The Advance's detail. */
+      href: string;
+    }
+  | {
+      /** This Member's share of an approved Advance, theirs or another Member's. */
+      kind: "advanceShare";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      advance: { title: string; satang: Satang; shareCount: number; paidByName: string };
+      /** The Advance's detail. */
+      href: string;
+    }
+  | {
+      /** The Money holder paid this Member back early on their Advance. */
+      kind: "payback";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      advance: { title: string };
+      /** The Advance's detail, where its pay-backs are listed. */
+      href: string;
+    }
+  | {
+      /** A Side expense this Member paid (SUC-23): what the others owe them, their own share left out. */
+      kind: "sideExpensePaid";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      sideExpense: { title: string; satang: Satang; shareCount: number };
+      /** The Side expense's detail. */
+      href: string;
+    }
+  | {
+      /** This Member's share of a Side expense another Member paid. */
+      kind: "sideExpenseShare";
+      itemId: string;
+      at: string;
+      satang: Satang;
+      sideExpense: { title: string; satang: Satang; shareCount: number; paidByName: string };
+      /** The Side expense's detail. */
+      href: string;
     };
-// SUC-22: | { kind: "advance"; ... }            plus
-// SUC-23: | { kind: "sideExpensePaid"; ... }    plus   | { kind: "sideExpenseShare"; ... }   minus
-// early payback: | { kind: "payback"; ... }
 
 export type BalanceEffect = "plus" | "minus";
 
@@ -62,6 +109,11 @@ export const BALANCE_EFFECT = {
   collectionPayment: "plus",
   poolPayment: "plus",
   poolExpenseShare: "minus",
+  advance: "plus",
+  advanceShare: "minus",
+  payback: "minus",
+  sideExpensePaid: "plus",
+  sideExpenseShare: "minus",
 } as const satisfies Record<BalanceItem["kind"], BalanceEffect>;
 
 export type BalanceBreakdownProps = {
@@ -71,8 +123,12 @@ export type BalanceBreakdownProps = {
   isViewer: boolean;
   /** Calculated from the items on the server. Never stored. + is owed money, − owes. */
   balanceSatang: Satang;
-  /** Sums for the equation line: "จ่ายเข้า ฿X − ส่วนที่ต้องหาร ฿Y = ฿Z". Future kinds add fields. */
-  totals: { paidInSatang: Satang; sharesSatang: Satang };
+  /**
+   * Sums for the equation line: "จ่ายเข้า ฿X + สำรองจ่าย ฿A + จ่ายแยกแทนคนอื่น ฿S − ส่วนที่ต้องหาร ฿Y −
+   * คืนก่อนเคลียร์ ฿R = ฿Z". A term at 0 is left out, except paid in and shares. `sharesSatang` is every
+   * share: of Pool expenses, of approved Advances and of others' Side expenses.
+   */
+  totals: { paidInSatang: Satang; advancesSatang: Satang; sideExpensesPaidSatang: Satang; repaidSatang: Satang; sharesSatang: Satang };
   /** Newest first. The component groups them by Bangkok day. */
   items: BalanceItem[];
   /** Sent Slips not yet confirmed. They don't count yet: "รอยืนยัน ฿X ยังไม่นับ". */

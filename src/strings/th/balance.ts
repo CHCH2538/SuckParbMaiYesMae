@@ -22,9 +22,15 @@ export const balance = {
   },
 
   hero: {
-    /** "จ่ายเข้า ฿10,000 − ส่วนที่ต้องหาร ฿8,920 = +฿1,080" */
+    /** "จ่ายเข้า ฿10,000 + สำรองจ่าย ฿1,200 − ส่วนที่ต้องหาร ฿8,920 − คืนก่อนเคลียร์ ฿500 = +฿1,780"; terms at ฿0 are left out. */
     paidIn: "จ่ายเข้า",
+    /** Approved Advances they paid (SUC-22). */
+    advances: "สำรองจ่าย",
+    /** Side expenses they paid, less their own share (SUC-23). */
+    sideExpensesPaid: "จ่ายแยกแทนคนอื่น",
     shares: "ส่วนที่ต้องหาร",
+    /** What the Money holder paid them back on their Advances before the Settlement. */
+    repaid: "คืนก่อนเคลียร์",
   },
 
   phase: {
@@ -53,6 +59,19 @@ export const balance = {
     shareSub: "{category} · {total} หาร {count} คน",
     in: "จ่ายเข้า",
     out: "ส่วนที่ต้องหาร",
+    /** Their own approved Advance: "เดินทาง · หาร 6 คน". */
+    advanceSub: "{category} · หาร {count} คน",
+    advance: "สำรองจ่าย",
+    /** Their share of an approved Advance: "ต้นสำรองจ่าย · ฿600 หาร 6 คน". */
+    advanceShareSub: "{name}สำรองจ่าย · {total} หาร {count} คน",
+    /** The Money holder paid them back early; the sub is the Advance's title. */
+    payback: "คืนเงินสำรองจ่าย",
+    paidBack: "คืนก่อนเคลียร์",
+    /** A Side expense they paid: "จ่ายแยก · ฿300 หาร 3 คน". */
+    sideExpenseSub: "จ่ายแยก · {total} หาร {count} คน",
+    sideExpensePaid: "จ่ายแทน",
+    /** Their share of someone else's Side expense: "กายจ่ายแยก · ฿90 หาร 3 คน". */
+    sideExpenseShareSub: "{name}จ่ายแยก · {total} หาร {count} คน",
   },
 
   empty: {
