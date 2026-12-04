@@ -92,6 +92,23 @@ describe("signInLineProfile", () => {
     });
   });
 
+  it("retries the label once if Appwrite fails the first time", async () => {
+    const users = fakeUsers(null);
+    users.updateLabels.mockRejectedValueOnce(new AppwriteException("busy", 503, "general_unknown"));
+    await signInLineProfile(profile, users);
+    expect(users.updateLabels).toHaveBeenCalledTimes(2);
+    expect(users.createSession).toHaveBeenCalled();
+  });
+
+  it("logs the account and opens no session if the label can't be set twice", async () => {
+    const users = fakeUsers(null);
+    users.updateLabels.mockRejectedValue(new AppwriteException("down", 503, "general_unknown"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(signInLineProfile(profile, users)).rejects.toThrow("down");
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(profile.lineUserId));
+    expect(users.createSession).not.toHaveBeenCalled();
+  });
+
   it("caps very long LINE names to Appwrite's 128 characters", async () => {
     const users = fakeUsers(null);
     await signInLineProfile({ ...profile, displayName: "ก".repeat(300) }, users);

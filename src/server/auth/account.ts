@@ -69,8 +69,19 @@ async function findOrCreateAccount(users: AccountUsersApi, userId: string, name:
     if (isConflict(error)) return users.get({ userId });
     throw error;
   }
-  await users.updateLabels({ userId, labels: [...created.labels, LINE_ACCOUNT_LABEL] });
-  return { ...created, labels: [...created.labels, LINE_ACCOUNT_LABEL] };
+  const labels = [...created.labels, LINE_ACCOUNT_LABEL];
+  try {
+    await users.updateLabels({ userId, labels });
+  } catch {
+    try {
+      await users.updateLabels({ userId, labels });
+    } catch (error) {
+      // Without the label this account can't sign in. Logged so someone can add "line" by hand.
+      console.error(`LINE label not set on new account ${userId}; add label "${LINE_ACCOUNT_LABEL}" in Appwrite`);
+      throw error;
+    }
+  }
+  return { ...created, labels };
 }
 
 /**
