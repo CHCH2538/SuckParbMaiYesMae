@@ -151,6 +151,16 @@ export async function isMember(db: Ctx["db"], tripId: string, userId: string): P
   return rows.length > 0;
 }
 
+/**
+ * The Trip's name for the browser tab, for its Members only: anyone else (or a malformed ID) gets null,
+ * so a link to someone else's Trip never shows its name.
+ */
+export async function tripNameFor(ctx: Ctx, tripId: string): Promise<string | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
+  const [trip, member] = await Promise.all([getTripRecord(ctx.db, tripId), isMember(ctx.db, tripId, ctx.actor.userId)]);
+  return trip && member ? trip.name : null;
+}
+
 /** The Trip, when the actor is its Trip creator and it is not Closed (SUC-9 authorize rules). */
 export async function creatorOfOpenTrip(ctx: Ctx, tripId: string): Promise<TripRecord | null> {
   if (!ctx.actor) return null;
