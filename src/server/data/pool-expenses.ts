@@ -401,6 +401,19 @@ type ExpenseInput = z.output<typeof recordInput>;
 const invalid = (mutation: string, path: string) => new InvalidInputError(mutation, [{ path, code: "invalid" }]);
 
 /**
+ * Appwrite's cap on operations in one transaction (Free plan 100, Pro 1,000; we assume Free). A split is
+ * never cut across transactions: a half-saved split breaks Balances. So a write that wouldn't fit is
+ * refused before anything is staged.
+ */
+export const TRANSACTION_MAX_OPERATIONS = 100;
+/** The most Members one Pool expense can be split with: the expense row and its Change history row take two. */
+export const MAX_SPLIT_MEMBERS = TRANSACTION_MAX_OPERATIONS - 2;
+
+function mustFitOneTransaction(mutation: string, operations: number): void {
+  if (operations > TRANSACTION_MAX_OPERATIONS) throw new InvalidInputError(mutation, [{ path: "member", code: "too_big" }]);
+}
+
+/**
  * Who the expense is split with, in Trip order. "all": every Member now. "some": the chosen ones, each a
  * Member of this Trip, or (when editing) already in the stored split after they Left. Never twice.
  */
@@ -462,6 +475,8 @@ export const recordPoolExpense = defineMutation({
     const members = inTripOrder(await listMemberRows(db, input.tripId));
     await checkCategory(recordPoolExpense.name, db, input.tripId, input.categoryId);
     const shares = splitEqually(input.amount, chargedMemberIds(recordPoolExpense.name, input, members));
+    // The expense, one row per share, and the Change history row.
+    mustFitOneTransaction(recordPoolExpense.name, 1 + shares.length + 1);
 
     const expenseId = ID.unique();
     const data = {
@@ -525,6 +540,10 @@ export const updatePoolExpense = defineMutation({
       return same ? [] : [{ field, before: old as FieldChange["before"], after: value as FieldChange["after"] }];
     });
     if (fields.length === 0) return;
+    // The expense, each share created or changed, each share dropped, and the Change history row.
+    const changedShares = shares.filter((share) => stored.find((s) => s.memberId === share.memberId)?.amountSatang !== share.satang).length;
+    const droppedShares = stored.filter((s) => !shares.some((share) => share.memberId === s.memberId)).length;
+    mustFitOneTransaction(updatePoolExpense.name, 1 + changedShares + droppedShares + 1);
 
     await inTransaction(db, async (transactionId) => {
       await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: input.expenseId, data: after, transactionId });
@@ -579,6 +598,9 @@ export const deletePoolExpense = defineMutation({
     const fields = recordFields(before, splitMemberIds(stored, inTripOrder(memberRows)))
       .filter(([, value]) => value !== null)
       .map(([field, value]): FieldChange => ({ field, before: value as FieldChange["before"] }));
+
+    // Fits whenever saving it did: its shares, the expense and the Change history row.
+    mustFitOneTransaction(deletePoolExpense.name, stored.length + 2);
 
     await inTransaction(db, async (transactionId) => {
       for (const share of stored) {

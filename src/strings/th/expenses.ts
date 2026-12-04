@@ -89,6 +89,8 @@ export const expenses = {
       },
       member: {
         too_small: "เลือกอย่างน้อย 1 คน",
+        /** MAX_SPLIT_MEMBERS (pool-expenses.ts): one save can hold this many shares at most. */
+        too_big: "หารได้ไม่เกิน 98 คนต่อรายการ แยกเป็นหลายรายการแทน",
       },
       other: "เช็กช่องนี้อีกครั้ง",
     },
