@@ -15,6 +15,7 @@ export const TABLES = {
   members: "members",
   poolWallets: "pool_wallets",
   invites: "invites",
+  claims: "claims",
 } as const;
 
 export type ColumnSpec =
@@ -75,6 +76,9 @@ export const SCHEMA: TableSpec[] = [
       // Normalized digits: a Thai mobile number or a national ID. Never queried, never logged, masked
       // in the UI. Not encrypted: Appwrite's free plan has no encrypted columns (accepted risk, SUC-31).
       { key: "promptPayId", type: "varchar", size: 13, required: true },
+      // The Member the Trip creator asked to become Money holder (SUC-9). Empty when nobody is asked.
+      // Only that Member can accept, with their own PromptPay ID.
+      { key: "pendingHolderMemberId", type: "varchar", size: ID_SIZE, required: false },
     ],
     indexes: [{ key: "trip", type: "unique", columns: ["tripId"] }],
   },
@@ -91,6 +95,26 @@ export const SCHEMA: TableSpec[] = [
     indexes: [
       { key: "trip", type: "unique", columns: ["tripId"] },
       { key: "token", type: "unique", columns: ["token"] },
+    ],
+  },
+  {
+    // A person claiming a Name-only Member as themselves (SUC-9). The unique memberId index makes the
+    // claim atomic: whoever creates the row first has it. `pending` waits for the Trip creator's OK
+    // (the Member already has money recorded); `done` means the Member is bound to the person.
+    id: TABLES.claims,
+    name: "Claims",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      // The claimant's Appwrite user ID (LINE user ID). Never sent to the browser.
+      { key: "userId", type: "varchar", size: ID_SIZE, required: true },
+      // The claimant's LINE display name, so the Trip creator knows who is asking.
+      { key: "name", type: "varchar", size: 80, required: true },
+      { key: "status", type: "enum", required: true, elements: ["pending", "done"] },
+    ],
+    indexes: [
+      { key: "member", type: "unique", columns: ["memberId"] },
+      { key: "trip", type: "key", columns: ["tripId"] },
     ],
   },
 ];

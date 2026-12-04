@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JoinPreview } from "@/server/data/members";
 import type { TripLook } from "@/server/data/trips";
@@ -11,7 +11,8 @@ const redirect = vi.fn((url: string) => {
 vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url), useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "กาย" })) }));
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
-vi.mock("./actions", () => ({ joinTripAction: vi.fn() }));
+const joinTripAction = vi.fn();
+vi.mock("./actions", () => ({ joinTripAction: (input: unknown) => joinTripAction(input) }));
 const preview = vi.fn(async (): Promise<JoinPreview> => ({ state: "invalid" }));
 vi.mock("@/server/data/members", () => ({ getJoinPreview: () => preview() }));
 
@@ -53,5 +54,22 @@ describe("Join page (S05)", () => {
     render(await JoinPage(props));
     expect(screen.getByRole("radio", { name: /จูน/ }).getAttribute("aria-checked")).toBe("false");
     expect(screen.getByRole("radio", { name: new RegExp(t.newPerson) }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("says a claim waits for the Trip creator's OK", async () => {
+    preview.mockResolvedValueOnce({ state: "claim-pending", tripName: "ญี่ปุ่น", memberName: "จูน" });
+    render(await JoinPage(props));
+    expect(screen.getByRole("heading", { name: t.pendingTitle })).toBeTruthy();
+    expect(screen.getByText(/คุณเลือกเป็นจูน.*จะเข้าญี่ปุ่นได้เมื่อคนสร้างทริปตกลง/)).toBeTruthy();
+  });
+
+  it("says so when someone else took the name first", async () => {
+    preview.mockResolvedValueOnce({ state: "open", trip, inviterName: "ต้น", memberNames: ["ต้น", "จูน"], unclaimed: [{ id: "m3", name: "จูน" }] });
+    joinTripAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "claimMemberId", code: "already_claimed" }] });
+    render(await JoinPage(props));
+    fireEvent.click(screen.getByRole("radio", { name: /จูน/ }));
+    fireEvent.click(screen.getByRole("button", { name: "เข้าร่วมเป็นจูน" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(t.claimTaken);
+    expect(joinTripAction).toHaveBeenCalledWith({ token: "A".repeat(32), claimMemberId: "m3" });
   });
 });
