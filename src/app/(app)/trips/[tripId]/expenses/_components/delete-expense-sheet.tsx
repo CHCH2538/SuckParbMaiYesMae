@@ -54,7 +54,7 @@ export function DeleteExpenseSheet({ expense, action, closeHref }: DeleteExpense
             <Link href={closeHref} className={cn(buttonVariants({ variant: "secondary" }), "px-4")}>
               {t.delete.cancel}
             </Link>
-            <Button type="submit" form={formId} icon={Trash2} busy={isPending} busyLabel={t.delete.deleting} className="px-4">
+            <Button type="submit" form={formId} variant="danger" icon={Trash2} busy={isPending} busyLabel={t.delete.deleting} className="px-4">
               {t.delete.confirm}
             </Button>
           </div>

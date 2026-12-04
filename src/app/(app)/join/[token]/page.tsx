@@ -46,7 +46,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
       </p>
       {unclaimed.length === 0 ? (
         <section className="mt-space-5 border-t-2 border-ink pt-3">
-          <h2 className="m-0 text-[17px] leading-[1.35] font-bold">{format(t.membersNow, { count: memberNames.length })}</h2>
+          <h2 className="m-0 text-section">{format(t.membersNow, { count: memberNames.length })}</h2>
           <ul className="m-0 mt-3 flex list-none flex-wrap gap-3 p-0">
             {memberNames.map((name, i) => (
               <li key={i} className="flex w-16 flex-col items-center gap-1 text-center text-small">

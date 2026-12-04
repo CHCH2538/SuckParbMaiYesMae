@@ -6,7 +6,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: ["code-xl", "amount-lg", "amount-md", "amount-sm", "title", "heading", "body", "label", "small"],
+      text: ["code-xl", "amount-lg", "amount-md", "amount-sm", "title", "heading", "section", "body", "label", "small"],
       radius: ["0"],
       spacing: ["space-1", "space-2", "space-3", "space-4", "space-5", "space-6", "space-7"],
       shadow: ["offset", "offset-sm", "offset-hover", "offset-pressed", "hard", "glass", "sheet"],

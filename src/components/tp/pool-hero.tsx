@@ -18,7 +18,10 @@ export type PoolHeroProps = Omit<ComponentProps<"section">, "children"> & {
    * (a Balance is one Member's position). The dev data layer computes it.
    */
   satang: Satang;
-  /** A progress bar at 72% width, e.g. a Collection's progress. */
+  /**
+   * A progress bar at 72% width, e.g. a Collection's progress. `label` is the bar's short name
+   * ("เก็บเงินเข้ากองกลาง"), not the `sub` line: the bar reads its own percentage (C-24).
+   */
   progress?: { value: number; label: string };
   /** "เก็บแล้ว 4 จาก 6 คน" */
   sub?: ReactNode;

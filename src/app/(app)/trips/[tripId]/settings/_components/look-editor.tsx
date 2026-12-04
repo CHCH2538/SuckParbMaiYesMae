@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Banner, Button, Section } from "@/components/tp";
 import { isTripCode } from "@/domain/trip-code";
 import type { TripLook } from "@/server/data/trips";
@@ -26,22 +27,29 @@ export function LookEditor({ tripId, look, destination, preview }: Props) {
   const [codeError, setCodeError] = useState(false);
   const [failed, setFailed] = useState(false);
   const [saving, startSaving] = useTransition();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  /** Shows the code's error and moves focus to the code field, so the error is heard where it is (C-22). */
+  const showCodeError = () => {
+    flushSync(() => setCodeError(true));
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  };
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
     setFailed(false);
-    if (!isTripCode(draft.code)) return setCodeError(true);
+    if (!isTripCode(draft.code)) return showCodeError();
     startSaving(async () => {
       const result = await updateTripLookAction({ tripId, look: toTripLook(draft) });
       if (result.ok) return router.push(`/trips/${tripId}`);
-      if (result.error === "invalid" && result.issues.some((i) => i.path === "look.code")) return setCodeError(true);
+      if (result.error === "invalid" && result.issues.some((i) => i.path === "look.code")) return showCodeError();
       setFailed(true);
     });
   };
 
   return (
-    <form method="post" noValidate onSubmit={save} className="pb-8">
+    <form ref={formRef} method="post" noValidate onSubmit={save} className="pb-8">
       {failed ? <Banner live="alert" className="mt-4" title={t.failed} body={t.failedBody} /> : null}
       <Section title={t.look}>
         <LookPicker

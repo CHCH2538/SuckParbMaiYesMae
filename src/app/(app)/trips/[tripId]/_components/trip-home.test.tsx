@@ -21,7 +21,7 @@ describe("TripHome", () => {
     renderHome({ recentPoolLog: RECENT });
     expect(h2s()).toEqual(["รอบเก็บเงิน", "ใครจ่ายแล้ว · เก็บเงินรอบที่ 1", "บันทึกกองกลาง"]);
     expect(screen.getByText("นุ่น จ่ายรอบที่ 1")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "ดูทั้งหมด" }).at(-1)?.getAttribute("href")).toBe("/trips/t1/pool-log");
+    expect(screen.getByRole("link", { name: "ดูทั้งหมด บันทึกกองกลาง" }).getAttribute("href")).toBe("/trips/t1/pool-log");
   });
 
   it("hides the Balance row while the Balance is null (Stage 1) and the Itinerary when there is no data", () => {

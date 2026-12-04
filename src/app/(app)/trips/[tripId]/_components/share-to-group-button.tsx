@@ -15,13 +15,18 @@ type Props = {
   fallbackUrl: string;
   label: string;
   className?: string;
+  /**
+   * Hands the result line to the screen's own toast instead of showing one here, so a screen with
+   * its own toast (S04) never stacks two at the same spot (A-30). `isSent` false: nothing went out.
+   */
+  onResult?: (result: { message: string; isSent: boolean }) => void;
 };
 
 /**
  * "แชร์ในกลุ่ม": LIFF shareTargetPicker inside LINE, so the card goes out as the person's own
  * message; everywhere else (and until LIFF answers) a plain link to LINE's share URL.
  */
-export function ShareToGroupButton({ messages, fallbackUrl, label, className }: Props) {
+export function ShareToGroupButton({ messages, fallbackUrl, label, className, onResult }: Props) {
   const t = getStrings().share;
   const [canShare, setCanShare] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,7 +48,9 @@ export function ShareToGroupButton({ messages, fallbackUrl, label, className }: 
     setBusy(false);
     // A picker that failed now won't work on a second try either: offer the share link instead.
     if (result === "unavailable") setCanShare(false);
-    setFeedback(result === "sent" ? { message: t.sent, isSent: true } : { message: t.cancelled, isSent: false });
+    const next = result === "sent" ? { message: t.sent, isSent: true } : { message: t.cancelled, isSent: false };
+    if (onResult) onResult(next);
+    else setFeedback(next);
   };
 
   return (
@@ -58,12 +65,9 @@ export function ShareToGroupButton({ messages, fallbackUrl, label, className }: 
           <span>{label}</span>
         </a>
       )}
-      <Toast
-        message={feedback?.message}
-        icon={feedback?.isSent === false ? X : Check}
-        onDismiss={() => setFeedback(null)}
-        className="fixed inset-x-0 bottom-6 z-50"
-      />
+      {onResult ? null : (
+        <Toast message={feedback?.message} icon={feedback?.isSent === false ? X : Check} onDismiss={() => setFeedback(null)} />
+      )}
     </>
   );
 }

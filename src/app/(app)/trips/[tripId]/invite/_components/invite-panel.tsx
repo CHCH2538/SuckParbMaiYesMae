@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
-import { Check, Copy, Link as LinkIcon, Lock } from "lucide-react";
+import { Check, Copy, Link as LinkIcon, Lock, X } from "lucide-react";
 import { Banner, Button, buttonVariants, Field, ResultState, Toast } from "@/components/tp";
 import type { ShareMessage } from "@/domain/share-cards";
 import type { ActionResult } from "@/lib/action-result";
@@ -23,14 +23,12 @@ type Props = {
   created?: { tripName: string; tripHref: string };
 };
 
-/** Toasts sit 24px above the bottom, clear of the iPhone home indicator. */
-const TOAST_REGION = "fixed inset-x-0 bottom-[calc(24px+env(safe-area-inset-bottom))] z-50";
-
 /** S04 for the Trip creator: copy or share the link, turn it off (after a confirm), make a new one. */
 export function InvitePanel({ tripId, link, state, created }: Props) {
   const t = getStrings().members;
   const confirmId = useId();
-  const [toast, setToast] = useState("");
+  /** One toast for the whole screen: copy, a new link, and the share result (A-30). */
+  const [toast, setToast] = useState<{ message: string; isSent?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [confirmingOff, setConfirmingOff] = useState(false);
@@ -70,7 +68,7 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
     try {
       await navigator.clipboard.writeText(link.url);
       setCopyFailed(false);
-      setToast(t.invite.copied);
+      setToast({ message: t.invite.copied });
     } catch {
       // Clipboard blocked (common in in-app browsers): show the link, select it, and say how to copy it.
       flushSync(() => setCopyFailed(true));
@@ -116,7 +114,7 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
           />
           {copyFailed ? linkField(t.invite.copyFailed) : null}
           <div className="mt-auto grid gap-3 pt-6">
-            <ShareToGroupButton messages={link.messages} fallbackUrl={link.shareHref} label={t.invite.share} />
+            <ShareToGroupButton messages={link.messages} fallbackUrl={link.shareHref} label={t.invite.share} onResult={setToast} />
             <Button variant="secondary" icon={Copy} onClick={copy}>
               {t.invite.copy}
             </Button>
@@ -147,10 +145,10 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
                   {t.invite.keepOn}
                 </Button>
                 <Button
+                  variant="danger"
                   size="sm"
                   icon={Lock}
                   busy={pending}
-                  className="bg-tomato text-on-tomato"
                   onClick={() => run(() => turnOffInviteLinkAction({ tripId }), () => setRenewed(false))}
                 >
                   {t.invite.confirmOff}
@@ -168,7 +166,7 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
             <Button variant="secondary" icon={Copy} onClick={copy}>
               {t.invite.copy}
             </Button>
-            <ShareToGroupButton messages={link.messages} fallbackUrl={link.shareHref} label={t.invite.share} />
+            <ShareToGroupButton messages={link.messages} fallbackUrl={link.shareHref} label={t.invite.share} onResult={setToast} />
           </div>
         </>
       ) : (
@@ -190,7 +188,7 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
                   () => createInviteLinkAction({ tripId }),
                   () => {
                     setRenewed(wasOff);
-                    if (wasOff) setToast(t.invite.renewed);
+                    if (wasOff) setToast({ message: t.invite.renewed });
                   },
                 );
               }}
@@ -200,7 +198,7 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
           </div>
         </>
       )}
-      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
+      <Toast message={toast?.message} icon={toast?.isSent === false ? X : Check} onDismiss={() => setToast(null)} />
     </>
   );
 }

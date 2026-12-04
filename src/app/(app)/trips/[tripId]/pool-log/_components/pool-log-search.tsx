@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { useId } from "react";
 import { Search, X } from "lucide-react";
@@ -16,14 +17,16 @@ export type PoolLogSearchProps = {
 };
 
 /**
- * A plain GET form, so it works with no JavaScript in LINE's browser; the server does the matching.
- * The input has a label for screen readers and a placeholder that says what it matches.
+ * A GET form (next/form): with JavaScript it navigates on the client, so the screen's result-count
+ * live region stays and announces the new count (C-26); with none, it is a plain GET in LINE's browser.
+ * The server does the matching. The input has a label for screen readers and a placeholder that says
+ * what it matches.
  */
 export function PoolLogSearch({ basePath, filters, className }: PoolLogSearchProps) {
   const t = getStrings().poolLog.search;
   const id = useId();
   return (
-    <form method="get" action={basePath} role="search" className={cn("flex items-stretch gap-2", className)}>
+    <Form action={basePath} scroll={false} role="search" className={cn("flex items-stretch gap-2", className)}>
       <label className="sr-only" htmlFor={id}>
         {t.label}
       </label>
@@ -58,6 +61,6 @@ export function PoolLogSearch({ basePath, filters, className }: PoolLogSearchPro
       <button type="submit" className={cn(buttonVariants({ variant: "secondary" }), "min-h-[52px] shrink-0 px-4")}>
         {t.submit}
       </button>
-    </form>
+    </Form>
   );
 }

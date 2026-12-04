@@ -51,6 +51,8 @@ describe("AddMemberSheet", () => {
     await openAndSubmit(" ");
     expect(screen.getByLabelText(t.add.name).getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText(t.add.nameError)).toBeTruthy();
+    // Focus leaves the footer's submit button for the field with the error (C-22).
+    expect(document.activeElement).toBe(screen.getByLabelText(t.add.name));
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: getStrings().tp.close })));
     // jsdom never finishes the slide-out, so the trigger is still under the (hidden) sheet.

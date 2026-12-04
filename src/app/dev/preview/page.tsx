@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight, Clock, Home, Link2, Lock, Settings, Users, Utensils, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Clock, Home, Link2, Lock, Settings, Trash2, Users, Utensils, Wallet } from "lucide-react";
 import {
   AddTripTile,
   Amount,
@@ -181,6 +181,14 @@ export default function PreviewPage() {
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
             <Button variant="secondary">คัดลอกลิงก์</Button>
             <Button block>ชวนเพื่อนใน LINE</Button>
+          </div>
+        </State>
+        <State label="danger: a confirm that can't be taken back (square tomato, ink block) · secondary to back out">
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="secondary">ยกเลิก</Button>
+            <Button variant="danger" icon={Trash2}>
+              ลบรอบเก็บเงินนี้
+            </Button>
           </div>
         </State>
         <State label="accent · line · ghost">
