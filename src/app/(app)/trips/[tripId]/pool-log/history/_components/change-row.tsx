@@ -1,0 +1,175 @@
+import type { ReactNode } from "react";
+import { ArrowRight, Trash2 } from "lucide-react";
+import { Amount, Avatar, Icon, Pill, Reason } from "@/components/tp";
+import { formatBaht } from "@/domain/money";
+import { formatThaiDate } from "@/domain/thai-date";
+import { format, getStrings } from "@/strings";
+import { bangkokDay, formatThaiTime } from "../../_components/bangkok-time";
+import { customCollectionName, memberName } from "../../_components/pool-log-list";
+import type { ChangeEntry, ChangeField, ChangeSubject } from "../../_components/types";
+
+type Strings = ReturnType<typeof getStrings>["poolLog"];
+
+/** "เก็บเงินรอบที่ 2": the number names a Collection everywhere, its own name goes in the second line. */
+const collectionLabel = (subject: ChangeSubject, t: Strings) =>
+  format(t.history.collection, { number: subject.collection.collectionNumber });
+
+/** "แพร ยืนยันสลิปของนุ่น", "ต้น แก้ไขเก็บเงินรอบที่ 2": who, the verb, and what. */
+export function changeTitle(change: ChangeEntry, t: Strings = getStrings().poolLog): string {
+  const actor = memberName(change.actor, t);
+  const { subject } = change;
+  switch (subject.kind) {
+    case "collectionPayment": {
+      const member = memberName(subject.member, t);
+      const template =
+        change.action === "create"
+          ? subject.via === "slip"
+            ? t.history.payment.createSlip
+            : t.history.payment.createManual
+          : t.history.payment[change.action];
+      return format(template, { actor, member });
+    }
+    case "collection":
+      return format(t.history.collectionChange[change.action], { actor, collection: collectionLabel(subject, t) });
+  }
+}
+
+/** "การจ่ายของกาย · เก็บเงินรอบที่ 1" or "เก็บเงินรอบที่ 2": what one record's history is about. */
+export function subjectLabel(subject: ChangeSubject, t: Strings = getStrings().poolLog): string {
+  switch (subject.kind) {
+    case "collectionPayment":
+      return format(t.history.payment.subject, { member: memberName(subject.member, t), collection: collectionLabel(subject, t) });
+    case "collection":
+      return collectionLabel(subject, t);
+  }
+}
+
+function fieldLabel(field: ChangeField, subject: ChangeSubject, t: Strings): string {
+  switch (field.field) {
+    case "amount":
+      return subject.kind === "collection" ? t.history.fields.amountPerMember : t.history.fields.amount;
+    case "memberAmount":
+      return format(t.history.fields.memberAmount, { name: memberName(field.member, t) });
+    default:
+      return t.history.fields[field.field];
+  }
+}
+
+/** One side of a field, for the eye (node) and for screen readers (text). */
+function side(field: ChangeField, value: "before" | "after", t: Strings): { node: ReactNode; text: string } | null {
+  switch (field.field) {
+    case "amount":
+    case "memberAmount": {
+      const satang = field[value];
+      if (satang === undefined) return null;
+      return { node: <Amount satang={satang} size="inline" />, text: formatBaht(satang) };
+    }
+    case "receivedDate":
+    case "dueDate": {
+      const day = field[value];
+      if (!day) return null;
+      const text = formatThaiDate(day);
+      return { node: text, text };
+    }
+    case "method": {
+      const method = field[value];
+      if (!method) return null;
+      const text = t.method[method];
+      return { node: text, text };
+    }
+    case "name":
+    case "note": {
+      const text = field[value];
+      if (!text) return null;
+      return { node: text, text };
+    }
+  }
+}
+
+function FieldLine({ change, field, t }: { change: ChangeEntry; field: ChangeField; t: Strings }) {
+  const label = fieldLabel(field, change.subject, t);
+  const blank = { node: t.history.blank, text: t.history.blank };
+  const before = side(field, "before", t);
+  const after = side(field, "after", t);
+  let shown: ReactNode;
+  let spoken: string;
+
+  if (change.action === "edit") {
+    const b = before ?? blank;
+    const a = after ?? blank;
+    shown = (
+      <>
+        <del className="text-ink-muted decoration-2">{b.node}</del>
+        <Icon icon={ArrowRight} size={16} className="mx-1.5 inline align-[-3px]" />
+        <ins className="font-semibold no-underline">{a.node}</ins>
+      </>
+    );
+    spoken = format(t.history.sr.edit, { field: label, before: b.text, after: a.text });
+  } else if (change.action === "delete") {
+    const b = before ?? blank;
+    shown = <del className="text-ink-muted decoration-2">{b.node}</del>;
+    spoken = format(t.history.sr.delete, { field: label, value: b.text });
+  } else {
+    const a = after ?? blank;
+    shown = <span className="font-semibold">{a.node}</span>;
+    spoken = `${label} ${a.text}`;
+  }
+
+  return (
+    <li>
+      <span className="sr-only">{spoken}</span>
+      <span aria-hidden="true" className="flex flex-wrap gap-x-2">
+        <span className="text-ink-muted">{label}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{shown}</span>
+      </span>
+    </li>
+  );
+}
+
+export type ChangeRowProps = {
+  change: ChangeEntry;
+  /** The Bangkok day of the group heading above it: the row then shows only the time. */
+  day?: string;
+};
+
+/**
+ * One change: the actor's blobatar, who did what, when, and each field before → after. A delete
+ * carries a "ลบแล้ว" pill; create and edit say it in the verb. Nothing here can be pressed.
+ */
+export function ChangeRow({ change, day }: ChangeRowProps) {
+  const t = getStrings().poolLog;
+  const custom = customCollectionName(change.subject.collection);
+  const sub = [custom, formatThaiTime(change.at, day ?? bangkokDay(change.at))].filter(Boolean).join(" · ");
+
+  return (
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-line py-3">
+      <Avatar name={change.actor.displayName} size="md" />
+      <div className="min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <p className="m-0 min-w-0 text-[16px] leading-[1.35] font-semibold">{changeTitle(change, t)}</p>
+          {change.action === "delete" ? (
+            <Pill variant="alert" icon={Trash2} className="shrink-0">
+              {t.history.deleted}
+            </Pill>
+          ) : null}
+        </div>
+        <p className="m-0 text-small text-ink-muted">{sub}</p>
+        {change.fields.length > 0 ? (
+          <ul className="m-0 mt-2 grid list-none gap-1 p-0 text-[14px] leading-[1.45]">
+            {change.fields.map((field, i) => (
+              <FieldLine key={`${field.field}-${i}`} change={change} field={field} t={t} />
+            ))}
+          </ul>
+        ) : null}
+        {change.reason ? (
+          <Reason
+            name={change.actor.displayName}
+            text={change.reason}
+            heading={format(t.history.reasonFrom, { name: change.actor.displayName })}
+            className="mt-2.5"
+          />
+        ) : null}
+      </div>
+    </li>
+  );
+}

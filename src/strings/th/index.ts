@@ -8,6 +8,7 @@ import { createTrip } from "./create-trip";
 import { home } from "./home";
 import { members } from "./members";
 import { pay } from "./pay";
+import { poolLog } from "./pool-log";
 import { signIn } from "./sign-in";
 import { stickers } from "./stickers";
 import { tp } from "./tp";
@@ -26,4 +27,5 @@ export const th = {
   stickers,
   collections,
   pay,
+  poolLog,
 } as const;
