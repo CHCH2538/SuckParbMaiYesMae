@@ -85,4 +85,19 @@ export const bot = {
     title: "พิมพ์คำเหล่านี้ได้เลย",
     hint: "บอทตอบได้แค่นี้ กดคำที่ต้องการได้เลย",
   },
+  // SUC-49: the help card, when someone types the help word. No money amount, no Member's name.
+  help: {
+    /** The word we tell people about. The webhook also takes a few others (ช่วยด้วย, เมนู, help…). */
+    word: "ทริปป่วน",
+    /** One line on the welcome and linked cards. */
+    tell: "พิมพ์ ทริปป่วน เมื่อไหร่ก็ได้ เพื่อดูว่าบอททำอะไรได้",
+    alt: "ทริปป่วนตอบคำเหล่านี้: {keywords} · ส่งรูปสลิปแล้วบอทส่งให้คนถือเงินตรวจ",
+    title: "ทริปป่วนช่วยอะไรได้",
+    hint: "พิมพ์คำเหล่านี้ หรือกดได้เลย",
+    /** ยอดของฉัน in a group: the figures come only in the 1:1 chat. */
+    balanceGroup: "ตอบในแชตส่วนตัวกับบอท",
+    balanceChat: "ดูยอดของตัวเอง ตอบในแชตนี้",
+    slipGroup: "ส่งรูปสลิปในกลุ่มนี้ บอทส่งให้คนถือเงินตรวจ",
+    slipChat: "ส่งรูปสลิปในแชตนี้ บอทส่งให้คนถือเงินตรวจ",
+  },
 };
