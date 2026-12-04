@@ -172,6 +172,11 @@ export type TripHomeProps = {
   /** Stage 3 (SUC-27): Settlement transfers. Settling phase only. */
   settlementSlot?: ReactNode;
   /**
+   * SUC-28, Closed phase: the row into every Settlement transfer (read-only), and how many were received
+   * when it closed. Fewer than total: the hero says what was left open instead of "ทุกคนเหลือ ฿0".
+   */
+  closedSettlement?: { href: string; received: number; total: number };
+  /**
    * SUC-23: the "จ่ายแยก" section (SideExpensesSection), with its own heading. Every phase, right
    * after the Pool log: Side expenses are never part of it. Closed: read-only (no add link).
    */

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps, CSSProperties } from "react";
-import { Plus, type LucideIcon } from "lucide-react";
+import { Lock, Plus, type LucideIcon } from "lucide-react";
 import { getStrings } from "@/strings";
 import type { StickerId } from "@/domain/stickers";
 import { cn } from "@/lib/utils";
@@ -29,8 +29,12 @@ export type TripTileProps = {
   /** What the viewer must do, as a pill: "ต้องจ่าย ฿10,000". */
   status?: { text: string; variant: PillVariant; icon?: LucideIcon };
   wide?: boolean;
+  /**
+   * A Closed Trip: done and square, so it keeps its colours, like a finished record (SUC-28). The
+   * section and the "ปิดทริปแล้ว" pill say it is over.
+   */
   closed?: boolean;
-  /** An Archived Trip: the cover goes grey like a Closed one. Its pill says "เก็บแล้ว". */
+  /** An Archived Trip: put away, so the cover goes grey. Its pill says "เก็บแล้ว". Grey means archived only. */
   archived?: boolean;
   /** On the list item, for the screen's entrance motion (My Trips deals the tiles in). */
   className?: string;
@@ -48,7 +52,7 @@ export function TripTile({ href, theme, code, sticker, name, meta, status, wide,
           className={cn(
             "relative block overflow-hidden border-b-2 border-ink bg-trip text-on-trip",
             wide ? "h-[136px]" : "h-[92px]",
-            (closed || archived) && "grayscale-100 contrast-90",
+            archived && "grayscale-100 contrast-90",
           )}
         >
           <span
@@ -70,6 +74,12 @@ export function TripTile({ href, theme, code, sticker, name, meta, status, wide,
             size={wide ? 68 : 46}
             className={cn("absolute", wide ? "top-3.5 right-3.5" : "top-2 right-2")}
           />
+          {closed && !archived ? (
+            // The Closed seal: a round plate (surface on ink) that reads on every Trip colour.
+            <span className="absolute top-2 left-2 grid size-8 place-items-center rounded-full border-2 border-ink bg-surface-raised text-ink">
+              <Icon icon={Lock} size={16} strokeWidth={2.5} />
+            </span>
+          ) : null}
         </span>
         <span className="flex flex-1 flex-col gap-0.5 px-3 pt-2.5 pb-3">
           {/* Two lines at most, so tiles in a row stay even; a long unbroken name wraps inside the tile. The
