@@ -4,6 +4,7 @@
 // `{name}` placeholders are filled with format() from "@/strings".
 import { app } from "./app";
 import { home } from "./home";
+import { pay } from "./pay";
 import { signIn } from "./sign-in";
 import { stickers } from "./stickers";
 import { tp } from "./tp";
@@ -16,4 +17,5 @@ export const th = {
   tp,
   tripThemes,
   stickers,
+  pay,
 } as const;
