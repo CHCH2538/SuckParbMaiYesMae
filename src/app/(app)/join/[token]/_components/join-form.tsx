@@ -13,7 +13,7 @@ type Props = {
   token: string;
   inviterName: string | null;
   /** Name-only Members nobody has claimed. With none, the form is just the Join button. */
-  unclaimed: Array<{ id: string; name: string }>;
+  unclaimed: Array<{ id: string; name: string; hasMoneyRecorded: boolean }>;
   maxOpenTrips: number;
 };
 
@@ -67,7 +67,15 @@ export function JoinForm({ token, inviterName, unclaimed, maxOpenTrips }: Props)
             value={choice}
             onValueChange={setChoice}
             options={[
-              ...unclaimed.map((m) => ({ value: m.id, label: m.name, sub: t.claimAddedBy, lead: <Avatar name={m.name} size="sm" still /> })),
+              ...unclaimed.map((m) => ({
+                value: m.id,
+                label: m.name,
+                // Whether money is recorded, never how much: the person isn't a Member yet (A-32).
+                sub: [inviterName ? format(t.claimAddedByName, { name: inviterName }) : t.claimAddedBy, m.hasMoneyRecorded ? t.claimHasMoney : null]
+                  .filter(Boolean)
+                  .join(" · "),
+                lead: <Avatar name={m.name} size="sm" still />,
+              })),
               { value: NEW_PERSON, label: t.newPerson, sub: t.newPersonSub, lead: <RowIcon icon={Plus} direction="in" /> },
             ]}
           />

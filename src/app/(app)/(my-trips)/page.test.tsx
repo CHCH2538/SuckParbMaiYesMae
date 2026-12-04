@@ -35,6 +35,7 @@ function card(overrides: Partial<TripCard>): TripCard {
     closed: false,
     isCreator: true,
     memberCount: 6,
+    viewerRemainingSatang: null,
     ...overrides,
   };
 }
@@ -90,6 +91,22 @@ describe("HomePage (my Trips)", () => {
       "href",
       expect.stringMatching(/\/trips\/new$/),
     );
+  });
+
+  it("says on each tile what the viewer still owes, or that they have paid", async () => {
+    listMyTrips.mockResolvedValueOnce([
+      card({ id: "owes", name: "โตเกียว", viewerRemainingSatang: 1_000_000 }),
+      card({ id: "paid", name: "โซล", viewerRemainingSatang: 0 }),
+      card({ id: "none", name: "น่าน", viewerRemainingSatang: null }),
+    ]);
+    const { container } = render(await HomePage());
+    const tile = (name: RegExp) => within(container).getByRole("link", { name });
+
+    expect(tile(/โตเกียว/).textContent).toContain("ต้องจ่าย ฿10,000");
+    expect(tile(/โตเกียว/).getAttribute("aria-label")).toContain("ต้องจ่าย ฿10,000");
+    expect(tile(/โซล/).textContent).toContain("จ่ายแล้ว");
+    // Nothing asked of the viewer: no pill at all.
+    expect(tile(/น่าน/).textContent).not.toMatch(/ต้องจ่าย|จ่ายแล้ว/);
   });
 
   it("offers sign-out on the website but not inside LINE", async () => {

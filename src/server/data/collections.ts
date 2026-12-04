@@ -1,7 +1,7 @@
 import "server-only";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
-import { collectionTotals, memberStanding, nextCollectionNumber, type CollectionTotals, type PaymentStatus } from "@/domain/collections";
+import { collectionTotals, nextCollectionNumber, standingOf, type CollectionTotals, type PaymentStatus } from "@/domain/collections";
 import type { Satang } from "@/domain/money";
 import { bangkokToday } from "@/domain/trip-phase";
 import { addChange } from "./change-history";
@@ -107,12 +107,9 @@ export async function owedSatangOf(db: Ctx["db"], collection: CollectionRow, mem
   return own?.amountSatang ?? collection.amountSatang;
 }
 
-/** What a Member stands at in a Collection, from its payment rows. */
-export function standingOf(owedSatang: Satang, payments: ReadonlyArray<Pick<PaymentRow, "status" | "amountSatang">>) {
-  const paidSatang = payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0);
-  const isWaiting = payments.some((p) => p.status === "waiting");
-  return { paidSatang, ...memberStanding({ owedSatang, paidSatang, isWaiting }) };
-}
+// What a Member stands at in a Collection. Pure, in the domain, so trips.ts can use it without
+// importing this module (which imports trips.ts).
+export { standingOf };
 
 // ---------------------------------------------------------------- who may change money
 

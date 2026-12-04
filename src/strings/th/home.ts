@@ -7,6 +7,9 @@ export const home = {
   /** Section headings, one per phase, in the order My Trips lists them. */
   groups: { trip: "ระหว่างทริป", "pre-trip": "ก่อนเดินทาง", settling: "ช่วงเคลียร์เงิน", closed: "ปิดแล้ว" },
   members: "{count} คน",
+  /** The tile pill: what the viewer still owes across the Trip's Collections, or that it is all paid. */
+  owes: "ต้องจ่าย {amount}",
+  paid: "จ่ายแล้ว",
   signOut: "ออกจากระบบ",
   loading: "กำลังโหลดทริป",
 };

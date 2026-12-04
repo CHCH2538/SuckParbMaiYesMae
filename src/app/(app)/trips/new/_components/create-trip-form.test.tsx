@@ -91,6 +91,25 @@ describe("CreateTripForm", () => {
     expect(field(t.look.code).value).toBe("HND");
   });
 
+  it("says which airport the suggested code comes from (A-25)", async () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails("Tokyo");
+    press(t.next);
+    expect(screen.getByText(/ตามปลายทาง \(สนามบินฮาเนดะ, โตเกียว\)/)).toBeTruthy();
+
+    await pressBack();
+    type(t.details.destination, "เชียงใหม่");
+    press(t.next);
+    // An airport called by its city's name is named once.
+    expect(screen.getByText(/ตามปลายทาง \(สนามบินเชียงใหม่\)/)).toBeTruthy();
+
+    await pressBack();
+    type(t.details.destination, "Zermatt");
+    press(t.next);
+    // Not an airport's code: the plain hint.
+    expect(screen.getByText(t.look.codeFollows)).toBeTruthy();
+  });
+
   it("steps back with the top bar's back button; the first step's back leaves for My Trips", async () => {
     render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
     expect(screen.getByRole("link", { name: back }).getAttribute("href")).toBe("/");
