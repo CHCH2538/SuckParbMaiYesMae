@@ -8,6 +8,7 @@ const UNIQUE: Record<string, string[][]> = {
   members: [["tripId", "userId"]],
   pool_wallets: [["tripId"]],
   invites: [["tripId"], ["token"]],
+  group_links: [["tripId"], ["groupId"], ["code"]],
   claims: [["memberId"]],
 };
 

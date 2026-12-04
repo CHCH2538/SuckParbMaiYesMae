@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight, Home, Lock, Settings, Users, Utensils, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Clock, Home, Link2, Lock, Settings, Users, Utensils, Wallet } from "lucide-react";
 import {
   AddTripTile,
   Amount,
@@ -22,6 +22,7 @@ import {
   ProgressBar,
   PromptPayQR,
   Reason,
+  ResultState,
   RowIcon,
   Section,
   Sticker,
@@ -34,8 +35,10 @@ import {
 import { tripStyle } from "@/components/tp/trip-style";
 import { STICKER_CATEGORIES } from "@/domain/stickers";
 import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
-import { getStrings } from "@/strings";
+import { format, getStrings } from "@/strings";
+import { InvitePanel } from "@/app/(app)/trips/[tripId]/invite/_components/invite-panel";
 import { CollectionsDemos } from "./collections-demos";
+import { CreateTripDemos } from "./create-trip-demos";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
@@ -114,9 +117,11 @@ const BLOCKS = [
   ["chat", "ChatCard"],
   ["qr", "PromptPayQR"],
   ["paysheet", "PaySheet (S09)"],
+  ["result", "ResultState"],
   ["offline", "OfflineState"],
   ["collections", "Collections (SUC-10)"],
   ["poollog", "Pool log + change history (SUC-14)"],
+  ["create-trip", "Create trip (SUC-8)"],
   ["themes", "Trip themes"],
 ] as const;
 
@@ -474,6 +479,58 @@ export default function PreviewPage() {
         </State>
       </Block>
 
+      <Block id="result" name="ResultState">
+        <State label="S05 invite invalid: tomato disc, one action at the bottom">
+          <div className="flex h-[480px] flex-col border-2 border-dashed border-line px-3 pb-3">
+            <ResultState
+              icon={Link2}
+              tone="error"
+              className="flex-1"
+              title={t.members.join.invalidTitle}
+              body={t.members.join.invalidBody}
+              action={
+                <Link href="#result" className={buttonVariants({ block: true })}>
+                  {t.members.join.toMyTrips}
+                </Link>
+              }
+            />
+          </div>
+        </State>
+        <State label="S05 Trip closed: sun disc">
+          <div className="flex h-[480px] flex-col border-2 border-dashed border-line px-3 pb-3">
+            <ResultState
+              icon={Lock}
+              className="flex-1"
+              title={t.members.join.closedTitle}
+              body={format(t.members.join.closedBody, { name: TRIP.name })}
+              action={
+                <Link href="#result" className={buttonVariants({ block: true })}>
+                  {t.members.join.toMyTrips}
+                </Link>
+              }
+            />
+          </div>
+        </State>
+        <State label="S04 just created: solid square, then the invite buttons (InvitePanel with sample link)">
+          <div className="flex flex-col border-2 border-dashed border-line px-3 pb-3">
+            <InvitePanel
+              tripId="preview"
+              state="on"
+              link={{ url: "https://trippuan.app/join/K7Q2", shareHref: "#result" }}
+              created={{ tripName: TRIP.name, tripHref: "#result" }}
+            />
+          </div>
+        </State>
+        <State label="S05 claim pending: dash glyph, waiting on the Trip creator">
+          <ResultState
+            icon={Clock}
+            glyph="dash"
+            title={t.members.join.pendingTitle}
+            body={format(t.members.join.pendingBody, { name: "จูน", trip: TRIP.name })}
+          />
+        </State>
+      </Block>
+
       <Block id="offline" name="OfflineState">
         <OfflineDemo />
       </Block>
@@ -484,6 +541,10 @@ export default function PreviewPage() {
 
       <Block id="poollog" name="Pool log + change history (SUC-14)">
         <PoolLogDemos />
+      </Block>
+
+      <Block id="create-trip" name="Create trip (SUC-8)">
+        <CreateTripDemos />
       </Block>
 
       <Block id="themes" name="Trip themes">

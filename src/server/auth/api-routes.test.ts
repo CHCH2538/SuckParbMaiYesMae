@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
  */
 const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session"> = {
   "/api/health": "none",
+  "/api/line/webhook": "line-signature",
 };
 
 function apiRoutes(): string[] {

@@ -85,4 +85,10 @@ describe("Trip settings (S17)", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: strings.trip.settings.save })));
     expect(screen.getByRole("alert").textContent).toContain(strings.trip.settings.failed);
   });
+
+  it("links to ผูกกลุ่ม LINE (SUC-16)", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    render(await open());
+    expect(screen.getByRole("link", { name: strings.lineGroup.title }).getAttribute("href")).toBe("/trips/t1/line-group");
+  });
 });

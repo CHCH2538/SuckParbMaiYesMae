@@ -1,0 +1,103 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeTablesDb } from "@/test/fake-tables-db";
+import { createGroupLinkCode, linkGroup } from "../data/group-links";
+import { addNameOnlyMember } from "../data/members";
+import type { MutationContext } from "../data/mutation";
+import { createTrip } from "../data/trips";
+import { createLineClient } from "./client";
+import { MONTHLY_PUSH_QUOTA, sendPush } from "./push";
+
+const CREATOR_ID = "U0123456789abcdef0123456789abcdef";
+const GROUP_ID = "C00000000000000000000000000000000";
+const TOKEN = "fake-access-token";
+const MESSAGES = [{ type: "text", text: "เตือน" }];
+
+let fake = fakeTablesDb();
+let calls: Array<{ url: string; init: RequestInit }> = [];
+let status = 200;
+const fakeFetch = async (url: string, init: RequestInit) => {
+  calls.push({ url, init });
+  return new Response("{}", { status });
+};
+const line = () => createLineClient({ channelAccessToken: TOKEN, fetch: fakeFetch });
+const creator = (): MutationContext => ({ actor: { userId: CREATOR_ID, name: "ต้น" }, db: fake.db });
+
+/** A Trip with `members` Members (the creator plus name-only ones), linked to GROUP_ID. */
+async function linkedTrip(members: number) {
+  const { tripId } = await createTrip.execute(creator(), {
+    details: { name: "โตเกียว 5 วัน", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
+    look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+    promptPayId: "0812345678",
+  });
+  for (let i = 1; i < members; i++) await addNameOnlyMember.execute(creator(), { tripId, name: `เพื่อน ${i}` });
+  const { code } = await createGroupLinkCode.execute(creator(), { tripId });
+  await linkGroup.execute(creator(), { code, groupId: GROUP_ID });
+  return tripId;
+}
+
+const logged = (month: string, recipientCount: number) =>
+  fake.tables("push_log").push({ $id: `p${fake.tables("push_log").length}`, month, recipientCount, messageType: "reminder" });
+
+beforeEach(() => {
+  fake = fakeTablesDb();
+  calls = [];
+  status = 200;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  // 1 Feb 2027, 00:30 in Bangkok: still 31 Jan in UTC.
+  vi.setSystemTime(new Date("2027-01-31T17:30:00.000Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("sendPush", () => {
+  it("pushes a reminder to the Trip's group and logs the month, recipients and type", async () => {
+    const tripId = await linkedTrip(6);
+    const result = await sendPush({ db: fake.db, line: line() }, { tripId, type: "reminder", messages: MESSAGES });
+
+    expect(result).toEqual({ sent: true });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe("https://api.line.me/v2/bot/message/push");
+    expect(new Headers(calls[0]!.init.headers).get("Authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ to: GROUP_ID, messages: MESSAGES });
+    expect(fake.tables("push_log")).toEqual([expect.objectContaining({ month: "2027-02", recipientCount: 6, messageType: "reminder" })]);
+  });
+
+  it.each(["slip-confirmed", "slip-rejected"] as const)("refuses %s: that message type is switched off", async (type) => {
+    const tripId = await linkedTrip(2);
+    expect(await sendPush({ db: fake.db, line: line() }, { tripId, type, messages: MESSAGES })).toEqual({ sent: false, reason: "type-off" });
+    expect(calls).toHaveLength(0);
+    expect(fake.tables("push_log")).toHaveLength(0);
+  });
+
+  it("refuses a Trip with no linked group", async () => {
+    const tripId = await linkedTrip(2);
+    fake.tables("group_links")[0]!.groupId = null;
+    expect(await sendPush({ db: fake.db, line: line() }, { tripId, type: "reminder", messages: MESSAGES })).toEqual({ sent: false, reason: "no-group" });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("counts a push to a 20-person Trip as 20, and refuses one that would pass 300 this month", async () => {
+    expect(MONTHLY_PUSH_QUOTA).toBe(300);
+    const tripId = await linkedTrip(20);
+    logged("2027-02", 281);
+    logged("2027-01", 300); // last month doesn't count
+
+    expect(await sendPush({ db: fake.db, line: line() }, { tripId, type: "reminder", messages: MESSAGES })).toEqual({ sent: false, reason: "quota" });
+    expect(calls).toHaveLength(0);
+    expect(fake.tables("push_log")).toHaveLength(2);
+
+    fake.tables("push_log")[0]!.recipientCount = 280;
+    expect(await sendPush({ db: fake.db, line: line() }, { tripId, type: "reminder", messages: MESSAGES })).toEqual({ sent: true });
+    expect(await sendPush({ db: fake.db, line: line() }, { tripId, type: "reminder", messages: MESSAGES })).toEqual({ sent: false, reason: "quota" });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("keeps the log entry when LINE refuses the push, so the count never runs low", async () => {
+    const tripId = await linkedTrip(3);
+    status = 429;
+    expect(await sendPush({ db: fake.db, line: line() }, { tripId, type: "reminder", messages: MESSAGES })).toEqual({ sent: false, reason: "failed" });
+    expect(fake.tables("push_log")).toEqual([expect.objectContaining({ recipientCount: 3 })]);
+  });
+});

@@ -1,0 +1,272 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeTablesDb } from "@/test/fake-tables-db";
+import { createGroupLinkCode, findLinkedTrip, linkGroup } from "../data/group-links";
+import { createInviteLink } from "../data/invites";
+import { joinTrip } from "../data/members";
+import type { Actor, MutationContext } from "../data/mutation";
+import { createTrip } from "../data/trips";
+import type { LineMessage } from "./client";
+import { appLinks } from "./links";
+import { handleLineEvents, type BotDeps } from "./webhook";
+
+// Obviously fake LINE IDs and tokens.
+const CREATOR: Actor = { userId: "U0123456789abcdef0123456789abcdef", name: "ต้น" };
+const MEMBER: Actor = { userId: "Ufedcba9876543210fedcba9876543210", name: "มิ้นท์" };
+const STRANGER_ID = "U99999999999999999999999999999999";
+/** Signed in to Trip Puan, but not a Member of the Trip in these tests. */
+const OUTSIDER: Actor = { userId: "U22222222222222222222222222222222", name: "นอก" };
+const GROUP_A = "C00000000000000000000000000000000";
+const GROUP_B = "C11111111111111111111111111111111";
+const LIFF = "https://liff.line.me/1234567890-AbCdEfGh";
+const NOW = new Date("2027-01-10T03:00:00.000Z");
+
+let fake = fakeTablesDb();
+let replies: Array<{ replyToken: string; messages: LineMessage[] }> = [];
+const accounts = new Map([CREATOR, MEMBER, OUTSIDER].map((a) => [a.userId, a]));
+
+const deps = (withLiff = true): BotDeps => ({
+  db: fake.db,
+  line: { reply: async (replyToken, messages) => void replies.push({ replyToken, messages }) },
+  findActor: async (lineUserId) => accounts.get(lineUserId) ?? null,
+  links: appLinks({ liffId: withLiff ? "1234567890-AbCdEfGh" : undefined, origin: "https://trippuan.example" }),
+});
+const as = (actor: Actor): MutationContext => ({ actor, db: fake.db });
+
+const text = (value: string, source: { userId?: string; groupId?: string }, replyToken = "reply-1") => ({
+  type: "message",
+  replyToken,
+  source: source.groupId ? { type: "group", ...source } : { type: "user", ...source },
+  message: { type: "text", id: "1", text: value },
+});
+
+async function newTrip(name = "โตเกียว 5 วัน") {
+  const { tripId } = await createTrip.execute(as(CREATOR), {
+    details: { name, destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
+    look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+    promptPayId: "0812345678",
+  });
+  return tripId;
+}
+
+async function addMember(tripId: string, actor: Actor) {
+  await createInviteLink.execute(as(CREATOR), { tripId });
+  const token = fake.tables("invites").find((row) => row.tripId === tripId)!.token as string;
+  await joinTrip.execute(as(actor), { token });
+}
+
+const codeFor = async (tripId: string) => (await createGroupLinkCode.execute(as(CREATOR), { tripId })).code;
+const lastReply = () => replies.at(-1)!;
+const altText = () => lastReply().messages[0]!.altText as string;
+const json = () => JSON.stringify(lastReply().messages);
+
+beforeEach(() => {
+  fake = fakeTablesDb();
+  replies = [];
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("bot added to a group", () => {
+  it("replies with how to link the group", async () => {
+    await handleLineEvents(deps(), [{ type: "join", replyToken: "join-1", source: { type: "group", groupId: GROUP_A } }]);
+    expect(replies).toHaveLength(1);
+    expect(lastReply().replyToken).toBe("join-1");
+    expect(altText()).toContain("ทริปป่วนเข้ากลุ่มแล้ว");
+  });
+});
+
+describe("linking a group with the one-time code", () => {
+  it("links the group when the Trip creator types the code, and confirms with the Trip", async () => {
+    const tripId = await newTrip();
+    const code = await codeFor(tripId);
+
+    await handleLineEvents(deps(), [text(`  ผูกทริป ${code} `, { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(tripId);
+    expect(altText()).toContain("ผูกกลุ่มนี้กับทริปโตเกียว 5 วันแล้ว");
+    expect(json()).toContain(`${LIFF}/trips/${tripId}`);
+  });
+
+  it("also accepts link CODE, in any case and without a space", async () => {
+    const tripId = await newTrip();
+    await handleLineEvents(deps(), [text(`LINK${await codeFor(tripId)}`, { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(tripId);
+  });
+
+  it("a replayed event finds the code used up and changes nothing", async () => {
+    const tripId = await newTrip();
+    const event = text(`ผูกทริป ${await codeFor(tripId)}`, { userId: CREATOR.userId, groupId: GROUP_A });
+    await handleLineEvents(deps(), [event]);
+    await handleLineEvents(deps(), [{ ...event, source: { type: "group", userId: CREATOR.userId, groupId: GROUP_B } }]);
+
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(tripId);
+    expect(await findLinkedTrip(fake.db, GROUP_B)).toBeNull();
+    expect(altText()).toContain("รหัสนี้ใช้ไม่ได้");
+  });
+
+  it("tells a Member who isn't the Trip creator to ask them, with the minutes left", async () => {
+    const tripId = await newTrip();
+    await addMember(tripId, MEMBER);
+    const code = await codeFor(tripId);
+    vi.setSystemTime(NOW.getTime() + 2 * 60_000 + 1);
+
+    await handleLineEvents(deps(), [text(`ผูกทริป ${code}`, { userId: MEMBER.userId, groupId: GROUP_A })]);
+    expect(await findLinkedTrip(fake.db, GROUP_A)).toBeNull();
+    expect(altText()).toContain("เฉพาะคนสร้างทริปผูกกลุ่มได้");
+    expect(json()).toContain("รหัสยังใช้ได้อีก 8 นาที");
+  });
+
+  it("never names the Trip to a signed-in person who isn't its Member", async () => {
+    const tripId = await newTrip();
+    await handleLineEvents(deps(), [text(`ผูกทริป ${await codeFor(tripId)}`, { userId: OUTSIDER.userId, groupId: GROUP_A })]);
+    expect(await findLinkedTrip(fake.db, GROUP_A)).toBeNull();
+    expect(altText()).toContain("รหัสนี้ใช้ไม่ได้");
+    expect(json()).not.toContain("โตเกียว");
+  });
+
+  it("replies with what is stored when another link won at the same moment", async () => {
+    const tripId = await newTrip();
+    const otherTripId = await newTrip();
+    const code = await codeFor(tripId);
+    const realExecute = linkGroup.execute;
+    vi.spyOn(linkGroup, "execute").mockImplementationOnce(async (ctx, input) => {
+      const result = await realExecute(ctx, input);
+      // Another Trip takes the group right after this write.
+      const row = fake.tables("group_links").find((r) => r.tripId === tripId)!;
+      row.groupId = null;
+      fake.tables("group_links").find((r) => r.tripId === otherTripId)!.groupId = GROUP_A;
+      return result;
+    });
+    await codeFor(otherTripId);
+
+    await handleLineEvents(deps(), [text(`ผูกทริป ${code}`, { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect(altText()).not.toContain("ผูกกลุ่มนี้กับทริป");
+  });
+
+  it("sends someone who never signed in the sign-in link, and links nothing", async () => {
+    const tripId = await newTrip();
+    await handleLineEvents(deps(), [text(`ผูกทริป ${await codeFor(tripId)}`, { userId: STRANGER_ID, groupId: GROUP_A })]);
+    expect(await findLinkedTrip(fake.db, GROUP_A)).toBeNull();
+    expect(altText()).toContain("เข้าสู่ระบบ");
+    expect(json()).toContain(`${LIFF}/sign-in?returnTo=%2F`);
+  });
+
+  it("refuses a wrong or expired code", async () => {
+    const tripId = await newTrip();
+    const code = await codeFor(tripId);
+    await handleLineEvents(deps(), [text("ผูกทริป 000000", { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect(altText()).toContain("รหัสนี้ใช้ไม่ได้");
+
+    vi.setSystemTime(NOW.getTime() + 10 * 60_000);
+    await handleLineEvents(deps(), [text(`ผูกทริป ${code}`, { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect(altText()).toContain("รหัสนี้ใช้ไม่ได้");
+    expect(await findLinkedTrip(fake.db, GROUP_A)).toBeNull();
+  });
+
+  it("refuses a group already linked to another Trip, naming it", async () => {
+    const khaoYai = await newTrip("เขาใหญ่ 2 วัน");
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(khaoYai), groupId: GROUP_A });
+    const tokyo = await newTrip("โตเกียว 5 วัน");
+
+    await handleLineEvents(deps(), [text(`ผูกทริป ${await codeFor(tokyo)}`, { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(khaoYai);
+    expect(altText()).toContain("กลุ่มนี้ผูกกับทริปเขาใหญ่ 2 วันอยู่แล้ว");
+  });
+});
+
+describe("app link", () => {
+  it('answers "แอป" or "app" in a linked group with a link that opens the Trip in LINE, and no money', async () => {
+    const tripId = await newTrip();
+    await addMember(tripId, MEMBER);
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(tripId), groupId: GROUP_A });
+
+    for (const word of ["แอป", " App "]) {
+      await handleLineEvents(deps(), [text(word, { userId: MEMBER.userId, groupId: GROUP_A })]);
+      expect(altText()).toBe("เปิดทริปโตเกียว 5 วันในแอป (3–7 เม.ย. · 2 คน)");
+      expect(json()).toContain(`${LIFF}/trips/${tripId}`);
+      expect(json()).toContain("ต้น"); // the Money holder
+      expect(json()).not.toMatch(/฿|บาท/);
+    }
+  });
+
+  it("links to the website when no LIFF ID is set", async () => {
+    const tripId = await newTrip();
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(tripId), groupId: GROUP_A });
+    await handleLineEvents(deps(false), [text("app", { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect(json()).toContain(`https://trippuan.example/trips/${tripId}`);
+  });
+
+  it("in a group that isn't linked yet, explains how to link it", async () => {
+    await handleLineEvents(deps(), [text("แอป", { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect(altText()).toContain("ทริปป่วนเข้ากลุ่มแล้ว");
+  });
+
+  it("sends someone who never signed in the sign-in link back to the group's Trip", async () => {
+    const tripId = await newTrip();
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(tripId), groupId: GROUP_A });
+    await handleLineEvents(deps(), [text("แอป", { userId: STRANGER_ID, groupId: GROUP_A })]);
+    expect(json()).toContain(`${LIFF}/sign-in?returnTo=%2Ftrips%2F${tripId}`);
+  });
+
+  it("stays silent on any other text in a group", async () => {
+    const tripId = await newTrip();
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(tripId), groupId: GROUP_A });
+    await handleLineEvents(deps(), [
+      text("ไปกินอะไรดี", { userId: CREATOR.userId, groupId: GROUP_A }),
+      text("แอปไหนดี", { userId: CREATOR.userId, groupId: GROUP_A }),
+      text("ผูกทริป 12345", { userId: CREATOR.userId, groupId: GROUP_A }),
+    ]);
+    expect(replies).toHaveLength(0);
+  });
+
+  it('in a 1:1 chat, "app" opens the one Trip, or lists several', async () => {
+    const tokyo = await newTrip("โตเกียว 5 วัน");
+    await handleLineEvents(deps(), [text("app", { userId: CREATOR.userId })]);
+    expect(json()).toContain(`${LIFF}/trips/${tokyo}`);
+    expect(altText()).toContain("เปิดทริปโตเกียว 5 วันในแอป");
+
+    const khaoYai = await newTrip("เขาใหญ่ 2 วัน");
+    await handleLineEvents(deps(), [text("แอป", { userId: CREATOR.userId })]);
+    expect(altText()).toContain("ทริปของคุณ 2 ทริป");
+    expect(json()).toContain(`${LIFF}/trips/${khaoYai}`);
+  });
+
+  it("in a 1:1 chat, answers anything else with the words it knows and a link to the app", async () => {
+    await handleLineEvents(deps(), [text("ไปกินอะไรดี", { userId: CREATOR.userId })]);
+    expect(altText()).toContain("บอทตอบได้แค่คำเหล่านี้: แอป");
+    expect(json()).toContain(`${LIFF}/`);
+  });
+
+  it("in a 1:1 chat, sends someone who never signed in the sign-in link", async () => {
+    await handleLineEvents(deps(), [text("app", { userId: STRANGER_ID })]);
+    expect(altText()).toContain("เข้าสู่ระบบ");
+  });
+});
+
+describe("malformed or unknown events", () => {
+  it("are skipped without a reply and without throwing", async () => {
+    await handleLineEvents(deps(), [
+      null,
+      { type: "message" },
+      { type: "follow", replyToken: "r", source: { type: "user", userId: CREATOR.userId } },
+      { ...text("app", { userId: CREATOR.userId }), replyToken: undefined },
+      text("app", { groupId: "not-a-group", userId: CREATOR.userId }),
+      { type: "message", replyToken: "r", source: { type: "user", userId: CREATOR.userId }, message: { type: "image", id: "1" } },
+    ]);
+    expect(replies).toHaveLength(0);
+  });
+
+  it("one failing event doesn't stop the others", async () => {
+    const failing: BotDeps = { ...deps(), findActor: async () => Promise.reject(new Error("appwrite down")) };
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    await handleLineEvents(failing, [
+      text("app", { userId: CREATOR.userId }),
+      { type: "join", replyToken: "join-1", source: { type: "group", groupId: GROUP_A } },
+    ]);
+    expect(replies.map((r) => r.replyToken)).toEqual(["join-1"]);
+    expect(errors.mock.calls.flat().join(" ")).not.toContain(CREATOR.userId);
+  });
+});

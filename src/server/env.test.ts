@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { parseEnv, readAppOriginEnv, readAppwriteEnv, readLineLoginEnv } from "./env";
+import { parseEnv, readAppOriginEnv, readAppwriteEnv, readLineBotEnv, readLineLoginEnv } from "./env";
 
 describe("readAppOriginEnv", () => {
   it("defaults to the production site and refuses a non-URL", () => {
@@ -44,5 +44,21 @@ describe("readLineLoginEnv", () => {
     expect(() => readLineLoginEnv({ LINE_LOGIN_CHANNEL_ID: "abc-secret" })).toThrow(
       /LINE_LOGIN_CHANNEL_ID, LINE_LOGIN_CHANNEL_SECRET/,
     );
+  });
+});
+
+describe("readLineBotEnv", () => {
+  const base = { LINE_CHANNEL_SECRET: "fake-secret", LINE_CHANNEL_ACCESS_TOKEN: "fake-token" };
+
+  it("needs the channel secret and access token, naming them without their values", () => {
+    expect(() => readLineBotEnv({ LINE_CHANNEL_SECRET: "fake-secret" })).toThrow(/LINE_CHANNEL_ACCESS_TOKEN/);
+    expect(() => readLineBotEnv({ LINE_CHANNEL_SECRET: "fake-secret" })).not.toThrow(/fake-secret/);
+  });
+
+  it("reads an optional LIFF ID and drops a blank or malformed one", () => {
+    expect(readLineBotEnv(base).liffId).toBeUndefined();
+    expect(readLineBotEnv({ ...base, NEXT_PUBLIC_LIFF_ID: "" }).liffId).toBeUndefined();
+    expect(readLineBotEnv({ ...base, NEXT_PUBLIC_LIFF_ID: "../evil" }).liffId).toBeUndefined();
+    expect(readLineBotEnv({ ...base, NEXT_PUBLIC_LIFF_ID: "1234567890-AbCdEfGh" }).liffId).toBe("1234567890-AbCdEfGh");
   });
 });

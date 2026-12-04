@@ -116,7 +116,7 @@ export function ColourPicker({ theme, onChange, onShuffle }: { theme: Theme; onC
           />
           <RadioChoices
             label={t.createTrip.look.tone}
-            className="grid-cols-3"
+            layout="segmented"
             value={theme.kind === "mix" ? mix.tone : ""}
             onValueChange={(tone) => pickMix({ ...mix, tone: tone as Tone })}
             options={TONE_IDS.map((id) => ({ value: id, label: t.tripThemes.tones[id] }))}

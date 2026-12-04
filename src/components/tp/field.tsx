@@ -38,9 +38,10 @@ function FieldMessage({ id, error, help, count }: { id: { help: string; error: s
   );
 }
 
-const boxClass = (error: boolean) =>
+const boxClass = (error: boolean, code = false) =>
   cn(
-    "flex min-h-[52px] items-center gap-2 border-ink bg-surface-raised px-3.5 text-[16px] text-ink",
+    "flex items-center gap-2 border-ink bg-surface-raised px-3.5 text-[16px] text-ink",
+    code ? "min-h-16" : "min-h-[52px]",
     "focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus",
     error ? "border-3" : "border-2",
   );
@@ -56,10 +57,13 @@ export type FieldProps = ShellProps &
     leadIcon?: LucideIcon;
     /** A trailing icon (calendar, chevron). */
     icon?: LucideIcon;
+    /** code: the big 3-letter Trip code (S03 look, S17): 64px tall, display face, spaced capitals. */
+    variant?: "default" | "code";
   };
 
 /** A labelled text, money or date input: 52px, square, 2px ink border, 16px text so iOS doesn't zoom. */
-export function Field({ label, help, error, prefix, leadIcon, icon, className, id, ...input }: FieldProps) {
+export function Field({ label, help, error, prefix, leadIcon, icon, variant = "default", className, id, ...input }: FieldProps) {
+  const code = variant === "code";
   const ids = useFieldIds(id);
   const describedBy = error ? ids.error : help ? ids.help : undefined;
   return (
@@ -67,7 +71,7 @@ export function Field({ label, help, error, prefix, leadIcon, icon, className, i
       <label htmlFor={ids.input} className="text-label">
         {label}
       </label>
-      <span className={boxClass(Boolean(error))}>
+      <span className={boxClass(Boolean(error), code)}>
         {prefix ? (
           <span aria-hidden="true" className="font-bold">
             {prefix}
@@ -78,7 +82,12 @@ export function Field({ label, help, error, prefix, leadIcon, icon, className, i
           id={ids.input}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={cn(controlClass, "min-h-12")}
+          // The big letters would otherwise size the box from the default 20-character width and overflow.
+          size={code ? 3 : undefined}
+          className={cn(
+            controlClass,
+            code ? "min-h-14 font-display text-[34px] leading-none font-extrabold tracking-[0.14em] uppercase" : "min-h-12",
+          )}
           {...input}
         />
         {icon ? <Icon icon={icon} /> : null}

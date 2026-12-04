@@ -3,7 +3,6 @@ export const createTrip = {
   title: "สร้างทริป",
   steps: { details: "รายละเอียด", look: "หน้าตาทริป", money: "เงิน" },
   next: "ต่อไป",
-  back: "ย้อนกลับ",
   submit: "สร้างทริป",
   submitting: "กำลังสร้างทริป…",
   fix: "แก้อีก {count} ช่อง",

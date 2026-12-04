@@ -9,11 +9,13 @@ import { creatorOfOpenTrip, rowId } from "./trips";
  * Claims (SUC-9): a person taking a Name-only Member as themselves. The claims row comes first and
  * its unique memberId index decides who gets the name, so two people can never bind the same
  * Member. A claim on a Member with money recorded waits (`pending`) for the Trip creator's OK.
+ * Otherwise it is `binding` until the Member is bound to the claimant, and only then `done` (SUC-41),
+ * so a crash between the two writes leaves a claim that can be picked up again, not a dead name.
  * Claimants' LINE user IDs stay here; views carry names only.
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
-export type ClaimStatus = "pending" | "done";
+export type ClaimStatus = "pending" | "binding" | "done";
 type ClaimRow = Models.Row & { tripId: string; memberId: string; userId: string; name: string; status: ClaimStatus };
 type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
 
@@ -27,18 +29,53 @@ export class AlreadyClaimedError extends Error {
   }
 }
 
-/** Creates the claims row. Throws AlreadyClaimedError when another claim holds the Member. */
+/**
+ * A `binding` claim older than this was left by a request that stopped before it bound the Member.
+ * Twice Vercel's 300 s function limit, so no request that wrote it can still be running.
+ */
+export const STALE_BINDING_MS = 10 * 60 * 1000;
+
+/**
+ * Creates the claims row. Throws AlreadyClaimedError when another claim holds the Member.
+ * A `binding` claim left behind by a stopped request is picked up: at once by the same person,
+ * or by anyone once it is older than STALE_BINDING_MS.
+ */
 export async function createClaim(
   db: Ctx["db"],
-  claim: { tripId: string; memberId: string; userId: string; name: string; status: ClaimStatus },
+  claim: { tripId: string; memberId: string; userId: string; name: string; status: "pending" | "binding" },
+  now: () => number = Date.now,
 ): Promise<string> {
-  try {
-    const row = await db.createRow<ClaimRow>({ databaseId: DATABASE_ID, tableId: TABLES.claims, rowId: ID.unique(), data: claim });
-    return row.$id;
-  } catch (error) {
-    if (isConflict(error)) throw new AlreadyClaimedError();
-    throw error;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const row = await db.createRow<ClaimRow>({ databaseId: DATABASE_ID, tableId: TABLES.claims, rowId: ID.unique(), data: claim });
+      return row.$id;
+    } catch (error) {
+      if (!isConflict(error)) throw error;
+    }
+    const left = await getClaimOn(db, claim.memberId);
+    if (!left || left.status !== "binding" || left.tripId !== claim.tripId) throw new AlreadyClaimedError();
+    if (left.userId === claim.userId) {
+      // The same person again: carry on with their own claim (money may have been recorded since).
+      if (left.status !== claim.status) {
+        await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.claims, rowId: left.$id, data: { status: claim.status } });
+      }
+      return left.$id;
+    }
+    const createdAt = Date.parse(left.$createdAt);
+    if (Number.isNaN(createdAt) || now() - createdAt < STALE_BINDING_MS) throw new AlreadyClaimedError();
+    await deleteClaim(db, left.$id).catch(() => undefined); // another taker may have dropped it first
   }
+  throw new AlreadyClaimedError();
+}
+
+async function getClaimOn(db: Ctx["db"], memberId: string): Promise<ClaimRow | null> {
+  const { rows } = await db.listRows<ClaimRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.claims,
+    queries: [Query.equal("memberId", memberId), Query.limit(1)],
+    total: false,
+  });
+  return rows[0] ?? null;
 }
 
 export async function deleteClaim(db: Ctx["db"], claimId: string): Promise<void> {

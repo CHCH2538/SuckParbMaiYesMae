@@ -55,8 +55,17 @@ function OptionText({ option, layout }: { option: ChoiceOption; layout: "grid" |
   );
 }
 
+// segmented: short words in one row of round pills (a tone: สด, พาสเทล, เข้ม). Words never wrap.
+const segmentClass = cn(
+  "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full border-2 border-ink bg-surface-raised px-1.5",
+  "text-[14px] leading-none font-semibold whitespace-nowrap text-ink",
+  "data-[state=checked]:bg-ink data-[state=checked]:text-surface disabled:cursor-not-allowed disabled:opacity-45",
+);
+
 export type RadioChoicesProps = GroupLabel &
-  Layout & {
+  Omit<Layout, "layout"> & {
+    /** grid: two per row. list: one per row with a second line. segmented: one row of round pills, label only. */
+    layout?: "grid" | "list" | "segmented";
     options: ChoiceOption[];
     value?: string;
     defaultValue?: string;
@@ -74,6 +83,23 @@ export function RadioChoices({
   className,
   ...root
 }: RadioChoicesProps) {
+  if (layout === "segmented") {
+    return (
+      <RadioGroup.Root
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        orientation="horizontal"
+        className={cn("flex gap-1.5", className)}
+        {...root}
+      >
+        {options.map((option) => (
+          <RadioGroup.Item key={option.value} value={option.value} disabled={option.disabled} className={segmentClass}>
+            {option.label}
+          </RadioGroup.Item>
+        ))}
+      </RadioGroup.Root>
+    );
+  }
   return (
     <RadioGroup.Root
       aria-label={label}
