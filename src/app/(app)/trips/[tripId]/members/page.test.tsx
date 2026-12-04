@@ -85,7 +85,7 @@ describe("Members page (S16)", () => {
     expect(within(rows[0]!).getByText(getStrings().balance.word.owed)).toBeTruthy();
     expect(within(rows[1]!).getByText(getStrings().balance.word.owes)).toBeTruthy();
     expect(within(rows[2]!).getByText(getStrings().balance.summary.nothingRecorded)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /จูน/ })).toHaveProperty("href", expect.stringMatching(/\/trips\/t1\/balance\/m3$/));
+    expect(screen.getByRole("link", { name: /จูน/ })).toHaveProperty("href", expect.stringMatching(/\/trips\/t1\/balance\/m3\?from=members$/));
     expect(screen.getByText(getStrings().balance.summary.pool)).toBeTruthy();
     expect(screen.queryByText("ทุกคนในทริปเห็นรายชื่อและยอดของกันและกัน")).toBeNull();
   });
@@ -103,7 +103,7 @@ describe("Members page (S16)", () => {
     render(await MembersPage(props));
     expect(screen.queryByText(t.list.addName)).toBeNull();
     expect(screen.queryByRole("link", { name: t.list.inviteLink })).toBeNull();
-    expect(screen.queryAllByRole("link", { name: /แพร|จูน/ }).map((a) => a.getAttribute("href"))).toEqual(["/trips/t1/balance/m2", "/trips/t1/balance/m3"]);
+    expect(screen.queryAllByRole("link", { name: /แพร|จูน/ }).map((a) => a.getAttribute("href"))).toEqual(["/trips/t1/balance/m2?from=members", "/trips/t1/balance/m3?from=members"]);
   });
 
   it("gives the Trip creator add, invite link and a sheet per Member", async () => {

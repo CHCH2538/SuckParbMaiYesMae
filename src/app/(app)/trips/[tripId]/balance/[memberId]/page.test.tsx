@@ -56,11 +56,20 @@ describe("Balance page (S16 breakdown)", () => {
     expect(getBalanceFor).toHaveBeenLastCalledWith({}, "t1", "m2");
   });
 
+  it("goes Back to the Members list when opened from it, else to the Trip home", async () => {
+    getBalanceFor.mockResolvedValue(view);
+    render(await BalancePage({ ...props(), searchParams: Promise.resolve({ from: "members" }) }));
+    expect(screen.getByRole("link", { name: "ย้อนกลับ" }).getAttribute("href")).toBe("/trips/t1/members");
+    cleanup();
+    render(await BalancePage(props()));
+    expect(screen.getByRole("link", { name: "ย้อนกลับ" }).getAttribute("href")).toBe("/trips/t1");
+  });
+
   it("shows the Balance with each record linking to where it came from", async () => {
     getBalanceFor.mockResolvedValue(view);
     render(await BalancePage(props()));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Guy");
-    expect(screen.getByRole("link", { name: /ราเมน/ }).getAttribute("href")).toBe("/trips/t1/expenses/x1");
+    expect(screen.getByRole("link", { name: /ราเมน/ }).getAttribute("href")).toBe("/trips/t1/expenses/x1?from=balance&member=m2");
     expect(screen.getByRole("link", { name: /จ่ายรอบที่ 1/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
   });
 
