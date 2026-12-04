@@ -517,8 +517,13 @@ export default function PreviewPage() {
             />
           </div>
         </State>
-        <State label="dash: waiting on someone (S10 slip sent, later)">
-          <ResultState icon={Clock} glyph="dash" title="ส่งสลิปให้แพรแล้ว" body="แพรจะเช็กยอดในแอปธนาคารแล้วกดยืนยัน" />
+        <State label="S05 claim pending: dash glyph, waiting on the Trip creator">
+          <ResultState
+            icon={Clock}
+            glyph="dash"
+            title={t.members.join.pendingTitle}
+            body={format(t.members.join.pendingBody, { name: "จูน", trip: TRIP.name })}
+          />
         </State>
       </Block>
 

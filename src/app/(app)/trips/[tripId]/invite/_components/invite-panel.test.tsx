@@ -20,11 +20,13 @@ describe("InvitePanel", () => {
     expect(screen.getByRole("button", { name: t.copy })).toBeTruthy();
     expect(screen.getByRole("link", { name: t.goToTrip }).getAttribute("href")).toBe("/trips/t1");
     expect(screen.queryByRole("button", { name: t.turnOff })).toBeNull();
+    expect(screen.getByText(t.seesMembers)).toBeTruthy();
   });
 
   it("manage view: shows the link with turn off", () => {
     render(<InvitePanel tripId="t1" state="on" link={link} />);
     expect(screen.queryByText(t.createdTitle)).toBeNull();
     expect(screen.getByRole("button", { name: t.turnOff })).toBeTruthy();
+    expect(screen.getByText(t.seesMembers)).toBeTruthy();
   });
 });

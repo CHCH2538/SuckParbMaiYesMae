@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Link as LinkIcon, Lock } from "lucide-react";
+import { Clock, Link as LinkIcon, Lock } from "lucide-react";
 import { Avatar, buttonVariants, ResultState, type ResultStateProps } from "@/components/tp";
 import { formatThaiDateRange } from "@/domain/thai-date";
 import { requireActor } from "@/server/auth/session";
@@ -28,6 +28,11 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
   if (preview.state === "invalid") return <Result icon={LinkIcon} tone="error" title={t.invalidTitle} body={t.invalidBody} />;
   if (preview.state === "closed") {
     return <Result icon={Lock} title={t.closedTitle} body={format(t.closedBody, { name: preview.tripName })} />;
+  }
+  if (preview.state === "claim-pending") {
+    return (
+      <Result icon={Clock} glyph="dash" title={t.pendingTitle} body={format(t.pendingBody, { name: preview.memberName, trip: preview.tripName })} />
+    );
   }
 
   const { trip, inviterName, memberNames, unclaimed } = preview;
@@ -58,8 +63,8 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
   );
 }
 
-/** S05 invite invalid or Trip closed: the shared result screen, whose one way on is My Trips. */
-function Result(props: Pick<ResultStateProps, "icon" | "tone" | "title" | "body">) {
+/** S05 invite invalid, Trip closed or claim pending: the shared result screen, whose one way on is My Trips. */
+function Result(props: Pick<ResultStateProps, "icon" | "tone" | "glyph" | "title" | "body">) {
   const t = getStrings().members.join;
   return (
     <main className="flex flex-1 flex-col pb-8">

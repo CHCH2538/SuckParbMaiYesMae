@@ -1,0 +1,95 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Check, X } from "lucide-react";
+import { Banner, Button, Field, Section, Toast } from "@/components/tp";
+import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
+import { format, getStrings } from "@/strings";
+import { acceptMoneyHolderAction, declineMoneyHolderRequestAction } from "../actions";
+
+type Props = {
+  tripId: string;
+  /** Who asked (the Trip creator) and who holds the money now, names only; null when nobody asked. */
+  request: { requestedBy: string; currentHolder: string } | null;
+};
+
+/**
+ * S16 prompt for the Member the Trip creator asked to become Money holder. They type their own
+ * PromptPay ID (masked to the last 4 digits whenever the field isn't being edited, as on S03) and
+ * accept; nothing changes until they do. The ID goes to the server only, never into a URL. Stays
+ * mounted with no request so its toast outlives the refresh that removes the prompt.
+ */
+export function HolderRequest({ tripId, request }: Props) {
+  const t = getStrings();
+  const r = t.members.request;
+  const money = t.createTrip.money;
+  const [promptPayId, setPromptPayId] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [fieldError, setFieldError] = useState<string | undefined>();
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState("");
+  const [pending, startTransition] = useTransition();
+
+  const parsed = parsePromptPayId(promptPayId);
+  const shown = editing || !parsed ? promptPayId : maskPromptPayId(parsed);
+
+  const accept = () => {
+    if (!parsed) {
+      setFieldError(r.promptPayError);
+      return;
+    }
+    startTransition(async () => {
+      const result = await acceptMoneyHolderAction({ tripId, promptPayId });
+      if (result.ok) {
+        setPromptPayId("");
+        setToast(r.accepted);
+        return;
+      }
+      if (result.error === "invalid") setFieldError(r.promptPayError);
+      else setError(result.error === "forbidden" ? t.members.errors.forbidden : t.members.errors.failed);
+    });
+  };
+
+  const decline = () => {
+    startTransition(async () => {
+      const result = await declineMoneyHolderRequestAction({ tripId });
+      if (result.ok) setToast(r.declined);
+      else setError(result.error === "forbidden" ? t.members.errors.forbidden : t.members.errors.failed);
+    });
+  };
+
+  return (
+    <>
+      {request ? (
+        <Section id="holder-request" title={format(r.title, { name: request.requestedBy })} className="mb-4">
+          <p className="m-0 mt-2">{format(r.body, { holder: request.currentHolder })}</p>
+          {error ? <Banner live="alert" title={error} className="mt-3" /> : null}
+          <Field
+            label={r.promptPay}
+            value={shown}
+            onChange={(e) => {
+              setFieldError(undefined);
+              setPromptPayId(e.target.value);
+            }}
+            onFocus={() => setEditing(true)}
+            onBlur={() => setEditing(false)}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder={money.promptPayPlaceholder}
+            help={parsed?.kind === "national-id" ? money.promptPayNationalId : money.promptPayHelp}
+            error={fieldError}
+          />
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <Button variant="secondary" icon={X} busy={pending} onClick={decline}>
+              {r.decline}
+            </Button>
+            <Button icon={Check} busy={pending} onClick={accept}>
+              {r.accept}
+            </Button>
+          </div>
+        </Section>
+      ) : null}
+      <Toast message={toast} onDismiss={() => setToast("")} className="fixed inset-x-0 bottom-6 z-50" />
+    </>
+  );
+}

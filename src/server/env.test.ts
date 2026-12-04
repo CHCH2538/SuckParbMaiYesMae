@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { parseEnv, readAppwriteEnv, readLineLoginEnv } from "./env";
+import { parseEnv, readAppOriginEnv, readAppwriteEnv, readLineLoginEnv } from "./env";
+
+describe("readAppOriginEnv", () => {
+  it("defaults to the production site and refuses a non-URL", () => {
+    expect(readAppOriginEnv({}).APP_ORIGIN).toBe("https://trippuan.vercel.app");
+    expect(readAppOriginEnv({ APP_ORIGIN: "http://localhost:3000" }).APP_ORIGIN).toBe("http://localhost:3000");
+    expect(() => readAppOriginEnv({ APP_ORIGIN: "not a url" })).toThrow(/APP_ORIGIN/);
+  });
+
+  it("ignores a NEXT_PUBLIC_ name: the origin is read on the server only", () => {
+    expect(readAppOriginEnv({ NEXT_PUBLIC_APP_ORIGIN: "https://evil.example" }).APP_ORIGIN).toBe("https://trippuan.vercel.app");
+  });
+});
 
 describe("parseEnv", () => {
   it("names missing variables without echoing any values", () => {
