@@ -53,8 +53,9 @@ describe("readPromptPayQr", () => {
       // A one-time-authorisation PromptPay code (another AID), and an unknown AID.
       ota: payload(head() + promptPay(f("01", "0066812345678") + f("05", "1234567890"), "A000000677010114") + tail),
       otherAid: payload(head() + promptPay(f("01", "0066812345678"), "A000000999999999") + tail),
-      // e-Wallet ID and bank account: not the two kinds a PromptPay ID is here.
-      eWallet: payload(head() + promptPay(f("03", "140000812345678")) + tail),
+      // A bank account (04), and e-Wallet IDs that aren't 15 digits.
+      shortEwallet: payload(head() + promptPay(f("03", "14000081234567")) + tail),
+      letterEwallet: payload(head() + promptPay(f("03", "14000081234567A")) + tail),
       bankAccount: payload(head() + promptPay(f("04", "0141234567890")) + tail),
       // Both a mobile number and a national ID: ambiguous.
       both: payload(head() + promptPay(f("01", "0066812345678") + f("02", "1101700230708")) + tail),
@@ -68,6 +69,21 @@ describe("readPromptPayQr", () => {
     for (const [name, text] of Object.entries(refused)) {
       expect([name, readPromptPayQr(text)]).toEqual([name, { ok: false, reason: "not-promptpay" }]);
     }
+  });
+
+  it("reads a 15-digit e-Wallet ID (sub-tag 03), as many bank apps' receive QRs carry", () => {
+    const read = readPromptPayQr(payload(head() + promptPay(f("03", "140000812345678")) + tail));
+    expect(read).toEqual({ ok: true, id: { kind: "ewallet", value: "140000812345678" }, hadAmount: false });
+  });
+
+  it("rebuilds an e-Wallet receive QR into a pay QR to the same e-Wallet, with the exact amount", () => {
+    const uploaded = payload(head() + promptPay(f("03", "140000812345678")) + tail);
+    const read = readPromptPayQr(uploaded);
+    if (!read.ok) throw new Error("expected a reading");
+    const pay = promptPayPayload(read.id, 12_345);
+    expect(pay).toContain(f("29", f("00", "A000000677010111") + f("03", "140000812345678")));
+    expect(pay).toContain(f("54", "123.45"));
+    expect(readPromptPayQr(pay)).toEqual({ ok: true, id: read.id, hadAmount: true });
   });
 
   it("refuses a code with the same tag twice", () => {

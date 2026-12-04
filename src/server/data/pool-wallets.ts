@@ -1,7 +1,7 @@
 import "server-only";
 import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
-import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
+import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { bangkokDay } from "@/domain/thai-date";
 import { addChange } from "./change-history";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
@@ -308,7 +308,7 @@ export async function getReceivingAccountFor(
   tripId: string,
 ): Promise<{ kind: PromptPayId["kind"]; masked: MaskedPromptPayId; last4: string } | null> {
   const holder = await currentHolderOf(ctx, tripId);
-  const id = holder && parsePromptPayId(holder.wallet.promptPayId);
+  const id = holder && parseStoredPromptPayId(holder.wallet.promptPayId);
   return id ? { kind: id.kind, masked: maskPromptPayId(id), last4: id.value.slice(-4) } : null;
 }
 

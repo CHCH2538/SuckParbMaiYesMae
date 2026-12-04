@@ -272,4 +272,15 @@ describe("changeReceivingAccount (SUC-48)", () => {
       vi.useRealTimers();
     }
   });
+
+  it("takes an e-Wallet ID from the holder's own QR, never typed, and shows it masked (e-Wallet)", async () => {
+    const { tripId } = await trip();
+    const ewalletQr = promptPayPayload({ kind: "ewallet", value: "140000898765432" });
+    const typed = await changeReceivingAccount.execute(ton(), { tripId, promptPayId: "140000898765432" }).catch((e: unknown) => e);
+    expect((typed as InvalidInputError).issues.map((i) => i.code)).toEqual(["invalid"]);
+    await changeReceivingAccount.execute(ton(), { tripId, promptPayQr: ewalletQr });
+    expect(wallet().promptPayId).toBe("140000898765432");
+    expect(await getReceivingAccountFor(ton(), tripId)).toEqual({ kind: "ewallet", masked: "xxx-xxxx-xxxx-5432", last4: "5432" });
+    expect(JSON.stringify(changes())).not.toContain("140000898765432");
+  });
 });
