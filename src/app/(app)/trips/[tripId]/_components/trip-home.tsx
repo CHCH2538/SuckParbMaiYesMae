@@ -200,7 +200,8 @@ export function TripHome(props: TripHomeProps) {
         isMoneyHolder={viewer.isMoneyHolder}
         tripsHref={hrefs.trips}
         settingsHref={hrefs.settings}
-        addExpenseHref={(viewer.isCreator || viewer.isMoneyHolder) && phase !== "closed" ? hrefs.newExpense : undefined}
+        archived={trip.archived ?? false}
+        addExpenseHref={(viewer.isCreator || viewer.isMoneyHolder) && phase !== "closed" && !trip.archived ? hrefs.newExpense : undefined}
       />
       {open ? props.approvalsSlot : null}
       {banner}

@@ -133,6 +133,13 @@ describe("recordSideExpense", () => {
     expect(changes()).toEqual([]);
   });
 
+  it("refuses an archived Trip like a Closed one (SUC-46)", async () => {
+    const { tripId } = await newTrip();
+    fake.tables("trips")[0]!.archivedAt = "2027-05-01T00:00:00.000Z";
+    await expect(recordSideExpense.execute(guy(), sideExpense(tripId))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(fake.tables("side_expenses")).toEqual([]);
+  });
+
   it("refuses a share for anyone outside this Trip, a Member chosen twice, and another Trip's category", async () => {
     const { tripId } = await newTrip();
     const other = await createTrip.execute(guy(), {

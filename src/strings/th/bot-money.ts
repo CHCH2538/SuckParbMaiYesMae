@@ -47,9 +47,7 @@ export const botMoney = {
      */
     payersNone: "ยังไม่มีใครจ่าย",
     payersCount: "จ่ายแล้ว {count} คน",
-    shortfallNoAmount: "เงินกองกลางขาด",
     altHeadCount: "กองกลางทริป “{name}” {count}",
-    altShortfallNoAmount: "เงินกองกลางขาด (คนถือเงินออกไปก่อน)",
   },
 
   // B: status, who has paid each open Collection.

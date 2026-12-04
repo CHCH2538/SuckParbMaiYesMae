@@ -24,7 +24,7 @@ const UNIQUE: Record<string, string[][]> = {
 
 /**
  * An in-memory stand-in for the TablesDB calls the data layer uses. It understands the Query
- * strings node-appwrite builds (equal and lessThan filter; limit, select and order are ignored),
+ * strings node-appwrite builds (equal, lessThan, isNull and isNotNull filter; limit, select and order are ignored),
  * stages rows in transactions, stamps `$createdAt` from the clock, and refuses a row that breaks a
  * unique index (on create and on update) like the real database.
  */
@@ -41,6 +41,8 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       .every((q) => {
         if (q.method === "equal") return (q.values ?? []).includes(row[q.attribute!]);
         if (q.method === "lessThan") return (row[q.attribute!] as string | number) < (q.values![0] as string | number);
+        if (q.method === "isNull") return row[q.attribute!] === null || row[q.attribute!] === undefined;
+        if (q.method === "isNotNull") return row[q.attribute!] !== null && row[q.attribute!] !== undefined;
         return true;
       });
 

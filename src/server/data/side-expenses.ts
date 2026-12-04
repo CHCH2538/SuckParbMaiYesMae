@@ -27,7 +27,7 @@ import {
   type ExpenseMember,
 } from "./pool-expenses";
 import { DATABASE_ID, TABLES } from "./schema";
-import { getTripRecord, rowId } from "./trips";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
  * Side expenses (SUC-23): a cost one Member paid for a subset of Members. It never touches the Pool
@@ -194,7 +194,7 @@ async function loadTrip(ctx: Ctx, tripId: string) {
     categories,
     edited: new Set(edits.rows.map((r) => r.targetId)),
     me,
-    isOpen: trip !== null && trip.closedAt === null,
+    isOpen: trip !== null && acceptsChanges(trip),
   };
 }
 
@@ -302,7 +302,7 @@ const updateInput = z.object({ tripId: rowId, sideExpenseId: rowId, ...sideExpen
 async function memberOfOpenTrip(ctx: Ctx, tripId: string): Promise<MemberRow | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const [trip, me] = await Promise.all([getTripRecord(ctx.db, tripId), actorMemberRow(ctx, tripId)]);
-  return trip && trip.closedAt === null ? me : null;
+  return trip && acceptsChanges(trip) ? me : null;
 }
 
 /**

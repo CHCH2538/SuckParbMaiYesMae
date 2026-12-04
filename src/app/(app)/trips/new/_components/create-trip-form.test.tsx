@@ -334,4 +334,34 @@ describe("CreateTripForm", () => {
     expect(live?.getAttribute("aria-live")).toBe("polite");
     expect(live?.textContent).toContain("1,500");
   });
+
+  it("takes the Money holder's own bank QR instead of the typed number, and sends only its text", async () => {
+    const r = getStrings().receivingAccount;
+    const readQr = vi.fn(async () => ({ ok: true as const, payload: "example-qr-text", id: { kind: "phone" as const, value: "0812345678" }, hadAmount: false }));
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} readQr={readQr} />);
+    fillDetails();
+    press(t.next);
+    press(t.next);
+
+    const file = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await act(async () => {
+      fireEvent.change(file, { target: { files: [new File(["x"], "qr.png", { type: "image/png" })] } });
+    });
+    press(r.confirm.use);
+    expect(screen.queryByLabelText(t.money.promptPay)).toBeNull();
+    expect(document.body.textContent).toContain("xxx-xxx-5678");
+
+    createTripAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "promptPayId", code: "qr-damaged" }] });
+    await submit();
+    expect(createTripAction).toHaveBeenLastCalledWith({
+      details: { name: "โตเกียว 5 วัน", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
+      look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "airplane" },
+      promptPayQr: "example-qr-text",
+      collections: [],
+    });
+    // The server would not read it: the typed field comes back, saying to type instead.
+    await settle();
+    expect(field(t.money.promptPay).value).toBe("");
+    expect(screen.getByText(t.errors.promptPayQr)).toBeTruthy();
+  });
 });

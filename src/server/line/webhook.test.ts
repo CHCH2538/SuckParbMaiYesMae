@@ -9,6 +9,7 @@ import { createTrip } from "../data/trips";
 import type { LineMessage } from "./client";
 import { appLinks } from "./links";
 import { handleLineEvents, type BotDeps } from "./webhook";
+import { getStrings } from "@/strings";
 
 // Obviously fake LINE IDs and tokens.
 const CREATOR: Actor = { userId: "U0123456789abcdef0123456789abcdef", name: "ต้น" };
@@ -388,5 +389,53 @@ describe("malformed or unknown events", () => {
     ]);
     expect(replies.map((r) => r.replyToken)).toEqual(["join-1"]);
     expect(errors.mock.calls.flat().join(" ")).not.toContain(CREATOR.userId);
+  });
+});
+
+describe("a group linked to an archived Trip (SUC-46)", () => {
+  async function archivedTrip() {
+    const tripId = await newTrip();
+    await addMember(tripId, MEMBER);
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(tripId), groupId: GROUP_A });
+    fake.tables("trips").find((row) => row.$id === tripId)!.archivedAt = "2027-01-09T00:00:00.000Z";
+    return tripId;
+  }
+
+  it("answers a Member's keyword with the archived line: no Trip name, no money, no link", async () => {
+    await archivedTrip();
+    for (const word of ["แอป", "กองกลาง", "ใครจ่ายแล้ว", "ยอดของฉัน"]) {
+      replies = [];
+      await handleLineEvents(deps(), [text(word, { userId: MEMBER.userId, groupId: GROUP_A })]);
+      expect(lastReply().messages).toEqual([{ type: "text", text: getStrings().tripLifecycle.bot.archived }]);
+      expect(json()).not.toMatch(/โตเกียว|฿|https?:/);
+    }
+  });
+
+  it("says nothing to someone who isn't a Member or never signed in", async () => {
+    await archivedTrip();
+    await handleLineEvents(deps(), [
+      text("แอป", { userId: OUTSIDER.userId, groupId: GROUP_A }),
+      text("กองกลาง", { userId: STRANGER_ID, groupId: GROUP_A }),
+    ]);
+    expect(replies).toHaveLength(0);
+  });
+
+  it("answers the help word with the same archived line for a Member, and nothing for anyone else", async () => {
+    await archivedTrip();
+    await handleLineEvents(deps(), [text("ทริปป่วน", { userId: MEMBER.userId, groupId: GROUP_A })]);
+    expect(lastReply().messages).toEqual([{ type: "text", text: getStrings().tripLifecycle.bot.archived }]);
+    replies = [];
+    await handleLineEvents(deps(), [
+      text("help", { userId: OUTSIDER.userId, groupId: GROUP_A }),
+      text("ทริปป่วน", { userId: STRANGER_ID, groupId: GROUP_A }),
+    ]);
+    expect(replies).toHaveLength(0);
+  });
+
+  it("answers as before once the Trip creator brings it back", async () => {
+    const tripId = await archivedTrip();
+    fake.tables("trips").find((row) => row.$id === tripId)!.archivedAt = null;
+    await handleLineEvents(deps(), [text("แอป", { userId: MEMBER.userId, groupId: GROUP_A })]);
+    expect(altText()).toContain("เปิดทริป “โตเกียว 5 วัน” ในแอป");
   });
 });

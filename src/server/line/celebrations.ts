@@ -10,7 +10,7 @@ import {
 import { listAmountRows, listCollectionRows, listMemberRows } from "../data/collections";
 import { tablesDb } from "../data/db";
 import { listPaymentRowsOfTrip } from "../data/pool-log";
-import { getTripRecord } from "../data/trips";
+import { acceptsChanges, getTripRecord } from "../data/trips";
 import { readAppOriginEnv, readLineBotEnv } from "../env";
 import { allCollectionsPaidCard, collectionPaidCard } from "./cards/celebration";
 import { createLineClient, type LineClient, type LineMessage } from "./client";
@@ -98,7 +98,8 @@ export async function celebrateConfirmation(deps: CelebrationDeps, input: { trip
   try {
     const read = await readTrip(db, input.tripId);
     const payment = read.payments.find((p) => p.$id === input.paymentId);
-    if (!read.trip || !payment || payment.status !== "confirmed" || !payment.collectionId) return "none";
+    // An archived Trip gets no card (SUC-46), though its confirmation went through before archiving.
+    if (!read.trip || !acceptsChanges(read.trip) || !payment || payment.status !== "confirmed" || !payment.collectionId) return "none";
     const paid = read.standings.find((s) => s.collection.$id === payment.collectionId);
     if (!paid) return "none";
 

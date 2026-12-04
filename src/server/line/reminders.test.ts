@@ -162,6 +162,17 @@ describe("sendCollectionReminders", () => {
     expect(pushes).toHaveLength(0);
   });
 
+  it("sends nothing for an archived Trip (SUC-46), and again once it is brought back", async () => {
+    await newTrip();
+    fake.tables("trips")[0]!.archivedAt = "2027-01-10T00:00:00.000Z";
+    await run(12);
+    expect(pushes).toHaveLength(0);
+    expect(fake.tables("reminders_sent")).toHaveLength(0);
+    fake.tables("trips")[0]!.archivedAt = null;
+    await run(14);
+    expect(pushes).toHaveLength(1);
+  });
+
   it("skips the push but leaves its marker when the month's quota would be passed", async () => {
     await newTrip();
     fake.tables("push_log").push({ $id: "earlier", month: "2027-01", recipientCount: 297, messageType: "reminder" });

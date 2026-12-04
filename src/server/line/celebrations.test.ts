@@ -105,6 +105,24 @@ describe("celebrateConfirmation", () => {
     expect(fake.tables("push_log")).toEqual([expect.objectContaining({ recipientCount: 5, messageType: "celebration" })]);
   });
 
+  it("sends no card for an archived Trip (SUC-46)", async () => {
+    const { tripId, collectionId } = await twoCollections();
+    for (const name of EVERYONE.slice(0, 4)) await record(tripId, collectionId, name);
+    const { paymentId } = await recordPayment.execute(prae(), {
+      tripId,
+      collectionId,
+      memberId: memberIdOf("น้อง"),
+      amount: "10,000",
+      receivedDate: "2026-12-03",
+      method: "cash",
+    });
+    // Archived between the confirmation and the trigger.
+    fake.tables("trips")[0]!.archivedAt = "2026-12-03T04:00:00.000Z";
+    expect(await celebrate(tripId, paymentId)).toBe("none");
+    expect(pushes).toHaveLength(0);
+    expect(fake.tables("celebrations_sent")).toHaveLength(0);
+  });
+
   it("leaves exempt (฿0) Members out of fully paid and out of the count", async () => {
     const { tripId, secondId } = await twoCollections({ amounts: { น้อง: "0" } });
     const { outcome } = await payEveryone(tripId, secondId, EVERYONE.slice(0, 4), "1,000");
