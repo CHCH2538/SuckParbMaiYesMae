@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followDestination, isTripCode, suggestTripCode } from "./trip-code";
+import { followDestination, isTripCode, suggestTripCode, tripCodeAirport } from "./trip-code";
 
 describe("isTripCode", () => {
   it("is exactly three letters A–Z", () => {
@@ -46,6 +46,32 @@ describe("suggestTripCode", () => {
     expect(suggestTripCode("")).toBeNull();
     expect(suggestTripCode("บ้านยาย")).toBeNull();
     expect(suggestTripCode("Xi")).toBeNull();
+  });
+});
+
+describe("tripCodeAirport", () => {
+  it("names the airport behind the suggestion and the city it serves, in Thai", () => {
+    expect(tripCodeAirport("Tokyo, Japan")).toEqual({ airport: "ฮาเนดะ", city: "โตเกียว" });
+    expect(tripCodeAirport("ญี่ปุ่น")).toEqual({ airport: "ฮาเนดะ", city: "โตเกียว" });
+    expect(tripCodeAirport("Kyoto")).toEqual({ airport: "คันไซ", city: "โอซาก้า" });
+    expect(tripCodeAirport("กรุงเทพ")).toEqual({ airport: "สุวรรณภูมิ", city: "กรุงเทพ" });
+  });
+
+  it("uses the city's name when the airport has no other name", () => {
+    expect(tripCodeAirport("Chiang Mai")).toEqual({ airport: "เชียงใหม่", city: "เชียงใหม่" });
+  });
+
+  it("is null when the code is not from an airport", () => {
+    expect(tripCodeAirport("Zermatt")).toBeNull();
+    expect(tripCodeAirport("")).toBeNull();
+  });
+
+  it("names a Thai airport and city for every place it knows", () => {
+    for (const place of ["Mumbai", "Seoul", "Paris", "New York", "Maldives", "Bhutan"]) {
+      const named = tripCodeAirport(place);
+      expect(named?.airport).toMatch(/[ก-๙]/);
+      expect(named?.city).toMatch(/[ก-๙]/);
+    }
   });
 });
 

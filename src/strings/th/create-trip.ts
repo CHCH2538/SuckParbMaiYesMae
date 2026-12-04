@@ -24,6 +24,10 @@ export const createTrip = {
     previewMembers: "1 คน",
     code: "ตัวย่อ 3 ตัว",
     codeFollows: "ตามปลายทาง เปลี่ยนปลายทางแล้วตัวย่อเปลี่ยนตาม หรือพิมพ์เองได้",
+    /** codeFollows, naming the airport the code comes from (A-25). {place}: airport or airportInCity. */
+    codeFollowsAirport: "ตามปลายทาง ({place}) เปลี่ยนปลายทางแล้วตัวย่อเปลี่ยนตาม หรือพิมพ์เองได้",
+    airport: "สนามบิน{airport}",
+    airportInCity: "สนามบิน{airport}, {city}",
     codeNoSuggestion: "พิมพ์ตัวอักษรอังกฤษ 3 ตัว เช่น รหัสสนามบินที่จะไป",
     codeTyped: "ตั้งเองแล้ว เปลี่ยนปลายทางก็ไม่เปลี่ยนตาม",
     useSuggestion: "ใช้ {code} ตามปลายทาง",

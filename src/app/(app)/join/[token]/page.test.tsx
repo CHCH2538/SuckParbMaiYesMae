@@ -50,10 +50,27 @@ describe("Join page (S05)", () => {
   });
 
   it("offers unclaimed names, with joining as someone new chosen by default", async () => {
-    preview.mockResolvedValueOnce({ state: "open", trip, inviterName: "ต้น", memberNames: ["ต้น", "จูน"], unclaimed: [{ id: "m3", name: "จูน" }] });
+    preview.mockResolvedValueOnce({ state: "open", trip, inviterName: "ต้น", memberNames: ["ต้น", "จูน"], unclaimed: [{ id: "m3", name: "จูน", hasMoneyRecorded: false }] });
     render(await JoinPage(props));
     expect(screen.getByRole("radio", { name: /จูน/ }).getAttribute("aria-checked")).toBe("false");
     expect(screen.getByRole("radio", { name: new RegExp(t.newPerson) }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("says under each name who added it and whether money is recorded, without the amount (A-32)", async () => {
+    preview.mockResolvedValueOnce({
+      state: "open",
+      trip,
+      inviterName: "ต้น",
+      memberNames: ["ต้น", "จูน", "เอ็ม"],
+      unclaimed: [
+        { id: "m3", name: "จูน", hasMoneyRecorded: true },
+        { id: "m4", name: "เอ็ม", hasMoneyRecorded: false },
+      ],
+    });
+    render(await JoinPage(props));
+    expect(screen.getByRole("radio", { name: /จูน/ }).textContent).toContain("ต้นใส่ชื่อไว้ · มีรายการเงินแล้ว");
+    expect(screen.getByRole("radio", { name: /เอ็ม/ }).textContent).toContain("ต้นใส่ชื่อไว้");
+    expect(screen.getByRole("radio", { name: /เอ็ม/ }).textContent).not.toContain("มีรายการเงิน");
   });
 
   it("says a claim waits for the Trip creator's OK", async () => {
@@ -64,7 +81,7 @@ describe("Join page (S05)", () => {
   });
 
   it("says so when someone else took the name first", async () => {
-    preview.mockResolvedValueOnce({ state: "open", trip, inviterName: "ต้น", memberNames: ["ต้น", "จูน"], unclaimed: [{ id: "m3", name: "จูน" }] });
+    preview.mockResolvedValueOnce({ state: "open", trip, inviterName: "ต้น", memberNames: ["ต้น", "จูน"], unclaimed: [{ id: "m3", name: "จูน", hasMoneyRecorded: false }] });
     joinTripAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "claimMemberId", code: "already_claimed" }] });
     render(await JoinPage(props));
     fireEvent.click(screen.getByRole("radio", { name: /จูน/ }));

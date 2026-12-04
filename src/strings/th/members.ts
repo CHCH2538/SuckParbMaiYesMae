@@ -117,6 +117,9 @@ export const members = {
     claimHelp: "ถ้าใช่ เลือกชื่อนั้น เงินที่บันทึกไว้ให้จะเป็นของคุณ",
     claimLabel: "เลือกชื่อของคุณ",
     claimAddedBy: "ใส่ชื่อไว้แล้ว",
+    /** Under a name to claim (A-32): who added it, then claimHasMoney if money is recorded for it. */
+    claimAddedByName: "{name}ใส่ชื่อไว้",
+    claimHasMoney: "มีรายการเงินแล้ว",
     newPerson: "ไม่ใช่ เข้าร่วมเป็นคนใหม่",
     newPersonSub: "ใช้ชื่อจาก LINE",
     joinAs: "เข้าร่วมเป็น{name}",
