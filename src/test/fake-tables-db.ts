@@ -19,6 +19,7 @@ const UNIQUE: Record<string, string[][]> = {
   slip_picks: [["memberId"]],
   pool_expense_shares: [["expenseId", "memberId"]],
   expense_categories: [["tripId", "nameKey"]],
+  side_expense_shares: [["sideExpenseId", "memberId"]],
 };
 
 /**
