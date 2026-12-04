@@ -13,6 +13,7 @@ import type {
   SlipContext,
   SlipState,
 } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/slip/_components/types";
+import demoSlip from "./demo-slip.jpg";
 
 const HERE = "/dev/preview#slip";
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -27,15 +28,14 @@ const CONTEXT: SlipContext = {
   payHref: HERE,
 };
 
-/** A clearly fake bank Slip: no bank, no names, a made-up QR. */
-function fakeSlipSvg(seed = 11) {
-  let s = seed;
-  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  let qr = "";
-  for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (r() > 0.45 || (x < 2 && y < 2)) qr += `<rect x="${80 + x * 4}" y="${150 + y * 4}" width="4" height="4"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200"><rect x=".5" y=".5" width="119" height="199" rx="6" fill="#fff" stroke="#D9D2C4"/><path d="M6 .5h108a5.5 5.5 0 0 1 5.5 5.5v26H.5V6A5.5 5.5 0 0 1 6 .5z" fill="#0A0F2C"/><circle cx="60" cy="58" r="13" fill="#FFD84D"/><path d="M53.5 58.5l4.5 4.5 8.5-9" stroke="#0A0F2C" stroke-width="3" fill="none"/><text x="60" y="96" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="17" fill="#0A0F2C">฿10,000</text><g fill="#D9D2C4"><rect x="14" y="112" width="52" height="5"/><rect x="74" y="112" width="32" height="5"/><rect x="14" y="126" width="40" height="5"/></g><g fill="#0A0F2C">${qr}</g></svg>`;
+/**
+ * A clearly fake bank Slip ("DEMO SLIP", no bank, no names, a made-up QR) as a JPEG, so
+ * prepareSlipImage can decode it like a real one (demo-slip.test.ts checks it).
+ */
+async function fakeSlipFile() {
+  const blob = await (await fetch(demoSlip.src)).blob();
+  return new File([blob], "slip.jpg", { type: "image/jpeg" });
 }
-const fakeSlipFile = (seed?: number) => new File([fakeSlipSvg(seed)], "slip.svg", { type: "image/svg+xml" });
 
 /** One screen: the page's TopBar over the component, tall enough that the actions sit at the bottom. */
 function Screen({ label, onReplay, children }: { label: string; onReplay?: () => void; children: ReactNode }) {
@@ -58,16 +58,22 @@ function Screen({ label, onReplay, children }: { label: string; onReplay?: () =>
 }
 
 /** Picks a fake Slip into the first file input, the way the OS picker would. */
-function AutoPick({ seed, children }: { seed?: number; children: ReactNode }) {
+function AutoPick({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const input = ref.current?.querySelector<HTMLInputElement>('input[type="file"]');
-    if (!input) return;
-    const files = new DataTransfer();
-    files.items.add(fakeSlipFile(seed));
-    input.files = files.files;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  }, [seed]);
+    let live = true;
+    void fakeSlipFile().then((file) => {
+      const input = ref.current?.querySelector<HTMLInputElement>('input[type="file"]');
+      if (!live || !input) return;
+      const files = new DataTransfer();
+      files.items.add(file);
+      input.files = files.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   return (
     <div ref={ref} className="flex flex-1 flex-col">
       {children}
@@ -154,7 +160,7 @@ function SenderScreen({ demo }: { demo: SenderDemo }) {
   return (
     <Screen label={demo.label} onReplay={() => setRun((n) => n + 1)}>
       {demo.auto ? (
-        <AutoPick key={run} seed={run + 3}>
+        <AutoPick key={run}>
           {sender}
         </AutoPick>
       ) : (
@@ -204,21 +210,14 @@ function ConfirmedScreen() {
   );
 }
 
-/** Stands in for the private image route with a blob: URL (SlipThumb allows only blob: and same-origin paths). */
+/** Stands in for the private image route with the demo Slip's same-origin path (SlipThumb allows only blob: and same-origin paths). */
 function UncheckedWithImageScreen() {
-  const [src, setSrc] = useState<string>();
-  useEffect(() => {
-    const url = URL.createObjectURL(fakeSlipFile(5));
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL exists only in the browser
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, []);
   return (
     <Screen label="waiting: sent anyway (unchecked), with the Slip image">
       <SlipStatus
         {...CONTEXT}
         newSlipHref={HERE}
-        slip={{ status: "waiting", sentAt: "2027-01-14T13:05:00Z", isUnchecked: true, imageSrc: src }}
+        slip={{ status: "waiting", sentAt: "2027-01-14T13:05:00Z", isUnchecked: true, imageSrc: demoSlip.src }}
       />
     </Screen>
   );

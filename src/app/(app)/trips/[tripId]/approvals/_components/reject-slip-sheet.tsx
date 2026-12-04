@@ -1,10 +1,12 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
-import { Banner, Button, QuickPick, QuickPicks, Reason, Sheet, TextAreaField } from "@/components/tp";
+import { Banner, Button, QuickPick, QuickPicks, Reason, Sheet, TextAreaField, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
+import { cn } from "@/lib/utils";
 import type { SlipToReview } from "@/server/data/slip-review";
 import { format, getStrings } from "@/strings";
 import { formErrors } from "../../collections/_components/issues";
@@ -45,7 +47,7 @@ export function RejectSlipSheet({ slip, holderName, action, closeHref, sentTime 
 
   const name = slip.memberName;
   const values = { holder: holderName, amount: formatBaht(slip.owedSatang) };
-  // "ยอดไม่ตรง" compares with what is owed: a Slip with no Collection has nothing to compare with.
+  // "จำนวนไม่ตรง" compares with what is owed: a Slip with no Collection has nothing to compare with.
   const picks = r.picks
     .filter(([, sentence]) => slip.collection || !sentence.includes("{amount}"))
     .map(([label, sentence]) => ({ label, sentence: format(sentence, values) }));
@@ -58,9 +60,14 @@ export function RejectSlipSheet({ slip, holderName, action, closeHref, sentTime 
       }}
       title={r.title}
       footer={
-        <Button type="submit" form={formId} block icon={X} busy={isPending} busyLabel={r.saving}>
-          {r.submit}
-        </Button>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+          <Link href={closeHref} className={cn(buttonVariants({ variant: "secondary" }), "px-4")}>
+            {r.cancel}
+          </Link>
+          <Button type="submit" form={formId} icon={X} busy={isPending} busyLabel={r.saving} className="px-4">
+            {r.submit}
+          </Button>
+        </div>
       }
     >
       <form id={formId} ref={formRef} action={formAction} noValidate>

@@ -102,7 +102,7 @@ describe("SlipStatus rejected (S10 rejected)", () => {
     expect(screen.getByText("แพรตรวจแล้ว ยังไม่นับว่าจ่ายเก็บเงินรอบที่ 1")).toBeTruthy();
     expect(screen.getByText("“ชื่อบัญชีคนรับไม่ใช่แพร”")).toBeTruthy();
     expect(screen.getByText("ตรวจเมื่อ 15:00 น.")).toBeTruthy();
-    expect(screen.getByText("ถ้าโอนไปแล้วจริง ให้แพรเช็กแอปธนาคาร แล้วบันทึกยอดให้เองในแอป ไม่ต้องส่งสลิปเดิมซ้ำ")).toBeTruthy();
+    expect(screen.getByText("ถ้าโอนไปแล้วจริง ให้แพรเช็กแอปธนาคาร แล้วบันทึกจำนวนที่ได้รับให้เองในแอป ไม่ต้องส่งสลิปเดิมซ้ำ")).toBeTruthy();
     expect(screen.getByRole("link", { name: "ส่งสลิปใหม่" }).getAttribute("href")).toBe(NEW);
   });
 });
