@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, ChevronDown, Clock, Lock, Plus, Settings } from "lucide-react";
+import { Archive, CalendarDays, ChevronDown, Clock, Lock, Plus, Settings } from "lucide-react";
 import { buttonVariants, Icon, IconButton, LinkPendingTurn, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
@@ -12,8 +12,10 @@ export type TripHomeHeroProps = {
   phaseInfo: PhaseInfo;
   pool: HomePool;
   balance: HomeBalance | null;
-  /** Shows the gear while the Trip is not Closed. */
+  /** Shows the gear while the Trip is not Closed, or while it is archived (to bring it back or delete it). */
   isCreator: boolean;
+  /** An Archived Trip: a "เก็บแล้ว" chip in place of the phase chip. */
+  archived?: boolean;
   isMoneyHolder: boolean;
   /** My Trips. */
   tripsHref: string;
@@ -119,6 +121,7 @@ export function TripHomeHero({
   pool,
   balance,
   isCreator,
+  archived = false,
   isMoneyHolder,
   tripsHref,
   settingsHref,
@@ -166,7 +169,7 @@ export function TripHomeHero({
             </LinkPendingTurn>
           </Link>
         </h1>
-        {isCreator && phaseInfo.phase !== "closed" ? (
+        {isCreator && (archived || phaseInfo.phase !== "closed") ? (
           // A plate of the field under the gear: fg on bg is ≥ 4.5:1 in every theme, where fg on the accent
           // disc is not (forest 1.21). The focus ring is drawn inside the plate, also fg on bg.
           <IconButton
@@ -192,7 +195,13 @@ export function TripHomeHero({
           })}
         </p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <PhaseChip info={phaseInfo} t={t} />
+          {archived ? (
+            <Pill variant="paid" icon={Archive} className={onTripSolid}>
+              {getStrings().tripLifecycle.archived.pill}
+            </Pill>
+          ) : (
+            <PhaseChip info={phaseInfo} t={t} />
+          )}
           {isMoneyHolder ? (
             <Pill variant="paid" icon={null} className={onTripSolid}>
               {t.moneyHolder}

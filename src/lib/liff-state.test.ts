@@ -28,4 +28,10 @@ describe("liffStateTarget", () => {
     }
     expect(target("/trips/a/../b")).toBe("/trips/b");
   });
+
+  it("is one hop: a target carrying its own liff.state is not followed, so the proxy can't redirect in a loop", () => {
+    expect(target(`/?liff.state=${encodeURIComponent("/trips/abc")}`)).toBeNull();
+    expect(target(`/trips/abc?liff.state=${encodeURIComponent("/trips/abc")}`)).toBeNull();
+    expect(target("/trips/abc?liff.hback=2")).toBe("/trips/abc?liff.hback=2");
+  });
 });
