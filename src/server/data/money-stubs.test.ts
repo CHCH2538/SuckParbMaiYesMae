@@ -5,11 +5,11 @@ import { moneyHolderLock } from "./pool-wallets";
 import { SCHEMA } from "./schema";
 
 /**
- * Guards the SUC-9 placeholders. Removing a Member, claiming a Name-only Member and changing the
- * Money holder all depend on two answers that SUC-10 will own: "is anything recorded for this
- * Member?" and "is any payment into the Pool wallet confirmed?". Today both are always false because
- * none of those tables exist. Once one appears in schema.ts, the stub has to read it, so this test
- * fails loudly until it does.
+ * Guards the SUC-9 money checks. Removing a Member, claiming a Name-only Member and changing the
+ * Money holder all depend on two answers: "is anything recorded for this Member?" and "is any
+ * payment into the Pool wallet confirmed?". SUC-10 made both read payments. Whenever a money table
+ * appears in schema.ts, these must answer true for a database where every table has a row, so a
+ * constant stub fails loudly. Pool expenses and Advances must also extend hasMoneyRecorded.
  */
 
 const tableIds = SCHEMA.map((t) => t.id);

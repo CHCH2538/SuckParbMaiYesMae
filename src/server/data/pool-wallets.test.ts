@@ -155,8 +155,11 @@ describe("getMoneyHolderRequestFor", () => {
 });
 
 describe("hasConfirmedPayment", () => {
-  it("is false until Collections (SUC-10) record payments", async () => {
+  it("reads confirmed payments into the Trip's Pool wallet (SUC-10; more in payments.test.ts)", async () => {
     const { tripId } = await trip();
+    fake.tables("payments").push({ $id: "p1", tripId, memberId: "m-guy", status: "waiting" });
     expect(await poolWallets.moneyHolderLock.hasConfirmedPayment(fake.db, tripId)).toBe(false);
+    fake.tables("payments").push({ $id: "p2", tripId, memberId: "m-guy", status: "confirmed" });
+    expect(await poolWallets.moneyHolderLock.hasConfirmedPayment(fake.db, tripId)).toBe(true);
   });
 });

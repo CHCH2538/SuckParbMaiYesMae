@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CollectionMemberView, CollectionView } from "@/server/data/collections";
+import { getStrings } from "@/strings";
+
+class NotFound extends Error {}
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new NotFound();
+  },
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "แพร" })) }));
+vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
+vi.mock("@/server/app-url", () => ({ appUrl: (path: string) => `https://app.test${path}` }));
+vi.mock("../actions", () => ({ recordPaymentAction: vi.fn() }));
+const getCollectionFor = vi.fn(async (): Promise<CollectionView | null> => null);
+vi.mock("@/server/data/collections", () => ({ getCollectionFor: () => getCollectionFor() }));
+
+// Radix radio groups (the method choice) measure themselves; jsdom has no ResizeObserver.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
+const { default: CollectionPage } = await import("./page");
+const t = getStrings().collections;
+
+const row = (overrides: Partial<CollectionMemberView>): CollectionMemberView => ({
+  memberId: "m",
+  displayName: "x",
+  status: "unpaid",
+  owedSatang: 1000000,
+  paidSatang: 0,
+  remainingSatang: 1000000,
+  isViewer: false,
+  isMoneyHolder: false,
+  ...overrides,
+});
+
+const view = (overrides: Partial<CollectionView> = {}): CollectionView => ({
+  id: "c1",
+  number: 1,
+  name: null,
+  dueDate: "2027-01-15",
+  isOverdue: false,
+  totals: { totalSatang: 2000000, collectedSatang: 0, memberCount: 2, paidCount: 0 },
+  members: [row({ memberId: "m1", displayName: "แพร", isViewer: true, isMoneyHolder: true }), row({ memberId: "m2", displayName: "กาย" })],
+  canManage: true,
+  canDelete: true,
+  isHolderChangePending: false,
+  holderName: "แพร",
+  ...overrides,
+});
+
+const props = (query: Record<string, string> = {}) =>
+  ({
+    params: Promise.resolve({ tripId: "t1", collectionId: "c1" }),
+    searchParams: Promise.resolve(query),
+  }) as PageProps<"/trips/[tripId]/collections/[collectionId]">;
+
+afterEach(cleanup);
+
+describe("Collection page (S08)", () => {
+  it("is not found for anyone who isn't a Member", async () => {
+    await expect(CollectionPage(props())).rejects.toBeInstanceOf(NotFound);
+  });
+
+  it("offers the Money holder the share prompt after creating, with the pay link and no Balance", async () => {
+    getCollectionFor.mockResolvedValueOnce(view());
+    render(await CollectionPage(props({ created: "1" })));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("เก็บเงินรอบที่ 1");
+    const share = screen.getByRole("link", { name: t.share.button }) as HTMLAnchorElement;
+    const text = new URL(share.href).searchParams.get("text")!;
+    expect(text).toContain("https://app.test/trips/t1/collections/c1/pay");
+    expect(text).toContain("฿10,000 ต่อคน");
+  });
+
+  it("gives a plain Member no share, no record buttons, and their own pay button", async () => {
+    getCollectionFor.mockResolvedValueOnce(
+      view({ canManage: false, members: [row({ memberId: "m2", displayName: "กาย", isViewer: true, remainingSatang: 400000, status: "partial" })] }),
+    );
+    render(await CollectionPage(props({ created: "1", member: "m2" })));
+    expect(screen.queryByRole("link", { name: t.share.button })).toBeNull();
+    expect(screen.queryByText(t.detail.record)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("link", { name: "จ่าย ฿4,000" }).getAttribute("href")).toBe("/trips/t1/collections/c1/pay");
+  });
+
+  it("opens the record sheet for a Member who still owes, starting at what is left", async () => {
+    getCollectionFor.mockResolvedValueOnce(
+      view({ members: [row({ memberId: "m2", displayName: "กาย", status: "partial", paidSatang: 500000, remainingSatang: 500000 })] }),
+    );
+    render(await CollectionPage(props({ member: "m2" })));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect((screen.getByLabelText(t.record.amountLabel) as HTMLInputElement).value).toBe("5,000");
+  });
+
+  it("says why nothing can be recorded while a new Money holder is asked", async () => {
+    getCollectionFor.mockResolvedValueOnce(view({ isHolderChangePending: true }));
+    render(await CollectionPage(props({ member: "m2" })));
+    expect(screen.getByText(t.detail.holderPendingTitle)).toBeTruthy();
+    expect(screen.queryByText(t.detail.record)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

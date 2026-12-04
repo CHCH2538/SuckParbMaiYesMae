@@ -5,6 +5,20 @@ export const collections = {
   /** One generic line for `{ ok: false, error: "failed" | "forbidden" }`. */
   failed: "บันทึกไม่สำเร็จ ลองอีกครั้ง",
 
+  /** On the Trip home (placeholder until S06): the Trip's Collections. */
+  list: {
+    title: "รอบเก็บเงิน",
+    due: "ภายใน {date}",
+    new: "เริ่มเก็บเงิน",
+  },
+
+  /** S08 created: the message LINE's share screen pre-fills. Never a Balance. */
+  share: {
+    button: "แชร์ในกลุ่ม",
+    text: "{name}\n{amount} ต่อคน · ภายใน {date}\nกดจ่ายได้เลย {url}",
+    textNoAmount: "{name}\nภายใน {date}\nกดจ่ายได้เลย {url}",
+  },
+
   new: {
     title: "เริ่มเก็บเงิน",
     amountLabel: "จำนวนต่อคน",
@@ -83,6 +97,10 @@ export const collections = {
     moneyHolder: "{name} · คนถือเงิน",
     record: "บันทึกเอง",
     recordFor: "บันทึกเองว่า{name}จ่าย",
+    /** The viewer's own pay button (S08 → S09). */
+    pay: "จ่าย {amount}",
+    holderPendingTitle: "รอคนถือเงินคนใหม่ตอบรับก่อน",
+    holderPendingBody: "ระหว่างนี้ยังบันทึกการจ่ายไม่ได้",
   },
 
   record: {

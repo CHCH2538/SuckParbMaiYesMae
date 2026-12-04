@@ -89,6 +89,59 @@ describe("createTrip", () => {
     expect(fake.tables("trips")).toHaveLength(22);
   });
 
+  it("saves the planned collections as Collections 1, 2… with the default name, in the same transaction", async () => {
+    const { tripId } = await createTrip.execute(creator(), {
+      ...newTrip(),
+      collections: [
+        { amount: "10,000", dueDate: "2027-01-15" },
+        { amount: "5,000.50", dueDate: "2027-03-01" },
+      ],
+    });
+    expect(fake.tables("collections")).toEqual([
+      expect.objectContaining({ tripId, number: 1, name: null, dueDate: "2027-01-15", amountSatang: 1000000 }),
+      expect.objectContaining({ tripId, number: 2, name: null, dueDate: "2027-03-01", amountSatang: 500050 }),
+    ]);
+    expect(fake.tables("change_history").map((c) => [c.action, c.memberId])).toEqual([
+      ["collection_created", fake.tables("members")[0]!.$id],
+      ["collection_created", fake.tables("members")[0]!.$id],
+    ]);
+  });
+
+  it("allows no collections at all", async () => {
+    await createTrip.execute(creator(), newTrip());
+    await createTrip.execute(creator(), { ...newTrip({ name: "อีกทริป" }), collections: [] });
+    expect(fake.tables("collections")).toEqual([]);
+  });
+
+  it("leaves nothing behind when a collection fails to save", async () => {
+    fake = fakeTablesDb({ failOnCreate: (table) => table === "collections" });
+    await expect(createTrip.execute(creator(), { ...newTrip(), collections: [{ amount: "1", dueDate: "2027-01-15" }] })).rejects.toThrow("boom");
+    for (const table of ["trips", "members", "pool_wallets", "invites", "collections"]) expect(fake.tables(table)).toEqual([]);
+  });
+
+  it("names what to fix in each collection", async () => {
+    const refused = await createTrip
+      .execute(creator(), {
+        ...newTrip(),
+        collections: [
+          { amount: "", dueDate: "2027-01-15" },
+          { amount: "0", dueDate: "2020-01-01" },
+          { amount: "abc", dueDate: "" },
+        ],
+      })
+      .catch((e: unknown) => e);
+    expect((refused as InvalidInputError).issues).toEqual([
+      { path: "collections.0.amount", code: "required" },
+      { path: "collections.1.amount", code: "too_small" },
+      { path: "collections.1.dueDate", code: "past" },
+      { path: "collections.2.amount", code: "invalid" },
+      { path: "collections.2.dueDate", code: "required" },
+    ]);
+    const tooMany = Array.from({ length: 13 }, () => ({ amount: "1", dueDate: "2027-01-15" }));
+    await expect(createTrip.execute(creator(), { ...newTrip(), collections: tooMany })).rejects.toBeInstanceOf(InvalidInputError);
+    expect(fake.tables("trips")).toEqual([]);
+  });
+
   it("needs a signed-in person and valid input", async () => {
     await expect(createTrip.execute(signedOut(), newTrip())).rejects.toBeInstanceOf(ForbiddenError);
     await expect(createTrip.execute(creator(), newTrip({ promptPayId: "nope" }))).rejects.toBeInstanceOf(InvalidInputError);

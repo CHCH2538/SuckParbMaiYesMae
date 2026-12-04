@@ -194,10 +194,50 @@ describe("CreateTripForm", () => {
       details: { name: "โตเกียว 5 วัน", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
       look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "airplane" },
       promptPayId: "0812345678",
+      collections: [],
     });
     await settle();
     expect(field(t.details.name)).toBeTruthy();
     expect(screen.getByText(t.errors.name)).toBeTruthy();
+  });
+
+  it("plans Collections with a running per-person total, and sends them as typed", async () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    press(t.next);
+    type(t.money.promptPay, "0812345678");
+
+    press(t.money.addCollection);
+    press(t.money.addCollection);
+    press(t.money.addCollection);
+    const amounts = screen.getAllByLabelText(t.money.collectionAmount);
+    const dues = screen.getAllByLabelText(t.money.collectionDue);
+    fireEvent.change(amounts[0]!, { target: { value: "10,000" } });
+    fireEvent.change(dues[0]!, { target: { value: "2027-01-15" } });
+    fireEvent.change(amounts[1]!, { target: { value: "5,000" } });
+    fireEvent.change(dues[1]!, { target: { value: "2027-03-01" } });
+    fireEvent.change(amounts[2]!, { target: { value: "1" } });
+    expect(screen.getByText(t.money.total).parentElement!.textContent).toContain("15,001");
+
+    // An empty due date stops the submit and is named under its field.
+    press(t.submit);
+    expect(screen.getByText(t.errors.collectionDue.required)).toBeTruthy();
+    expect(createTripAction).not.toHaveBeenCalled();
+
+    press("ลบรอบที่ 3");
+    expect(screen.queryByText(t.errors.collectionDue.required)).toBeNull();
+    createTripAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "collections.1.dueDate", code: "past" }] });
+    await submit();
+    expect(createTripAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collections: [
+          { amount: "10,000", dueDate: "2027-01-15" },
+          { amount: "5,000", dueDate: "2027-03-01" },
+        ],
+      }),
+    );
+    expect(screen.getByText(t.errors.collectionDue.past)).toBeTruthy();
   });
 
   it("explains the open-Trip cap, and a generic failure", async () => {

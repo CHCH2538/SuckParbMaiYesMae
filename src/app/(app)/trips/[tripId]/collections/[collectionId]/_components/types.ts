@@ -1,11 +1,8 @@
+import type { PaymentStatus } from "@/domain/collections";
 import type { Satang } from "@/domain/money";
 
-/**
- * Where one Member stands in a Collection. waiting: a Slip was sent and the Money holder has not
- * confirmed it yet (it beats partial). paid: confirmed money ≥ what they owe. exempt: owes 0 this
- * time, left out of every count.
- */
-export type PaymentStatus = "unpaid" | "waiting" | "partial" | "paid" | "exempt";
+/** Where one Member stands in a Collection (rules and meanings: @/domain/collections). */
+export type { PaymentStatus };
 
 export type CollectionSummary = {
   collectionId: string;
