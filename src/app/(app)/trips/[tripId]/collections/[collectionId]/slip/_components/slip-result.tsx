@@ -119,7 +119,10 @@ export function safeSlipSrc(src: string): string | null {
   }
   if (url.protocol === "blob:") return url.href;
   // Only a root-relative path lands on BASE_ORIGIN: an absolute URL to the base itself is refused.
-  if (url.origin === BASE_ORIGIN && src.startsWith("/")) return url.pathname + url.search;
+  // Dot segments can normalise to "//host" ("/.//evil", "/a/..//evil"), which leaves the origin.
+  if (url.origin === BASE_ORIGIN && src.startsWith("/") && !url.pathname.startsWith("//")) {
+    return url.pathname + url.search;
+  }
   return null;
 }
 
