@@ -219,10 +219,12 @@ describe("in a 1:1 chat", () => {
     expect(slips()).toHaveLength(1);
   });
 
-  it("refusals say why: too big, one already waiting, the Money holder changing", async () => {
+  it("refusals say why: too big, not a picture, one already waiting, the Money holder changing", async () => {
     const { tripId } = await setup();
     await sendImage("too_big", { userId: GUY });
     expect(last().messages).toEqual([{ type: "text", text: "รูปใหญ่เกินไป ลองแคปหน้าจอสลิปแทน" }]);
+    await sendImage(new TextEncoder().encode("not a picture"), { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: "เปิดไฟล์นี้เป็นรูปไม่ได้ ส่งรูปสลิปมาใหม่อีกครั้ง" }]);
 
     await sendImage(await slipImage("REF1007"), { userId: GUY });
     // Collection 1 now waits, so the next Slip goes with no Collection, and a third one has to wait.
@@ -232,7 +234,7 @@ describe("in a 1:1 chat", () => {
 
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
     await sendImage(await slipImage("REF1010"), { userId: MINT });
-    expect(last().messages[0]!.text as string).toContain("กำลังเปลี่ยนคนถือเงิน");
+    expect(last().messages).toEqual([{ type: "text", text: "กำลังเปลี่ยนคนถือเงิน รอคนถือเงินคนใหม่ตอบรับก่อน แล้วค่อยส่งสลิปมาอีกครั้ง" }]);
     expect(slips()).toHaveLength(2);
   });
 

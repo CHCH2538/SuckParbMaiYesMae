@@ -201,17 +201,19 @@ function refusalOf(error: unknown): Refusal | null {
 }
 
 /**
- * A refusal in the app's own words (S09/S10 and the Pay screen), as plain text: #56 has no card for
- * these. Nothing here names an amount, so the same text serves 1:1 and group.
+ * A refusal as plain text (#56 has no card for these): the app's words where they read right in a
+ * chat, the bot's own otherwise. Nothing here names an amount, so the same text serves 1:1 and group.
  */
 function refusalReply(code: Refusal): LineMessage {
   const s = getStrings();
   const text =
     code === "holder_changing"
-      ? `${s.pay.holderChangingTitle} ${s.pay.holderChangingBody}`
-      : code === "nothing_owed"
-        ? s.slip.issues.other
-        : s.slip.issues.slip[code];
+      ? s.botSlip.refusal.holderChanging
+      : code === "not_image"
+        ? s.botSlip.refusal.notImage
+        : code === "nothing_owed"
+          ? s.slip.issues.other
+          : s.slip.issues.slip[code];
   return { type: "text", text };
 }
 
