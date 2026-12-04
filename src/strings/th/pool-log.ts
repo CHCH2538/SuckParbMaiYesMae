@@ -50,6 +50,8 @@ export const poolLog = {
     title: "ไม่พบรายการที่ตรงกัน",
     titleSearch: "ไม่พบ “{q}”",
     body: "ลองล้างตัวกรองหรือเปลี่ยนคำค้น",
+    /** When only a search is on (no filter chip): nothing to say about filters (C-12). */
+    bodySearch: "ลองค้นด้วยคำอื่น",
     clear: "ล้างตัวกรอง",
   },
   more: "ดูเพิ่ม",

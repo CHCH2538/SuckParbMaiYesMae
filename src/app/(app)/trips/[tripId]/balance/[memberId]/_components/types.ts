@@ -20,6 +20,19 @@ export type BalanceItem =
       href: string;
     }
   | {
+      /** A confirmed payment with no Collection: a Slip sent in chat while none was open. */
+      kind: "poolPayment";
+      itemId: string;
+      at: string;
+      /** What this Member paid in, confirmed. */
+      satang: Satang;
+      /** YYYY-MM-DD, the Bangkok day the money arrived. */
+      receivedDate: string;
+      via: "slip" | "manual";
+      /** The Slip's image, only for those who may see it (sender, Money holder, Trip creator). No link otherwise. */
+      href?: string;
+    }
+  | {
       kind: "poolExpenseShare";
       itemId: string;
       at: string;
@@ -47,6 +60,7 @@ export type BalanceEffect = "plus" | "minus";
 /** Which way each kind moves a Balance. Adding a kind to BalanceItem without an entry here fails to compile. */
 export const BALANCE_EFFECT = {
   collectionPayment: "plus",
+  poolPayment: "plus",
   poolExpenseShare: "minus",
 } as const satisfies Record<BalanceItem["kind"], BalanceEffect>;
 

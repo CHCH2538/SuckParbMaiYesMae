@@ -26,6 +26,14 @@ export const tripHome = {
     owes: "ต้องจ่าย",
     owed: "ได้คืน",
     even: "ลงตัวแล้ว",
+    /**
+     * The progress bar's own short name. The line under it already says the amounts, so the bar
+     * doesn't repeat them to screen readers (C-24): "เก็บเงินเข้ากองกลาง, 67%".
+     */
+    progress: {
+      collected: "เก็บเงินเข้ากองกลาง",
+      spent: "ใช้เงินกองกลาง",
+    },
   },
 
   banner: {
@@ -80,7 +88,10 @@ export const tripHome = {
     count: "จ่ายแล้ว {paid} จาก {count} คน",
     all: "ดูทั้งหมด",
     viewer: "{name} (ฉัน)",
+    /** The visible line under a name, so these two never look like unpaid (C-23). */
     waiting: "รอตรวจ",
+    /** Short so it stays on one line in the 375px grid; screen readers hear status.partial instead. */
+    partial: "ไม่ครบ",
     status: {
       paid: "จ่ายแล้ว",
       unpaid: "ยังไม่จ่าย",

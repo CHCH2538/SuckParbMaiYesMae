@@ -11,7 +11,8 @@ const display = Unbounded({ subsets: ["latin"], variable: "--font-unbounded", di
 const strings = getStrings();
 
 export const metadata: Metadata = {
-  title: strings.app.name,
+  // A page's own title reads "เข้าสู่ระบบ · ทริปป่วน"; a page with none reads "ทริปป่วน" (A-16).
+  title: { default: strings.app.name, template: `%s · ${strings.app.name}` },
   description: strings.app.tagline,
 };
 

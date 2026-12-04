@@ -1,0 +1,133 @@
+/*
+ * S01 motion (direction C). CSS only, so it runs before and without hydration.
+ * On load: the sun rises, the pass drops in and settles into a swing, the blobs peek over the sun.
+ * Then: the pass swings, blobs bob and blink, a plane crosses. All of it stops under reduced motion,
+ * where every piece rests in its final place.
+ */
+
+.blob {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 56% 44% 52% 48% / 48% 56% 44% 52%;
+}
+
+.eye {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 60% 58%, var(--navy) 0 3px, #fff 3.5px);
+  animation: wink 4.6s infinite var(--d, 0s);
+}
+
+.bob {
+  animation: bob 2.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite var(--d, 0s);
+}
+
+.pass {
+  transform: rotate(-4deg);
+  transform-origin: 50% -40px;
+  animation:
+    drop 0.9s cubic-bezier(0.23, 1, 0.32, 1) 0.35s both,
+    swing 5s cubic-bezier(0.45, 0, 0.55, 1) 1.25s infinite;
+}
+
+.sun {
+  animation: sunrise 1.2s cubic-bezier(0.23, 1, 0.32, 1) 0.1s both;
+}
+
+.peek {
+  animation:
+    pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) calc(1.1s + var(--d, 0s)) both,
+    bob 2.6s cubic-bezier(0.34, 1.56, 0.64, 1) calc(1.8s + var(--d, 0s)) infinite;
+}
+
+.plane {
+  animation: fly 7s linear infinite;
+}
+
+@keyframes wink {
+  0%,
+  90%,
+  100% {
+    transform: none;
+  }
+  94% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-18px);
+  }
+}
+
+@keyframes drop {
+  from {
+    transform: translateY(-140px) rotate(-14deg);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-4deg);
+    opacity: 1;
+  }
+}
+
+@keyframes swing {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(-1deg);
+  }
+}
+
+@keyframes sunrise {
+  from {
+    transform: translateY(340px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: translateY(70px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes fly {
+  from {
+    transform: translateX(-60px);
+  }
+  to {
+    transform: translateX(480px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye,
+  .bob,
+  .pass,
+  .sun,
+  .peek,
+  .plane {
+    animation: none;
+  }
+
+  .plane {
+    transform: translateX(260px);
+  }
+}

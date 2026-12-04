@@ -65,7 +65,12 @@ function Due({ c, primary, holder, t }: { c: HomeCollection; primary: boolean; h
             {s.pill.rejected}
           </Pill>
         );
-        after = <Reason name={v.rejection.byName} text={v.rejection.reason} className="mt-3" />;
+        // As S10: someone other than the Money holder now (or who has left) is named as such; with no
+        // name known, nobody is named.
+        const by = v.rejection.byName.trim();
+        const slipT = getStrings().slip;
+        const heading = !by ? slipT.reasonNoName : by === holder ? undefined : format(slipT.reasonFromEarlier, { name: by });
+        after = <Reason name={by} heading={heading} text={v.rejection.reason} className="mt-3" />;
         action = { label: s.resend, href: c.slipHref ?? c.payHref };
       } else {
         status = c.isOverdue ? (
@@ -183,10 +188,19 @@ function WhoPaid({ c, t }: { c: HomeCollection; t: Strings }) {
         {members.map((m) => (
           <li key={m.memberId} className="grid min-w-0 justify-items-center gap-1.5 text-[13px] leading-[1.25] font-semibold">
             <Avatar name={m.displayName} status={m.status === "paid" ? "paid" : "unpaid"} />
-            <span className="line-clamp-2 max-w-full [overflow-wrap:anywhere]">
-              {m.isViewer ? format(w.viewer, { name: m.displayName }) : m.displayName}
+            {/* Only the name is clamped to two lines: the status line under it always shows whole. */}
+            <span className="max-w-full">
+              <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                {m.isViewer ? format(w.viewer, { name: m.displayName }) : m.displayName}
+              </span>
               {m.status === "waiting" ? (
                 <span className="block font-medium text-ink-muted">{w.waiting}</span>
+              ) : m.status === "partial" ? (
+                // The cell shows the short word; the full term stays the accessible name.
+                <span className="block font-medium text-ink-muted">
+                  <span aria-hidden="true">{w.partial}</span>
+                  <span className="sr-only"> {w.status.partial}</span>
+                </span>
               ) : (
                 <span className="sr-only"> {status(m)}</span>
               )}
@@ -245,7 +259,7 @@ export function CollectionDues({
   empty = "start",
 }: CollectionDuesProps) {
   const t = getStrings().tripHome;
-  const newLink = canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus } : undefined;
+  const newLink = canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus, named: true } : undefined;
   if (collections.length === 0 && empty === "allPaid") {
     return (
       <Section title={t.collections.title} link={newLink}>

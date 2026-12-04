@@ -1,0 +1,630 @@
+import "server-only";
+import { ID, Query, type Models } from "node-appwrite";
+import { z } from "zod";
+import {
+  CATEGORY_NAME_MAX,
+  categoryNameKey,
+  DEFAULT_CATEGORY_KEYS,
+  FIRST_CATEGORY,
+  isDefaultCategoryKey,
+  type DefaultCategoryKey,
+} from "@/domain/expense-categories";
+import type { Satang } from "@/domain/money";
+import { poolWalletFigures, topUpPerMember } from "@/domain/pool-wallet";
+import { splitEqually } from "@/domain/split";
+import { bangkokDay } from "@/domain/thai-date";
+import { bangkokToday } from "@/domain/trip-phase";
+import { getStrings } from "@/strings";
+import { addChange, type FieldChange } from "./change-history";
+import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWalletRoles } from "./collections";
+import { bahtAmount, choice, optionalName, requiredText, spentOn } from "./fields";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+import { DATABASE_ID, TABLES } from "./schema";
+import { getTripRecord, rowId } from "./trips";
+
+/**
+ * Pool expenses (SUC-20): costs paid from the Pool wallet, each split equally across every Member or a
+ * chosen subset. Only the Trip creator or Money holder of an open Trip records, edits or deletes one.
+ *
+ * The split is computed here, with splitEqually, in join order (Trip order): nothing the browser sends
+ * is a share. "Everyone" is snapshotted: the Members at save time are stored as share rows, so a Member
+ * who joins later never owes for an earlier expense. Every change goes to the Change history in the
+ * same transaction. Shapes match app/(app)/trips/[tripId]/expenses/_components/types.ts.
+ */
+
+type Ctx = Pick<MutationContext, "actor" | "db">;
+type Db = Ctx["db"];
+type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
+
+export type ExpenseRow = Models.Row & {
+  tripId: string;
+  title: string;
+  amountSatang: number;
+  spentOn: string;
+  categoryId: string;
+  note: string | null;
+  recordedByMemberId: string;
+};
+export type ShareRow = Models.Row & { tripId: string; expenseId: string; memberId: string; amountSatang: number };
+type CategoryRow = Models.Row & { tripId: string; name: string; nameKey: string };
+
+/** Enough for any Trip in v1. */
+const ROW_LIMIT = 5000;
+const CATEGORY_LIMIT = 100;
+/** The most Members a Trip lists (the Members screen's cap): no split names more. */
+const MEMBER_LIMIT = 200;
+
+// ---------------------------------------------------------------- shapes
+
+export type ExpenseCategory = { categoryId: string; name: string; defaultKey?: DefaultCategoryKey };
+export type ExpenseMember = { memberId: string; displayName: string; isViewer?: boolean; isLeft?: boolean };
+
+export type PoolExpenseView = {
+  expense: {
+    expenseId: string;
+    title: string;
+    satang: Satang;
+    spentOn: string;
+    category: ExpenseCategory;
+    note?: string;
+    recordedBy: ExpenseMember;
+    recordedAt: string;
+    isEdited: boolean;
+    /** Current Members in Trip order, then any Left member in the split. */
+    shares: Array<{ member: ExpenseMember; satang: Satang }>;
+    /** True only while the stored split is exactly the Members now. */
+    chargedToAll: boolean;
+  };
+  /** The viewer is the Trip creator or Money holder and the Trip is not Closed. */
+  canManage: boolean;
+  /** The edit form's props, for whoever can manage. */
+  form: (PoolExpenseForm & { initial: PoolExpenseInitial }) | null;
+};
+
+export type PoolExpenseInitial = {
+  title: string;
+  satang: Satang;
+  spentOn: string;
+  categoryId: string;
+  note?: string;
+  chargedTo: "all" | string[];
+};
+
+export type PoolExpenseForm = {
+  /** Create: every Member now, in Trip order. Edit: also the Left members in the stored split. */
+  members: ExpenseMember[];
+  categories: ExpenseCategory[];
+  defaultCategoryId: string;
+  today: string;
+  /** The Pool wallet now; when editing, as if this expense were not recorded. */
+  poolSatang: Satang;
+  moneyHolderName: string;
+  /** The Trip creator and the Money holder may add categories (the form is only theirs). */
+  canAddCategory: boolean;
+};
+
+// ---------------------------------------------------------------- rows
+
+/**
+ * When the money moved, for the Pool log and Balance lists: when it was recorded if that was on its
+ * spentOn day (Bangkok), otherwise noon of the spentOn day, so it groups under the right day.
+ */
+export function expenseAt(row: Pick<ExpenseRow, "$createdAt" | "spentOn">): string {
+  return bangkokDay(row.$createdAt) === row.spentOn ? row.$createdAt : new Date(`${row.spentOn}T12:00:00+07:00`).toISOString();
+}
+
+/** Members in join order: the order splitEqually gives the leftover satang in. */
+export function inTripOrder<T extends Models.Row>(rows: readonly T[]): T[] {
+  return rows.toSorted((a, b) => Number(a.$sequence) - Number(b.$sequence) || a.$createdAt.localeCompare(b.$createdAt));
+}
+
+export async function listExpenseRows(db: Db, tripId: string): Promise<ExpenseRow[]> {
+  const { rows } = await db.listRows<ExpenseRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.poolExpenses,
+    queries: [Query.equal("tripId", tripId), Query.limit(ROW_LIMIT)],
+    total: false,
+  });
+  return rows;
+}
+
+/** Every share of every Pool expense of the Trip. */
+export async function listShareRowsOfTrip(db: Db, tripId: string): Promise<ShareRow[]> {
+  const { rows } = await db.listRows<ShareRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.poolExpenseShares,
+    queries: [Query.equal("tripId", tripId), Query.limit(ROW_LIMIT)],
+    total: false,
+  });
+  return rows;
+}
+
+async function listShareRows(db: Db, expenseId: string): Promise<ShareRow[]> {
+  const { rows } = await db.listRows<ShareRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.poolExpenseShares,
+    queries: [Query.equal("expenseId", expenseId), Query.limit(ROW_LIMIT)],
+    total: false,
+  });
+  return rows;
+}
+
+/** True when the Member has a share of any Pool expense: they then have money recorded. */
+export async function hasExpenseShare(db: Db, tripId: string, memberId: string): Promise<boolean> {
+  const { rows } = await db.listRows<ShareRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.poolExpenseShares,
+    queries: [Query.equal("tripId", tripId), Query.equal("memberId", memberId), Query.select(["$id"]), Query.limit(1)],
+    total: false,
+  });
+  return rows.length > 0;
+}
+
+/** A Pool expense of this Trip, or null (also for one of another Trip). */
+async function getExpenseRow(db: Db, tripId: string, expenseId: string): Promise<ExpenseRow | null> {
+  try {
+    const row = await db.getRow<ExpenseRow>({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: expenseId });
+    return row.tripId === tripId ? row : null;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+}
+
+async function listCategoryRows(db: Db, tripId: string): Promise<CategoryRow[]> {
+  const { rows } = await db.listRows<CategoryRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.expenseCategories,
+    queries: [Query.equal("tripId", tripId), Query.limit(CATEGORY_LIMIT)],
+    total: false,
+  });
+  return inTripOrder(rows);
+}
+
+/** Trip order: the six defaults (named from strings), then the ones the Trip creator added. */
+export async function listCategories(db: Db, tripId: string): Promise<ExpenseCategory[]> {
+  const names = getStrings().expenses.categories;
+  const added = await listCategoryRows(db, tripId);
+  return [
+    ...DEFAULT_CATEGORY_KEYS.map((key) => ({ categoryId: key, name: names[key], defaultKey: key })),
+    ...added.map((row) => ({ categoryId: row.$id, name: row.name })),
+  ];
+}
+
+/** Confirmed money in and Pool expenses out, as the Pool log totals them. */
+async function poolSatangOf(db: Db, tripId: string, expenses: readonly ExpenseRow[]): Promise<Satang> {
+  const { rows: payments } = await db.listRows<Models.Row & { amountSatang: number }>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.payments,
+    queries: [Query.equal("tripId", tripId), Query.equal("status", "confirmed"), Query.limit(ROW_LIMIT)],
+    total: false,
+  });
+  const inSatang = payments.reduce((sum, p) => sum + p.amountSatang, 0);
+  const outSatang = expenses.reduce((sum, e) => sum + e.amountSatang, 0);
+  return poolWalletFigures({ inSatang, outSatang }).walletSatang;
+}
+
+/** True when the expense has an edit in the Change history. */
+async function isEditedExpense(db: Db, tripId: string, expenseId: string): Promise<boolean> {
+  const { rows } = await db.listRows({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.changeHistory,
+    queries: [
+      Query.equal("tripId", tripId),
+      Query.equal("targetId", expenseId),
+      Query.equal("action", "pool_expense_updated"),
+      Query.select(["$id"]),
+      Query.limit(1),
+    ],
+    total: false,
+  });
+  return rows.length > 0;
+}
+
+/** The stored split as memberIds: current Members in Trip order first, then anyone who has Left. */
+export function splitMemberIds(shares: readonly Pick<ShareRow, "memberId">[], members: readonly Pick<MemberRow, "$id">[]): string[] {
+  const inSplit = new Set(shares.map((s) => s.memberId));
+  const current = members.map((m) => m.$id).filter((id) => inSplit.has(id));
+  const left = shares.map((s) => s.memberId).filter((id) => !members.some((m) => m.$id === id));
+  return [...current, ...left];
+}
+
+/** True while the stored split is exactly the Trip's Members now. */
+export function isChargedToAll(shares: readonly Pick<ShareRow, "memberId">[], members: readonly Pick<MemberRow, "$id">[]): boolean {
+  return shares.length === members.length && members.every((m) => shares.some((s) => s.memberId === m.$id));
+}
+
+// ---------------------------------------------------------------- reads
+
+function memberRef(memberId: string, members: readonly MemberRow[], viewerId: string): ExpenseMember {
+  const row = members.find((m) => m.$id === memberId);
+  if (!row) return { memberId, displayName: getStrings().poolLog.history.formerMember, isLeft: true };
+  return { memberId, displayName: row.name, ...(memberId === viewerId && { isViewer: true }) };
+}
+
+/** The form's props that don't depend on one expense. */
+async function formBase(ctx: Ctx, tripId: string, me: MemberRow, members: MemberRow[], expenses: ExpenseRow[], editing?: ExpenseRow) {
+  const { db } = ctx;
+  const [categories, { holderId }, poolSatang] = await Promise.all([
+    listCategories(db, tripId),
+    poolWalletRoles(db, tripId),
+    poolSatangOf(db, tripId, expenses.filter((e) => e.$id !== editing?.$id)),
+  ]);
+  // The viewer's last-used category in this Trip, else food.
+  const mine = expenses.filter((e) => e.recordedByMemberId === me.$id).toSorted((a, b) => b.$createdAt.localeCompare(a.$createdAt));
+  const last = mine.find((e) => categories.some((c) => c.categoryId === e.categoryId));
+  return {
+    members: members.map((m) => memberRef(m.$id, members, me.$id)),
+    categories,
+    defaultCategoryId: editing?.categoryId ?? last?.categoryId ?? FIRST_CATEGORY,
+    today: bangkokToday(),
+    poolSatang,
+    moneyHolderName: members.find((m) => m.$id === holderId)?.name ?? "",
+    // Only the Trip creator or Money holder of an open Trip gets this form; both may add categories.
+    canAddCategory: true,
+  };
+}
+
+/** S11 create: the form's props, for the Trip creator or Money holder of an open Trip only (null otherwise). */
+export async function getNewPoolExpenseFor(ctx: Ctx, tripId: string): Promise<PoolExpenseForm | null> {
+  if (!(await creatorOrMoneyHolderOfOpenTrip(ctx, tripId))) return null;
+  const me = await actorMemberRow(ctx, tripId);
+  if (!me) return null;
+  const [members, expenses] = await Promise.all([listMemberRows(ctx.db, tripId), listExpenseRows(ctx.db, tripId)]);
+  return formBase(ctx, tripId, me, inTripOrder(members), expenses);
+}
+
+/** S13 (and S11 edit): one Pool expense, for the Trip's Members only. Null for anyone else or another Trip's expense. */
+export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: string): Promise<PoolExpenseView | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(expenseId).success) return null;
+  const { db } = ctx;
+  const me = await actorMemberRow(ctx, tripId);
+  if (!me) return null;
+  const row = await getExpenseRow(db, tripId, expenseId);
+  if (!row) return null;
+  const [memberRows, shares, categories, isEdited, managerId] = await Promise.all([
+    listMemberRows(db, tripId),
+    listShareRows(db, expenseId),
+    listCategories(db, tripId),
+    isEditedExpense(db, tripId, expenseId),
+    creatorOrMoneyHolderOfOpenTrip(ctx, tripId),
+  ]);
+  const members = inTripOrder(memberRows);
+  const order = splitMemberIds(shares, members);
+  const satangOf = new Map(shares.map((s) => [s.memberId, s.amountSatang]));
+  const chargedToAll = isChargedToAll(shares, members);
+  const category = categories.find((c) => c.categoryId === row.categoryId) ?? { categoryId: row.categoryId, name: "" };
+
+  const expense: PoolExpenseView["expense"] = {
+    expenseId: row.$id,
+    title: row.title,
+    satang: row.amountSatang,
+    spentOn: row.spentOn,
+    category,
+    ...(row.note ? { note: row.note } : {}),
+    recordedBy: memberRef(row.recordedByMemberId, members, me.$id),
+    recordedAt: row.$createdAt,
+    isEdited,
+    shares: order.map((memberId) => ({ member: memberRef(memberId, members, me.$id), satang: satangOf.get(memberId)! })),
+    chargedToAll,
+  };
+
+  let form: PoolExpenseView["form"] = null;
+  if (managerId !== null) {
+    const base = await formBase(ctx, tripId, me, members, await listExpenseRows(db, tripId), row);
+    const leftInSplit = order.filter((id) => !members.some((m) => m.$id === id)).map((id) => memberRef(id, members, me.$id));
+    form = {
+      ...base,
+      members: [...base.members, ...leftInSplit],
+      initial: {
+        title: row.title,
+        satang: row.amountSatang,
+        spentOn: row.spentOn,
+        categoryId: row.categoryId,
+        ...(row.note ? { note: row.note } : {}),
+        chargedTo: chargedToAll ? "all" : order,
+      },
+    };
+  }
+  return { expense, canManage: managerId !== null, form };
+}
+
+/** True when the actor may record Pool expenses: the Trip creator or Money holder of an open Trip. */
+export async function canRecordPoolExpenseFor(ctx: Ctx, tripId: string): Promise<boolean> {
+  return (await creatorOrMoneyHolderOfOpenTrip(ctx, tripId)) !== null;
+}
+
+/**
+ * The Shortfall prompt (S07 `?topUp=1`): the Shortfall and what each Member would pay to cover it.
+ * For the Trip creator or Money holder of an open Trip, and only while there is a Shortfall (else null).
+ */
+export async function getTopUpFor(ctx: Ctx, tripId: string): Promise<{ shortfallSatang: Satang; suggestedPerMemberSatang: Satang } | null> {
+  if (!(await creatorOrMoneyHolderOfOpenTrip(ctx, tripId))) return null;
+  const { db } = ctx;
+  const [members, expenses, payments] = await Promise.all([
+    listMemberRows(db, tripId),
+    listExpenseRows(db, tripId),
+    db.listRows<Models.Row & { amountSatang: number }>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.payments,
+      queries: [Query.equal("tripId", tripId), Query.equal("status", "confirmed"), Query.limit(ROW_LIMIT)],
+      total: false,
+    }),
+  ]);
+  const { shortfallSatang } = poolWalletFigures({
+    inSatang: payments.rows.reduce((sum, p) => sum + p.amountSatang, 0),
+    outSatang: expenses.reduce((sum, e) => sum + e.amountSatang, 0),
+  });
+  if (shortfallSatang === 0) return null;
+  return { shortfallSatang, suggestedPerMemberSatang: topUpPerMember(shortfallSatang, members.length) };
+}
+
+/** True when the actor is a Member of the Trip and it is Closed: the forms say so instead of the generic line. */
+export async function isClosedTripFor(ctx: Ctx, tripId: string): Promise<boolean> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return false;
+  const [me, trip] = await Promise.all([actorMemberRow(ctx, tripId), getTripRecord(ctx.db, tripId)]);
+  return me !== null && trip !== null && trip.closedAt !== null;
+}
+
+// ---------------------------------------------------------------- mutations
+
+/** A category: one of the six default keys or a row ID (checked against the Trip in `run`). */
+const categoryIdField = z.string().transform((text, ctx) => {
+  if (!rowId.safeParse(text).success) {
+    ctx.addIssue({ code: "custom", message: "invalid", params: { code: "invalid" } });
+    return z.NEVER;
+  }
+  return text;
+});
+
+const expenseFields = {
+  title: requiredText(80),
+  amount: bahtAmount,
+  spentOn,
+  categoryId: categoryIdField,
+  note: optionalName(200),
+  chargedTo: choice(["all", "some"]),
+  /** chargedTo "some": the chosen memberIds. Order doesn't matter; the split uses Trip order. */
+  member: z.array(z.string().max(64)).max(MEMBER_LIMIT).default([]),
+};
+
+/** "เลือกคน" with nobody chosen. Checked even when other fields failed, so the form shows every problem at once. */
+const someoneChosen = (input: { chargedTo?: unknown; member?: readonly unknown[] }) =>
+  !(input.chargedTo === "some" && (input.member?.length ?? 0) === 0);
+const noOneChosen = () => ({ path: ["member"], message: "too_small", params: { code: "too_small" }, when: () => true });
+
+const recordInput = z.object({ tripId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
+const updateInput = z.object({ tripId: rowId, expenseId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
+
+type ExpenseInput = z.output<typeof recordInput>;
+
+const invalid = (mutation: string, path: string) => new InvalidInputError(mutation, [{ path, code: "invalid" }]);
+
+/**
+ * Who the expense is split with, in Trip order. "all": every Member now. "some": the chosen ones, each a
+ * Member of this Trip, or (when editing) already in the stored split after they Left. Never twice.
+ */
+function chargedMemberIds(mutation: string, input: ExpenseInput, members: readonly MemberRow[], storedSplit: readonly string[] = []): string[] {
+  if (input.chargedTo === "all") return members.map((m) => m.$id);
+  const chosen = new Set(input.member);
+  if (chosen.size !== input.member.length) throw invalid(mutation, "member");
+  const current = members.map((m) => m.$id);
+  const leftInSplit = storedSplit.filter((id) => !current.includes(id));
+  if (input.member.some((id) => !current.includes(id) && !leftInSplit.includes(id))) throw invalid(mutation, "member");
+  return [...current, ...leftInSplit].filter((id) => chosen.has(id));
+}
+
+async function checkCategory(mutation: string, db: Db, tripId: string, categoryId: string): Promise<void> {
+  if (isDefaultCategoryKey(categoryId)) return;
+  const rows = await listCategoryRows(db, tripId);
+  if (!rows.some((r) => r.$id === categoryId)) throw invalid(mutation, "categoryId");
+}
+
+/** The stored record's fields, in the order the Change history shows them. */
+function recordFields(e: { title: string; amountSatang: number; spentOn: string; categoryId: string; note: string | null }, chargedTo: string[]) {
+  return [
+    ["title", e.title],
+    ["amountSatang", e.amountSatang],
+    ["spentOn", e.spentOn],
+    ["categoryId", e.categoryId],
+    ["note", e.note],
+    // Last: if the record is ever too long to store, this is what gets cut.
+    ["chargedTo", chargedTo],
+  ] as const;
+}
+
+/** Re-read just before writing: the actor may have stopped being Trip creator or Money holder, or the Trip closed. */
+async function managerNow(ctx: Ctx, tripId: string, mutation: string): Promise<MemberRow> {
+  const [me, managerId] = await Promise.all([actorMemberRow(ctx, tripId), creatorOrMoneyHolderOfOpenTrip(ctx, tripId)]);
+  if (!me || managerId === null) throw new ForbiddenError(mutation);
+  return me;
+}
+
+async function inTransaction(db: Db, write: (transactionId: string) => Promise<void>): Promise<void> {
+  const { $id: transactionId } = await db.createTransaction();
+  try {
+    await write(transactionId);
+    await db.updateTransaction({ transactionId, commit: true });
+  } catch (error) {
+    await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+/** S11: the Trip creator or Money holder records a Pool expense. Spending past the Pool wallet is allowed (a Shortfall). */
+export const recordPoolExpense = defineMutation({
+  name: "recordPoolExpense",
+  input: recordInput,
+  authorize: async (ctx, input) => (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null,
+  run: async (ctx, input): Promise<{ expenseId: string }> => {
+    const { db } = ctx;
+    const me = await managerNow(ctx, input.tripId, recordPoolExpense.name);
+    const members = inTripOrder(await listMemberRows(db, input.tripId));
+    await checkCategory(recordPoolExpense.name, db, input.tripId, input.categoryId);
+    const shares = splitEqually(input.amount, chargedMemberIds(recordPoolExpense.name, input, members));
+
+    const expenseId = ID.unique();
+    const data = {
+      tripId: input.tripId,
+      title: input.title,
+      amountSatang: input.amount,
+      spentOn: input.spentOn,
+      categoryId: input.categoryId,
+      note: input.note,
+      recordedByMemberId: me.$id,
+    };
+    await inTransaction(db, async (transactionId) => {
+      await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: expenseId, data, transactionId });
+      for (const share of shares) {
+        await db.createRow({
+          databaseId: DATABASE_ID,
+          tableId: TABLES.poolExpenseShares,
+          rowId: ID.unique(),
+          data: { tripId: input.tripId, expenseId, memberId: share.memberId, amountSatang: share.satang },
+          transactionId,
+        });
+      }
+      const fields = recordFields(data, shares.map((s) => s.memberId))
+        .filter(([, after]) => after !== null)
+        .map(([field, after]): FieldChange => ({ field, after: after as FieldChange["after"] }));
+      await addChange(
+        db,
+        { tripId: input.tripId, memberId: me.$id, memberName: me.name, action: "pool_expense_created", targetId: expenseId, fields },
+        transactionId,
+      );
+    });
+    return { expenseId };
+  },
+});
+
+/** S11 edit: the Trip creator or Money holder changes a Pool expense. The split is computed again; only changed fields are recorded. */
+export const updatePoolExpense = defineMutation({
+  name: "updatePoolExpense",
+  input: updateInput,
+  authorize: async (ctx, input) =>
+    (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null && (await getExpenseRow(ctx.db, input.tripId, input.expenseId)) !== null,
+  run: async (ctx, input) => {
+    const { db } = ctx;
+    const me = await managerNow(ctx, input.tripId, updatePoolExpense.name);
+    const [before, memberRows, stored] = await Promise.all([
+      getExpenseRow(db, input.tripId, input.expenseId),
+      listMemberRows(db, input.tripId),
+      listShareRows(db, input.expenseId),
+    ]);
+    if (!before) throw new ForbiddenError(updatePoolExpense.name);
+    const members = inTripOrder(memberRows);
+    await checkCategory(updatePoolExpense.name, db, input.tripId, input.categoryId);
+    const storedSplit = splitMemberIds(stored, members);
+    const shares = splitEqually(input.amount, chargedMemberIds(updatePoolExpense.name, input, members, storedSplit));
+
+    const after = { title: input.title, amountSatang: input.amount, spentOn: input.spentOn, categoryId: input.categoryId, note: input.note };
+    const beforeFields = recordFields(before, storedSplit);
+    const fields = recordFields(after, shares.map((s) => s.memberId)).flatMap(([field, value], i): FieldChange[] => {
+      const old = beforeFields[i]![1];
+      const same = Array.isArray(value) ? JSON.stringify(value) === JSON.stringify(old) : value === old;
+      return same ? [] : [{ field, before: old as FieldChange["before"], after: value as FieldChange["after"] }];
+    });
+    if (fields.length === 0) return;
+
+    await inTransaction(db, async (transactionId) => {
+      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: input.expenseId, data: after, transactionId });
+      for (const share of shares) {
+        const existing = stored.find((s) => s.memberId === share.memberId);
+        if (existing && existing.amountSatang === share.satang) continue;
+        if (existing) {
+          await db.updateRow({
+            databaseId: DATABASE_ID,
+            tableId: TABLES.poolExpenseShares,
+            rowId: existing.$id,
+            data: { amountSatang: share.satang },
+            transactionId,
+          });
+        } else {
+          await db.createRow({
+            databaseId: DATABASE_ID,
+            tableId: TABLES.poolExpenseShares,
+            rowId: ID.unique(),
+            data: { tripId: input.tripId, expenseId: input.expenseId, memberId: share.memberId, amountSatang: share.satang },
+            transactionId,
+          });
+        }
+      }
+      for (const old of stored.filter((s) => !shares.some((share) => share.memberId === s.memberId))) {
+        await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenseShares, rowId: old.$id, transactionId });
+      }
+      await addChange(
+        db,
+        { tripId: input.tripId, memberId: me.$id, memberName: me.name, action: "pool_expense_updated", targetId: input.expenseId, fields },
+        transactionId,
+      );
+    });
+  },
+});
+
+/** S13 delete: the Trip creator or Money holder deletes a Pool expense. Its money goes back to the Pool wallet. */
+export const deletePoolExpense = defineMutation({
+  name: "deletePoolExpense",
+  input: z.object({ tripId: rowId, expenseId: rowId }),
+  authorize: async (ctx, input) =>
+    (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null && (await getExpenseRow(ctx.db, input.tripId, input.expenseId)) !== null,
+  run: async (ctx, input) => {
+    const { db } = ctx;
+    const me = await managerNow(ctx, input.tripId, deletePoolExpense.name);
+    const [before, memberRows, stored] = await Promise.all([
+      getExpenseRow(db, input.tripId, input.expenseId),
+      listMemberRows(db, input.tripId),
+      listShareRows(db, input.expenseId),
+    ]);
+    if (!before) throw new ForbiddenError(deletePoolExpense.name);
+    const fields = recordFields(before, splitMemberIds(stored, inTripOrder(memberRows)))
+      .filter(([, value]) => value !== null)
+      .map(([field, value]): FieldChange => ({ field, before: value as FieldChange["before"] }));
+
+    await inTransaction(db, async (transactionId) => {
+      for (const share of stored) {
+        await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenseShares, rowId: share.$id, transactionId });
+      }
+      await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: input.expenseId, transactionId });
+      await addChange(
+        db,
+        { tripId: input.tripId, memberId: me.$id, memberName: me.name, action: "pool_expense_deleted", targetId: input.expenseId, fields },
+        transactionId,
+      );
+    });
+  },
+});
+
+/**
+ * S11: the Trip creator or the Money holder adds a category for the whole Trip. A name the Trip already has (a default or
+ * an added one, after NFC and trimming, ignoring case) is not added again: its ID comes back instead.
+ */
+export const addExpenseCategory = defineMutation({
+  name: "addExpenseCategory",
+  input: z.object({ tripId: rowId, name: requiredText(CATEGORY_NAME_MAX) }),
+  authorize: async (ctx, input) => (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null,
+  run: async (ctx, input): Promise<{ category: ExpenseCategory } | { duplicateOf: string }> => {
+    const { db } = ctx;
+    const nameKey = categoryNameKey(input.name);
+    const existing = async () => (await listCategories(db, input.tripId)).find((c) => categoryNameKey(c.name) === nameKey);
+    const found = await existing();
+    if (found) return { duplicateOf: found.categoryId };
+    // Re-check just before writing: the Trip may have closed since authorize.
+    if ((await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) === null) throw new ForbiddenError(addExpenseCategory.name);
+    const categoryId = ID.unique();
+    try {
+      await db.createRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.expenseCategories,
+        rowId: categoryId,
+        data: { tripId: input.tripId, name: input.name, nameKey },
+      });
+    } catch (error) {
+      // The unique (tripId, nameKey) index: someone added the same name a moment ago.
+      if ((error as { code?: number }).code !== 409) throw error;
+      const raced = await existing();
+      if (raced) return { duplicateOf: raced.categoryId };
+      throw error;
+    }
+    return { category: { categoryId, name: input.name } };
+  },
+});

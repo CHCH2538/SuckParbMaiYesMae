@@ -17,11 +17,27 @@ const RECENT = (
 );
 
 describe("TripHome", () => {
+  it("shows เพิ่มรายจ่าย in the Pool wallet block to the Trip creator and Money holder only, never on a Closed Trip", () => {
+    const addExpense = () => screen.queryByRole("link", { name: "เพิ่มรายจ่าย" });
+    const viewer = homeProps().viewer;
+    renderHome();
+    expect(addExpense()).toBeNull();
+    cleanup();
+    renderHome({ viewer: { ...viewer, isCreator: true } });
+    expect(addExpense()?.getAttribute("href")).toBe("/trips/t1/pool-log?expense=new");
+    cleanup();
+    renderHome({ viewer: { ...viewer, isMoneyHolder: true }, phaseInfo: { phase: "trip", day: 2, days: 5 } });
+    expect(addExpense()).toBeTruthy();
+    cleanup();
+    renderHome({ viewer: { ...viewer, isCreator: true, isMoneyHolder: true }, phaseInfo: { phase: "closed", closedOn: "2027-04-12" } });
+    expect(addExpense()).toBeNull();
+  });
+
   it("pre-trip: Collections, who has paid, the Pool log, in that order", () => {
     renderHome({ recentPoolLog: RECENT });
     expect(h2s()).toEqual(["รอบเก็บเงิน", "ใครจ่ายแล้ว · เก็บเงินรอบที่ 1", "บันทึกกองกลาง"]);
     expect(screen.getByText("นุ่น จ่ายรอบที่ 1")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "ดูทั้งหมด" }).at(-1)?.getAttribute("href")).toBe("/trips/t1/pool-log");
+    expect(screen.getByRole("link", { name: "ดูทั้งหมด บันทึกกองกลาง" }).getAttribute("href")).toBe("/trips/t1/pool-log");
   });
 
   it("hides the Balance row while the Balance is null (Stage 1) and the Itinerary when there is no data", () => {

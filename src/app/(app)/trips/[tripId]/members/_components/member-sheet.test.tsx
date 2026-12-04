@@ -68,6 +68,25 @@ beforeAll(() => {
 afterEach(cleanup);
 
 describe("MemberSheet", () => {
+  it("takes focus when it opens from a row, and gives each step its own focus", async () => {
+    const jun = member({ id: "m2", name: "จูน", isNameOnly: true });
+    const { rerender } = render(<Screen ids={["m1", "m2"]} open={null} />);
+    screen.getByText("m2").focus();
+
+    // Opening (the URL gains ?member=): focus moves into the sheet (Sheet's autoFocus, #70).
+    rerender(<Screen ids={["m1", "m2"]} open={jun} />);
+    await waitFor(() => expect(document.activeElement?.closest("[role=dialog]")).toBeTruthy());
+
+    // The remove row is swapped out for the confirm: focus goes to Cancel, the safe choice.
+    rerender(<Screen ids={["m1", "m2"]} open={jun} step="remove" />);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: t.remove.cancel }));
+
+    // Back to the list: focus returns to the remove row.
+    rerender(<Screen ids={["m1", "m2"]} open={jun} step="actions" />);
+    expect(document.activeElement?.getAttribute("href")).toBe(`${base}?member=m2&step=remove`);
+  });
+
+
   it("cancelling a Money holder request closes the sheet, then confirms and puts focus back on the row", async () => {
     const pendingHolder = member({ id: "m2", name: "แพร", isPendingMoneyHolder: true });
     const { rerender } = render(<Screen ids={["m1", "m2", "m3"]} open={pendingHolder} />);
@@ -87,6 +106,9 @@ describe("MemberSheet", () => {
     const jun = member({ id: "m2", name: "จูน", isNameOnly: true });
     const { rerender } = render(<Screen ids={["m1", "m2", "m3"]} open={jun} step="remove" />);
     const confirm = screen.getByRole("button", { name: format(t.remove.confirm, { name: "จูน" }) });
+    // The danger button: tomato, not the ink primary of the safe action (A-36).
+    expect(confirm.className).toContain("bg-tomato");
+    expect(confirm.className).not.toContain("bg-ink");
     await act(async () => fireEvent.click(confirm));
     expect(removeMemberAction).toHaveBeenCalled();
 

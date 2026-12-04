@@ -63,7 +63,9 @@ export function ResultState({
         </b>
       </span>
       <Heading className="m-0 mt-2.5 text-[22px] leading-[1.3] font-bold">{title}</Heading>
-      {body ? <p className="m-0 max-w-[30ch] text-body text-ink-muted">{body}</p> : null}
+      {/* text-pretty: no word left alone on the last line (A-41). Thai has no spaces, so a string can also
+          hold a word joiner (U+2060) where a line must not break inside a compound word. */}
+      {body ? <p className="m-0 max-w-[30ch] text-body text-pretty text-ink-muted">{body}</p> : null}
       {action ? <div className="mt-auto grid w-full pt-space-6">{action}</div> : null}
     </div>
   );

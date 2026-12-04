@@ -53,6 +53,11 @@ describe("DeleteExpenseSheet", () => {
     expect(screen.getByRole("link", { name: "ยกเลิก" }).getAttribute("href")).toBe("/trips/t1/expenses/x4");
   });
 
+  it("confirms with the danger button, like deleting a Collection (B-23)", () => {
+    renderSheet(vi.fn<ExpenseFormAction>());
+    expect(screen.getByRole("button", { name: "ลบรายจ่ายนี้" }).className).toContain("bg-tomato");
+  });
+
   it("calls the bound action with no fields", async () => {
     const action = renderSheet(vi.fn<ExpenseFormAction>(async () => ({ ok: true, data: undefined })));
     await confirm();

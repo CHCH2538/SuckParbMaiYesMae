@@ -26,7 +26,8 @@ export function DayHeading({ day }: { day: string }) {
 
 /**
  * An empty or no-match result: a glyph mixing a square (with the icon) and a sun disc, a title, a
- * line of help, and an optional action. Same shapes as OfflineState.
+ * line of help, and an optional action. Same shapes as OfflineState. The title is an h2 under the
+ * page's h1, so heading navigation finds it (C-13).
  */
 export function ResultBlock({
   icon,
@@ -47,7 +48,7 @@ export function ResultBlock({
           <Icon icon={icon} size={36} strokeWidth={2.5} />
         </b>
       </span>
-      <p className="m-0 mt-2.5 text-[20px] leading-[1.35] font-bold [overflow-wrap:anywhere]">{title}</p>
+      <h2 className="m-0 mt-2.5 text-[20px] leading-[1.35] font-bold [overflow-wrap:anywhere]">{title}</h2>
       <p className="m-0 max-w-[30ch] text-body text-balance text-ink-muted">{body}</p>
       {action ? <div className="mt-space-4">{action}</div> : null}
     </div>

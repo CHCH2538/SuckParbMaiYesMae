@@ -46,6 +46,9 @@ export const balance = {
   row: {
     payment: "จ่ายรอบที่ {number}",
     paymentSub: "เข้ากองกลาง",
+    /** A confirmed payment with no Collection (a Slip sent in chat while none was open). */
+    poolPayment: "โอนเข้ากองกลาง",
+    poolPaymentSub: "ส่งสลิปในแชท · {date}",
     /** "อาหาร · ฿5,940 หาร 6 คน" */
     shareSub: "{category} · {total} หาร {count} คน",
     in: "จ่ายเข้า",

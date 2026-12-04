@@ -36,6 +36,9 @@ export const slip = {
   // rejected (S10 rejected)
   rejectedTitle: "สลิปไม่ผ่าน",
   rejectedBody: "{name}ตรวจแล้ว ยังไม่นับว่าจ่ายรอบนี้",
+  /** When no name is known for who rejected it: never the current Money holder's name. */
+  rejectedBodyNoName: "สลิปนี้ไม่ผ่านการตรวจ ยังไม่นับว่าจ่ายรอบนี้",
+  reasonNoName: "เหตุผล",
   rejectedAt: "ตรวจเมื่อ {time}",
   /** The reason's heading when whoever rejected it is no longer the Money holder. */
   reasonFromEarlier: "เหตุผลจาก{name}",

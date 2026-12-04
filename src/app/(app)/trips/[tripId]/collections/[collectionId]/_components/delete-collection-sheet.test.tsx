@@ -51,6 +51,13 @@ describe("DeleteCollectionSheet", () => {
     expect(screen.getByRole("link", { name: "ยกเลิก" }).getAttribute("href")).toBe("/trips/t1/collections/c2");
   });
 
+  it("confirms with the danger button, so it never looks like เริ่มเก็บเงิน (B-23)", () => {
+    renderSheet(vi.fn<FormAction>());
+    const remove = screen.getByRole("button", { name: "ลบรอบเก็บเงินนี้" });
+    expect(remove.className).toContain("bg-tomato");
+    expect(remove.className).not.toContain("bg-ink");
+  });
+
   it("calls the bound action with no fields", async () => {
     const action = renderSheet(vi.fn<FormAction>(async () => ({ ok: true, data: undefined })));
     await confirm();

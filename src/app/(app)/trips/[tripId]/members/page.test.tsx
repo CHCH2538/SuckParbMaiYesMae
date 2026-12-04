@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BalancesView } from "@/server/data/balance";
 import type { MembersPage as MembersData, MemberView } from "@/server/data/members";
 import { getStrings } from "@/strings";
 
@@ -19,6 +20,18 @@ vi.mock("./actions", () => ({
 }));
 const listMembers = vi.fn(async (): Promise<MembersData | null> => null);
 vi.mock("@/server/data/members", () => ({ listMembersFor: () => listMembers() }));
+const balances = vi.fn(
+  async (): Promise<BalancesView | null> => ({
+    balances: new Map([
+      ["m1", { balanceSatang: 50_000, hasShares: true }],
+      ["m2", { balanceSatang: -50_000, hasShares: true }],
+      ["m3", { balanceSatang: null, hasShares: false }],
+    ]),
+    poolSatang: 0,
+    shortfallSatang: 0,
+  }),
+);
+vi.mock("@/server/data/balance", () => ({ listBalancesFor: () => balances() }));
 const holderRequest = vi.fn(async (): Promise<{ requestedBy: string; currentHolder: string } | null> => null);
 vi.mock("@/server/data/pool-wallets", () => ({ getMoneyHolderRequestFor: () => holderRequest() }));
 
@@ -65,12 +78,32 @@ describe("Members page (S16)", () => {
     expect(within(rows[2]!).getByText(t.list.nameOnly)).toBeTruthy();
   });
 
+  it("shows every Member's Balance, each opening its breakdown, and the Pool line", async () => {
+    listMembers.mockResolvedValueOnce(data(false));
+    render(await MembersPage(props));
+    const rows = screen.getAllByRole("listitem");
+    expect(within(rows[0]!).getByText(getStrings().balance.word.owed)).toBeTruthy();
+    expect(within(rows[1]!).getByText(getStrings().balance.word.owes)).toBeTruthy();
+    expect(within(rows[2]!).getByText(getStrings().balance.summary.nothingRecorded)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /จูน/ })).toHaveProperty("href", expect.stringMatching(/\/trips\/t1\/balance\/m3$/));
+    expect(screen.getByText(getStrings().balance.summary.pool)).toBeTruthy();
+    expect(screen.queryByText("ทุกคนในทริปเห็นรายชื่อและยอดของกันและกัน")).toBeNull();
+  });
+
+  it("is not found when the Balances can't be read for this viewer", async () => {
+    listMembers.mockResolvedValueOnce(data(false));
+    balances.mockResolvedValueOnce(null);
+    await MembersPage(props).catch(() => null); // the mocked notFound does not throw
+    const { notFound } = await import("next/navigation");
+    expect(notFound).toHaveBeenCalled();
+  });
+
   it("gives a Member no management actions", async () => {
     listMembers.mockResolvedValueOnce(data(false));
     render(await MembersPage(props));
     expect(screen.queryByText(t.list.addName)).toBeNull();
     expect(screen.queryByRole("link", { name: t.list.inviteLink })).toBeNull();
-    expect(screen.queryAllByRole("link", { name: /แพร|จูน/ })).toEqual([]);
+    expect(screen.queryAllByRole("link", { name: /แพร|จูน/ }).map((a) => a.getAttribute("href"))).toEqual(["/trips/t1/balance/m2", "/trips/t1/balance/m3"]);
   });
 
   it("gives the Trip creator add, invite link and a sheet per Member", async () => {

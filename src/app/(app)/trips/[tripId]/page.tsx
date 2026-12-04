@@ -36,7 +36,10 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const strings = getStrings();
   const collectionPath = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
   const deletedNumber = typeof deleted === "string" && DELETED.test(deleted) ? Number(deleted) : null;
-  const recent = home.recentPoolLog.map((entry) => ({ ...entry, href: collectionPath(entry.collection.collectionId) }));
+  const recent = home.recentPoolLog.map((entry) => ({
+    ...entry,
+    href: entry.kind === "poolExpense" ? `${tripPath}/expenses/${encodeURIComponent(entry.expenseId)}` : collectionPath(entry.collection.collectionId),
+  }));
   const waiting = queue?.slips ?? [];
 
   return (
@@ -58,7 +61,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
             slipHref: `${collectionPath(c.collectionId)}/slip?new=1`,
           };
         })}
-        balance={home.balance}
+        balance={home.myBalance}
         recentPoolLog={recent.length > 0 ? <PoolLogList entries={recent} grouping="none" /> : null}
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
@@ -72,6 +75,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
           balance: `${tripPath}/balance/${encodeURIComponent(home.viewer.memberId)}`,
           poolLog: `${tripPath}/pool-log`,
           newCollection: `${tripPath}/collections/new`,
+          newExpense: `${tripPath}/pool-log?expense=new`,
           invite: `${tripPath}/invite`,
         }}
       />

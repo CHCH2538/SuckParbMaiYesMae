@@ -41,7 +41,8 @@ describe("TripHomeHero", () => {
     expect(screen.getByText("กองกลาง")).toBeTruthy();
     expect(screen.getByText("เก็บแล้ว ฿40,000 จากเป้า ฿60,000")).toBeTruthy();
     expect(bar()?.getAttribute("aria-valuenow")).toBe("67");
-    expect(bar()?.getAttribute("aria-label")).toBe("เก็บแล้ว ฿40,000 จากเป้า ฿60,000");
+    // The bar has its own short name: the amounts are in the line under it, read once (C-24).
+    expect(bar()?.getAttribute("aria-label")).toBe("เก็บเงินเข้ากองกลาง");
   });
 
   it("pre-trip with no Collection: no bar, says no money yet", () => {
@@ -64,6 +65,7 @@ describe("TripHomeHero", () => {
     expect(screen.getByText("กองกลางเหลือ")).toBeTruthy();
     expect(screen.getByText("ใช้ไป ฿63,240 จาก ฿60,000 · ขาด ฿3,240")).toBeTruthy();
     expect(bar()?.getAttribute("aria-valuenow")).toBe("100");
+    expect(bar()?.getAttribute("aria-label")).toBe("ใช้เงินกองกลาง");
   });
 
   it("settling: my Balance with a sign and a word", () => {

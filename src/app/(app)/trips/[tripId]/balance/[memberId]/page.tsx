@@ -1,0 +1,44 @@
+import { notFound } from "next/navigation";
+import { requireActor } from "@/server/auth/session";
+import { getDataContext } from "@/server/data";
+import { getBalanceFor } from "@/server/data/balance";
+import { BalanceBreakdown, type BalanceItem } from "./_components/balance-breakdown";
+
+// S16 Balance breakdown: one Member's Balance and every record behind it. Every Member of the Trip may
+// open any Member's; anyone else, or a memberId that isn't one of this Trip's, gets "not found".
+export default async function BalancePage({ params }: PageProps<"/trips/[tripId]/balance/[memberId]">) {
+  const { tripId, memberId } = await params;
+  const tripPath = `/trips/${encodeURIComponent(tripId)}`;
+  await requireActor(`${tripPath}/balance/${encodeURIComponent(memberId)}`);
+  const view = await getBalanceFor(await getDataContext(), tripId, memberId);
+  if (!view) notFound();
+
+  const items = view.items.map((item): BalanceItem => {
+    switch (item.kind) {
+      case "collectionPayment":
+        return { ...item, href: `${tripPath}/collections/${encodeURIComponent(item.collection.collectionId)}` };
+      case "poolPayment": {
+        const { slipId, ...rest } = item;
+        return slipId ? { ...rest, href: `/api/trips/${encodeURIComponent(tripId)}/slips/${encodeURIComponent(slipId)}/image` } : rest;
+      }
+      case "poolExpenseShare":
+        return { ...item, href: `${tripPath}/expenses/${encodeURIComponent(item.expense.expenseId)}` };
+    }
+  });
+
+  return (
+    <main className="flex flex-1 flex-col pb-8">
+      <BalanceBreakdown
+        member={view.member}
+        isViewer={view.isViewer}
+        balanceSatang={view.balanceSatang}
+        totals={view.totals}
+        items={items}
+        pendingSatang={view.pendingSatang}
+        phase={view.phase}
+        moneyHolderName={view.moneyHolderName}
+        hrefs={{ back: tripPath, poolLog: `${tripPath}/pool-log` }}
+      />
+    </main>
+  );
+}

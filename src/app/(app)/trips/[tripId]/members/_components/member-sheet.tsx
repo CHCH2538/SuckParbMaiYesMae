@@ -8,7 +8,6 @@ import type { ActionResult } from "@/lib/action-result";
 import type { MemberView } from "@/server/data/members";
 import { format, getStrings } from "@/strings";
 import { cancelMoneyHolderRequestAction, proposeMoneyHolderAction, removeMemberAction } from "../actions";
-import { TOAST_REGION } from "./toast-region";
 
 export type SheetStep = "actions" | "remove" | "holder";
 
@@ -104,6 +103,26 @@ export function MemberSheet({ tripId, basePath, member, step, holderName, isMone
   const blocked = member ? removeBlock(member, t.sheet) : null;
   const current: SheetStep = step === "holder" && canAsk ? "holder" : step === "remove" && !blocked ? "remove" : "actions";
 
+  // Opening the sheet puts focus in it (Sheet's autoFocus, #70). A step change inside the open sheet
+  // swaps out the row that was pressed, so give focus to the new step: Cancel on remove (the safe
+  // choice), the request button on holder, and back on the list, the row for the step just left.
+  const cancelRemoveRef = useRef<HTMLButtonElement>(null);
+  const holderSubmitRef = useRef<HTMLButtonElement>(null);
+  const shownStep = useRef<{ id: string; step: SheetStep } | null>(null);
+  useEffect(() => {
+    const was = shownStep.current;
+    shownStep.current = memberId ? { id: memberId, step: current } : null;
+    if (!memberId || !was || was.id !== memberId || was.step === current) return;
+    if (current === "remove") cancelRemoveRef.current?.focus();
+    else if (current === "holder") holderSubmitRef.current?.focus();
+    else {
+      const href = `${basePath}?member=${encodeURIComponent(memberId)}&step=${was.step}`;
+      [...document.querySelectorAll<HTMLAnchorElement>('[data-slot="drawer-content"] a')]
+        .find((link) => link.getAttribute("href") === href)
+        ?.focus();
+    }
+  }, [memberId, current, basePath]);
+
   // Every action ends by closing the sheet; its confirmation shows once the sheet has gone.
   const run = (action: () => Promise<ActionResult>, done: string) => {
     startTransition(async () => {
@@ -132,14 +151,13 @@ export function MemberSheet({ tripId, basePath, member, step, holderName, isMone
         footer={
           current === "remove" && member ? (
             <div className="grid grid-cols-2 gap-3">
-              <Button variant="secondary" onClick={() => router.replace(stepHref("actions"), { scroll: false })}>
+              <Button ref={cancelRemoveRef} variant="secondary" onClick={() => router.replace(stepHref("actions"), { scroll: false })}>
                 {t.remove.cancel}
               </Button>
               <Button
+                variant="danger"
                 icon={X}
                 busy={pending}
-                // Tomato: this one can't be taken back from here.
-                className="bg-tomato text-on-tomato"
                 onClick={() => run(() => removeMemberAction({ tripId, memberId: member.id }), format(t.list.removed, { name }))}
               >
                 {format(t.remove.confirm, { name })}
@@ -147,6 +165,7 @@ export function MemberSheet({ tripId, basePath, member, step, holderName, isMone
             </div>
           ) : current === "holder" && member ? (
             <Button
+              ref={holderSubmitRef}
               block
               icon={Send}
               busy={pending}
@@ -225,7 +244,7 @@ export function MemberSheet({ tripId, basePath, member, step, holderName, isMone
           </>
         ) : null}
       </Sheet>
-      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
+      <Toast message={toast} onDismiss={() => setToast("")} />
     </>
   );
 }

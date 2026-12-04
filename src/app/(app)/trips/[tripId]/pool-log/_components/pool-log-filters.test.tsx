@@ -122,7 +122,8 @@ describe("PoolLogSearch", () => {
   it("is a GET form to the Pool log that carries the other filters", () => {
     render(<PoolLogSearch basePath={BASE} filters={{ member: "m1", date: "2027-01-03", limit: 60 }} />);
     const form = screen.getByRole("search");
-    expect(form.getAttribute("method")).toBe("get");
+    // next/form: a GET (no method attribute) that navigates on the client when JavaScript runs (C-26).
+    expect(form.getAttribute("method")).toBeNull();
     expect(form.getAttribute("action")).toBe(BASE);
     const hidden = [...form.querySelectorAll<HTMLInputElement>("input[type=hidden]")].map((i) => [i.name, i.value]);
     expect(hidden).toEqual([

@@ -56,7 +56,6 @@ export function SavedToast({ message, clearHref, aboveTabBar, abovePayBar }: Sav
       message={shown}
       onDismiss={dismiss}
       aboveTabBar={aboveTabBar}
-      atBottom={!aboveTabBar}
       className={abovePayBar && !aboveTabBar ? PAY_BAR_CLEARANCE : undefined}
     />
   );

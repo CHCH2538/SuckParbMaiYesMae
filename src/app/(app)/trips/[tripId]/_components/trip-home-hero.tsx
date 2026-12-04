@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { CalendarDays, ChevronDown, Clock, Lock, Settings } from "lucide-react";
-import { Icon, IconButton, LinkPendingTurn, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
+import { CalendarDays, ChevronDown, Clock, Lock, Plus, Settings } from "lucide-react";
+import { buttonVariants, Icon, IconButton, LinkPendingTurn, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
 import { resolveTripColors, switcherLens } from "@/domain/trip-theme";
@@ -18,6 +18,8 @@ export type TripHomeHeroProps = {
   /** My Trips. */
   tripsHref: string;
   settingsHref: string;
+  /** S11 "เพิ่มรายจ่าย" in the Pool wallet block. Only for the Trip creator or Money holder of an open Trip. */
+  addExpenseHref?: string;
 };
 
 type Strings = ReturnType<typeof getStrings>["tripHome"];
@@ -86,7 +88,7 @@ function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | nul
       label: t.hero.pool,
       satang: pool.walletSatang,
       sub,
-      progress: { value: pct(pool.collectedSatang, pool.targetSatang), label: sub },
+      progress: { value: pct(pool.collectedSatang, pool.targetSatang), label: t.hero.progress.collected },
     };
   }
   // Trip phase, and Settling before a Balance exists: what is left, and how much was spent of what came in.
@@ -99,7 +101,10 @@ function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | nul
     label: t.hero.poolLeft,
     satang: pool.walletSatang,
     sub,
-    progress: { value: pool.shortfallSatang > 0 ? 100 : pct(pool.spentSatang, pool.collectedSatang), label: sub },
+    progress: {
+      value: pool.shortfallSatang > 0 ? 100 : pct(pool.spentSatang, pool.collectedSatang),
+      label: t.hero.progress.spent,
+    },
   };
 }
 
@@ -117,6 +122,7 @@ export function TripHomeHero({
   isMoneyHolder,
   tripsHref,
   settingsHref,
+  addExpenseHref,
 }: TripHomeHeroProps) {
   const t = getStrings().tripHome;
   const figures = poolFigures(phaseInfo, pool, balance, t);
@@ -147,7 +153,7 @@ export function TripHomeHero({
           <Link
             href={tripsHref}
             aria-label={format(t.switcher, { name: trip.name })}
-            className="tp-glass group -ml-1 inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full pr-3 pl-4 text-[17px] leading-[1.2] font-bold text-on-trip no-underline [-webkit-backdrop-filter:blur(6px)] [backdrop-filter:blur(6px)]"
+            className="tp-glass group -ml-1 inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full pr-3 pl-4 text-section leading-[1.2] text-on-trip no-underline [-webkit-backdrop-filter:blur(6px)] [backdrop-filter:blur(6px)]"
             // Colours from code only (switcherLens), never from data. No saturate: the field under the lens
             // stays the exact colour the contrast test measures.
             style={{ background: `color-mix(in srgb, ${lens.tint} ${lens.alpha * 100}%, transparent)` }}
@@ -201,6 +207,14 @@ export function TripHomeHero({
         value={figures.value}
         progress={figures.progress}
         sub={figures.sub}
+        action={
+          addExpenseHref ? (
+            <Link href={addExpenseHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              <Icon icon={Plus} />
+              <span>{getStrings().expenses.form.titleNew}</span>
+            </Link>
+          ) : undefined
+        }
         // One accent disc per hero: PoolHero's own disc gives way to the header's; its outlined square stays.
         className="mt-2 bg-transparent px-4 [&>span:first-child]:hidden"
       />

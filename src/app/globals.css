@@ -152,6 +152,10 @@
   --text-title: 24px;
   --text-title--line-height: 1.25;
   --text-title--font-weight: 700;
+  /* Section heads (the title over the 2px ink rule) and the Trip switcher: 17px repeats across screens (A-39). */
+  --text-section: 17px;
+  --text-section--line-height: 1.35;
+  --text-section--font-weight: 700;
   --text-heading: 18px;
   --text-heading--line-height: 1.35;
   --text-heading--font-weight: 700;

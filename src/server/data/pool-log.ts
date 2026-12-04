@@ -8,6 +8,16 @@ import { format, getStrings } from "@/strings";
 import type { ChangeAction as StoredAction } from "./change-history";
 import { actorMemberRow, listCollectionRows, listMemberRows } from "./collections";
 import type { MutationContext } from "./mutation";
+import {
+  expenseAt,
+  inTripOrder,
+  isChargedToAll,
+  listCategories,
+  listExpenseRows,
+  listShareRowsOfTrip,
+  type ExpenseRow,
+  type ShareRow,
+} from "./pool-expenses";
 import { DATABASE_ID, TABLES } from "./schema";
 import { rowId } from "./trips";
 
@@ -32,6 +42,10 @@ export type PaymentRow = Models.Row & {
   method: "transfer" | "cash" | null;
   recordedByMemberId: string | null;
   confirmedAt: string | null;
+  /** The Bangkok day the money arrived, YYYY-MM-DD. */
+  receivedDate?: string;
+  /** via slip: the Slip behind it. */
+  slipId?: string | null;
 };
 type ChangeRow = Models.Row & {
   tripId: string;
@@ -54,7 +68,27 @@ const DEFAULT_LIMIT = 30;
 export type PoolLogMemberRef = { memberId: string; displayName: string; isViewer: boolean };
 export type PoolLogCollectionRef = { collectionId: string; collectionNumber: number; name: string };
 
-export type PoolLogEntry = {
+export type PoolLogCategoryRef = { categoryId: string; name: string };
+
+/** A Pool expense paid from the Pool wallet (SUC-20). Money out. */
+export type PoolExpenseEntry = {
+  kind: "poolExpense";
+  entryId: string;
+  /** When it was recorded, if that was on its spentOn day; else noon of that day (Bangkok). */
+  at: string;
+  satang: Satang;
+  expenseId: string;
+  title: string;
+  category: PoolLogCategoryRef;
+  shareCount: number;
+  /** Advances are SUC-22. */
+  isAdvance: false;
+  isEdited: boolean;
+};
+
+export type PoolLogEntry = PoolPaymentEntry | PoolExpenseEntry;
+
+export type PoolPaymentEntry = {
   kind: "collectionPayment";
   entryId: string;
   /** confirmedAt. */
@@ -69,7 +103,15 @@ export type PoolLogEntry = {
   isEdited: boolean;
 };
 
-export type PoolLogQuery = { q?: string; member?: string; collection?: string; date?: string; limit?: number };
+export type PoolLogQuery = {
+  q?: string;
+  member?: string;
+  collection?: string;
+  date?: string;
+  dir?: "in" | "out";
+  category?: string;
+  limit?: number;
+};
 
 export type PoolLogView = {
   /** The whole Trip, never filtered. */
@@ -78,7 +120,15 @@ export type PoolLogView = {
   entries: PoolLogEntry[];
   /** The query as applied: a Member or Collection that isn't in the Trip is dropped. */
   filters: PoolLogQuery;
-  filterOptions: { members: PoolLogMemberRef[]; collections: PoolLogCollectionRef[]; days: string[] };
+  filterOptions: {
+    members: PoolLogMemberRef[];
+    collections: PoolLogCollectionRef[];
+    days: string[];
+    /** Directions with at least one entry. */
+    directions: Array<"in" | "out">;
+    /** Categories with at least one Pool expense, in Trip order. */
+    categories: PoolLogCategoryRef[];
+  };
   /** Every match, when a search or filter is on. */
   match?: { count: number; inSatang: Satang; outSatang: Satang };
   hasMore: boolean;
@@ -144,10 +194,10 @@ async function loadRefs(db: Db, tripId: string, viewerMemberId: string): Promise
 }
 
 /** Confirmed payments as Pool log entries, newest first. */
-export function toPoolLogEntries(payments: readonly PaymentRow[], refs: Refs, edited: ReadonlySet<string>): PoolLogEntry[] {
+export function toPoolLogEntries(payments: readonly PaymentRow[], refs: Refs, edited: ReadonlySet<string>): PoolPaymentEntry[] {
   return payments
     .filter((p) => p.status === "confirmed")
-    .flatMap((p): PoolLogEntry[] => {
+    .flatMap((p): PoolPaymentEntry[] => {
       const member = refs.members.get(p.memberId);
       const collection = refs.collections.get(p.collectionId);
       // A paid Member can't be removed and a paid Collection can't be deleted, so both are always there.
@@ -167,46 +217,100 @@ export function toPoolLogEntries(payments: readonly PaymentRow[], refs: Refs, ed
         },
       ];
     })
-    .sort((a, b) => b.at.localeCompare(a.at) || b.entryId.localeCompare(a.entryId));
+    .sort(newestFirst);
 }
 
+/** Pool expenses as Pool log entries (money out), newest first. */
+export function toPoolExpenseEntries(
+  expenses: readonly ExpenseRow[],
+  shares: readonly ShareRow[],
+  categories: readonly PoolLogCategoryRef[],
+  edited: ReadonlySet<string>,
+): PoolExpenseEntry[] {
+  return expenses
+    .map(
+      (e): PoolExpenseEntry => ({
+        kind: "poolExpense",
+        entryId: e.$id,
+        at: expenseAt(e),
+        satang: e.amountSatang,
+        expenseId: e.$id,
+        title: e.title,
+        category: categories.find((c) => c.categoryId === e.categoryId) ?? { categoryId: e.categoryId, name: "" },
+        shareCount: shares.filter((s) => s.expenseId === e.$id).length,
+        isAdvance: false,
+        isEdited: edited.has(e.$id),
+      }),
+    )
+    .sort(newestFirst);
+}
+
+/** Newest first; the same moment falls back to the ID, so the order never changes between reads. */
+export const newestFirst = (a: { at: string; entryId: string }, b: { at: string; entryId: string }) =>
+  b.at.localeCompare(a.at) || b.entryId.localeCompare(a.entryId);
+
 const sum = (entries: readonly PoolLogEntry[]) => entries.reduce((total, e) => total + e.satang, 0);
+const direction = (entry: PoolLogEntry): "in" | "out" => (entry.kind === "poolExpense" ? "out" : "in");
 const folded = (text: string) => text.normalize("NFC").toLowerCase();
 
 // ---------------------------------------------------------------- reads
 
 /**
  * S12: the Trip's Pool log. Totals cover the whole Trip. A search matches the paying Member's name or
- * the Collection's name (its default name too), case-insensitively; notes are not searched.
+ * the Collection's name (its default name too), or a Pool expense's title or category, case-insensitively;
+ * notes are not searched. The Member filter keeps their payments and the Pool expenses they share in.
  */
 export async function getPoolLogFor(ctx: Ctx, tripId: string, query: PoolLogQuery = {}): Promise<PoolLogView | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const [refs, payments, edited] = await Promise.all([
+  const [refs, payments, edited, expenses, shares, categories] = await Promise.all([
     loadRefs(ctx.db, tripId, me.$id),
     listPaymentRowsOfTrip(ctx.db, tripId, "confirmed"),
     editedRecordIds(ctx.db, tripId),
+    listExpenseRows(ctx.db, tripId),
+    listShareRowsOfTrip(ctx.db, tripId),
+    listCategories(ctx.db, tripId),
   ]);
-  const all = toPoolLogEntries(payments, refs, edited);
+  const categoryRefs = categories.map(({ categoryId, name }) => ({ categoryId, name }));
+  const all: PoolLogEntry[] = [
+    ...toPoolLogEntries(payments, refs, edited),
+    ...toPoolExpenseEntries(expenses, shares, categoryRefs, edited),
+  ].sort(newestFirst);
 
   const filters: PoolLogQuery = { ...query };
   if (filters.member && !refs.members.has(filters.member)) delete filters.member;
   if (filters.collection && !refs.collections.has(filters.collection)) delete filters.collection;
+  if (filters.category && !categoryRefs.some((c) => c.categoryId === filters.category)) delete filters.category;
   const q = filters.q ? folded(filters.q) : "";
-  const matches = all.filter(
-    (e) =>
-      (!filters.member || e.member.memberId === filters.member) &&
-      (!filters.collection || e.collection.collectionId === filters.collection) &&
-      (!filters.date || bangkokDay(e.at) === filters.date) &&
-      (!q || folded(e.member.displayName).includes(q) || folded(e.collection.name).includes(q)),
-  );
-  const isFiltered = Boolean(q || filters.member || filters.collection || filters.date);
+  const sharesIn = (expenseId: string, memberId: string) => shares.some((s) => s.expenseId === expenseId && s.memberId === memberId);
+  const matches = all.filter((e) => {
+    if (filters.dir && direction(e) !== filters.dir) return false;
+    if (filters.date && bangkokDay(e.at) !== filters.date) return false;
+    if (e.kind === "collectionPayment") {
+      return (
+        !filters.category &&
+        (!filters.member || e.member.memberId === filters.member) &&
+        (!filters.collection || e.collection.collectionId === filters.collection) &&
+        (!q || folded(e.member.displayName).includes(q) || folded(e.collection.name).includes(q))
+      );
+    }
+    return (
+      !filters.collection &&
+      (!filters.category || e.category.categoryId === filters.category) &&
+      (!filters.member || sharesIn(e.expenseId, filters.member)) &&
+      (!q || folded(e.title).includes(q) || folded(e.category.name).includes(q))
+    );
+  });
+  const isFiltered = Boolean(q || filters.member || filters.collection || filters.date || filters.dir || filters.category);
   const limit = filters.limit ?? DEFAULT_LIMIT;
 
   const inSatang = payments.reduce((total, p) => total + p.amountSatang, 0);
-  const outSatang = 0; // Pool expenses arrive in Stage 2.
+  const outSatang = expenses.reduce((total, e) => total + e.amountSatang, 0);
   const { walletSatang, shortfallSatang } = poolWalletFigures({ inSatang, outSatang });
+  const inOf = (entries: readonly PoolLogEntry[]) => sum(entries.filter((e) => direction(e) === "in"));
+  const outOf = (entries: readonly PoolLogEntry[]) => sum(entries.filter((e) => direction(e) === "out"));
+  const used = new Set(expenses.map((e) => e.categoryId));
   return {
     totals: { inSatang, outSatang, poolSatang: walletSatang, shortfallSatang },
     entries: matches.slice(0, limit),
@@ -215,8 +319,10 @@ export async function getPoolLogFor(ctx: Ctx, tripId: string, query: PoolLogQuer
       members: [...refs.members.values()],
       collections: [...refs.collections.values()].reverse(),
       days: [...new Set(all.map((e) => bangkokDay(e.at)))],
+      directions: (["in", "out"] as const).filter((dir) => all.some((e) => direction(e) === dir)),
+      categories: categoryRefs.filter((c) => used.has(c.categoryId)),
     },
-    ...(isFiltered && { match: { count: matches.length, inSatang: sum(matches), outSatang: 0 } }),
+    ...(isFiltered && { match: { count: matches.length, inSatang: inOf(matches), outSatang: outOf(matches) } }),
     hasMore: matches.length > limit,
   };
 }
@@ -225,14 +331,20 @@ export async function getPoolLogFor(ctx: Ctx, tripId: string, query: PoolLogQuer
 
 export type ChangeSubject =
   | { kind: "collectionPayment"; recordId: string; member: PoolLogMemberRef; collection: PoolLogCollectionRef; via: "slip" | "manual" }
-  | { kind: "collection"; recordId: string; collection: PoolLogCollectionRef };
+  | { kind: "collection"; recordId: string; collection: PoolLogCollectionRef }
+  /** By its title now; a deleted one by its title when deleted. */
+  | { kind: "poolExpense"; recordId: string; title: string };
 
 export type ChangeField =
   | { field: "amount"; before?: Satang; after?: Satang }
   | { field: "memberAmount"; member: PoolLogMemberRef; before?: Satang; after?: Satang }
-  | { field: "receivedDate" | "dueDate"; before?: string; after?: string }
+  | { field: "receivedDate" | "dueDate" | "spentOn"; before?: string; after?: string }
   | { field: "method"; before?: "transfer" | "cash"; after?: "transfer" | "cash" }
-  | { field: "name" | "note"; before?: string; after?: string };
+  | { field: "name" | "note" | "title"; before?: string; after?: string }
+  /** A Pool expense's category, by name now. */
+  | { field: "category"; before?: string; after?: string }
+  /** Display names in Trip order, or "all" while the list is exactly the Members now. */
+  | { field: "chargedTo"; before?: string[] | "all"; after?: string[] | "all" };
 
 export type ChangeEntry = {
   changeId: string;
@@ -258,9 +370,12 @@ const ACTIONS: Record<StoredAction, ChangeEntry["action"]> = {
   collection_deleted: "delete",
   payment_recorded: "create",
   payment_confirmed: "create",
+  pool_expense_created: "create",
+  pool_expense_updated: "edit",
+  pool_expense_deleted: "delete",
 };
 
-const value = z.union([z.string(), z.number(), z.null()]).optional();
+const value = z.union([z.string(), z.number(), z.array(z.string()), z.null()]).optional();
 const storedFields = z.array(z.object({ field: z.string(), before: value, after: value, memberId: z.string().optional() }));
 type StoredField = z.output<typeof storedFields>[number];
 
@@ -283,10 +398,37 @@ const isNumber = (v: unknown): v is number => typeof v === "number";
 const isText = (v: unknown): v is string => typeof v === "string" && v !== "";
 const isMethod = (v: unknown): v is "transfer" | "cash" => v === "transfer" || v === "cash";
 
+const isIdList = (v: unknown): v is string[] => Array.isArray(v);
+
+/** What a Pool expense's fields need: the Members now (Trip order) and category names. */
+type ExpenseNames = { memberIds: readonly string[]; categoryName: ReadonlyMap<string, string> };
+
 /** The stored per-field JSON as the screen shows it. A Collection's `number` is named by the subject. */
-function toChangeFields(json: string | null, subject: ChangeSubject, refs: Refs): ChangeField[] {
+function toChangeFields(json: string | null, subject: ChangeSubject, refs: Refs, names: ExpenseNames): ChangeField[] {
+  const formerMember = getStrings().poolLog.history.formerMember;
+  // "all" while the stored list is exactly the Members now (the S13 rule); otherwise names.
+  const charged = (ids: string[]): string[] | "all" =>
+    isChargedToAll(ids.map((memberId) => ({ memberId })), names.memberIds.map(($id) => ({ $id })))
+      ? "all"
+      : ids.map((id) => refs.members.get(id)?.displayName ?? formerMember);
+  const category = (id: unknown): string | undefined => (typeof id === "string" ? names.categoryName.get(id) : undefined);
   return parseFields(json).flatMap((f): ChangeField[] => {
     switch (f.field) {
+      case "title":
+      case "spentOn":
+        return [{ field: f.field, ...sides(f, isText) }];
+      case "categoryId": {
+        const [before, after] = [category(f.before), category(f.after)];
+        return [{ field: "category", ...(before && { before }), ...(after && { after }) }];
+      }
+      case "chargedTo":
+        return [
+          {
+            field: "chargedTo",
+            ...(isIdList(f.before) && { before: charged(f.before) }),
+            ...(isIdList(f.after) && { after: charged(f.after) }),
+          },
+        ];
       case "amountSatang": {
         if (subject.kind === "collection" && f.memberId) {
           const member = refs.members.get(f.memberId);
@@ -309,8 +451,8 @@ function toChangeFields(json: string | null, subject: ChangeSubject, refs: Refs)
 }
 
 /**
- * The Trip's Change history: every create, edit and delete of a Collection or payment, newest first,
- * with who did it and each field before and after. `record` narrows it to one Collection or payment.
+ * The Trip's Change history: every create, edit and delete of a Collection, payment or Pool expense,
+ * newest first, with who did it and each field before and after. `record` narrows it to one record.
  */
 export async function getChangeHistoryFor(
   ctx: Ctx,
@@ -320,12 +462,26 @@ export async function getChangeHistoryFor(
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const [refs, payments, rows] = await Promise.all([
+  const [refs, payments, rows, memberRows, expenses, categories] = await Promise.all([
     loadRefs(ctx.db, tripId, me.$id),
     listPaymentRowsOfTrip(ctx.db, tripId),
     listChangeRows(ctx.db, tripId),
+    listMemberRows(ctx.db, tripId),
+    listExpenseRows(ctx.db, tripId),
+    listCategories(ctx.db, tripId),
   ]);
   const paymentById = new Map(payments.map((p) => [p.$id, p]));
+  const names: ExpenseNames = {
+    memberIds: inTripOrder(memberRows).map((m) => m.$id),
+    categoryName: new Map(categories.map((c) => [c.categoryId, c.name])),
+  };
+
+  // A Pool expense by its title now; a deleted one by the title its delete record keeps.
+  const expenseTitles = new Map(expenses.map((e) => [e.$id, e.title]));
+  for (const row of rows.filter((r) => r.action === "pool_expense_deleted" && !expenseTitles.has(r.targetId))) {
+    const title = parseFields(row.fields).find((f) => f.field === "title")?.before;
+    if (isText(title)) expenseTitles.set(row.targetId, title);
+  }
 
   // A deleted Collection is named from its delete record, which keeps its number and name.
   const collections = new Map(refs.collections);
@@ -346,6 +502,10 @@ export async function getChangeHistoryFor(
       const collection = collections.get(row.targetId);
       if (!collection) return [];
       subject = { kind: "collection", recordId: row.targetId, collection };
+    } else if (row.action.startsWith("pool_expense_")) {
+      const title = expenseTitles.get(row.targetId);
+      if (title === undefined) return [];
+      subject = { kind: "poolExpense", recordId: row.targetId, title };
     } else {
       // Payments are never deleted in Stage 1, so the payment, its Member and Collection are there.
       const payment = paymentById.get(row.targetId);
@@ -367,7 +527,7 @@ export async function getChangeHistoryFor(
         actor,
         action,
         subject,
-        fields: toChangeFields(row.fields, subject, refs),
+        fields: toChangeFields(row.fields, subject, refs, names),
         ...(row.reason ? { reason: row.reason } : {}),
       },
     ];
