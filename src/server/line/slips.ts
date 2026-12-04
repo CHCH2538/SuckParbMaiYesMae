@@ -6,7 +6,6 @@ import { createSlipPick, dropSlipPick, findSlipPick, getSlipPick, takeSlipPick }
 import { getSlipRow, receiveSlip, sendUnreadableSlip, type SlipOutcome } from "../data/slips";
 import { getTripHomeFor, type HomeCollectionView, type TripHomeView } from "../data/trip-home";
 import { listTripsFor, rowId } from "../data/trips";
-import { claimUnlinkedNotice } from "../data/unlinked-notices";
 import type { SlipCheck } from "../slip-check";
 import { cleanSlipImage, SLIP_MAX_BYTES } from "../slip-image";
 import { parseSlipPostback, slipReply, type SlipTrip } from "./cards/slip-replies";
@@ -22,6 +21,7 @@ import type { BotDeps } from "./webhook";
  *   their Member row in the Trip. Never anything in the message or in postback data.
  * - 1:1: every image is a Slip, for the person's open Trip nearest today. Group: only in a group linked
  *   to a Trip, from one of its Members, and only an image with a Slip QR; every other photo is ignored.
+ *   An unlinked group's photos are never downloaded.
  * - The Collection: the one open Collection the sender owes; with several, the sender taps which (the
  *   image waits server-side as a pick, the button carries only its ID, and only the sender's own tap
  *   counts); with none, the Slip goes with no Collection and adds to their Balance once confirmed.
@@ -63,16 +63,15 @@ async function dmImage(deps: BotDeps, userId: string, messageId: string): Promis
 
 async function groupImage(deps: BotDeps, s: Extract<ChatSource, { type: "group" }>, messageId: string): Promise<LineMessage[]> {
   const [actor, trip] = await Promise.all([s.userId ? deps.findActor(s.userId) : null, findLinkedTrip(deps.db, s.groupId)]);
-  if (trip?.closedAt) return [];
-  const home = trip && actor ? await getTripHomeFor({ actor, db: deps.db }, trip.id) : null;
+  // No linked Trip (or a closed one): silent, and the image is never fetched. Anyone can add the bot
+  // to a group, so no photo there is downloaded or scanned (security, #77). "Not linked" is said only
+  // to a keyword.
+  if (!trip || trip.closedAt) return [];
+  const home = actor ? await getTripHomeFor({ actor, db: deps.db }, trip.id) : null;
   // Signed in but not a Member: silent, as for a keyword, and their image is never fetched.
-  if (trip && actor && !home) return [];
+  if (actor && !home) return [];
   const fetched = await fetchSlip(deps, messageId);
   if (!fetched.ok || fetched.check.qr !== "ok") return [];
-  if (!trip) {
-    const notice = await claimUnlinkedNotice(deps.db, s.groupId);
-    return notice ? [slipReply({ kind: "notLinked", where: "group", signInUrl: deps.links.trips() })] : [];
-  }
   // Never signed in: the generic sign-in, naming no Trip. Nothing is kept.
   if (!actor || !home) return [signInMessage(deps.links.signIn("/"))];
   const reply = await memberImage(deps, { actor, home, where: "group" }, async () => fetched);

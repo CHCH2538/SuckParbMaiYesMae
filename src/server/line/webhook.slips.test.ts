@@ -365,15 +365,12 @@ describe("in a linked group", () => {
 });
 
 describe("in a group with no linked Trip", () => {
-  it("says it isn't linked, at most once a day, and only for a real Slip", async () => {
+  it("stays silent and never downloads a photo, even a Slip (anyone can add the bot to a group)", async () => {
     await setup();
-    await sendImage(await slipImage(null), { userId: GUY, groupId: OTHER_GROUP });
-    expect(replies).toHaveLength(0);
     await sendImage(await slipImage("REF3001"), { userId: GUY, groupId: OTHER_GROUP });
-    expect(altText()).toContain("กลุ่มนี้ยังไม่ได้ผูกกับทริป");
-    expect(json()).not.toContain("ญี่ปุ่น");
-    await sendImage(await slipImage("REF3002"), { userId: GUY, groupId: OTHER_GROUP });
-    expect(replies).toHaveLength(1);
+    await sendImage(await slipImage("REF3002"), { userId: STRANGER, groupId: OTHER_GROUP });
+    expect(replies).toHaveLength(0);
+    expect(downloaded).toHaveLength(0);
     expect(slips()).toHaveLength(0);
     expect(bucket.files.size).toBe(0);
   });
