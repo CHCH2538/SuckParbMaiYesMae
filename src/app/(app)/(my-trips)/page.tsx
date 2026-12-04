@@ -79,14 +79,18 @@ function tileProps(trip: TripCard): TripTileProps {
   const strings = getStrings();
   const meta = `${formatThaiDateRange(trip.startDate, trip.endDate)} · ${format(strings.home.members, { count: trip.memberCount })}`;
   // The section heading names the phase; the pill is for what the viewer must do (A-5) and for closed,
-  // which is a word plus the lock.
+  // which is a word plus the lock. Owed leaves out what waiting Slips cover; when they cover it all,
+  // the viewer only waits for the Money holder.
+  const toPay = (trip.viewerRemainingSatang ?? 0) - trip.viewerWaitingSatang;
   const status: TripTileProps["status"] = trip.closed
     ? { text: strings.trip.phase.closed, variant: "line", icon: Lock }
     : trip.viewerRemainingSatang === null
       ? undefined
-      : trip.viewerRemainingSatang > 0
-        ? { text: format(strings.home.owes, { amount: formatBaht(trip.viewerRemainingSatang) }), variant: "unpaid" }
-        : { text: strings.home.paid, variant: "paid" };
+      : toPay > 0
+        ? { text: format(strings.home.owes, { amount: formatBaht(toPay) }), variant: "unpaid" }
+        : trip.viewerRemainingSatang > 0
+          ? { text: strings.home.waiting, variant: "wait" }
+          : { text: strings.home.paid, variant: "paid" };
   return {
     href: `/trips/${trip.id}`,
     theme: themeKey(trip.look.theme),

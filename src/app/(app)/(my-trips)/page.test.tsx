@@ -36,6 +36,7 @@ function card(overrides: Partial<TripCard>): TripCard {
     isCreator: true,
     memberCount: 6,
     viewerRemainingSatang: null,
+    viewerWaitingSatang: 0,
     ...overrides,
   };
 }
@@ -106,7 +107,21 @@ describe("HomePage (my Trips)", () => {
     expect(tile(/โตเกียว/).getAttribute("aria-label")).toContain("ต้องจ่าย ฿10,000");
     expect(tile(/โซล/).textContent).toContain("จ่ายครบแล้ว");
     // Nothing asked of the viewer: no pill at all.
-    expect(tile(/น่าน/).textContent).not.toMatch(/ต้องจ่าย|จ่ายแล้ว/);
+    expect(tile(/น่าน/).textContent).not.toMatch(/ต้องจ่าย|จ่ายครบแล้ว/);
+  });
+
+  it("leaves out what waiting Slips cover, and says it waits when they cover it all", async () => {
+    listMyTrips.mockResolvedValueOnce([
+      card({ id: "part", name: "โตเกียว", viewerRemainingSatang: 1_000_000, viewerWaitingSatang: 400_000 }),
+      card({ id: "all", name: "โซล", viewerRemainingSatang: 500_000, viewerWaitingSatang: 500_000 }),
+    ]);
+    const { container } = render(await HomePage());
+    const tile = (name: RegExp) => within(container).getByRole("link", { name });
+
+    expect(tile(/โตเกียว/).textContent).toContain("ต้องจ่าย ฿6,000");
+    expect(tile(/โตเกียว/).textContent).not.toContain("รอตรวจสลิป");
+    expect(tile(/โซล/).textContent).toContain("รอตรวจสลิป");
+    expect(tile(/โซล/).textContent).not.toMatch(/ต้องจ่าย|จ่ายครบแล้ว/);
   });
 
   it("offers sign-out on the website but not inside LINE", async () => {

@@ -205,6 +205,25 @@ describe("listTripsFor: what the viewer still owes (A-5)", () => {
 
     const [card] = await listTripsFor(creator(), "2027-01-01");
     expect(card!.viewerRemainingSatang).toBe(500_000);
+    expect(card!.viewerWaitingSatang).toBe(200_000);
+  });
+
+  it("counts a waiting Slip only up to what its Collection still asks", async () => {
+    const tripId = await tripWith("ญี่ปุ่น", [
+      { amount: "1,000", dueDate: "2027-01-15" },
+      { amount: "2,000", dueDate: "2027-02-15" },
+    ]);
+    const [first, second] = collectionsOf(tripId);
+    const me = memberOf(tripId, LINE_ID);
+    // More than Collection 1 asks waits for it; Collection 2 is still owed in full.
+    pay(tripId, first!, me, 150_000, "waiting");
+    let [card] = await listTripsFor(creator(), "2027-01-01");
+    expect(card!.viewerRemainingSatang).toBe(300_000);
+    expect(card!.viewerWaitingSatang).toBe(100_000);
+
+    pay(tripId, second!, me, 200_000, "waiting");
+    [card] = await listTripsFor(creator(), "2027-01-01");
+    expect(card!.viewerWaitingSatang).toBe(card!.viewerRemainingSatang);
   });
 
   it("uses the viewer's own amount when they have one, and gives each viewer only their own", async () => {
