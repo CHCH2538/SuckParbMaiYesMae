@@ -19,6 +19,7 @@ import {
 import { createCollection } from "./collections";
 import { createGroupLinkCode, linkGroup } from "./group-links";
 import { createInviteLink } from "./invites";
+import { saveItineraryItem } from "./itinerary";
 import { addNameOnlyMember, joinTrip } from "./members";
 import { ForbiddenError } from "./mutation";
 import { recordPayment } from "./payments";
@@ -65,6 +66,7 @@ async function fullTrip() {
   await createCollection.execute(ton(), { tripId, amount: "500", dueDate: "2027-02-15", amounts: { [memberIdOf("น้อง")]: "0" } });
   const { code } = await createGroupLinkCode.execute(ton(), { tripId });
   await linkGroup.execute(ton(), { code, groupId: GROUP });
+  await saveItineraryItem.execute(ton(), { tripId, date: "2027-04-03", time: "09:00", title: "ตลาดปลา", note: "", mapUrl: "" });
   // Bot bookkeeping the mutations here don't write: a waiting Collection pick (with its image) and markers.
   fake.tables("slip_picks").push({ $id: "pick1", tripId, memberId: memberIdOf("กาย") });
   await bucket.images.put("pick1", new Uint8Array([1]));
