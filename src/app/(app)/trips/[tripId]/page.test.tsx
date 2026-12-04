@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { TripHomeView } from "@/server/data/trip-home";
+import { getStrings } from "@/strings";
+
+class NotFound extends Error {}
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new NotFound();
+  },
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+const requireActor = vi.fn(async (returnTo: string) => ({ userId: "U1", name: returnTo }));
+vi.mock("@/server/auth/session", () => ({ requireActor: (returnTo: string) => requireActor(returnTo) }));
+vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
+const getTripHomeFor = vi.fn(async (): Promise<TripHomeView | null> => null);
+vi.mock("@/server/data/trip-home", () => ({ getTripHomeFor: () => getTripHomeFor() }));
+const getMoneyHolderRequestFor = vi.fn(async (): Promise<{ requestedBy: string; currentHolder: string } | null> => null);
+vi.mock("@/server/data/pool-wallets", () => ({ getMoneyHolderRequestFor: () => getMoneyHolderRequestFor() }));
+
+const { default: TripPage } = await import("./page");
+const strings = getStrings();
+
+const home = (overrides: Partial<TripHomeView> = {}): TripHomeView => ({
+  trip: {
+    tripId: "t1",
+    name: "ญี่ปุ่น",
+    destination: "Tokyo",
+    startDate: "2027-04-03",
+    endDate: "2027-04-07",
+    look: { code: "HND", theme: { kind: "mix", hue: 200, tone: "pastel" }, sticker: "tokyo_tower" },
+    memberCount: 3,
+  },
+  phaseInfo: { phase: "pre-trip", daysToStart: 83 },
+  viewer: { memberId: "m1", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true },
+  moneyHolderName: "แพร",
+  pool: { walletSatang: 1_000_000, collectedSatang: 1_000_000, targetSatang: 3_000_000, spentSatang: 0, shortfallSatang: 0 },
+  collections: [
+    {
+      collectionId: "c1",
+      collectionNumber: 1,
+      name: "เก็บเงินรอบที่ 1",
+      dueDate: "2027-01-15",
+      isOverdue: false,
+      isEarly: false,
+      paidCount: 1,
+      memberCount: 3,
+      viewer: { status: "unpaid", owedSatang: 1_000_000, paidSatang: 0, remainingSatang: 1_000_000 },
+      members: [
+        { memberId: "m1", displayName: "ต้น", status: "unpaid", isViewer: true },
+        { memberId: "m2", displayName: "แพร", status: "paid", isViewer: false },
+      ],
+    },
+  ],
+  balance: null,
+  recentPoolLog: [
+    {
+      kind: "collectionPayment",
+      entryId: "p1",
+      at: "2027-01-03T02:00:00.000Z",
+      satang: 1_000_000,
+      member: { memberId: "m2", displayName: "แพร", isViewer: false },
+      collection: { collectionId: "c1", collectionNumber: 1, name: "เก็บเงินรอบที่ 1" },
+      via: "manual",
+      method: "cash",
+      confirmedByName: "แพร",
+      isEdited: false,
+    },
+  ],
+  ...overrides,
+});
+
+const props = (query: Record<string, string> = {}) =>
+  ({ params: Promise.resolve({ tripId: "t1" }), searchParams: Promise.resolve(query) }) as PageProps<"/trips/[tripId]">;
+
+afterEach(cleanup);
+
+describe("Trip home page (S06)", () => {
+  it("asks for sign-in back to the Trip, and is not found for anyone who isn't a Member", async () => {
+    await expect(TripPage(props())).rejects.toBeInstanceOf(NotFound);
+    expect(requireActor).toHaveBeenCalledWith("/trips/t1");
+  });
+
+  it("shows the Trip home with links to each Collection, its pay sheet and the Pool log", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    render(await TripPage(props()));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("ญี่ปุ่น");
+    expect(screen.getByRole("link", { name: "จ่าย ฿10,000" }).getAttribute("href")).toBe("/trips/t1/collections/c1/pay");
+    expect(screen.getByRole("link", { name: /จ่ายแล้ว 1 จาก 3 คน/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
+    // The latest Pool log entry opens its Collection.
+    expect(screen.getByRole("link", { name: /แพร จ่ายรอบที่ 1/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
+    expect(screen.getByRole("link", { name: strings.trip.settings.title }).getAttribute("href")).toBe("/trips/t1/settings");
+  });
+
+  it("lets the Trip creator or Money holder start another Collection", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    render(await TripPage(props()));
+    expect(screen.getByRole("link", { name: strings.collections.list.new }).getAttribute("href")).toBe("/trips/t1/collections/new");
+  });
+
+  it("offers a plain Member no new Collection", async () => {
+    getTripHomeFor.mockResolvedValueOnce(
+      home({ viewer: { memberId: "m3", displayName: "กาย", isCreator: false, isMoneyHolder: false, canCreateCollection: false } }),
+    );
+    render(await TripPage(props()));
+    expect(screen.queryByRole("link", { name: strings.collections.list.new })).toBeNull();
+  });
+
+  it("links the Member asked to become Money holder to the request", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    getMoneyHolderRequestFor.mockResolvedValueOnce({ requestedBy: "ต้น", currentHolder: "แพร" });
+    render(await TripPage(props()));
+    expect(screen.getByRole("link", { name: /ต้นขอให้คุณเป็นคนถือเงิน/ }).getAttribute("href")).toBe("/trips/t1/members#holder-request");
+  });
+
+  it("confirms a deleted Collection once, only for a real Collection number", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    render(await TripPage(props({ deleted: "2" })));
+    expect(screen.getByRole("status").textContent).toContain("ลบเก็บเงินรอบที่ 2 แล้ว");
+    cleanup();
+
+    for (const deleted of ["0", "-1", "2.5", "<b>x</b>", "99999"]) {
+      getTripHomeFor.mockResolvedValueOnce(home());
+      render(await TripPage(props({ deleted })));
+      expect(screen.queryByText(/ลบเก็บเงินรอบที่/)).toBeNull();
+      cleanup();
+    }
+  });
+});
