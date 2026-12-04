@@ -78,8 +78,9 @@ const comparable = (name: string) => name.normalize("NFC").trim();
 
 /**
  * Delete: permanent. The typed name must match the Trip's. It writes the tombstone, then marks the Trip
- * as deleting (gone for everyone from that write on), then removes everything in batches. A delete cut
- * off part-way is finished by the daily cron (finishPendingTripDeletions).
+ * as deleting (gone for everyone from that write on), then removes everything in batches. The daily cron
+ * (finishPendingTripDeletions) sweeps again and removes the Trip row, and finishes a delete cut off
+ * part-way.
  */
 export function deleteTripMutation(images: SlipImages) {
   return defineMutation({
@@ -180,11 +181,18 @@ export const TRIP_TABLES: ReadonlyArray<{ tableId: string; files?: true }> = [
 const BATCH = 100;
 
 /**
+ * How long the Trip row stays (marked, seen by nobody) after the first sweep. A write authorised just
+ * before the mark can still land after that sweep; the cron sweeps again after this, then removes the
+ * Trip row, so no such row is left behind.
+ */
+export const DELETE_SETTLE_MS = 10 * 60_000;
+
+/**
  * Removes every row and Slip file of a Trip that is being deleted, then the Trip row. Safe to run again
  * at any point: each pass lists what is left. Refuses a Trip that was never marked, so it can never
  * empty a live Trip.
  */
-export async function finishTripDeletion(db: Db, images: SlipImages, tripId: string): Promise<void> {
+export async function finishTripDeletion(db: Db, images: SlipImages, tripId: string, now = Date.now()): Promise<void> {
   let trip: Models.Row & { deletingAt?: string | null };
   try {
     trip = await db.getRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: tripId });
@@ -212,7 +220,8 @@ export async function finishTripDeletion(db: Db, images: SlipImages, tripId: str
       );
     }
   }
-  await deleteRowIfThere(db, TABLES.trips, tripId);
+  // The Trip row goes last, once no write that started before the mark can still be on its way.
+  if (now - Date.parse(trip.deletingAt) >= DELETE_SETTLE_MS) await deleteRowIfThere(db, TABLES.trips, tripId);
 }
 
 async function deleteRowIfThere(db: Db, tableId: string, rowId: string): Promise<void> {

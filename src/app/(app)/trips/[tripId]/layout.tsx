@@ -26,6 +26,8 @@ export default async function TripLayout({ children, params }: LayoutProps<"/tri
   return (
     <>
       <ArchivedBanner
+        // Edge to edge, like the Trip home hero: the root layout pads 16px.
+        className="-mx-4"
         tripId={trip.id}
         isCreator={trip.isCreator}
         {...(trip.isCreator && { unarchiveAction: unarchiveTripAction.bind(null, trip.id) })}

@@ -29,6 +29,7 @@ import {
   archiveTrip,
   deleteTripMutation,
   finishPendingTripDeletions,
+  DELETE_SETTLE_MS,
   finishTripDeletion,
   TRIP_TABLES as JOB_TABLES,
   unarchiveTrip,
@@ -42,6 +43,12 @@ const deleteTrip = () => deleteTripMutation(bucket.images);
 
 /** Every table a Trip's rows live in, from schema.ts: the trips table and each table with a tripId. */
 const TRIP_TABLES = [TABLES.trips, ...SCHEMA.filter((t) => t.columns.some((c) => c.key === "tripId")).map((t) => t.id)];
+/** The daily cron, once the Trip row may go (DELETE_SETTLE_MS after the mark). */
+async function settleAndRunCron() {
+  vi.setSystemTime(Date.now() + DELETE_SETTLE_MS);
+  return finishPendingTripDeletions(fake.db, bucket.images);
+}
+
 const rowsOf = (tripId: string) =>
   TRIP_TABLES.flatMap((table) => fake.tables(table).filter((row) => row.tripId === tripId || (table === "trips" && row.$id === tripId)));
 
@@ -189,6 +196,13 @@ describe("delete", () => {
     // Trimmed and NFC, as the confirm sheet compares.
     await deleteTrip().execute(ton(), { tripId, name: `  ${TRIP_NAME.normalize("NFD")} ` });
 
+    // Everything but the marked Trip row, which nobody sees, is gone at once.
+    expect(rowsOf(tripId).map((row) => row.$id)).toEqual([tripId]);
+    // A write authorised just before the mark lands after the sweep: the cron's second sweep removes it.
+    fake.tables("payments").push({ $id: "late", tripId, memberId: "m", collectionId: "c", amountSatang: 1, status: "confirmed" });
+    expect(await finishPendingTripDeletions(fake.db, bucket.images)).toBe(1);
+    expect(rowsOf(tripId).map((row) => row.$id)).toEqual([tripId]);
+    expect(await settleAndRunCron()).toBe(1);
     expect(rowsOf(tripId)).toEqual([]);
     for (const file of files) expect(bucket.files.has(file)).toBe(false);
     expect(rowsOf(other)).toHaveLength(othersRows);
@@ -206,6 +220,7 @@ describe("delete", () => {
     fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
     await archiveTrip.execute(ton(), { tripId });
     await deleteTrip().execute(ton(), { tripId, name: TRIP_NAME });
+    await settleAndRunCron();
     expect(rowsOf(tripId)).toEqual([]);
   });
 
@@ -228,7 +243,7 @@ describe("delete", () => {
     await expect(archiveTrip.execute(ton(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
 
     vi.mocked(fake.db.deleteRow).mockRestore();
-    expect(await finishPendingTripDeletions(fake.db, bucket.images)).toBe(1);
+    expect(await settleAndRunCron()).toBe(1);
     expect(rowsOf(tripId)).toEqual([]);
     expect(bucket.files.size).toBe(0);
     // Safe to run again.
