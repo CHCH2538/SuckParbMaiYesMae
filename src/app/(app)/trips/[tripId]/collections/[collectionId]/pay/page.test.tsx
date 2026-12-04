@@ -43,6 +43,12 @@ describe("Pay page (S09)", () => {
     await expect(PayPage(props)).rejects.toThrow("/trips/t1/collections/c1");
   });
 
+  it("never asks for a second payment while a Slip waits: it shows the Slip instead", async () => {
+    getPayFor.mockResolvedValueOnce({ state: "slip_waiting" });
+    await expect(PayPage(props)).rejects.toThrow("/trips/t1/collections/c1/slip");
+    expect(qrSvg).not.toHaveBeenCalled();
+  });
+
   it("shows no QR while the Money holder is changing", async () => {
     getPayFor.mockResolvedValueOnce({ state: "holder_changing" });
     render(await PayPage(props));
@@ -67,5 +73,6 @@ describe("Pay page (S09)", () => {
     expect(sheet.textContent).toContain("฿7,500");
     expect(sheet.textContent).toContain("xxx-xxx-5432");
     expect(document.body.innerHTML).not.toContain(RAW_ID);
+    expect(screen.getByRole("link", { name: "โอนแล้ว ส่งสลิป" }).getAttribute("href")).toBe("/trips/t1/collections/c1/slip?new=1");
   });
 });

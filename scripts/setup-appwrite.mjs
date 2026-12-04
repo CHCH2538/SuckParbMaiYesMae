@@ -1,20 +1,50 @@
 // Creates the Appwrite database, tables, columns and indexes in src/server/data/schema.ts that are missing.
-// Safe to run again: it only adds. It also resets every table to no permissions and row security off.
+// Safe to run again: it only adds (and makes a column optional when the schema does). It also resets every table to no
+// permissions and row security off, and every storage bucket to private (no permissions, file security off).
 //
 //   node --env-file=.env.local scripts/setup-appwrite.mjs
 //
 // Needs APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID and an APPWRITE_API_KEY with the
-// databases.write, tables.write and columns/indexes scopes. Prints names only, never the key.
-import { Client, TablesDB } from "node-appwrite";
-import { DATABASE_ID, SCHEMA } from "../src/server/data/schema.ts";
+// databases.write, tables.write, columns/indexes and buckets.write scopes. Prints names only, never the key.
+import { Client, Storage, TablesDB } from "node-appwrite";
+import { BUCKET_SPECS, DATABASE_ID, SCHEMA } from "../src/server/data/schema.ts";
 
 const { APPWRITE_ENDPOINT: endpoint, APPWRITE_PROJECT_ID: project, APPWRITE_API_KEY: key } = process.env;
 for (const [name, value] of Object.entries({ APPWRITE_ENDPOINT: endpoint, APPWRITE_PROJECT_ID: project, APPWRITE_API_KEY: key })) {
   if (!value) throw new Error(`Missing ${name}`);
 }
 
-const db = new TablesDB(new Client().setEndpoint(endpoint).setProject(project).setKey(key));
+const client = new Client().setEndpoint(endpoint).setProject(project).setKey(key);
+const db = new TablesDB(client);
+const storage = new Storage(client);
 const notFound = (error) => error?.code === 404;
+
+// Private: no permissions and file security off, so only the server API key reaches the files. Encrypted
+// and virus-scanned; no image transformations (nothing is served from Appwrite directly).
+async function ensureBucket(bucket) {
+  const settings = {
+    bucketId: bucket.id,
+    name: bucket.name,
+    permissions: [],
+    fileSecurity: false,
+    enabled: true,
+    maximumFileSize: bucket.maximumFileSize,
+    allowedFileExtensions: bucket.allowedFileExtensions,
+    compression: "none",
+    encryption: true,
+    antivirus: true,
+    transformations: false,
+    stripMetadata: true,
+  };
+  try {
+    await storage.getBucket({ bucketId: bucket.id });
+    await storage.updateBucket(settings);
+  } catch (error) {
+    if (!notFound(error)) throw error;
+    await storage.createBucket(settings);
+    console.log(`created bucket ${bucket.id}`);
+  }
+}
 
 async function ensureDatabase() {
   try {
@@ -43,7 +73,15 @@ async function createColumn(tableId, c) {
   if (c.type === "integer") return db.createIntegerColumn({ ...base, min: c.min, max: c.max });
   if (c.type === "enum") return db.createEnumColumn({ ...base, elements: c.elements });
   if (c.type === "datetime") return db.createDatetimeColumn(base);
+  if (c.type === "boolean") return db.createBooleanColumn(base);
   throw new Error(`Unknown column type ${c.type}`);
+}
+
+/** A varchar column the schema made optional is made optional live too (never the other way). */
+async function relaxRequired(tableId, have, c) {
+  if (c.type !== "varchar" || c.required || !have?.required) return;
+  await db.updateVarcharColumn({ databaseId: DATABASE_ID, tableId, key: c.key, required: false, xdefault: null });
+  console.log(`made ${tableId}.${c.key} optional`);
 }
 
 async function waitForColumns(tableId) {
@@ -61,8 +99,12 @@ await ensureDatabase();
 for (const table of SCHEMA) {
   await ensureTable(table);
   const { columns } = await db.listColumns({ databaseId: DATABASE_ID, tableId: table.id });
-  const have = new Set(columns.map((c) => c.key));
-  for (const column of table.columns.filter((c) => !have.has(c.key))) {
+  const have = new Map(columns.map((c) => [c.key, c]));
+  for (const column of table.columns) {
+    if (have.has(column.key)) {
+      await relaxRequired(table.id, have.get(column.key), column);
+      continue;
+    }
     await createColumn(table.id, column);
     console.log(`created column ${table.id}.${column.key}`);
   }
@@ -74,4 +116,5 @@ for (const table of SCHEMA) {
     console.log(`created index ${table.id}.${index.key}`);
   }
 }
+for (const bucket of BUCKET_SPECS) await ensureBucket(bucket);
 console.log("Appwrite schema is up to date.");

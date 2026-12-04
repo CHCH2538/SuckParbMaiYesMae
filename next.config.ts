@@ -14,6 +14,17 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // AGENTS.md is written by the team; stop `next dev` from adding its own block on every start.
   agentRules: false,
+  experimental: {
+    // A Slip is compressed in the browser to well under 1.5 MB; the server refuses more (SUC-12).
+    serverActions: { bodySizeLimit: "2mb" },
+  },
+  // The Slip QR reader reads its WebAssembly from node_modules at run time, never from a CDN. Ship it
+  // with every function that takes in Slips: the app's send, and the bot (SUC-17).
+  serverExternalPackages: ["zxing-wasm"],
+  outputFileTracingIncludes: {
+    "/trips/[tripId]/collections/[collectionId]/slip": ["./node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"],
+    "/api/line/webhook": ["./node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"],
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
