@@ -1,15 +1,27 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getStrings } from "@/strings";
-import HomePage from "./page";
+
+vi.mock("@/server/auth/session", () => ({
+  requireActor: vi.fn(async () => ({ userId: "U0123456789abcdef0123456789abcdef", name: "แพร" })),
+}));
+vi.mock("./actions", () => ({ signOut: vi.fn() }));
+
+const { default: HomePage } = await import("./page");
+const { requireActor } = await import("@/server/auth/session");
 
 describe("HomePage", () => {
-  it("renders the Thai shell from the strings file", () => {
+  it("requires sign-in, returning to /", async () => {
+    render(await HomePage());
+    expect(requireActor).toHaveBeenCalledWith("/");
+  });
+
+  it("greets the signed-in person in Thai from the strings file", async () => {
     const strings = getStrings();
-    render(<HomePage />);
-    expect(screen.getByRole("heading", { level: 1, name: strings.app.name })).toBeDefined();
-    expect(screen.getByRole("heading", { level: 2, name: strings.home.heading })).toBeDefined();
-    expect(screen.getByText(strings.app.tagline)).toBeDefined();
+    render(await HomePage());
+    expect(screen.getAllByRole("heading", { level: 1, name: strings.app.name }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(`${strings.home.greeting} แพร`).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: strings.home.signOut }).length).toBeGreaterThan(0);
   });
 });
