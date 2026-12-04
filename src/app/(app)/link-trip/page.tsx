@@ -11,12 +11,12 @@ import { LinkTripPicker, type LinkableTrip } from "./_components/link-trip-picke
 
 // "ผูกทริป" from the bot's join message (SUC-47): pick which Trip to link to the group. Built only from
 // reads that already filter by the signed-in person: listTripsFor (my Trips) and getGroupLinkFor (null
-// unless I created the Trip and it is open). No group ID reaches this page; linking is the code.
+// unless I created the Trip and it is open). An archived Trip is left out here too (SUC-46). No group ID reaches this page; linking is the code.
 export default async function LinkTripPage() {
   await requireActor("/link-trip");
   const ctx = await getDataContext();
   const strings = getStrings();
-  const mine = (await listTripsFor(ctx)).filter((trip) => trip.isCreator && !trip.closed);
+  const mine = (await listTripsFor(ctx)).filter((trip) => trip.isCreator && !trip.closed && !trip.archived);
   const links = await Promise.all(mine.map((trip) => getGroupLinkFor(ctx, trip.id)));
   const trips: LinkableTrip[] = mine.flatMap((trip, i) => {
     const link = links[i];

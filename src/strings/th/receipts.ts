@@ -63,8 +63,8 @@ export const receipts = {
     title: "ยกเว้นใบเสร็จรายการนี้?",
     points: [
       "รายการนี้จะครบโดยไม่ต้องมีรูปใบเสร็จ",
-      // SUC-21 has no undo for a waiver (the ticket doesn't ask for one): promise only what exists.
-      "ยังแนบรูปทีหลังได้",
+      // SUC-21 has no undo for a waiver: say so before it happens, and what still works.
+      "ยกเลิกการยกเว้นไม่ได้ แต่ยังแนบรูปใบเสร็จทีหลังได้",
     ],
     /** Above a preview of the waived line. */
     everyone: "ทุกคนในทริปจะเห็นบนรายการนี้",
