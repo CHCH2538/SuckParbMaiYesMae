@@ -4,6 +4,8 @@ import type { Satang } from "@/domain/money";
 import { poolWalletFigures } from "@/domain/pool-wallet";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo, type TripPhaseInfo } from "@/domain/trip-phase";
+import type { BalanceFigures } from "@/server/line/cards/money";
+import { balancesFromRows } from "./balance";
 import { actorMemberRow, listAmountRows, listCollectionRows, listMemberRows, poolWalletRoles, standingOf } from "./collections";
 import type { MutationContext } from "./mutation";
 import { listCategories, listExpenseRows, listShareRowsOfTrip } from "./pool-expenses";
@@ -72,8 +74,10 @@ export type TripHomeView = {
   pool: { walletSatang: Satang; collectedSatang: Satang; targetSatang: Satang; spentSatang: Satang; shortfallSatang: Satang };
   /** By due date, then number. */
   collections: HomeCollectionView[];
-  /** Stage 1 computes no Balance (SUC-24). */
-  balance: null;
+  /** The viewer's own Balance (SUC-24), for the home's "ยอดของฉัน" row. */
+  myBalance: { satang: Satang; hasShares: boolean };
+  /** The same Balance as the bot's 1:1 card figures; null until the Trip has a Pool expense. */
+  balance: BalanceFigures | null;
   /** The latest Pool log entries, newest first. */
   recentPoolLog: PoolLogEntry[];
 };
@@ -167,6 +171,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
   const collectedSatang = payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0);
   const spentSatang = expenses.reduce((sum, e) => sum + e.amountSatang, 0);
   const { walletSatang, shortfallSatang } = poolWalletFigures({ inSatang: collectedSatang, outSatang: spentSatang });
+  const mine = balancesFromRows([me.$id], payments, shares).get(me.$id)!;
   const isCreator = trip.creatorUserId === ctx.actor.userId;
   const isMoneyHolder = me.$id === holderId;
   // The same rule as createCollection's authorize: nobody adds a Collection to a Closed Trip.
@@ -192,7 +197,20 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
       shortfallSatang,
     },
     collections: collections.toSorted((a, b) => a.dueDate.localeCompare(b.dueDate) || a.collectionNumber - b.collectionNumber),
-    balance: null,
+    myBalance: { satang: mine.balanceSatang, hasShares: mine.hasShares },
+    balance:
+      expenses.length > 0
+        ? {
+            satang: mine.balanceSatang,
+            asOf: today,
+            paidInSatang: mine.paidInSatang,
+            // Advances are SUC-22; Settlement comes later.
+            advancesSatang: 0,
+            shareSatang: mine.sharesSatang,
+            settlementSatang: 0,
+            settledOn: null,
+          }
+        : null,
     recentPoolLog: [
       ...toPoolLogEntries(payments, refs, edited),
       ...toPoolExpenseEntries(

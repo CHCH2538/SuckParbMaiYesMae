@@ -61,7 +61,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
             slipHref: `${collectionPath(c.collectionId)}/slip?new=1`,
           };
         })}
-        balance={home.balance}
+        balance={home.myBalance}
         recentPoolLog={recent.length > 0 ? <PoolLogList entries={recent} grouping="none" /> : null}
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
