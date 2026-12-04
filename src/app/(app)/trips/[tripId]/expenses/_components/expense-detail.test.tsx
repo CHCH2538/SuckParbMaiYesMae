@@ -83,6 +83,16 @@ describe("ExpenseDetail", () => {
     expect(screen.getByRole("link", { name: /ลบรายจ่าย/ }).getAttribute("href")).toBe("/d");
   });
 
+  it("marks a Left member's share with the ออกจากทริปแล้ว pill", () => {
+    const left = { memberId: "m5", displayName: "บอม", isLeft: true };
+    const withLeft = [...expense.shares.slice(0, 3), { member: left, satang: 99_000 }];
+    renderDetail({ expense: { ...expense, shares: withLeft, chargedToAll: false } });
+    const list = screen.getByRole("heading", { name: "ส่วนของแต่ละคน" }).closest("section")!;
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[3]!.textContent).toBe("บอม ออกจากทริปแล้ว฿990");
+    expect(within(list).getAllByText("ออกจากทริปแล้ว")).toHaveLength(1);
+  });
+
   it("renders the receipt slot", () => {
     renderDetail({ receiptSlot: <p>receipt</p> });
     expect(screen.getByText("receipt")).toBeTruthy();

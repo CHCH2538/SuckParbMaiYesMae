@@ -2,7 +2,7 @@
 // Stage 2 a Pool expense needs no approval. Waiting and rejected arrive with Advances (SUC-22).
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Check, History, Pencil, Trash2 } from "lucide-react";
+import { Check, History, LogOut, Pencil, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, List, ListRow, Pill, RowIcon, Section, TopBar } from "@/components/tp";
 import type { Satang } from "@/domain/money";
 import { formatThaiDate, formatThaiTime } from "@/domain/thai-date";
@@ -115,7 +115,17 @@ export function ExpenseDetail({ expense, manage, historyHref, backHref, receiptS
             <ListRow
               key={member.memberId}
               lead={<Avatar name={member.displayName} still />}
-              title={memberLabel(member)}
+              title={
+                member.isLeft ? (
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {memberLabel(member)}
+                    {/* A space so a screen reader says the name and the pill as two words; flex hides it. */}{" "}
+                    <Pill icon={LogOut}>{getStrings().expenses.form.left}</Pill>
+                  </span>
+                ) : (
+                  memberLabel(member)
+                )
+              }
               end={<Amount satang={satang} size="sm" />}
             />
           ))}

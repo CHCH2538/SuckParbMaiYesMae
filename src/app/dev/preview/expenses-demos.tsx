@@ -310,6 +310,22 @@ const SHOPPING: ExpenseDetailProps["expense"] = {
   shares: shares(216_000, MEMBERS.map((m) => m.memberId)),
 };
 
+// บอม left after the train was split: his share stays, marked (the edit-left sheet edits it).
+const SKYLINER: ExpenseDetailProps["expense"] = {
+  expenseId: "x2",
+  title: "รถไฟ Skyliner",
+  satang: 780_000,
+  spentOn: "2027-04-03",
+  category: CATEGORIES[3]!,
+  recordedBy: MEMBERS[5]!,
+  recordedAt: "2027-04-03T01:05:00Z",
+  isEdited: false,
+  shares: shares(780_000, MEMBERS.map((m) => m.memberId)).map((s) =>
+    s.member.memberId === "m5" ? { ...s, member: { ...s.member, isLeft: true } } : s,
+  ),
+  chargedToAll: false,
+};
+
 const sheetHref = (state: SheetState) => `${HERE}?expense-sheet=${state}#expenses`;
 const MANAGE = { editHref: sheetHref("edit"), deleteHref: sheetHref("delete") };
 
@@ -345,6 +361,16 @@ export function ExpensesDemos() {
       <State label="S13 detail, Trip creator view: 4 chosen, uneven satang (฿960–฿960.01), edited, with a note and manage links">
         <Screen>
           <ExpenseDetail expense={TAXI} manage={MANAGE} historyHref={`${HERE}/pool-log/history?record=x3`} backHref={CLOSE} />
+        </Screen>
+      </State>
+      <State label="S13 detail, Trip creator view: a Left member (บอม) in the split keeps his share, marked ออกจากทริปแล้ว">
+        <Screen>
+          <ExpenseDetail
+            expense={SKYLINER}
+            manage={{ editHref: sheetHref("edit-left"), deleteHref: sheetHref("delete") }}
+            historyHref={`${HERE}/pool-log/history?record=x2`}
+            backHref={CLOSE}
+          />
         </Screen>
       </State>
       <State label="S13 detail: a category the Trip creator added (tag icon), a long title, and the SUC-21 receipt slot">
