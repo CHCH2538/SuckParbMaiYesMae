@@ -183,7 +183,11 @@ export type PoolCollect =
       label: string;
       /** "YYYY-MM-DD". */
       dueDate: string;
-      collectedSatang: Satang;
+      /**
+       * Null hides the amount (progress by count only): in a group, where Members owe different
+       * amounts, the sum so far could be one Member's own payment.
+       */
+      collectedSatang: Satang | null;
       targetSatang: Satang;
       paidCount: number;
       memberCount: number;
@@ -324,14 +328,26 @@ export function poolCard(input: PoolCardInput): LineMessage {
             ],
             { margin: "10px" },
           ),
-          bar(c.targetSatang > 0 ? c.collectedSatang / c.targetSatang : 0),
+          bar(
+            c.collectedSatang === null
+              ? c.memberCount > 0
+                ? c.paidCount / c.memberCount
+                : 0
+              : c.targetSatang > 0
+                ? c.collectedSatang / c.targetSatang
+                : 0,
+          ),
           hbox(
             [
               text(paidWords(c.paidCount, c.memberCount), { weight: "bold", flex: 0, wrap: false }),
-              spans(
-                [span(formatBaht(c.collectedSatang), { weight: "bold" }), span(format(s.ofTarget, { amount: formatBaht(c.targetSatang) }), { color: C.muted })],
-                { size: "13px", align: "end", gravity: "center", wrap: false },
-              ),
+              ...(c.collectedSatang === null
+                ? []
+                : [
+                    spans(
+                      [span(formatBaht(c.collectedSatang), { weight: "bold" }), span(format(s.ofTarget, { amount: formatBaht(c.targetSatang) }), { color: C.muted })],
+                      { size: "13px", align: "end", gravity: "center", wrap: false },
+                    ),
+                  ]),
             ],
             { margin: "6px" },
           ),
@@ -376,12 +392,14 @@ export function poolCard(input: PoolCardInput): LineMessage {
       : format(s.altHead, { name: input.trip.name, label, amount: formatBaht(input.poolSatang) }),
     c.kind === "none"
       ? s.collectNone
-      : format(s.altCollect, {
-          label: c.kind === "open" ? c.label : s.collectAll,
-          count: paidWords(c.paidCount, c.memberCount),
-          collected: formatBaht(c.collectedSatang),
-          target: formatBaht(c.targetSatang),
-        }),
+      : c.collectedSatang === null
+        ? `${c.kind === "open" ? c.label : s.collectAll} ${paidWords(c.paidCount, c.memberCount)}`
+        : format(s.altCollect, {
+            label: c.kind === "open" ? c.label : s.collectAll,
+            count: paidWords(c.paidCount, c.memberCount),
+            collected: formatBaht(c.collectedSatang),
+            target: formatBaht(c.targetSatang),
+          }),
     hasSpending ? format(s.altSpent, { amount: formatBaht(spend.total) }) : s.noSpending,
   ].join(" · ");
 
@@ -407,8 +425,11 @@ export type StatusCollection = {
   label: string;
   /** The amount every Member owes, only when it is the same for all; null shows "ยอดต่อคนไม่เท่ากัน". */
   perPersonSatang: Satang | null;
-  /** The Collection's total collected so far; shows once everyone has paid ("เก็บได้ ฿60,000"). */
-  collectedSatang: Satang;
+  /**
+   * The Collection's total collected so far; shows once everyone has paid ("เก็บได้ ฿60,000"). Null hides
+   * it: in a group where Members owe different amounts it could be one Member's own payment.
+   */
+  collectedSatang: Satang | null;
   /** "YYYY-MM-DD". */
   dueDate: string;
   /** Display names, in the order the app lists them. rejected = the latest Slip was not accepted. */
@@ -523,7 +544,7 @@ function statusBubble(
         ],
         showBox ? { margin: "16px" } : {},
       ),
-      text(allPaid ? format(s.collected, { amount: formatBaht(c.collectedSatang) }) : dueWords(c.dueDate, input.today), {
+      text(allPaid && c.collectedSatang !== null ? format(s.collected, { amount: formatBaht(c.collectedSatang) }) : dueWords(c.dueDate, input.today), {
         size: "13px",
         color: C.muted,
         margin: "2px",

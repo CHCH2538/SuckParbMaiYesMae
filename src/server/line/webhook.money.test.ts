@@ -207,6 +207,41 @@ describe("in a linked group", () => {
     expect(json()).toContain(`${LIFF}/trips/${tripId}/pool-log`);
   });
 
+  it("pool shows the open Collection's progress by count only when Members owe different amounts", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "กาย", "2,345");
+
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(altText()).toContain("จ่ายแล้ว 1 จาก 3 คน");
+    // No "collected of target": with one payer, it would be กาย's own amount.
+    expect(json()).not.toContain("จาก ฿");
+    expect(json()).not.toContain("฿4,345");
+
+    // In 1:1 the asker sees the amounts.
+    await say("กองกลาง", { userId: MINT.userId });
+    expect(json()).toContain("฿2,345");
+    expect(json()).toContain("จาก ฿4,345");
+  });
+
+  it("pool shows collected of target when every Member owes the same", async () => {
+    const { tripId } = await newTrip();
+    await linkTo(tripId);
+    const { collectionId } = await createCollection.execute(as(TON), {
+      tripId,
+      name: "ค่าที่พัก",
+      amount: "3,000",
+      dueDate: "2027-01-12",
+    });
+    await pay(tripId, collectionId, "มิ้นท์", "3,500");
+
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    // The paid count times the shared amount: มิ้นท์'s overpayment stays out of the group.
+    expect(json()).toContain("฿3,000");
+    expect(json()).toContain("จาก ฿9,000");
+    expect(json()).not.toContain("฿3,500\"");
+  });
+
   it("stays silent to a signed-in person who isn't a Member of the linked Trip", async () => {
     const { tripId } = await newTrip();
     await linkTo(tripId);

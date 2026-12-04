@@ -1,5 +1,6 @@
 import "server-only";
 import type { PaymentStatus } from "@/domain/collections";
+import type { Satang } from "@/domain/money";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
 import { format, getStrings } from "@/strings";
@@ -64,13 +65,22 @@ const isOpen = (c: HomeCollectionView) => c.paidCount < c.memberCount;
 const latestCollection = (home: TripHomeView) => home.collections.toSorted((a, b) => b.collectionNumber - a.collectionNumber)[0];
 const tripOf = (home: TripHomeView) => ({ name: home.trip.name, themeKey: tripThemeKey(home.trip.look) });
 
+/**
+ * What a group may see as collected for one Collection: only what the paid count and the shared
+ * amount already tell everyone. With different amounts, a part payment or an overpayment, the real
+ * sum could reveal one Member's own payment (security, #59).
+ */
+function groupCollected(c: { sharedAmountSatang: Satang | null; paidCount: number }): Satang | null {
+  return c.sharedAmountSatang === null ? null : c.paidCount * c.sharedAmountSatang;
+}
+
 async function status(deps: Deps, home: TripHomeView, audience: Audience, today: string): Promise<LineMessage> {
   const tripId = home.trip.tripId;
   const collections = home.collections.filter(isOpen).map(
     (c): StatusCollection => ({
       label: c.name,
       perPersonSatang: c.sharedAmountSatang,
-      collectedSatang: c.collectedSatang,
+      collectedSatang: audience === "group" ? groupCollected(c) : c.collectedSatang,
       dueDate: c.dueDate,
       members: c.members.map((m) => ({
         name: m.displayName,
@@ -136,7 +146,7 @@ function balance(deps: Deps, home: TripHomeView, audience: Audience): LineMessag
   });
 }
 
-function collectBlock(home: TripHomeView): PoolCollect {
+function collectBlock(home: TripHomeView, audience: Audience): PoolCollect {
   // The open Collection due first; once every one is paid, all of them added up.
   const open = home.collections.find(isOpen);
   if (open) {
@@ -144,7 +154,7 @@ function collectBlock(home: TripHomeView): PoolCollect {
       kind: "open",
       label: open.name,
       dueDate: open.dueDate,
-      collectedSatang: open.collectedSatang,
+      collectedSatang: audience === "group" ? groupCollected(open) : open.collectedSatang,
       targetSatang: open.totalSatang,
       paidCount: open.paidCount,
       memberCount: open.memberCount,
@@ -154,7 +164,8 @@ function collectBlock(home: TripHomeView): PoolCollect {
   if (!last) return { kind: "none" };
   return {
     kind: "all",
-    collectedSatang: home.pool.collectedSatang,
+    // Everyone has paid, so the target is collected; a group isn't told about any overpayment on top.
+    collectedSatang: audience === "group" ? home.pool.targetSatang : home.pool.collectedSatang,
     targetSatang: home.pool.targetSatang,
     paidCount: last.paidCount,
     memberCount: last.memberCount,
@@ -178,7 +189,7 @@ function pool(
   const base = {
     trip: tripOf(home),
     poolSatang: home.pool.walletSatang,
-    collect: collectBlock(home),
+    collect: collectBlock(home, audience),
     today,
     links: { log: deps.links.poolLog(home.trip.tripId) },
   };
