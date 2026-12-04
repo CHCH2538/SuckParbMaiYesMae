@@ -14,6 +14,7 @@ import { signIn } from "./sign-in";
 import { stickers } from "./stickers";
 import { tp } from "./tp";
 import { trip } from "./trip";
+import { tripHome } from "./trip-home";
 import { tripThemes } from "./trip-themes";
 
 export const th = {
@@ -28,6 +29,7 @@ export const th = {
   stickers,
   collections,
   pay,
+  tripHome,
   bot,
   lineGroup,
 } as const;
