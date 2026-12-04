@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
+import { STALE_BINDING_MS } from "./claims";
 import { createInviteLink, getInviteFor, turnOffInviteLink } from "./invites";
 import * as members from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
@@ -122,6 +123,52 @@ describe("joinTrip", () => {
 
     await expect(joinTrip.execute(prae(), { token, claimMemberId: memberIdOf("จูน") })).rejects.toBeInstanceOf(ForbiddenError);
     expect(fake.tables("claims")).toEqual([]);
+  });
+
+  describe("a claim cut off between its two writes (SUC-41)", () => {
+    /** แพร's claim on จูน stops after the claims row and before the Member is bound, as in a crash. */
+    async function cutOffClaim() {
+      const { tripId, token } = await tripWithLink();
+      await addNameOnlyMember.execute(ton(), { tripId, name: "จูน" });
+      const juneId = memberIdOf("จูน");
+      const crash = () => Object.assign(new Error("connection reset"), { code: 500 });
+      const updateRow = vi.spyOn(fake.db, "updateRow").mockRejectedValueOnce(crash());
+      const deleteRow = vi.spyOn(fake.db, "deleteRow").mockRejectedValueOnce(crash());
+      await expect(joinTrip.execute(prae(), { token, claimMemberId: juneId })).rejects.toThrow("connection reset");
+      updateRow.mockRestore();
+      deleteRow.mockRestore();
+      const claim = fake.tables("claims")[0]!;
+      return { tripId, token, juneId, claim };
+    }
+
+    it("never marks the claim done before the Member is bound", async () => {
+      const { juneId, claim } = await cutOffClaim();
+      expect(claim).toMatchObject({ memberId: juneId, userId: PRAE, status: "binding" });
+      expect(fake.tables("members").find((m) => m.$id === juneId)).toMatchObject({ userId: null });
+    });
+
+    it("lets the same person try again and finish the claim", async () => {
+      const { tripId, token, juneId } = await cutOffClaim();
+      expect(await joinTrip.execute(prae(), { token, claimMemberId: juneId })).toEqual({ tripId, pending: false });
+      expect(fake.tables("members").find((m) => m.$id === juneId)).toMatchObject({ userId: PRAE });
+      expect(fake.tables("claims")).toEqual([expect.objectContaining({ userId: PRAE, status: "done" })]);
+    });
+
+    it("keeps the name for the person who started it while their claim is fresh", async () => {
+      const { token, juneId, claim } = await cutOffClaim();
+      claim.$createdAt = new Date().toISOString();
+      await expect(joinTrip.execute(guy(), { token, claimMemberId: juneId })).rejects.toMatchObject({
+        issues: [{ path: "claimMemberId", code: "already_claimed" }],
+      });
+    });
+
+    it("lets someone else pick up the name once the cut-off claim is stale", async () => {
+      const { tripId, token, juneId, claim } = await cutOffClaim();
+      claim.$createdAt = new Date(Date.now() - STALE_BINDING_MS - 1000).toISOString();
+      expect(await joinTrip.execute(guy(), { token, claimMemberId: juneId })).toEqual({ tripId, pending: false });
+      expect(fake.tables("members").find((m) => m.$id === juneId)).toMatchObject({ userId: GUY });
+      expect(fake.tables("claims")).toEqual([expect.objectContaining({ userId: GUY, status: "done" })]);
+    });
   });
 
   it("waits for the Trip creator's OK when the Name-only Member already has money recorded", async () => {

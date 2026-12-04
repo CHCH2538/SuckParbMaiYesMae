@@ -21,6 +21,7 @@ import {
 } from "./create-trip-steps";
 import { fieldErrorText } from "./field-error-text";
 import { MoneyStep } from "./money-step";
+import { stepsBack, useStepHistory } from "./step-history";
 
 const EMPTY: CreateTripDraft = {
   details: { name: "", destination: "", startDate: "", endDate: "" },
@@ -44,7 +45,7 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
   const isLast = stepIndex === STEPS.length - 1;
   const errorFor = (field: FieldName) => fieldErrorText(t.errors, errors, field);
 
-  const goTo = (index: number) => {
+  const show = (index: number) => {
     flushSync(() => setStepIndex(index));
     topRef.current?.focus(); // also scrolls the new step's top into view
   };
@@ -62,6 +63,23 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
     setErrors((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !isRoundField(field as FieldName))));
   };
 
+  // Every step is a history entry: the phone's back goes back one step, and so does the top bar's.
+  const stepHistory = useStepHistory((index) => {
+    if (index > stepIndex) {
+      // Browser forward skips ต่อไป, so check the steps it jumps over and stop at the first problem.
+      const stuck = STEPS.findIndex((s, i) => i < index && Object.keys(checkStep(s, draft)).length > 0);
+      if (stuck >= 0) {
+        showErrors(checkStep(STEPS[stuck]!, draft));
+        return stepsBack(index - stuck);
+      }
+    }
+    show(index);
+  });
+  const forward = (index: number) => {
+    stepHistory.forward(index);
+    show(index);
+  };
+
   const update = (field: FieldName, change: (d: CreateTripDraft) => CreateTripDraft) => {
     setDraft(change);
     if (errors[field]) setErrors((current) => ({ ...current, [field]: undefined }));
@@ -75,7 +93,7 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving || !showErrors(checkStep(step, draft))) return;
-    if (!isLast) return goTo(stepIndex + 1);
+    if (!isLast) return forward(stepIndex + 1);
     startSaving(async () => {
       const result = await createTripAction({
         details: draft.details,
@@ -89,7 +107,7 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
       showErrors(found.errors);
       if (found.tooManyTrips) setProblem({ kind: "tooManyTrips" });
       else if (Object.keys(found.errors).length === 0) setProblem({ kind: "failed" });
-      goTo(STEPS.indexOf(found.step));
+      stepHistory.back(stepIndex - STEPS.indexOf(found.step));
     });
   };
 
@@ -98,9 +116,13 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
 
   return (
     <div ref={topRef} tabIndex={-1} className="scroll-mt-4 py-2 outline-none">
+      {/* Back steps back through the form (S03), the same as the phone's back; on the first step it leaves for My Trips. */}
       <TopBar
         title={t.title}
         backHref={stepIndex === 0 ? "/" : undefined}
+        onBack={() => {
+          if (!saving) stepHistory.back();
+        }}
         steps={{ current: stepIndex + 1, total: STEPS.length, label: t.steps[step] }}
       />
       {problem ? (
@@ -149,16 +171,9 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
           />
         )}
 
-        <div className="mt-8 grid gap-3">
-          <Button type="submit" block busy={isLast ? saving : undefined} busyLabel={t.submitting}>
-            {isLast ? t.submit : t.next}
-          </Button>
-          {stepIndex > 0 ? (
-            <Button variant="ghost" className="justify-self-center" disabled={saving} onClick={() => goTo(stepIndex - 1)}>
-              {t.back}
-            </Button>
-          ) : null}
-        </div>
+        <Button type="submit" block busy={isLast ? saving : undefined} busyLabel={t.submitting} className="mt-8">
+          {isLast ? t.submit : t.next}
+        </Button>
       </form>
     </div>
   );

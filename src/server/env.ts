@@ -48,3 +48,22 @@ export const readAppOriginEnv = (source?: EnvSource): z.output<typeof appOriginE
 
 /** LINE Login channel settings, read only when someone signs in. */
 export const readLineLoginEnv = (source?: EnvSource): LineLoginEnv => parseEnv(lineLoginEnvSchema, source);
+
+const lineBotEnvSchema = z
+  .object({
+    LINE_CHANNEL_SECRET: z.string().min(1),
+    LINE_CHANNEL_ACCESS_TOKEN: z.string().min(1),
+    // Not a secret: it is part of every link the bot sends. Kept under the name already set on Vercel;
+    // only the server reads it. Blank or malformed means "no LIFF": links go to the website instead.
+    NEXT_PUBLIC_LIFF_ID: z.string().regex(/^\d+-[A-Za-z0-9]+$/).optional().catch(undefined),
+  })
+  .transform((env) => ({
+    channelSecret: env.LINE_CHANNEL_SECRET,
+    channelAccessToken: env.LINE_CHANNEL_ACCESS_TOKEN,
+    liffId: env.NEXT_PUBLIC_LIFF_ID,
+  }));
+
+export type LineBotEnv = z.output<typeof lineBotEnvSchema>;
+
+/** LINE Messaging API channel (the bot), read when the webhook is called or a push is sent. */
+export const readLineBotEnv = (source?: EnvSource): LineBotEnv => parseEnv(lineBotEnvSchema, source);

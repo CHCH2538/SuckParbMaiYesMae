@@ -831,8 +831,7 @@ def('S16', {name:'Members', group:'people', surface:'both', flows:[3,8], as:'น
   states:[
   {k:'list', label:'List with Balance and role', n:'Balance shows sign and a word (ได้คืน / ต้องจ่าย). Money holder marked with a filled pill.',
    r:() => scr(`${topbar('สมาชิก (6)')}<p class="small muted" style="margin:0 0 4px">ยอดสุทธิ = จ่ายเข้า − ส่วนที่ต้องหาร · บวกคือได้คืน ลบคือต้องจ่าย</p>
-     ${list(BAL.map(([n,v,r]) => row({lead:av(n), title:n, sub:r ? (r === 'คนถือเงิน' ? pl('คนถือเงิน', '', 'solid') : pl(r, '', 'line')) : '', trail:balTxt(v)})))}
-     <div style="margin-top:16px">${btn('ชวนเพื่อน', 'S04/copy', 's', {icon:'share'})}</div>`, tnav('members', 'S06c/transfers'), true)}
+     ${list(BAL.map(([n,v,r]) => row({lead:av(n), title:n, sub:r ? (r === 'คนถือเงิน' ? pl('คนถือเงิน', '', 'solid') : pl(r, '', 'line')) : '', trail:balTxt(v)})))}`, tnav('members', 'S06c/transfers'), true)}
 ]});
 
 /* ---------- S17 Trip settings ---------- */
@@ -906,7 +905,7 @@ cardDef('C7', {name:'Settlement progress and Trip closed', sent:'group', flows:[
   notes:'Progress is posted after each confirmed transfer; the closed version replaces it when every Balance is zero.',
   states:[
   {k:'progress', label:'Settlement progress', n:'What just happened and what is left.',
-   r:() => scr(chat({card:`<p class="ft2">เคลียร์แล้ว 3 จาก 4 รายการ</p>${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น ' + B(770), 'เหลือ|คุณ → ต้น ' + B(310)])}${btn('ดูความคืบหน้า', 'S06c/progress', 'p', {sm:true})}`}))},
+   r:() => scr(chat({card:`<p class="ft2">เคลียร์แล้ว 3 จาก 4 รายการ</p>${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น เรียบร้อย', 'เหลือ|คุณ → ต้น'])}${btn('ดูความคืบหน้า', 'S06c/progress', 'p', {sm:true})}`}))},
   {k:'closed', label:'Trip closed', n:'Celebratory but short; button opens the Closed home with its celebration.',
    r:() => scr(chat({card:`<p class="ft2">เคลียร์ครบ ปิดทริป</p>${kv(['ทุกคนเหลือ|฿0', 'ใช้ไปทั้งหมด|' + B(63240)])}${btn('ดูสรุปทริป', 'S06d/celebrate', 'p', {sm:true})}`, after:[['บอม','ปิดจ็อบ ขอบคุณแพร']]}))}
 ]});

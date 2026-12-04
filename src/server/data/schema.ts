@@ -19,6 +19,8 @@ export const TABLES = {
   collectionAmounts: "collection_amounts",
   payments: "payments",
   changeHistory: "change_history",
+  groupLinks: "group_links",
+  pushLog: "push_log",
   claims: "claims",
 } as const;
 
@@ -185,6 +187,39 @@ export const SCHEMA: TableSpec[] = [
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },
   {
+    // SUC-16: the LINE group chat a Trip is linked to, and the one-time code that links it. One row
+    // per Trip; the unique indexes make one group chat link to one Trip and one Trip to one group chat.
+    id: TABLES.groupLinks,
+    name: "Group links",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // LINE group ID ("C" + 32 hex). Empty until linked, and again after unlinking. Never logged,
+      // never sent to the browser.
+      { key: "groupId", type: "varchar", size: ID_SIZE, required: false },
+      // The one-time code (6 digits) the Trip creator types in the group. Empty once used.
+      { key: "code", type: "varchar", size: 6, required: false },
+      { key: "codeExpiresAt", type: "datetime", required: false },
+    ],
+    indexes: [
+      { key: "trip", type: "unique", columns: ["tripId"] },
+      { key: "group", type: "unique", columns: ["groupId"] },
+      { key: "code", type: "unique", columns: ["code"] },
+    ],
+  },
+  {
+    // SUC-16: every push message the bot sends, so it stays within the free monthly quota.
+    id: TABLES.pushLog,
+    name: "Push log",
+    columns: [
+      // Bangkok calendar month, YYYY-MM.
+      { key: "month", type: "varchar", size: 7, required: true },
+      // How many people the push reached: LINE counts a push to a group once per person in it.
+      { key: "recipientCount", type: "integer", required: true, min: 1, max: 100000 },
+      { key: "messageType", type: "enum", required: true, elements: ["reminder", "slip-confirmed", "slip-rejected"] },
+    ],
+    indexes: [{ key: "month", type: "key", columns: ["month"] }],
+  },
+  {
     // A person claiming a Name-only Member as themselves (SUC-9). The unique memberId index makes the
     // claim atomic: whoever creates the row first has it. `pending` waits for the Trip creator's OK
     // (the Member already has money recorded); `done` means the Member is bound to the person.
@@ -197,7 +232,8 @@ export const SCHEMA: TableSpec[] = [
       { key: "userId", type: "varchar", size: ID_SIZE, required: true },
       // The claimant's LINE display name, so the Trip creator knows who is asking.
       { key: "name", type: "varchar", size: 80, required: true },
-      { key: "status", type: "enum", required: true, elements: ["pending", "done"] },
+      // pending: waits for the Trip creator. binding: being bound now. done: the Member is bound.
+      { key: "status", type: "enum", required: true, elements: ["pending", "binding", "done"] },
     ],
     indexes: [
       { key: "member", type: "unique", columns: ["memberId"] },

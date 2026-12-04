@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Check, Copy, Link as LinkIcon, Lock, Share2 } from "lucide-react";
-import { Banner, Button, buttonVariants, Field, Icon, Toast } from "@/components/tp";
+import { Banner, Button, buttonVariants, Field, Icon, ResultState, Toast } from "@/components/tp";
 import type { ActionResult } from "@/lib/action-result";
 import { format, getStrings } from "@/strings";
 import { createInviteLinkAction, turnOffInviteLinkAction } from "../actions";
@@ -51,14 +51,14 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
       {error ? <Banner live="alert" title={error} className="mt-4" /> : null}
       {created && state === "on" && link ? (
         <>
-          <div className="mt-6 grid justify-items-center gap-2 text-center">
-            <span className="grid size-14 place-items-center rounded-full bg-sun text-on-sun">
-              <Icon icon={Check} />
-            </span>
-            <p className="m-0 text-heading">{t.invite.createdTitle}</p>
-            <p className="m-0 text-ink-muted">{format(t.invite.createdBody, { name: created.tripName })}</p>
-            <p className="m-0 text-small text-ink-muted">{t.invite.seesMembers}</p>
-          </div>
+          <ResultState
+            icon={Check}
+            glyph="solid"
+            title={t.invite.createdTitle}
+            body={format(t.invite.createdBody, { name: created.tripName })}
+            className="pt-[22px]"
+          />
+          <p className="m-0 mt-1.5 text-center text-small text-ink-muted">{t.invite.seesMembers}</p>
           <div className="mt-auto grid gap-3 pt-6">
             <a href={link.shareHref} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "line" })}>
               <Icon icon={Share2} />
