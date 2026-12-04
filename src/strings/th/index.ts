@@ -22,6 +22,7 @@ import { poolLog } from "./pool-log";
 import { share } from "./share";
 import { signIn } from "./sign-in";
 import { slip } from "./slip";
+import { spending } from "./spending";
 import { stickers } from "./stickers";
 import { tp } from "./tp";
 import { trip } from "./trip";
@@ -47,6 +48,7 @@ export const th = {
   poolLog,
   expenses,
   tripHome,
+  spending,
   tripLifecycle,
   receivingAccount,
   balance,
