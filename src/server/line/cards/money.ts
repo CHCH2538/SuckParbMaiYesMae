@@ -15,7 +15,8 @@ import type { LineMessage } from "../client";
  * paid. The group inputs are their own types, so the amounts can't be passed in:
  * - balanceReply group input has no amount field at all.
  * - statusReply group input has no pendingApprovals (the Money holder's count is 1:1 only).
- * - statusReply shows "สลิปไม่ผ่าน" only to the Money holder in 1:1; elsewhere those names sit under ยังไม่จ่าย.
+ * - statusReply shows "สลิปไม่ผ่าน" only in 1:1 (the Money holder: everyone's; a Member: their own); elsewhere
+ *   those names sit under ยังไม่จ่าย.
  * - poolCard group Pool log rows have no amount (a Payment row would pair a name with what they paid).
  */
 
@@ -411,7 +412,12 @@ export type StatusCollection = {
   /** "YYYY-MM-DD". */
   dueDate: string;
   /** Display names, in the order the app lists them. rejected = the latest Slip was not accepted. */
-  members: Array<{ name: string; state: StatusMemberState }>;
+  members: Array<{
+    name: string;
+    state: StatusMemberState;
+    /** True on the asker's own row in a 1:1 reply: they see their own rejected Slip. Ignored in a group. */
+    isViewer?: boolean;
+  }>;
   /** The latest confirmed Payment: who confirmed, whose, when (ISO timestamp). */
   latestConfirmation: { by: string; name: string; at: string } | null;
   /** S08 Collection detail. */
@@ -456,13 +462,16 @@ const STATUS_ORDER: Array<{ state: StatusMemberState; chip: ChipKind }> = [
 ];
 
 /**
- * Members grouped by state, in the fixed order. "สลิปไม่ผ่าน ส่งใหม่ได้" is its own group only for the
- * Money holder in 1:1 (ownQueue): anywhere else it would tell the chat whose Slip was rejected, so it
- * folds into ยังไม่จ่าย, in the Members' own order.
+ * Members grouped by state, in the fixed order. A rejected Slip shows as "สลิปไม่ผ่าน ส่งใหม่ได้" only in
+ * 1:1: to the Money holder for everyone (ownQueue), and to any Member for their own row (isViewer).
+ * Anywhere else it would tell people whose Slip was rejected, so it folds into ยังไม่จ่าย, in the
+ * Members' own order. A group never shows it.
  */
-function statusGroups(c: StatusCollection, ownQueue: boolean) {
-  const shown = (state: StatusMemberState): StatusMemberState => (state === "rejected" && !ownQueue ? "unpaid" : state);
-  return STATUS_ORDER.map((g) => ({ ...g, names: c.members.filter((m) => shown(m.state) === g.state).map((m) => m.name) })).filter(
+function statusGroups(c: StatusCollection, input: StatusReplyInput, ownQueue: boolean) {
+  const seesRejection = (m: StatusCollection["members"][number]) => input.audience === "user" && (ownQueue || m.isViewer === true);
+  const shown = (m: StatusCollection["members"][number]): StatusMemberState =>
+    m.state === "rejected" && !seesRejection(m) ? "unpaid" : m.state;
+  return STATUS_ORDER.map((g) => ({ ...g, names: c.members.filter((m) => shown(m) === g.state).map((m) => m.name) })).filter(
     (g) => g.names.length,
   );
 }
@@ -484,7 +493,7 @@ function statusBubble(
   const paid = c.members.filter((m) => m.state === "paid").length;
   const allPaid = count > 0 && paid === count;
   const per = c.perPersonSatang === null ? s.perPersonVaries : format(s.perPerson, { amount: formatBaht(c.perPersonSatang) });
-  const groups = statusGroups(c, ownQueue);
+  const groups = statusGroups(c, input, ownQueue);
   const showBox = approvals !== undefined && approvals.count > 0;
 
   return bubble("mega", {
@@ -561,15 +570,15 @@ function statusAlt(c: StatusCollection, input: StatusReplyInput, ownQueue: boole
       }),
     );
   }
-  for (const g of statusGroups(c, ownQueue)) parts.push(`${statusLabel(g.state, input.moneyHolderName, ownQueue)} ${g.names.join(", ")}`);
+  for (const g of statusGroups(c, input, ownQueue)) parts.push(`${statusLabel(g.state, input.moneyHolderName, ownQueue)} ${g.names.join(", ")}`);
   return parts.join(" · ");
 }
 
 /**
  * B: status ("ใครจ่ายแล้ว" / "สถานะ"). One bubble per open Collection (a carousel when more than one),
- * members grouped ยังไม่จ่าย / รอ…ตรวจ / จ่ายแล้ว with counts. No Balance anywhere. Only the Money holder
- * in 1:1 (pendingApprovals set) also sees "สลิปไม่ผ่าน ส่งใหม่ได้" and the "N รออนุมัติ" box; for everyone
- * else a rejected Slip counts as ยังไม่จ่าย, so no chat learns whose Slip was rejected.
+ * members grouped ยังไม่จ่าย / รอ…ตรวจ / จ่ายแล้ว with counts. No Balance anywhere. In 1:1 the Money
+ * holder (pendingApprovals set) also sees "สลิปไม่ผ่าน ส่งใหม่ได้" for everyone and the "N รออนุมัติ" box;
+ * any other Member sees it on their own row only (isViewer). In a group a rejected Slip counts as ยังไม่จ่าย.
  */
 export function statusReply(input: StatusReplyInput): LineMessage {
   const s = t().status;
@@ -649,12 +658,21 @@ export type BalanceUserInput = {
   /** Used when balance is null: what they paid in so far. */
   paidInSatang: Satang;
   /** Used when balance is null: their Collections, each with its amount for them. */
-  collections: Array<{ label: string; /** "YYYY-MM-DD". */ dueDate: string; state: "paid" | "unpaid"; satang: Satang }>;
+  collections: Array<{
+    label: string;
+    /** "YYYY-MM-DD". */
+    dueDate: string;
+    /** rejected = their latest Slip for it was not accepted; it still counts as unpaid. */
+    state: "paid" | "unpaid" | "rejected";
+    satang: Satang;
+  }>;
   links: {
     /** S16, this Member's Balance. */
     member: string;
     /** S09 Pay for their next unpaid Collection; the footer button when balance is null. */
     pay?: string;
+    /** S10 for their rejected Slip, where the reason is. The footer button when a Collection is rejected. */
+    slip?: string;
   };
 };
 export type BalanceReplyInput = BalanceGroupInput | BalanceUserInput;
@@ -680,22 +698,33 @@ function balanceGroup(input: BalanceGroupInput): LineMessage {
 function balancePre(input: BalanceUserInput): LineMessage {
   const s = t().balance;
   const unpaid = input.collections.filter((c) => c.state === "unpaid");
+  const rejected = input.collections.filter((c) => c.state === "rejected");
+  const chipLabel = (c: BalanceUserInput["collections"][number]) =>
+    c.state === "paid" ? s.collectionPaid : c.state === "rejected" ? s.collectionRejected : format(s.collectionOwes, { amount: formatBaht(c.satang) });
   const rows = input.collections.flatMap((c, i) => [
     ...(i ? [sep("8px")] : []),
     hbox(
       [
-        vbox([text(c.label), ...(c.state === "unpaid" ? [text(format(t().dueOpen, { date: formatThaiDate(c.dueDate) }), { size: "13px", color: C.muted })] : [])], {
+        vbox([text(c.label), ...(c.state !== "paid" ? [text(format(t().dueOpen, { date: formatThaiDate(c.dueDate) }), { size: "13px", color: C.muted })] : [])], {
           flex: 1,
         }),
-        chip(c.state === "paid" ? s.collectionPaid : format(s.collectionOwes, { amount: formatBaht(c.satang) }), c.state === "paid" ? "paid" : "unpaid"),
+        // The reason never shows here: it lives in the app (S10), behind the footer button.
+        chip(chipLabel(c), c.state === "paid" ? "paid" : "unpaid"),
       ],
       { margin: i ? "8px" : "10px", alignItems: "center", spacing: "md" },
     ),
   ]);
   const alt = [
     format(s.altPre, { name: input.memberName, trip: input.trip.name, amount: formatBaht(input.paidInSatang) }),
+    ...rejected.map((c) => format(s.altPreRejected, { label: c.label })),
     ...unpaid.map((c) => format(s.altPreOwes, { label: c.label, amount: formatBaht(c.satang), date: formatThaiDate(c.dueDate) })),
   ].join(" · ");
+  // One primary: the rejected Slip first (S10, where they can see why and send again), else Pay, else the app.
+  // With a rejected Slip on top, Pay for another unpaid Collection steps down to a link.
+  const footer =
+    input.links.slip && rejected.length
+      ? [button(s.viewSlip, input.links.slip), ...(input.links.pay && unpaid.length ? [linkButton(s.pay, input.links.pay)] : [])]
+      : [input.links.pay && unpaid.length ? button(s.pay, input.links.pay) : button(t().openInApp, input.links.member)];
   return flex(
     alt,
     bubble("kilo", {
@@ -706,7 +735,7 @@ function balancePre(input: BalanceUserInput): LineMessage {
         text(s.noExpenses, { size: "13px", color: C.muted, margin: "4px" }),
         ...(rows.length ? [rule2("14px"), ...rows] : []),
       ]),
-      footer: foot(input.links.pay && unpaid.length ? button(s.pay, input.links.pay) : button(t().openInApp, input.links.member)),
+      footer: foot(...footer),
     }),
   );
 }

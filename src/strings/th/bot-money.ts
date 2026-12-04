@@ -51,7 +51,7 @@ export const botMoney = {
     collected: "เก็บได้ {amount}",
     latest: "ล่าสุด: {by}ยืนยันของ{name} {time}",
     unpaid: "ยังไม่จ่าย",
-    /** Money holder in 1:1 only; everyone else sees these names under ยังไม่จ่าย. The reason stays in the app. */
+    /** 1:1 only: the Money holder sees everyone's, a Member their own. Elsewhere under ยังไม่จ่าย. Reason stays in the app. */
     rejected: "สลิปไม่ผ่าน ส่งใหม่ได้",
     waiting: "รอ{name}ตรวจ",
     /** The Money holder reading about their own queue. */
@@ -95,9 +95,13 @@ export const botMoney = {
     noExpenses: "ยังไม่มีรายจ่าย ยอดได้คืนหรือต้องจ่ายจะเริ่มคิดเมื่อมีรายจ่าย",
     collectionPaid: "จ่ายแล้ว",
     collectionOwes: "ต้องจ่าย {amount}",
+    /** Their own rejected Slip, 1:1 only. The reason stays in the app (S10). */
+    collectionRejected: "สลิปไม่ผ่าน",
+    viewSlip: "ดูสลิปที่ไม่ผ่าน",
     pay: "จ่ายเข้ากองกลาง",
     altPre: "ยอดของ{name} ทริป{trip}: จ่ายเข้ากองกลางแล้ว {amount} · ยังไม่มีรายจ่าย",
     altPreOwes: "{label} ต้องจ่าย {amount} ภายใน {date}",
+    altPreRejected: "{label} สลิปไม่ผ่าน ส่งใหม่ได้",
     // In a group: no amount anywhere, the altText included (it shows in the chat list).
     groupTitle: "ยอดเงินดูในแอปได้เลย",
     groupBody: "ในกลุ่มไม่แสดงยอดเงินของใคร",

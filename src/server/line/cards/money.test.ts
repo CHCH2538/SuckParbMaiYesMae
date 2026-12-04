@@ -253,6 +253,33 @@ describe("statusReply", () => {
     expect(visibleText(message)).toContain("สลิปไม่ผ่าน ส่งใหม่ได้ · 1 คน");
   });
 
+  /** นุ่น asks; both นุ่น and กาย have a rejected Slip. */
+  const twoRejected: StatusCollection = {
+    ...collectionOne,
+    members: collectionOne.members.map((m) =>
+      m.name === "นุ่น" ? { ...m, isViewer: true } : m.name === "กาย" ? { ...m, state: "rejected" as const } : m,
+    ),
+  };
+
+  it("1:1 with a Member: they see their own rejected Slip, not anyone else's", () => {
+    const message = statusReply({ ...statusBase, audience: "user", collections: [twoRejected] });
+    expect(namesUnder(message, "สลิปไม่ผ่าน ส่งใหม่ได้ · 1 คน")).toBe("นุ่น");
+    expect(namesUnder(message, "ยังไม่จ่าย · 1 คน")).toBe("กาย");
+    expect(message.altText).toContain("สลิปไม่ผ่าน ส่งใหม่ได้ นุ่น");
+    expect(message.altText).not.toMatch(/สลิปไม่ผ่าน[^·]*กาย/);
+  });
+
+  it("1:1 with the Money holder: every rejected Slip, the viewer flag changes nothing", () => {
+    const message = statusReply({ ...statusHolder, collections: [twoRejected] });
+    expect(namesUnder(message, "สลิปไม่ผ่าน ส่งใหม่ได้ · 2 คน")).toBe("นุ่น, กาย");
+  });
+
+  it("group: never a rejection, even with a viewer flag passed in", () => {
+    const message = statusReply({ ...statusGroup, collections: [twoRejected] });
+    expect(visibleText(message)).not.toContain("สลิปไม่ผ่าน");
+    expect(namesUnder(message, "ยังไม่จ่าย · 2 คน")).toBe("นุ่น, กาย");
+  });
+
   it("shows the amount per person only as the shared amount, else says amounts differ", () => {
     expect(visibleText(statusReply(statusGroup))).toContain("คนละ ฿10,000");
     const varies = visibleText(statusReply({ ...statusGroup, collections: [{ ...collectionOne, perPersonSatang: null }] }));
@@ -431,6 +458,23 @@ describe("balanceReply", () => {
     expect(text).toContain("ต้องจ่าย ฿5,000");
     expect(text).not.toContain("ได้คืน ");
     expect(buttonUris(message)).toEqual([balancePre.links.pay]);
+  });
+
+  it("Stage 1 with their own rejected Slip: says สลิปไม่ผ่าน and opens S10, Pay steps down to a link", () => {
+    const withRejected: BalanceUserInput = {
+      ...balancePre,
+      collections: [
+        { label: "เก็บเงินรอบที่ 1", dueDate: "2027-01-15", state: "rejected", satang: baht(10_000) },
+        { label: "เก็บเงินรอบที่ 2", dueDate: "2027-03-01", state: "unpaid", satang: baht(5_000) },
+      ],
+      links: { ...balancePre.links, slip: LIFF("/t/trip1/slips/s1") },
+    };
+    const message = balanceReply(withRejected);
+    const text = visibleText(message);
+    expect(text).toContain("สลิปไม่ผ่าน");
+    expect(message.altText).toContain("เก็บเงินรอบที่ 1 สลิปไม่ผ่าน ส่งใหม่ได้");
+    expect(buttonUris(message)).toEqual([LIFF("/t/trip1/slips/s1"), balancePre.links.pay]);
+    expect(all(message, (n) => n.type === "button").map((n) => n.style)).toEqual(["primary", "link"]);
   });
 
   it("Stage 1 with everything paid: opens the app instead", () => {
