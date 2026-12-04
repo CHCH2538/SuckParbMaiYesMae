@@ -1,10 +1,15 @@
 import "server-only";
+import type { TablesDB } from "node-appwrite";
 import { z } from "zod";
 
 /** The signed-in person making the change. `userId` is their LINE user ID. */
 export type Actor = { userId: string; name: string };
 
-export type MutationContext = { actor: Actor | null };
+/**
+ * What every mutation gets: who is acting (from the session cookie, never the request body) and the
+ * database. Tests pass a fake `db`, so mutations never build their own Appwrite client.
+ */
+export type MutationContext = { actor: Actor | null; db: TablesDB };
 
 export class ForbiddenError extends Error {
   constructor(mutation: string) {
