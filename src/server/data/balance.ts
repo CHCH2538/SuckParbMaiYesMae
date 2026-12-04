@@ -348,12 +348,19 @@ export async function listBalancesFor(ctx: Ctx, tripId: string): Promise<Balance
       return [m.$id, { balanceSatang: b.hasRecords ? b.balanceSatang : null, hasShares: b.hasShares }];
     }),
   );
-  // As the Pool log totals it: confirmed money in; Pool expenses and early Advance pay-backs out.
-  const { walletSatang, shortfallSatang } = poolWalletFigures({
+  const { walletSatang, shortfallSatang } = poolWalletOf(rows, expenses);
+  return { balances, poolSatang: walletSatang, shortfallSatang };
+}
+
+/**
+ * The Pool wallet the Balances add up to, as the Pool log totals it: confirmed money in; Pool expenses
+ * (listExpenseRows: never an Advance) and early Advance pay-backs out.
+ */
+export function poolWalletOf(rows: BalanceRows, expenses: readonly { amountSatang: Satang }[]) {
+  return poolWalletFigures({
     inSatang: rows.payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0),
     outSatang: expenses.reduce((sum, e) => sum + e.amountSatang, 0) + repaidSatangOf(rows.approved.repayments),
   });
-  return { balances, poolSatang: walletSatang, shortfallSatang };
 }
 
 /**
