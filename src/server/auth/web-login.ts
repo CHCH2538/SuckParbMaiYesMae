@@ -39,7 +39,7 @@ export type WebLoginResult =
   | { outcome: "cancelled" | "failed"; returnTo: string };
 
 /** Why a callback was turned away before the token exchange. Logged by name, never with a value. */
-export type CallbackRefusal = "no-state" | "unknown-state" | "line-error" | "no-code";
+export type CallbackRefusal = "no-state" | "unknown-state" | "line-error" | "no-code" | "state-mismatch";
 
 function sameState(a: string, b: string): boolean {
   const left = Buffer.from(a);
@@ -78,8 +78,8 @@ const defaultDeps = (): CallbackDeps => ({ db: tablesDb(), startSession, verify:
 /**
  * Step 2: LINE sent the browser back. The state must name a login request this server made in the
  * last 10 minutes, used once. The code is traded and the ID token verified with that request's
- * verifier and nonce. With this browser's /start cookie, the session opens. Without it (the LINE-app
- * hop), the person confirms their LINE name first: a stranger's callback link can't sign them in to
+ * verifier and nonce. With this browser's /start cookie, the session opens; a cookie that doesn't
+ * match is refused. With none at all (the LINE-app hop), the person confirms their LINE name first: a stranger's callback link can't sign them in to
  * the stranger's account unnoticed (login CSRF).
  */
 export async function completeWebLogin(
@@ -97,6 +97,8 @@ export async function completeWebLogin(
   if (searchParams.get("error")) return refuse("line-error", returnTo, "cancelled");
   const code = searchParams.get("code");
   if (!code) return refuse("no-code", returnTo);
+  // A cookie that is there but doesn't match is refused outright: only a missing one may fall back.
+  if (params.cookieValue && !sameState(params.cookieValue, state)) return refuse("state-mismatch", returnTo);
 
   let profile: LineProfile;
   try {
@@ -107,11 +109,11 @@ export async function completeWebLogin(
     return { outcome: "failed", returnTo };
   }
 
-  if (params.cookieValue && sameState(params.cookieValue, state)) {
+  if (params.cookieValue) {
     await deps.startSession(profile);
     return { outcome: "signed-in", returnTo };
   }
-  console.warn(`Web sign-in needs confirming: ${params.cookieValue ? "other-cookie" : "no-cookie"} (in LINE app browser: ${inLineApp(userAgent)})`);
+  console.warn(`Web sign-in fallback used: no-cookie (in LINE app browser: ${inLineApp(userAgent)})`);
   const pendingId = await savePendingSignIn(deps.db, { ...profile, returnTo });
   return { outcome: "confirm", pendingId };
 
@@ -126,8 +128,8 @@ export async function completeWebLogin(
 
 // ---------------------------------------------------------------- "continue as <name>"
 
-/** A pending ID is an Appwrite row ID; anything else is never looked up. */
-const isPendingId = (value: string | undefined): value is string => typeof value === "string" && /^[A-Za-z0-9]{1,36}$/.test(value);
+/** A pending ID is 128 random bits in hex (sign-ins.ts); anything else is never looked up. */
+const isPendingId = (value: string | undefined): value is string => typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
 
 /** The name to show on the confirm screen, or null when there is nothing to confirm. */
 export async function readPendingSignIn(pendingId: string | undefined, db: Db = tablesDb()): Promise<{ displayName: string } | null> {

@@ -10,7 +10,9 @@ export const LOGIN_REQUEST_COOKIE = "tp_line_login";
 export const LOGIN_REQUEST_MAX_AGE_SECONDS = 600;
 /** Holds the pending sign-in ID (a secret) between the callback and the "continue as" screen. */
 export const PENDING_SIGN_IN_COOKIE = "tp_line_pending";
-export const PENDING_SIGN_IN_PATH = "/sign-in/confirm";
+/** The "continue as" page; the cookie is scoped to /auth/line, which covers the page and its POST. */
+export const PENDING_SIGN_IN_PAGE = "/auth/line/confirm";
+export const PENDING_SIGN_IN_COOKIE_PATH = "/auth/line";
 export const PENDING_SIGN_IN_MAX_AGE_SECONDS = 300;
 
 const random = () => randomBytes(32).toString("base64url");

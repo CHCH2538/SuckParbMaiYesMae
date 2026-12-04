@@ -84,9 +84,11 @@ describe("web sign-in that comes back without the /start cookie (the LINE-app ho
     const result = await back({ state, code: "the-code" }, undefined);
     expect(result.outcome).toBe("confirm");
     expect(started).toHaveLength(0);
-    expect(warnings).toEqual(["Web sign-in needs confirming: no-cookie (in LINE app browser: yes)"]);
+    expect(warnings).toEqual(["Web sign-in fallback used: no-cookie (in LINE app browser: yes)"]);
 
     const pendingId = (result as { pendingId: string }).pendingId;
+    // A bearer secret: 128 random bits, never a guessable row ID.
+    expect(pendingId).toMatch(/^[0-9a-f]{32}$/);
     expect(await readPendingSignIn(pendingId, fake.db)).toEqual({ displayName: "มิ้นท์" });
     expect(await confirmPendingSignIn(pendingId, deps())).toBe("/join/abc");
     expect(started).toEqual([FRIEND]);
@@ -95,12 +97,13 @@ describe("web sign-in that comes back without the /start cookie (the LINE-app ho
     expect(started).toHaveLength(1);
   });
 
-  it("treats a cookie from a newer attempt (a retry) the same way", async () => {
+  it("refuses a cookie that is there but doesn't match (a retry's newer one): only a missing cookie falls back", async () => {
     const older = await start();
     const newer = await start();
-    const result = await back({ state: older.state, code: "c" }, newer.cookie);
-    expect(result.outcome).toBe("confirm");
-    expect(warnings).toEqual(["Web sign-in needs confirming: other-cookie (in LINE app browser: yes)"]);
+    expect(await back({ state: older.state, code: "c" }, newer.cookie)).toEqual({ outcome: "failed", returnTo: "/join/abc" });
+    expect(warnings).toEqual(["Web sign-in refused: state-mismatch (in LINE app browser: yes)"]);
+    expect(verified).toHaveLength(0);
+    expect(fake.tables("pending_sign_ins")).toHaveLength(0);
   });
 
   it("'not me' drops it with no session; a pending sign-in lasts 5 minutes", async () => {
@@ -117,6 +120,7 @@ describe("web sign-in that comes back without the /start cookie (the LINE-app ho
 
   it("never looks up a malformed pending ID", async () => {
     expect(await readPendingSignIn("../members/x", fake.db)).toBeNull();
+    expect(await readPendingSignIn("6b118ea8001bf5261b4b", fake.db)).toBeNull();
     expect(await confirmPendingSignIn(undefined, deps())).toBeNull();
   });
 });

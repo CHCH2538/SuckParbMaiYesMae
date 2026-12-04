@@ -2,8 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   LOGIN_REQUEST_COOKIE,
   PENDING_SIGN_IN_COOKIE,
+  PENDING_SIGN_IN_COOKIE_PATH,
   PENDING_SIGN_IN_MAX_AGE_SECONDS,
-  PENDING_SIGN_IN_PATH,
+  PENDING_SIGN_IN_PAGE,
 } from "@/server/auth/login-request";
 import { completeWebLogin } from "@/server/auth/web-login";
 
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     result.outcome === "signed-in"
       ? new URL(result.returnTo, request.nextUrl.origin)
       : result.outcome === "confirm"
-        ? new URL(PENDING_SIGN_IN_PATH, request.nextUrl.origin)
+        ? new URL(PENDING_SIGN_IN_PAGE, request.nextUrl.origin)
         : new URL(`/sign-in?${new URLSearchParams({ error: result.outcome, returnTo: result.returnTo })}`, request.nextUrl.origin);
 
   const response = NextResponse.redirect(target, 303);
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      path: PENDING_SIGN_IN_PATH,
+      path: PENDING_SIGN_IN_COOKIE_PATH,
       maxAge: PENDING_SIGN_IN_MAX_AGE_SECONDS,
     });
   }

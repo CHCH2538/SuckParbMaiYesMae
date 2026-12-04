@@ -1,6 +1,6 @@
 import "server-only";
-import { createHash } from "node:crypto";
-import { ID, Query, type Models } from "node-appwrite";
+import { createHash, randomBytes } from "node:crypto";
+import { Query, type Models } from "node-appwrite";
 import type { MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 
@@ -15,7 +15,8 @@ import { DATABASE_ID, TABLES } from "./schema";
  * - A pending sign-in is a verified LINE profile waiting for the person to tap "continue as <name>",
  *   for a callback that came back without the matching /start cookie (login CSRF: a stranger's
  *   callback link would show the stranger's name). One use, 5 minutes. Its ID is a bearer secret
- *   kept only in an httpOnly cookie.
+ *   (128 random bits, never ID.unique(): a timestamp and little randomness) kept only in an httpOnly
+ *   cookie.
  */
 
 type Db = MutationContext["db"];
@@ -59,7 +60,7 @@ export async function takeLoginRequest(db: Db, state: string, now: Date = new Da
 
 /** Keeps a verified profile until the person confirms. Returns the pending ID (a secret). */
 export async function savePendingSignIn(db: Db, pending: PendingSignIn): Promise<string> {
-  const rowId = ID.unique();
+  const rowId = randomBytes(16).toString("hex");
   await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.pendingSignIns, rowId, data: pending });
   return rowId;
 }

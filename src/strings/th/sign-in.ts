@@ -17,8 +17,8 @@ export const signIn = {
 
   // "Continue as": LINE came back in a different browser from the one that started, so the person
   // checks it is their own LINE account before the session opens.
-  confirmTitle: "เข้าสู่ระบบเป็น {name}?",
-  confirmBody: "เช็กว่าเป็นชื่อบัญชี LINE ของคุณก่อนเข้าสู่ระบบ ถ้าไม่ใช่ กด “ไม่ใช่ฉัน”",
+  confirmTitle: "เข้าสู่ระบบในชื่อ {name} ใช่ไหม",
+  confirmBody: "เช็กก่อนว่าเป็นบัญชี LINE ของคุณ ถ้าไม่ใช่ กด “ไม่ใช่ฉัน”",
   confirmButton: "ใช่ เข้าสู่ระบบ",
   notMe: "ไม่ใช่ฉัน",
 };
