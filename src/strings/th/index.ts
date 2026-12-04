@@ -3,6 +3,7 @@
 // Content rules: docs/design/system/README.md (casual Thai, no ครับ/ค่ะ, glossary terms).
 // `{name}` placeholders are filled with format() from "@/strings".
 import { app } from "./app";
+import { approvals } from "./approvals";
 import { balance } from "./balance";
 import { bot } from "./bot";
 import { botMoney } from "./bot-money";
@@ -10,6 +11,7 @@ import { botReminder } from "./bot-reminder";
 import { botSlip } from "./bot-slip";
 import { collections } from "./collections";
 import { createTrip } from "./create-trip";
+import { errors } from "./errors";
 import { expenses } from "./expenses";
 import { home } from "./home";
 import { lineGroup } from "./line-group";
@@ -38,6 +40,7 @@ export const th = {
   collections,
   pay,
   slip,
+  approvals,
   poolLog,
   expenses,
   tripHome,
@@ -48,4 +51,5 @@ export const th = {
   botReminder,
   lineGroup,
   share,
+  errors,
 } as const;

@@ -43,11 +43,13 @@ const boxClass = (error: boolean, code = false) =>
     "flex items-center gap-2 border-ink bg-surface-raised px-3.5 text-[16px] text-ink",
     code ? "min-h-16" : "min-h-[52px]",
     "focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus",
+    // Disabled: dashed muted border on the page colour, so it reads as "not now" in shape too (C-22).
+    "has-[:disabled]:cursor-not-allowed has-[:disabled]:border-dashed has-[:disabled]:border-ink-muted has-[:disabled]:bg-surface has-[:disabled]:text-ink-muted",
     error ? "border-3" : "border-2",
   );
 
 const controlClass =
-  "min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 font-[inherit] text-inherit outline-none placeholder:text-ink-muted focus-visible:outline-none";
+  "min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 font-[inherit] text-inherit outline-none placeholder:text-ink-muted focus-visible:outline-none disabled:cursor-not-allowed";
 
 export type FieldProps = ShellProps &
   Omit<ComponentProps<"input">, "prefix"> & {

@@ -1,0 +1,112 @@
+"use client";
+
+import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
+import { Banner, Button, QuickPick, QuickPicks, Reason, Sheet, TextAreaField } from "@/components/tp";
+import { formatBaht } from "@/domain/money";
+import type { SlipToReview } from "@/server/data/slip-review";
+import { format, getStrings } from "@/strings";
+import { formErrors } from "../../collections/_components/issues";
+import type { FormAction } from "../../collections/_components/types";
+import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
+import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
+
+export type RejectSlipSheetProps = {
+  slip: SlipToReview;
+  /** The Money holder deciding: quick picks name them ("…บัญชีแพร"). */
+  holderName: string;
+  /** The Server Action. FormData: `reason` (1–200 characters). */
+  action: FormAction;
+  closeHref: string;
+  sentTime: string;
+};
+
+const REASON_MAX = 200;
+
+/**
+ * S14 reject: a required reason only the Member who sent the Slip sees. A quick pick puts a full,
+ * editable sentence in the field; the preview shows it as the Member will.
+ */
+export function RejectSlipSheet({ slip, holderName, action, closeHref, sentTime }: RejectSlipSheetProps) {
+  const t = getStrings().approvals;
+  const r = t.rejectSheet;
+  const router = useRouter();
+  const [state, formAction, isPending] = useActionState(action, null);
+  const [reason, setReason] = useState("");
+  const errors = formErrors(state, r.issues, t.failed);
+  const formId = useId();
+  const picksLabelId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!state || state.ok) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
+
+  const name = slip.memberName;
+  const values = { holder: holderName, amount: formatBaht(slip.owedSatang) };
+  // "ยอดไม่ตรง" compares with what is owed: a Slip with no Collection has nothing to compare with.
+  const picks = r.picks
+    .filter(([, sentence]) => slip.collection || !sentence.includes("{amount}"))
+    .map(([label, sentence]) => ({ label, sentence: format(sentence, values) }));
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) router.push(closeHref);
+      }}
+      title={r.title}
+      footer={
+        <Button type="submit" form={formId} block icon={X} busy={isPending} busyLabel={r.saving}>
+          {r.submit}
+        </Button>
+      }
+    >
+      <form id={formId} ref={formRef} action={formAction} noValidate>
+        {errors.form ? <Banner live="alert" title={errors.form} className="mt-2" /> : null}
+
+        <div className="mt-2 grid grid-cols-[auto_1fr] items-start gap-3">
+          <SlipThumb src={slip.imageSrc} alt={format(t.slipAlt, { name })} size="sm" />
+          <div className="min-w-0">
+            <p className="m-0 [overflow-wrap:anywhere]">
+              <b>{name}</b> · {slip.collection ? collectionLabel(slip.collection.number, slip.collection.name ?? undefined) : t.noCollection}
+            </p>
+            {slip.collection ? <p className="m-0 text-small text-ink-muted">{format(t.confirm.owes, { amount: formatBaht(slip.owedSatang) })}</p> : null}
+            <p className="m-0 text-small text-ink-muted">{format(t.sent, { time: sentTime })}</p>
+          </div>
+        </div>
+
+        <p id={picksLabelId} className="m-0 mt-4 text-label">
+          {r.picksLabel}
+        </p>
+        <QuickPicks labelledBy={picksLabelId} className="mt-1.5">
+          {picks.map((pick) => (
+            <QuickPick key={pick.label} pressed={reason === pick.sentence} onClick={() => setReason(pick.sentence)}>
+              {pick.label}
+            </QuickPick>
+          ))}
+        </QuickPicks>
+
+        <TextAreaField
+          label={r.label}
+          name="reason"
+          rows={3}
+          maxLength={REASON_MAX}
+          placeholder={format(r.placeholder, { name })}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          error={errors.fields.get("reason")}
+          help={format(r.help, { name })}
+        />
+
+        {reason.trim() ? (
+          <>
+            <p className="m-0 mt-4 text-label">{format(r.preview, { name })}</p>
+            <Reason name={holderName} text={reason.trim()} className="mt-1.5" />
+          </>
+        ) : null}
+      </form>
+    </Sheet>
+  );
+}

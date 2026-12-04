@@ -3,6 +3,7 @@ import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import type { Satang } from "@/domain/money";
 import { isHolderChangeFlagged } from "@/domain/slips";
+import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
 import type { SlipCheck, SlipChecker } from "../slip-check";
 import { cleanSlipImage } from "../slip-image";
@@ -54,6 +55,7 @@ export const slipImageSrc = (tripId: string, slipId: string) =>
   `/api/trips/${encodeURIComponent(tripId)}/slips/${encodeURIComponent(slipId)}/image`;
 
 const invalid = (mutation: string, path: string, code: string) => new InvalidInputError(mutation, [{ path, code }]);
+const isConflict = (error: unknown) => (error as { code?: number }).code === 409;
 
 // ---------------------------------------------------------------- rows
 
@@ -214,6 +216,13 @@ async function sendForChecking(
   return sentAt;
 }
 
+/** "YYYY-MM-DD" of the earlier use, only when it was in this Trip (another Trip names nothing). */
+async function usedOutcome(db: Db, tripId: string, qrKey: string): Promise<SlipOutcome> {
+  const [earlier] = await listSlipRows(db, [Query.equal("qrKey", qrKey)]);
+  if (!earlier || earlier.tripId !== tripId) return { outcome: "used" };
+  return { outcome: "used", usedOn: bangkokDay(earlier.sentAt ?? earlier.$createdAt) };
+}
+
 /** What intake reports. Unreadable and used are results for the Member, not input errors. */
 export type SlipOutcome =
   | { outcome: "sent"; sentAt: string }
@@ -250,6 +259,9 @@ export async function receiveSlip(db: Db, rawInput: z.input<typeof receiveInput>
   const cleaned = await cleanSlipImage(input.bytes);
   if (!cleaned.ok) throw invalid("receiveSlip", "slip", cleaned.code);
   const check = await deps.check(cleaned.jpeg);
+  if (check.qr === "ok" && (await listSlipRows(db, [Query.equal("qrKey", check.qrKey)])).length > 0) {
+    return usedOutcome(db, input.tripId, check.qrKey);
+  }
 
   const slipId = ID.unique();
   const create = {
@@ -270,6 +282,8 @@ export async function receiveSlip(db: Db, rawInput: z.input<typeof receiveInput>
     return { outcome: "sent", sentAt };
   } catch (error) {
     await deps.images.remove(slipId).catch(() => undefined);
+    // The same transfer was sent at the same moment (the unique qrKey index decided).
+    if (check.qr === "ok" && isConflict(error)) return usedOutcome(db, input.tripId, check.qrKey);
     throw error;
   }
 }

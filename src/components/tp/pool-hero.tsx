@@ -35,7 +35,7 @@ export type PoolHeroProps = Omit<ComponentProps<"section">, "children"> & {
 export function PoolHero({ theme, label, satang, progress, sub, plus, value, className, style, ...props }: PoolHeroProps) {
   return (
     <section
-      className={cn("relative isolate overflow-hidden bg-trip px-5 pt-[18px] pb-5 text-on-trip", className)}
+      className={cn("tp-on-trip relative isolate overflow-hidden bg-trip px-5 pt-[18px] pb-5 text-on-trip", className)}
       style={{ ...(theme ? tripStyle(theme) : {}), ...style }}
       {...props}
     >

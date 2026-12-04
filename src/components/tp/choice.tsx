@@ -128,10 +128,13 @@ export type CheckChoicesProps = GroupLabel &
     options: ChoiceOption[];
     value: string[];
     onValueChange: (value: string[]) => void;
+    /** The ID of the help or error text for every box; `invalid` marks them for an error. */
+    describedBy?: string;
+    invalid?: boolean;
   };
 
 /** Pick any (Members to split with). Ticked options keep the surface and fill the square with sun. */
-export function CheckChoices({ options, value, onValueChange, layout = "grid", label, labelledBy, className }: CheckChoicesProps) {
+export function CheckChoices({ options, value, onValueChange, layout = "grid", label, labelledBy, className, describedBy, invalid }: CheckChoicesProps) {
   const toggle = (key: string, checked: boolean) =>
     onValueChange(checked ? [...value, key] : value.filter((v) => v !== key));
   return (
@@ -142,6 +145,8 @@ export function CheckChoices({ options, value, onValueChange, layout = "grid", l
           checked={value.includes(option.value)}
           onCheckedChange={(checked) => toggle(option.value, checked === true)}
           disabled={option.disabled}
+          aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
           className={choiceClass}
         >
           {layout === "list" ? option.lead : <CheckSquare />}

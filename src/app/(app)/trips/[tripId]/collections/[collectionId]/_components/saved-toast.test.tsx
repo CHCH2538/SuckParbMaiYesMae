@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TOAST_ANNOUNCE_DELAY } from "@/components/tp/toast";
 import { SavedToast } from "./saved-toast";
 
 let replaceState: ReturnType<typeof vi.spyOn>;
@@ -21,6 +22,7 @@ describe("SavedToast", () => {
     render(<SavedToast message="ลบเก็บเงินรอบที่ 2 แล้ว" clearHref="/trips/t1" />);
     expect(replaceState).toHaveBeenCalledWith(null, "", "/trips/t1");
     expect(window.location.pathname + window.location.search).toBe("/trips/t1");
+    act(() => vi.advanceTimersByTime(TOAST_ANNOUNCE_DELAY));
     expect(screen.getByRole("status").textContent).toBe("ลบเก็บเงินรอบที่ 2 แล้ว");
 
     act(() => vi.advanceTimersByTime(3000));
@@ -38,9 +40,23 @@ describe("SavedToast", () => {
     expect(window.location.pathname + window.location.search).toBe("/trips/t1");
   });
 
+  it("arrives with the page in an empty polite region, then the words go in, so it is announced (C-6)", () => {
+    render(<SavedToast message="ลบเก็บเงินรอบที่ 2 แล้ว" />);
+    const region = screen.getByRole("status");
+    expect(region.getAttribute("aria-live")).toBe("polite");
+    expect(region.textContent).toBe("");
+    act(() => vi.advanceTimersByTime(TOAST_ANNOUNCE_DELAY));
+    expect(region.textContent).toBe("ลบเก็บเงินรอบที่ 2 แล้ว");
+  });
+
+  it("sits clear of the safe area on a screen with no tab bar", () => {
+    render(<SavedToast message="บันทึกแล้ว" />);
+    expect(screen.getByRole("status").className).toContain("bottom-[calc(24px+env(safe-area-inset-bottom))]");
+  });
+
   it("shows again for a new message", () => {
     const { rerender } = render(<SavedToast message="บันทึกแล้ว กายจ่าย ฿5,000" />);
-    act(() => vi.advanceTimersByTime(3000));
+    act(() => vi.advanceTimersByTime(TOAST_ANNOUNCE_DELAY + 3000));
     rerender(<SavedToast message="บันทึกแล้ว นุ่นจ่าย ฿10,000" />);
     expect(screen.getByRole("status").textContent).toBe("บันทึกแล้ว นุ่นจ่าย ฿10,000");
   });
