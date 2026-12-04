@@ -81,6 +81,8 @@ export type SettlementTransferView = {
 };
 
 export type SettlementView = {
+  /** For the C7 progress share text. */
+  tripName: string;
   started: boolean;
   startedAt: string | null;
   /** Started, and nothing is left to transfer. A record changed after that can open new transfers. */
@@ -301,6 +303,7 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
     }),
   );
   return {
+    tripName: trip.name,
     started: settlement !== null,
     startedAt: settlement?.startedAt ?? null,
     settled: settlement !== null && remaining.length === 0,

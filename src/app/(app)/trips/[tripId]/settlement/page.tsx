@@ -1,0 +1,86 @@
+import { notFound, redirect } from "next/navigation";
+import { Banner, TopBar } from "@/components/tp";
+import { bangkokToday } from "@/domain/trip-phase";
+import { requireActor } from "@/server/auth/session";
+import { appUrl } from "@/server/app-url";
+import { getDataContext } from "@/server/data";
+import { getAccountChangedNotice } from "@/server/data/pool-wallets";
+import { getSettlementFor, isTryAgain } from "@/server/data/settlement";
+import { getStrings } from "@/strings";
+import { ShareToGroupButton } from "../_components/share-to-group-button";
+import { markTransferSentAction, receiveTransferAction } from "./actions";
+import { SettlementList } from "./_components/settlement-list";
+import { settlementProgressShareText } from "./_components/share-text";
+import { TransferSheet } from "./_components/transfer-sheet";
+import { roleOf } from "./_components/types";
+import { qrOf, settlementPath, uiTransferOf } from "./view-data";
+
+// SUC-27 S06c progress: every transfer, for every Member of the Trip (anyone else gets "not found").
+// `?transfer=<id>` opens that transfer's sheet (S15). Read per request: the payer's QR carries their
+// receiver's PromptPay, so nothing here is cached.
+export default async function SettlementPage({ params, searchParams }: PageProps<"/trips/[tripId]/settlement">) {
+  const { tripId } = await params;
+  const query = await searchParams;
+  const tripPath = `/trips/${encodeURIComponent(tripId)}`;
+  const listPath = settlementPath(tripId);
+  await requireActor(listPath);
+  const ctx = await getDataContext();
+  const today = bangkokToday();
+  const view = await getSettlementFor(ctx, tripId, { today });
+  if (!view) notFound();
+
+  const t = getStrings().settlement;
+  const top = <TopBar title={t.list.screenTitle} backHref={tripPath} />;
+  if (isTryAgain(view)) {
+    return (
+      <main className="flex flex-1 flex-col pb-8">
+        {top}
+        <Banner live="alert" title={t.tryAgain} className="mt-3" />
+      </main>
+    );
+  }
+  // Before it starts, the Trip home shows what it does and who starts it.
+  if (!view.started) redirect(tripPath);
+
+  const transfers = view.transfers.map((x) => uiTransferOf(tripId, x));
+  const shareText = settlementProgressShareText({ tripName: view.tripName, transfers, url: appUrl(listPath) });
+  const shareSlot = (
+    <ShareToGroupButton
+      messages={[{ type: "text", text: shareText }]}
+      fallbackUrl={`https://line.me/R/share?text=${encodeURIComponent(shareText)}`}
+      label={t.share.button}
+    />
+  );
+
+  const openId = typeof query.transfer === "string" ? query.transfer : null;
+  const open = openId ? view.transfers.find((x) => x.transferId === openId) : undefined;
+  let sheet = null;
+  if (open) {
+    const transfer = uiTransferOf(tripId, open);
+    const role = roleOf(transfer);
+    // Paying into the Pool wallet: say so when the Money holder changed its account lately (SUC-48).
+    const accountChanged = role === "payer" && transfer.to.kind === "pool" ? await getAccountChangedNotice(ctx.db, tripId) : null;
+    sheet = (
+      <TransferSheet
+        key={`${transfer.transferId}-${transfer.status}`}
+        transfer={transfer}
+        today={today}
+        version={view.version}
+        qr={qrOf(open)}
+        accountChanged={accountChanged ?? undefined}
+        markSentAction={role === "payer" && transfer.status === "todo" ? markTransferSentAction.bind(null, tripId) : undefined}
+        receiveAction={role === "receiver" && transfer.status !== "received" ? receiveTransferAction.bind(null, tripId) : undefined}
+        shareSlot={transfer.status === "received" ? shareSlot : undefined}
+        closeHref={listPath}
+      />
+    );
+  }
+
+  return (
+    <main className="flex flex-1 flex-col pb-8">
+      {top}
+      <SettlementList transfers={transfers} shareSlot={shareSlot} />
+      {sheet}
+    </main>
+  );
+}

@@ -154,6 +154,7 @@ describe("getSettlementFor", () => {
     const { tripId } = await everyRecordTrip();
     const view = await viewOf(guy(), tripId);
     expect(view).toEqual({
+      tripName: expect.any(String),
       started: false,
       startedAt: null,
       settled: false,
@@ -462,6 +463,32 @@ describe("markTransferSent: the payer's heads-up", () => {
     expect(after.version).toBe(version);
     await markTransferReceived.execute(guy(), { tripId, transferId, version });
     expect((await viewOf(guy(), tripId)).transfers[0]).toEqual(expect.objectContaining({ status: "received", sentAt: "2027-01-13T04:00:00.000Z" }));
+  });
+
+  it("both marks check again in run: a Trip archived after authorize read it is `closed`, and nothing is stored", async () => {
+    const { tripId, version, idOf } = await started();
+    for (const [mutation, ctx, transferId] of [
+      [markTransferSent, ton(), idOf("ต้น", "Guy")],
+      [markTransferReceived, guy(), idOf("ต้น", "Guy")],
+    ] as const) {
+      // authorize reads the Settlement once; by the time run reads the Trip, it is archived.
+      let reads = 0;
+      const db = new Proxy(fake.db, {
+        get(target, prop, receiver) {
+          if (prop !== "listRows") return Reflect.get(target, prop, receiver);
+          return async (args: { tableId: string }) => {
+            const result = await (target.listRows as (a: unknown) => Promise<unknown>)(args);
+            if (args.tableId === "settlement_transfers" && ++reads === 1) fake.tables("trips").find((t) => t.$id === tripId)!.archivedAt = new Date().toISOString();
+            return result;
+          };
+        },
+      });
+      const refused = await mutation.execute({ actor: ctx.actor, db }, { tripId, transferId, version }).catch((e: unknown) => e);
+      expect((refused as InvalidInputError).issues).toEqual([{ path: "trip", code: "closed" }]);
+      fake.tables("trips").find((t) => t.$id === tripId)!.archivedAt = null;
+    }
+    expect(rowsOf("settlement_sent", tripId)).toEqual([]);
+    expect(rowsOf("settlement_transfers", tripId)).toEqual([]);
   });
 
   it("a double tap stores one heads-up and keeps its first time", async () => {

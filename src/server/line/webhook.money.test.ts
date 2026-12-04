@@ -7,6 +7,7 @@ import { joinTrip } from "../data/members";
 import type { Actor, MutationContext } from "../data/mutation";
 import { recordPayment } from "../data/payments";
 import { recordPoolExpense } from "../data/pool-expenses";
+import { getSettlementFor, markTransferReceived, markTransferSent, startSettlement, type SettlementView } from "../data/settlement";
 import { createTrip } from "../data/trips";
 import type { LineMessage } from "./client";
 import { appLinks } from "./links";
@@ -326,6 +327,43 @@ describe("in a linked group", () => {
     expect(json()).not.toContain("โตเกียว");
     expect(json()).not.toContain("มิ้นท์");
     expect(json()).not.toContain(tripId);
+  });
+});
+
+describe("in a linked group, during the Settlement (SUC-27)", () => {
+  it("status and pool say nothing of the Settlement: the same replies before it starts and after transfers are sent and received", async () => {
+    // Ended 8 Jan, so on 10 Jan the Trip is Settling. Two payers: the Pool pays them back.
+    const { tripId, collectionId } = await newTrip("เชียงใหม่", { startDate: "2027-01-05", endDate: "2027-01-08" });
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await pay(tripId, collectionId, "กาย", "2,345");
+    const groupReplies = async () => {
+      const out: string[] = [];
+      for (const word of ["สถานะ", "กองกลาง"]) {
+        await say(word, { userId: MINT.userId, groupId: GROUP });
+        out.push(json());
+      }
+      return out;
+    };
+    const before = await groupReplies();
+
+    await startSettlement.execute(as(TON), { tripId });
+    const view = (await getSettlementFor(as(TON), tripId)) as SettlementView;
+    expect(view.transfers).toHaveLength(2);
+    const [first, second] = view.transfers;
+    const input = (transferId: string) => ({ tripId, transferId, version: view.version });
+    await markTransferSent.execute(as(TON), input(first!.transferId));
+    await markTransferSent.execute(as(TON), input(second!.transferId));
+    const receiver = first!.to.kind === "member" && first!.to.displayName === "กาย" ? GUY : MINT;
+    await markTransferReceived.execute(as(receiver), input(first!.transferId));
+
+    const after = await groupReplies();
+    expect(after).toEqual(before);
+    for (const reply of after) {
+      expect(reply).not.toMatch(/เคลียร์|โอนคืน|โอนแล้ว|ได้รับแล้ว/);
+      // No transfer's amount: each one gives away a single Member's figure.
+      for (const t of view.transfers) expect(reply).not.toContain(`฿${(t.satang / 100).toLocaleString("en-US")}`);
+    }
   });
 });
 
