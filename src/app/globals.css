@@ -90,6 +90,10 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  /* TabBar: floats --tab-bar-gap above the safe area and is --tab-bar-height tall (52px items + 6px
+     padding). Fixed things that must clear it (Toast aboveTabBar) add both, the safe area and one more gap. */
+  --tab-bar-gap: 12px;
+  --tab-bar-height: 64px;
   /* next/font sets --font-anuphan and --font-unbounded on <html> (src/app/layout.tsx). */
   --font-text: var(--font-anuphan), system-ui, sans-serif;
 }

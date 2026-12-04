@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { C2, payment } from "./fixtures.test-data";
 import { PoolLogList } from "./pool-log-list";
-import { RecentPoolLog } from "./recent-pool-log";
 
 afterEach(cleanup);
 
@@ -56,33 +55,25 @@ describe("PoolLogList", () => {
     expect(screen.getByRole("link").getAttribute("href")).toBe("/trips/t1/collections/c1");
   });
 
+  it("grouping none: one list with no day headings, the day leading each row's second line (Trip home)", () => {
+    render(
+      <PoolLogList
+        grouping="none"
+        entries={[
+          payment("e1", "นุ่น", "2027-02-20T05:00:00Z"),
+          payment("e2", "กาย", "2027-02-19T18:30:00Z", { via: "manual", method: "cash" }),
+        ]}
+      />,
+    );
+    expect(screen.queryAllByRole("heading")).toHaveLength(0);
+    const [slip, manual] = rowTexts();
+    expect(slip).toContain("20 ก.พ. · แพรยืนยันสลิป");
+    // 18:30 UTC on the 19th is the 20th in Thailand.
+    expect(manual).toContain("20 ก.พ. · แพรบันทึกเอง · เงินสด");
+  });
+
   it("renders nothing without entries", () => {
     const { container } = render(<PoolLogList entries={[]} />);
     expect(container.innerHTML).toBe("");
-  });
-});
-
-describe("RecentPoolLog", () => {
-  const entries = ["นุ่น", "กาย", "ต้น", "มิ้นท์"].map((name, i) => payment(`e${i}`, name, `2027-01-1${5 - i}T05:00:00Z`));
-
-  it("shows the latest three with the day in each row and a link to the whole Pool log", () => {
-    render(<RecentPoolLog entries={entries} allHref="/trips/t1/pool-log" />);
-    expect(screen.getByRole("heading", { level: 2, name: "บันทึกกองกลางล่าสุด" })).toBeTruthy();
-    const rows = screen.getAllByRole("listitem");
-    expect(rows).toHaveLength(3);
-    expect(rows[0]?.textContent).toContain("15 ม.ค. · แพรยืนยันสลิป");
-    expect(screen.getByRole("link", { name: "ดูทั้งหมด" }).getAttribute("href")).toBe("/trips/t1/pool-log");
-  });
-
-  it("honours a different limit", () => {
-    render(<RecentPoolLog entries={entries} allHref="/x" limit={1} />);
-    expect(screen.getAllByRole("listitem")).toHaveLength(1);
-  });
-
-  it("says there is nothing yet, with no link", () => {
-    render(<RecentPoolLog entries={[]} allHref="/x" />);
-    const section = screen.getByRole("heading", { name: "บันทึกกองกลางล่าสุด" }).closest("section")!;
-    expect(within(section).getByText("ยังไม่มีเงินเข้าออก")).toBeTruthy();
-    expect(within(section).queryByRole("link")).toBeNull();
   });
 });

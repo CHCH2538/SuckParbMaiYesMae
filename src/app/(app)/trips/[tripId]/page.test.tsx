@@ -96,7 +96,7 @@ describe("Trip home page (S06)", () => {
   it("lets the Trip creator or Money holder start another Collection", async () => {
     getTripHomeFor.mockResolvedValueOnce(home());
     render(await TripPage(props()));
-    expect(screen.getByRole("link", { name: strings.collections.list.new }).getAttribute("href")).toBe("/trips/t1/collections/new");
+    expect(screen.getByRole("link", { name: strings.tripHome.collections.newRound }).getAttribute("href")).toBe("/trips/t1/collections/new");
   });
 
   it("offers a plain Member no new Collection", async () => {
@@ -104,7 +104,7 @@ describe("Trip home page (S06)", () => {
       home({ viewer: { memberId: "m3", displayName: "กาย", isCreator: false, isMoneyHolder: false, canCreateCollection: false } }),
     );
     render(await TripPage(props()));
-    expect(screen.queryByRole("link", { name: strings.collections.list.new })).toBeNull();
+    expect(screen.queryByRole("link", { name: strings.tripHome.collections.newRound })).toBeNull();
   });
 
   it("links the Member asked to become Money holder to the request", async () => {
