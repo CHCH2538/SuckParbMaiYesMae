@@ -184,6 +184,14 @@ describe("getTripFor", () => {
     expect(await getTripFor(creator(), "missing")).toBeNull();
     expect(await getTripFor(creator(), "../etc")).toBeNull();
   });
+
+  it("gives a Closed Trip the Bangkok day it closed, and an open one none", async () => {
+    const { tripId } = await createTrip.execute(creator(), newTrip());
+    expect(await getTripFor(creator(), tripId, "2027-04-01")).not.toHaveProperty("closedOn");
+
+    fake.tables("trips")[0]!.closedAt = "2027-04-20T18:30:00.000Z";
+    expect(await getTripFor(creator(), tripId, "2027-04-01")).toMatchObject({ closed: true, closedOn: "2027-04-21" });
+  });
 });
 
 describe("updateTripLook", () => {

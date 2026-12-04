@@ -3,6 +3,7 @@ import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { parsePromptPayId } from "@/domain/promptpay-id";
 import { STICKERS } from "@/domain/stickers";
+import { bangkokDay } from "@/domain/thai-date";
 import { isTripCode } from "@/domain/trip-code";
 import { bangkokToday, isCalendarDate, tripGroup, tripPhase, type TripGroup, type TripPhase } from "@/domain/trip-phase";
 import { TONES, TRIP_THEMES, type Tone } from "@/domain/trip-theme";
@@ -189,6 +190,8 @@ export type TripView = {
   phase: TripPhase;
   group: TripGroup;
   closed: boolean;
+  /** A Closed Trip: the Bangkok day it closed (YYYY-MM-DD). */
+  closedOn?: string;
   isCreator: boolean;
 };
 
@@ -205,6 +208,7 @@ function toView(trip: TripRecord, viewerUserId: string, today: string): TripView
     phase: tripPhase(trip, today),
     group: tripGroup(trip, today),
     closed: trip.closedAt !== null,
+    ...(trip.closedAt !== null && { closedOn: bangkokDay(trip.closedAt) }),
     isCreator: trip.creatorUserId === viewerUserId,
   };
 }

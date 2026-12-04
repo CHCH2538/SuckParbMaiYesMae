@@ -49,7 +49,7 @@ export async function listMemberRows(db: Ctx["db"], tripId: string): Promise<Mem
   return rows;
 }
 
-async function listCollectionRows(db: Ctx["db"], tripId: string): Promise<CollectionRow[]> {
+export async function listCollectionRows(db: Ctx["db"], tripId: string): Promise<CollectionRow[]> {
   const { rows } = await db.listRows<CollectionRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.collections,
@@ -70,7 +70,7 @@ export async function getCollectionRow(db: Ctx["db"], tripId: string, collection
   }
 }
 
-async function listAmountRows(db: Ctx["db"], collectionId: string): Promise<AmountRow[]> {
+export async function listAmountRows(db: Ctx["db"], collectionId: string): Promise<AmountRow[]> {
   const { rows } = await db.listRows<AmountRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.collectionAmounts,

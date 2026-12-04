@@ -2,9 +2,8 @@ import type { ReactNode } from "react";
 import { ArrowRight, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, Pill, Reason } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { formatThaiDate } from "@/domain/thai-date";
+import { bangkokDay, formatThaiDate, formatThaiTime } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
-import { bangkokDay, formatThaiTime } from "../../_components/bangkok-time";
 import { customCollectionName, memberName } from "../../_components/pool-log-list";
 import type { ChangeEntry, ChangeField, ChangeSubject } from "../../_components/types";
 
