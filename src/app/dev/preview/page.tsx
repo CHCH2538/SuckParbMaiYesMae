@@ -51,6 +51,7 @@ import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
 import { TripLifecycleDemos } from "./trip-lifecycle-demos";
 import { ReceivingAccountDemos } from "./receiving-account-demos";
+import { LinkTripPicker } from "@/app/(app)/link-trip/_components/link-trip-picker";
 import { TripsCascadeDemo } from "./trips-cascade-demo";
 import {
   ButtonDemo,
@@ -600,6 +601,23 @@ export default function PreviewPage() {
 
       <Block id="receiving-account" name="Receiving account: upload own QR, change it (SUC-48)">
         <ReceivingAccountDemos />
+      </Block>
+
+      <Block id="link-trip" name="ผูกทริป: pick the Trip to link (SUC-47)">
+        <State label="two or more open Trips I created; a linked one is marked">
+          <LinkTripPicker
+            newTripHref="#link-trip"
+            trips={[
+              { id: "a", name: "ทริปเพื่อนสนิท", meta: "10–12 ม.ค. · 6 คน", theme: "mint", code: "BFF", linked: false },
+              { id: "b", name: "ทริปทำงานปลายปี", meta: "20–22 ธ.ค. · 12 คน", theme: "tomato", code: "OFF", linked: true },
+            ]}
+          />
+        </State>
+        <State label="none: the way on is to create one">
+          <div className="flex min-h-[480px] flex-col">
+            <LinkTripPicker newTripHref="#link-trip" trips={[]} />
+          </div>
+        </State>
       </Block>
 
       <Block id="balance" name="Balance (SUC-24)">

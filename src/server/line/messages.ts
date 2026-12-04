@@ -47,14 +47,6 @@ const button = (label: string, uri: string): Flex => ({
   height: "md",
   action: { type: "uri", label, uri },
 });
-/** The quieter second button under a primary one, as in the money cards. */
-const linkButton = (label: string, uri: string): Flex => ({
-  type: "button",
-  style: "link",
-  color: C.navy,
-  height: "sm",
-  action: { type: "uri", label, uri },
-});
 const body = (contents: Flex[]): Flex => vbox(contents, { paddingAll: "16px", paddingBottom: "8px" });
 const foot = (...contents: Flex[]): Flex => vbox(contents, { paddingAll: "16px", paddingTop: "4px" });
 const bubble = (size: string, parts: Flex): Flex => ({ type: "bubble", size, ...parts });
@@ -128,18 +120,18 @@ const step = (n: number, value: string): Flex =>
   );
 
 /**
- * E_join: the bot was added to a group. Most groups have no Trip yet, so "สร้างทริป" leads (SUC-47);
- * "เปิดแอป" is for a group whose Trip already exists and only needs linking. Neither link says which
- * group the button was pressed in: linking stays the one-time code.
+ * E_join: the bot was added to a group. Two equal choices side by side (SUC-47, owner 5 Dec 2026):
+ * "สร้างทริป" for a group with no Trip yet, "ผูกทริป" for one whose Trip exists. Neither link says which
+ * group the button was pressed in: linking stays the one-time code typed in the group.
  */
-export function joinedMessage(links: { newTrip: string; trips: string }): LineMessage {
+export function joinedMessage(links: { newTrip: string; linkTrip: string }): LineMessage {
   const s = t().join;
   return flex(
     s.alt,
     bubble("kilo", {
       header: head(s.title, BRAND, t().brand),
       body: body([text(s.lead, { size: "15px", weight: "bold" }), step(1, s.create), step(2, s.link), step(3, s.step3)]),
-      footer: foot(button(t().newTrip, links.newTrip), linkButton(t().openApp, links.trips)),
+      footer: foot(hbox([button(t().newTrip, links.newTrip), button(t().linkTrip, links.linkTrip)], { spacing: "md" })),
     }),
   );
 }

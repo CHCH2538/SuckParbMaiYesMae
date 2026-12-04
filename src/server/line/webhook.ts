@@ -113,7 +113,7 @@ const one = async (message: Promise<LineMessage | null> | LineMessage | null): P
 };
 
 async function answer(deps: BotDeps, e: BotEvent): Promise<LineMessage[]> {
-  if (e.type === "join") return one(e.source.type === "group" ? joinedMessage({ newTrip: deps.links.newTrip(), trips: deps.links.trips() }) : null);
+  if (e.type === "join") return one(e.source.type === "group" ? joinedMessage({ newTrip: deps.links.newTrip(), linkTrip: deps.links.linkTrip() }) : null);
   if (e.type === "postback") return slipPostbackReply(deps, e.source, e.postback.data);
   if (e.message.type === "image") return slipImageReply(deps, e.source, e.message.id);
   const text = e.message.text.trim();
