@@ -10,7 +10,7 @@ import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutat
 import { recordPayment } from "./payments";
 import { recordPoolExpense } from "./pool-expenses";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
-import { getSettlementFor, markTransferReceived, startSettlement, type SettlementView } from "./settlement";
+import { getSettlementFor, markTransferReceived, markTransferSent, startSettlement, type SettlementView } from "./settlement";
 import { recordSideExpense } from "./side-expenses";
 import { archiveTrip } from "./trip-lifecycle";
 import { createTrip } from "./trips";
@@ -431,18 +431,80 @@ describe("the receiver's PromptPay in the Settlement (through SUC-38's getPayeeP
   });
 });
 
-describe("markTransferReceived", () => {
-  /** everyRecordTrip, Settling, started: แพร → Guy ฿700, ต้น → Guy ฿200, ต้น → มิ้นท์ ฿100. */
-  async function started() {
-    const { tripId } = await everyRecordTrip();
-    settling();
-    await startSettlement.execute(ton(), { tripId });
-    const view = await viewOf(ton(), tripId);
-    const idOf = (from: string, to: string) =>
-      view.transfers.find((t) => (t.from as { displayName: string }).displayName === from && (t.to as { displayName: string }).displayName === to)!.transferId;
-    return { tripId, version: view.version, idOf };
-  }
+/** everyRecordTrip, Settling, started: แพร → Guy ฿700, ต้น → Guy ฿200, ต้น → มิ้นท์ ฿100. */
+async function started() {
+  const { tripId } = await everyRecordTrip();
+  settling();
+  await startSettlement.execute(ton(), { tripId });
+  const view = await viewOf(ton(), tripId);
+  const idOf = (from: string, to: string) =>
+    view.transfers.find((t) => (t.from as { displayName: string }).displayName === from && (t.to as { displayName: string }).displayName === to)!.transferId;
+  return { tripId, version: view.version, idOf };
+}
 
+describe("markTransferSent: the payer's heads-up", () => {
+  it("only the payer may send it, and it shows to everyone as sent, with when; it closes nothing", async () => {
+    const { tripId, version, idOf } = await started();
+    const transferId = idOf("แพร", "Guy");
+    for (const ctx of [guy(), ton(), mint(), stranger(), as(null)]) {
+      await expect(markTransferSent.execute(ctx, { tripId, transferId, version })).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    at("2027-01-13T04:00:00Z");
+    await markTransferSent.execute(prae(), { tripId, transferId, version });
+    for (const ctx of [guy(), ton()]) {
+      expect((await viewOf(ctx, tripId)).transfers.find((t) => t.transferId === transferId)).toEqual(
+        expect.objectContaining({ status: "sent", sentAt: "2027-01-13T04:00:00.000Z" }),
+      );
+    }
+    expect(rowsOf("settlement_transfers", tripId)).toEqual([]);
+    // The receiver still confirms it, with the same version: a heads-up changes no transfer.
+    const after = await viewOf(guy(), tripId);
+    expect(after.version).toBe(version);
+    await markTransferReceived.execute(guy(), { tripId, transferId, version });
+    expect((await viewOf(guy(), tripId)).transfers[0]).toEqual(expect.objectContaining({ status: "received", sentAt: "2027-01-13T04:00:00.000Z" }));
+  });
+
+  it("a double tap stores one heads-up and keeps its first time", async () => {
+    const { tripId, version, idOf } = await started();
+    const input = { tripId, transferId: idOf("ต้น", "Guy"), version };
+    at("2027-01-13T04:00:00Z");
+    await markTransferSent.execute(ton(), input);
+    at("2027-01-13T04:05:00Z");
+    await markTransferSent.execute(ton(), input);
+    expect(rowsOf("settlement_sent", tripId)).toEqual([expect.objectContaining({ sentAt: "2027-01-13T04:00:00.000Z" })]);
+  });
+
+  it("no longer counts once a record changes the transfer's amount", async () => {
+    const { tripId, version, idOf } = await started();
+    await markTransferSent.execute(ton(), { tripId, transferId: idOf("ต้น", "Guy"), version });
+    await recordSideExpense.execute(guy(), { tripId, title: "กาแฟ", amount: "100", spentOn: "2027-01-12", categoryId: "food", note: "", chargedTo: "some", member: [memberIdOf("ต้น")] });
+    const now = (await viewOf(guy(), tripId)).transfers.find((t) => t.transferId === idOf("ต้น", "Guy"))!;
+    expect(now).toEqual(expect.objectContaining({ satang: 30_000, status: "todo" }));
+    expect(now.sentAt).toBeUndefined();
+    // Sent again for the new amount: it counts again, with the new time, still one row.
+    at("2027-01-13T05:00:00Z");
+    await markTransferSent.execute(ton(), { tripId, transferId: idOf("ต้น", "Guy"), version: (await viewOf(ton(), tripId)).version });
+    expect((await viewOf(guy(), tripId)).transfers.find((t) => t.transferId === idOf("ต้น", "Guy"))).toEqual(
+      expect.objectContaining({ satang: 30_000, status: "sent", sentAt: "2027-01-13T05:00:00.000Z" }),
+    );
+    expect(rowsOf("settlement_sent", tripId)).toHaveLength(1);
+  });
+
+  it("comes back `changed` on an old version, and `closed` on an archived Trip", async () => {
+    const { tripId, version, idOf } = await started();
+    await markTransferReceived.execute(guy(), { tripId, transferId: idOf("แพร", "Guy"), version });
+    const stale = await markTransferSent.execute(ton(), { tripId, transferId: idOf("ต้น", "Guy"), version }).catch((e: unknown) => e);
+    expect((stale as InvalidInputError).issues).toEqual([{ path: "version", code: "changed" }]);
+    await archiveTrip.execute(ton(), { tripId });
+    const closedTrip = await markTransferSent
+      .execute(ton(), { tripId, transferId: idOf("ต้น", "Guy"), version: (await viewOf(ton(), tripId)).version })
+      .catch((e: unknown) => e);
+    expect((closedTrip as InvalidInputError).issues).toEqual([{ path: "trip", code: "closed" }]);
+    expect(rowsOf("settlement_sent", tripId)).toEqual([]);
+  });
+});
+
+describe("markTransferReceived", () => {
   it("only the receiver may mark it, never the payer or anyone else", async () => {
     const { tripId, version, idOf } = await started();
     const transferId = idOf("แพร", "Guy");

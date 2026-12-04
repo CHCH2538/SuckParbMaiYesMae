@@ -47,6 +47,7 @@ type TransferRow = Models.Row & {
   receivedAt: string;
   receivedByMemberId: string;
 };
+type SentRow = Models.Row & { tripId: string; fromMemberId: string; toMemberId: string; amountSatang: Satang; sentAt: string };
 
 /**
  * One side of a transfer: a Member, or the Pool wallet, which the Money holder pays out of or is paid
@@ -64,7 +65,10 @@ export type SettlementTransferView = {
   from: SettlementParty;
   to: SettlementParty;
   satang: Satang;
-  status: "todo" | "received";
+  /** todo: nothing yet. sent: the payer's heads-up (it closes nothing). received: the receiver confirmed. */
+  status: "todo" | "sent" | "received";
+  /** When the payer said they sent it, if they did. */
+  sentAt?: string;
   receivedAt?: string;
   /** The receiver has a PromptPay on file: the Pool wallet's receiving account, or the Member's own (SUC-38). */
   receiverHasPromptPay: boolean;
@@ -104,6 +108,8 @@ type SettlementState = {
   holderIsPool: boolean;
   settlement: SettlementRow | null;
   completed: TransferRow[];
+  /** The payers' heads-ups: shown, never counted (the version ignores them). */
+  sent: SentRow[];
   remaining: SettlementTransfer[];
   version: string;
 };
@@ -142,15 +148,35 @@ async function listTransferRows(db: Db, tripId: string): Promise<TransferRow[]> 
   return rows.toSorted((a, b) => a.receivedAt.localeCompare(b.receivedAt) || a.$id.localeCompare(b.$id));
 }
 
+async function listSentRows(db: Db, tripId: string): Promise<SentRow[]> {
+  const { rows } = await db.listRows<SentRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.settlementSent,
+    queries: [Query.equal("tripId", tripId), Query.limit(ROW_LIMIT)],
+    total: false,
+  });
+  return rows;
+}
+
+/**
+ * The row ID of the next transfer between two Members: the transfer's ID and how many between them were
+ * received before. The received row and the payer's heads-up for it share it.
+ */
+function nextRowIdOf(tripId: string, completed: readonly TransferRow[], t: SettlementTransfer): string {
+  const earlier = completed.filter((c) => c.fromMemberId === t.fromMemberId && c.toMemberId === t.toMemberId).length;
+  return `${transferIdOf(tripId, t)}-${earlier}`;
+}
+
 /** One pass of reads, worked out. Throws a RangeError when the reads disagreed. Null with no Money holder. */
 async function readOnce(db: Db, tripId: string): Promise<SettlementState | null> {
-  const [members, rows, expenses, { holderId }, settlement, completed] = await Promise.all([
+  const [members, rows, expenses, { holderId }, settlement, completed, sent] = await Promise.all([
     listMemberRows(db, tripId),
     listBalanceRows(db, tripId),
     listExpenseRows(db, tripId),
     poolWalletRoles(db, tripId),
     getSettlementRow(db, tripId),
     listTransferRows(db, tripId),
+    listSentRows(db, tripId),
   ]);
   // createTrip makes the Trip creator the Money holder, so every Trip has one.
   if (!holderId) return null;
@@ -168,7 +194,7 @@ async function readOnce(db: Db, tripId: string): Promise<SettlementState | null>
   const poolPosition = pool.walletSatang - pool.shortfallSatang;
   const own = balances.get(holderId)?.balanceSatang ?? 0;
   const holderIsPool = poolPosition !== 0 && own >= Math.min(0, poolPosition) && own <= Math.max(0, poolPosition);
-  return { members, holderId, holderIsPool, settlement, completed, remaining, version: settlementVersionOf(remaining, completed) };
+  return { members, holderId, holderIsPool, settlement, completed, sent, remaining, version: settlementVersionOf(remaining, completed) };
 }
 
 /**
@@ -218,7 +244,9 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
   if (!me || !trip) return null;
   const state = await readSettlement(db, tripId);
   if (state === null || isTryAgain(state)) return state;
-  const { members, holderId, holderIsPool, settlement, completed, remaining, version } = state;
+  const { members, holderId, holderIsPool, settlement, completed, sent, remaining, version } = state;
+  // A heads-up counts only for the amount it was given for: a record that changes the transfer voids it.
+  const sentAtOf = (rowId: string, satang: Satang) => sent.find((s) => s.$id === rowId && s.amountSatang === satang)?.sentAt;
 
   const nameOf = (memberId: string) => members.find((m) => m.$id === memberId)?.name ?? getStrings().poolLog.history.formerMember;
   const partyOf = (memberId: string): SettlementParty =>
@@ -249,6 +277,7 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
       to: partyOf(t.toMemberId),
       satang: t.amountSatang,
       status: "received",
+      ...withSentAt(sentAtOf(t.$id, t.amountSatang)),
       receivedAt: t.receivedAt,
       receiverHasPromptPay: t.toMemberId === holderId && holderIsPool,
     }),
@@ -257,12 +286,14 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
     remaining.map(async (t): Promise<SettlementTransferView> => {
       const qr = await qrOf(t);
       const isPool = t.toMemberId === holderId && holderIsPool;
+      const sentAt = sentAtOf(nextRowIdOf(tripId, completed, t), t.satang);
       return {
         transferId: transferIdOf(tripId, t),
         from: partyOf(t.fromMemberId),
         to: partyOf(t.toMemberId),
         satang: t.satang,
-        status: "todo",
+        status: sentAt ? "sent" : "todo",
+        ...withSentAt(sentAt),
         // Whether a Member has one is only the payer's to know, through the gate.
         receiverHasPromptPay: isPool || Boolean(qr),
         ...(qr && { qr }),
@@ -280,6 +311,8 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
     transfers: [...done, ...todo],
   };
 }
+
+const withSentAt = (sentAt: string | undefined) => (sentAt ? { sentAt } : {});
 
 // ---------------------------------------------------------------- mutations
 
@@ -337,13 +370,15 @@ const receiveInput = z.object({
 });
 
 type Standing = { me: MemberRow; state: SettlementState; transfer: SettlementTransfer };
+type Side = "fromMemberId" | "toMemberId";
 
 /**
- * Where the actor stands on a transfer still to make. Only its receiver (toMemberId: the Money holder
- * for the Pool wallet), not a Left member, may mark it, once the Settlement started. `changed` when the
- * transfer or the version is no longer the current one; `closed` on a Trip that accepts no changes.
+ * Where the actor stands on a transfer still to make. Only its payer (side `fromMemberId`) or receiver
+ * (`toMemberId`: the Money holder for the Pool wallet), not a Left member, may mark it, once the
+ * Settlement started. `changed` when the transfer or the version is no longer the current one; `closed`
+ * on a Trip that accepts no changes.
  */
-async function receiverStanding(ctx: Ctx, input: z.output<typeof receiveInput>): Promise<"forbidden" | "closed" | "changed" | "tryAgain" | Standing> {
+async function standingOn(ctx: Ctx, input: z.output<typeof receiveInput>, side: Side): Promise<"forbidden" | "closed" | "changed" | "tryAgain" | Standing> {
   const [me, trip] = await Promise.all([writerMemberRow(ctx, input.tripId), getTripRecord(ctx.db, input.tripId)]);
   if (!me || !trip) return "forbidden";
   if (!acceptsChanges(trip)) return "closed";
@@ -351,10 +386,50 @@ async function receiverStanding(ctx: Ctx, input: z.output<typeof receiveInput>):
   if (isTryAgain(state)) return "tryAgain";
   if (!state || !state.settlement) return "forbidden";
   const transfer = state.remaining.find((t) => transferIdOf(input.tripId, t) === input.transferId);
-  if (transfer && transfer.toMemberId !== me.$id) return "forbidden";
+  if (transfer && transfer[side] !== me.$id) return "forbidden";
   if (!transfer || state.version !== input.version) return "changed";
   return { me, state, transfer };
 }
+
+function standingOrThrow(standing: Awaited<ReturnType<typeof standingOn>>, mutation: string): Standing {
+  if (standing === "forbidden") throw new ForbiddenError(mutation);
+  if (standing === "closed") throw closed(mutation);
+  if (standing === "changed") throw changed(mutation);
+  if (standing === "tryAgain") throw tryAgain(mutation);
+  return standing;
+}
+
+/**
+ * The payer says they sent a transfer: a heads-up for the receiver, shown to every Member. It closes
+ * nothing (only the receiver does) and changes no version; no change history, no LINE push. It shares the
+ * received row's ID, so a double tap stores one; a heads-up for an amount a record has since changed is
+ * given again for the new amount.
+ */
+export const markTransferSent = defineMutation({
+  name: "markTransferSent",
+  input: receiveInput,
+  authorize: async (ctx, input) => (await standingOn(ctx, input, "fromMemberId")) !== "forbidden",
+  run: async (ctx, input): Promise<{ transferId: string }> => {
+    const { db } = ctx;
+    const { state, transfer } = standingOrThrow(await standingOn(ctx, input, "fromMemberId"), markTransferSent.name);
+    const rowId = nextRowIdOf(input.tripId, state.completed, transfer);
+    const sentAt = new Date().toISOString();
+    const earlier = state.sent.find((s) => s.$id === rowId);
+    if (earlier?.amountSatang === transfer.satang) return { transferId: input.transferId };
+    const data = { tripId: input.tripId, fromMemberId: transfer.fromMemberId, toMemberId: transfer.toMemberId, amountSatang: transfer.satang, sentAt };
+    if (earlier) {
+      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.settlementSent, rowId, data: { amountSatang: transfer.satang, sentAt } });
+      return { transferId: input.transferId };
+    }
+    try {
+      await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.settlementSent, rowId, data });
+    } catch (error) {
+      // Two taps at once: the first one stands.
+      if (!isConflict(error)) throw error;
+    }
+    return { transferId: input.transferId };
+  },
+});
 
 /**
  * The receiver marks a transfer received: it is stored, and stands. The row ID is fixed by the two
@@ -365,18 +440,11 @@ async function receiverStanding(ctx: Ctx, input: z.output<typeof receiveInput>):
 export const markTransferReceived = defineMutation({
   name: "markTransferReceived",
   input: receiveInput,
-  authorize: async (ctx, input) => (await receiverStanding(ctx, input)) !== "forbidden",
+  authorize: async (ctx, input) => (await standingOn(ctx, input, "toMemberId")) !== "forbidden",
   run: async (ctx, input): Promise<{ transferId: string; settled: boolean }> => {
     const { db } = ctx;
-    const standing = await receiverStanding(ctx, input);
-    if (standing === "forbidden") throw new ForbiddenError(markTransferReceived.name);
-    if (standing === "closed") throw closed(markTransferReceived.name);
-    if (standing === "changed") throw changed(markTransferReceived.name);
-    if (standing === "tryAgain") throw tryAgain(markTransferReceived.name);
-    const { me, state, transfer } = standing;
-
-    const earlier = state.completed.filter((t) => t.fromMemberId === transfer.fromMemberId && t.toMemberId === transfer.toMemberId).length;
-    const transferId = `${input.transferId}-${earlier}`;
+    const { me, state, transfer } = standingOrThrow(await standingOn(ctx, input, "toMemberId"), markTransferReceived.name);
+    const transferId = nextRowIdOf(input.tripId, state.completed, transfer);
     try {
       await inTransaction(db, async (transactionId) => {
         await db.createRow({

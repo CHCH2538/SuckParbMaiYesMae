@@ -40,6 +40,7 @@ export const TABLES = {
   accountPromptPay: "account_promptpay",
   settlements: "settlements",
   settlementTransfers: "settlement_transfers",
+  settlementSent: "settlement_sent",
 } as const;
 
 /**
@@ -686,6 +687,21 @@ export const SCHEMA: TableSpec[] = [
       { key: "receivedAt", type: "datetime", required: true },
       // Always the receiver (toMemberId): only they may mark it.
       { key: "receivedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+    ],
+    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
+  },
+  {
+    // SUC-27: the payer's "โอนแล้ว", a heads-up the receiver sees in the app. It completes nothing and
+    // moves no money. Its row ID is the one the transfer gets when received, so a double tap collides;
+    // it counts only while the transfer's amount is still `amountSatang` (a record change ends it).
+    id: TABLES.settlementSent,
+    name: "Settlement sent",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "fromMemberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "toMemberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
+      { key: "sentAt", type: "datetime", required: true },
     ],
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },
