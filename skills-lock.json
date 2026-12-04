@@ -259,6 +259,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "i-have-adhd": {
+      "commit": "08ef2113990e2578f5f3097763211f0d53dc0f87",
+      "computedHash": "894c54f32643b3ff9f626bbb758f12a704c354dbf8ce6b4939f7971a16827ae1",
+      "skillPath": "skills/i-have-adhd/SKILL.md",
+      "source": "ayghri/i-have-adhd",
+      "sourceType": "github"
+    },
     "idea-refine": {
       "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
       "computedHash": "f93acea3b4a197e2fda976bc9b7aa1aafedfd819fe190c7b33e70eaf745820fb",
