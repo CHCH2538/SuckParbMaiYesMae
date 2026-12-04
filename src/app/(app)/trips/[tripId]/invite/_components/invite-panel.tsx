@@ -1,16 +1,21 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Copy, Link as LinkIcon, Lock, Share2 } from "lucide-react";
-import { Banner, Button, buttonVariants, Field, Icon, ResultState, Toast } from "@/components/tp";
+import { Check, Copy, Link as LinkIcon, Lock } from "lucide-react";
+import { Banner, Button, buttonVariants, Field, ResultState, Toast } from "@/components/tp";
+import type { ShareMessage } from "@/domain/share-cards";
 import type { ActionResult } from "@/lib/action-result";
 import { format, getStrings } from "@/strings";
+import { ShareToGroupButton } from "../../_components/share-to-group-button";
 import { createInviteLinkAction, turnOffInviteLinkAction } from "../actions";
 
 type Props = {
   tripId: string;
-  /** The link to share while it is on; null while it is off or was never made. */
-  link: { url: string; shareHref: string } | null;
+  /**
+   * The link to share while it is on; null while it is off or was never made. `messages` is the C1
+   * card for LINE's share picker; `shareHref` is LINE's share URL, used where the picker can't open.
+   */
+  link: { url: string; shareHref: string; messages: ShareMessage[] } | null;
   /** off: it was turned off. none: no link was ever made. */
   state: "on" | "off" | "none";
   /** S04 "just created": the first view after S03 saved the Trip, with its first link. */
@@ -60,10 +65,7 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
           />
           <p className="m-0 mt-1.5 text-center text-small text-ink-muted">{t.invite.seesMembers}</p>
           <div className="mt-auto grid gap-3 pt-6">
-            <a href={link.shareHref} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "line" })}>
-              <Icon icon={Share2} />
-              <span>{t.invite.share}</span>
-            </a>
+            <ShareToGroupButton messages={link.messages} fallbackUrl={link.shareHref} label={t.invite.share} />
             <Button variant="secondary" icon={Copy} onClick={copy}>
               {t.invite.copy}
             </Button>
@@ -98,10 +100,7 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
             <Button variant="secondary" icon={Copy} onClick={copy}>
               {t.invite.copy}
             </Button>
-            <a href={link.shareHref} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "line" })}>
-              <Icon icon={Share2} />
-              <span>{t.invite.share}</span>
-            </a>
+            <ShareToGroupButton messages={link.messages} fallbackUrl={link.shareHref} label={t.invite.share} />
           </div>
         </>
       ) : (
