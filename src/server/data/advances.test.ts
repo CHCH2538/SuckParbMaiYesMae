@@ -3,7 +3,6 @@ import sharp from "sharp";
 import { fakeSlipImages } from "@/test/fake-slip-images";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import {
-  advanceAmountsOf,
   advanceVersionOf,
   canRecordAdvanceFor,
   approveAdvance as approveAdvanceMutation,
@@ -450,7 +449,7 @@ describe("an approved Advance", () => {
     expect([...balances.values()].reduce((sum, b) => sum + b.balanceSatang!, 0)).toBe(poolSatang);
   });
 
-  it("gives SUC-24 each Member's paid and repaid amounts, and only approved Advances count", async () => {
+  it("gives Balances only approved Advances, with their shares and repayments", async () => {
     const { tripId } = await newTrip();
     const approved = await approvedAdvance(tripId);
     await guysAdvance(tripId, { amount: "999" }); // waiting
@@ -461,12 +460,7 @@ describe("an approved Advance", () => {
     const records = await listApprovedAdvanceRecords(fake.db, tripId);
     expect(records.advances.map((a) => a.$id)).toEqual([approved]);
     expect(records.shares.map((s) => s.amountSatang)).toEqual([10_000, 10_000, 10_000, 10_000, 10_000]);
-    const amounts = advanceAmountsOf(
-      fake.tables("members").map((m) => m.$id),
-      records,
-    );
-    expect(amounts.get(memberIdOf("Guy"))).toEqual({ paidSatang: 50_000, repaidSatang: 12_000 });
-    expect(amounts.get(memberIdOf("มิ้นท์"))).toEqual({ paidSatang: 0, repaidSatang: 0 });
+    expect(records.repayments.map((r) => [r.memberId, r.amountSatang])).toEqual([[memberIdOf("Guy"), 12_000]]);
   });
 });
 

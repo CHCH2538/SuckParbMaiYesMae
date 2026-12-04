@@ -54,8 +54,8 @@ import { acceptsChanges, getTripRecord, rowId } from "./trips";
  *   at the Settlement, or earlier by the Money holder: that repayment IS money out (advance-repayments.ts).
  *
  * Every mutation reads who the actor is again inside `run`, just before writing, and writes the change
- * and its Change history row in one transaction. Balances fold Advances in with SUC-24: see
- * listApprovedAdvanceRecords and advanceAmountsOf.
+ * and its Change history row in one transaction. Balances read Advances through listApprovedAdvanceRecords
+ * (balance.ts, SUC-24).
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
@@ -832,7 +832,7 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
 
 // ---------------------------------------------------------------- for Balances (SUC-24)
 
-/** An approved Advance's records: SUC-24 adds these to Balances (balance.ts doesn't read them yet). */
+/** An approved Advance's records, as Balances read them (balance.ts, SUC-24). */
 export type ApprovedAdvanceRecords = {
   advances: AdvanceRow[];
   /** The approved Advances' shares: charged like any Pool expense's. */
@@ -857,24 +857,4 @@ export async function listApprovedAdvanceRecords(db: Db, tripId: string): Promis
   const advances = rows.map(asAdvance).filter((a): a is AdvanceRow => a?.advanceStatus === "approved");
   const ids = new Set(advances.map((a) => a.$id));
   return { advances, shares: allShares.rows.filter((s) => ids.has(s.expenseId)), repayments: repayments.filter((r) => ids.has(r.expenseId)) };
-}
-
-/** Per Member, in satang: approved Advances they paid on the Pool's behalf, and how much of that was paid back early. */
-export type AdvanceAmounts = { paidSatang: Satang; repaidSatang: Satang };
-
-/**
- * SUC-24: for each memberId, what the Pool wallet owes them from Advances. A Member's Balance gains
- * `paidSatang - repaidSatang`, and loses their share of each approved Advance (records.shares).
- */
-export function advanceAmountsOf(memberIds: readonly string[], records: Pick<ApprovedAdvanceRecords, "advances" | "repayments">): Map<string, AdvanceAmounts> {
-  const amounts = new Map(memberIds.map((id) => [id, { paidSatang: 0, repaidSatang: 0 }]));
-  for (const a of records.advances) {
-    const m = amounts.get(a.paidByMemberId);
-    if (m) m.paidSatang += a.amountSatang;
-  }
-  for (const r of records.repayments) {
-    const m = amounts.get(r.memberId);
-    if (m) m.repaidSatang += r.amountSatang;
-  }
-  return amounts;
 }
