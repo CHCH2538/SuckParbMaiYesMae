@@ -42,6 +42,10 @@ export type PaymentRow = Models.Row & {
   method: "transfer" | "cash" | null;
   recordedByMemberId: string | null;
   confirmedAt: string | null;
+  /** The Bangkok day the money arrived, YYYY-MM-DD. */
+  receivedDate?: string;
+  /** via slip: the Slip behind it. */
+  slipId?: string | null;
 };
 type ChangeRow = Models.Row & {
   tripId: string;

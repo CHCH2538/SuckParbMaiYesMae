@@ -152,6 +152,52 @@ describe("getBalanceFor (S16 breakdown)", () => {
   });
 });
 
+describe("a confirmed payment with no Collection (a Slip sent in chat while none was open)", () => {
+  async function withChatSlip() {
+    const trip = await newTrip();
+    fake.tables("payments").push({
+      $id: "chatpay1",
+      $createdAt: "2027-01-04T02:00:00.000Z",
+      tripId: trip.tripId,
+      collectionId: null,
+      memberId: memberIdOf("Guy"),
+      amountSatang: 50_000,
+      status: "confirmed",
+      via: "slip",
+      receivedDate: "2027-01-04",
+      confirmedAt: "2027-01-04T03:00:00.000Z",
+      slipId: "slip1",
+    });
+    return trip;
+  }
+
+  it("is listed and counts in the figures", async () => {
+    const { tripId } = await withChatSlip();
+    const view = (await getBalanceFor(guy(), tripId, memberIdOf("Guy")))!;
+    expect(view.items[0]).toEqual({
+      kind: "poolPayment",
+      itemId: "chatpay1",
+      at: "2027-01-04T03:00:00.000Z",
+      satang: 50_000,
+      receivedDate: "2027-01-04",
+      via: "slip",
+      slipId: "slip1",
+    });
+    expect(view.totals.paidInSatang).toBe(150_000);
+  });
+
+  it("links its Slip only for whoever may see the Slip: the sender, the Money holder and the Trip creator", async () => {
+    const { tripId } = await withChatSlip();
+    const guyId = memberIdOf("Guy");
+    const slipOf = async (ctx: MutationContext) => (await getBalanceFor(ctx, tripId, guyId))!.items.find((i) => i.kind === "poolPayment");
+    expect(await slipOf(guy())).toMatchObject({ slipId: "slip1" });
+    expect(await slipOf(prae())).toMatchObject({ slipId: "slip1" });
+    expect(await slipOf(ton())).toMatchObject({ slipId: "slip1" });
+    await joinTrip.execute(stranger(), { token: fake.tables("invites")[0]!.token as string });
+    expect(await slipOf(stranger())).toMatchObject({ slipId: null });
+  });
+});
+
 describe("listBalancesFor (S16 summary)", () => {
   it("gives every Member of this Trip their Balance; together they are what the Pool wallet holds", async () => {
     const { tripId } = await newTrip();
