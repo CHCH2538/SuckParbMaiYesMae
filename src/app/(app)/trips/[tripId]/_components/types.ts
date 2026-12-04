@@ -139,6 +139,8 @@ export type TripHomeHrefs = {
   newCollection: string;
   /** S04. */
   invite: string;
+  /** S11 on the Pool log (`pool-log?expense=new`). The hero shows it to the Trip creator and Money holder only. */
+  newExpense?: string;
   /** With `itinerary` only. */
   itinerary?: string;
 };
