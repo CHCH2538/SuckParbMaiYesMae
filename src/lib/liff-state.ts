@@ -1,7 +1,9 @@
 /**
  * A liff.line.me link (`https://liff.line.me/<LIFF ID>/trips/x`) opens the LIFF endpoint, the site
  * root, with the rest of the path in `?liff.state=`. Nothing on `/` starts the LIFF SDK, so the proxy
- * sends the person straight on. Only a path on this site is followed: anything else is dropped.
+ * sends the person straight on, in one hop. Only a path on this site is followed: anything else is
+ * dropped. The page it lands on never lets the SDK log in by itself (src/lib/liff.ts), so the hop can't
+ * come back here in a loop.
  */
 const BASE = "https://same-site.invalid";
 
@@ -14,7 +16,8 @@ export function liffStateTarget(search: URLSearchParams): string | null {
   } catch {
     return null;
   }
-  if (url.origin !== BASE) return null;
+  // One hop only: a target that carries its own liff.state would send the proxy round again.
+  if (url.origin !== BASE || url.searchParams.has("liff.state")) return null;
   const target = `${url.pathname}${url.search}${url.hash}`;
   // Check the result too: URL folds dot segments, so "/.//evil.com" becomes "//evil.com", which a
   // redirect would read as another host.
