@@ -105,9 +105,9 @@ describe("HomePage (my Trips)", () => {
 
     expect(tile(/โตเกียว/).textContent).toContain("ต้องจ่าย ฿10,000");
     expect(tile(/โตเกียว/).getAttribute("aria-label")).toContain("ต้องจ่าย ฿10,000");
-    expect(tile(/โซล/).textContent).toContain("จ่ายแล้ว");
+    expect(tile(/โซล/).textContent).toContain("จ่ายครบแล้ว");
     // Nothing asked of the viewer: no pill at all.
-    expect(tile(/น่าน/).textContent).not.toMatch(/ต้องจ่าย|จ่ายแล้ว/);
+    expect(tile(/น่าน/).textContent).not.toMatch(/ต้องจ่าย|จ่ายครบแล้ว/);
   });
 
   it("leaves out what waiting Slips cover, and says it waits when they cover it all", async () => {
@@ -121,7 +121,7 @@ describe("HomePage (my Trips)", () => {
     expect(tile(/โตเกียว/).textContent).toContain("ต้องจ่าย ฿6,000");
     expect(tile(/โตเกียว/).textContent).not.toContain("รอตรวจสลิป");
     expect(tile(/โซล/).textContent).toContain("รอตรวจสลิป");
-    expect(tile(/โซล/).textContent).not.toMatch(/ต้องจ่าย|จ่ายแล้ว/);
+    expect(tile(/โซล/).textContent).not.toMatch(/ต้องจ่าย|จ่ายครบแล้ว/);
   });
 
   it("offers sign-out on the website but not inside LINE", async () => {

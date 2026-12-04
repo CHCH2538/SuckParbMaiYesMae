@@ -3,13 +3,12 @@
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Banner, Button, Field, TopBar } from "@/components/tp";
-import { formatThaiDateRange } from "@/domain/thai-date";
+import { formatThaiDateRange, thaiDateLabel } from "@/domain/thai-date";
 import { followDestination } from "@/domain/trip-code";
 import { format, getStrings } from "@/strings";
 import { LookPicker } from "../../_components/look-picker";
 import { toTripLook } from "../../_components/look-draft";
 import { createTripAction } from "../../actions";
-import { thaiDateLabel } from "./date-label";
 import {
   checkStep,
   errorsFromIssues,

@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { History, Lock } from "lucide-react";
 import { Banner, Button, Field, Icon, Sheet } from "@/components/tp";
 import { format, getStrings } from "@/strings";
+import { DueHelp } from "../../_components/due-help";
 import { formErrors } from "../../_components/issues";
+import { useReturnFocus } from "../../_components/return-focus";
 import type { FormAction } from "../../_components/types";
 
 export type EditCollectionSheetProps = {
@@ -23,12 +25,15 @@ export type EditCollectionSheetProps = {
   action: FormAction;
   /** Where closing the sheet goes (the Collection). */
   closeHref: string;
+  /** The ID of the link that opens this sheet: focus goes back to it after closing. */
+  openerId?: string;
 };
 
 /** S08 edit: the Trip creator or Money holder changes the name or the due date. Amounts stay as they are. */
-export function EditCollectionSheet({ collection, today, action, closeHref }: EditCollectionSheetProps) {
+export function EditCollectionSheet({ collection, today, action, closeHref, openerId }: EditCollectionSheetProps) {
   const t = getStrings().collections;
   const router = useRouter();
+  useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
   // Controlled: React resets uncontrolled fields after every submit, and an error must keep them.
   const [name, setName] = useState(collection.name ?? "");
@@ -49,7 +54,8 @@ export function EditCollectionSheet({ collection, today, action, closeHref }: Ed
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open) router.push(closeHref);
+        // Replace, so Back does not reopen the sheet; keep the scroll, so the opener is still in view.
+        if (!open) router.replace(closeHref, { scroll: false });
       }}
       title={format(t.edit.title, { number: collection.collectionNumber })}
       footer={
@@ -97,7 +103,7 @@ export function EditCollectionSheet({ collection, today, action, closeHref }: Ed
           value={dueDate}
           onChange={(event) => setDueDate(event.target.value)}
           error={errors.fields.get("dueDate")}
-          help={t.edit.dueHelp}
+          help={<DueHelp date={dueDate} help={t.edit.dueHelp} />}
         />
 
         <p className="m-0 mt-5 flex items-start gap-2 border-t border-line pt-3 text-[14px] leading-normal font-medium">

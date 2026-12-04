@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FormAction } from "../../_components/types";
 import { RecordPaymentSheet } from "./record-payment-sheet";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 beforeAll(() => {
   // The sheet (vaul) asks for these; jsdom has neither.
@@ -49,27 +49,27 @@ describe("RecordPaymentSheet", () => {
   it("starts at what is owed and says the Member will be paid", () => {
     renderSheet();
     expect(amountInput().value).toBe("10,000");
-    expect(screen.getByText("ครบยอด กายจะเป็นจ่ายแล้ว")).toBeTruthy();
+    expect(screen.getByText("ครบตามที่ต้องจ่าย กายจะเป็นจ่ายแล้ว")).toBeTruthy();
     expect(screen.getByRole("button", { name: "บันทึกว่ากายจ่าย ฿10,000" })).toBeTruthy();
   });
 
   it("says part paid and what is left when the amount is lower", () => {
     renderSheet();
     fireEvent.change(amountInput(), { target: { value: "5,000" } });
-    expect(screen.getByText("น้อยกว่า ฿10,000 = จ่ายบางส่วน · กายจะเหลือ ฿5,000")).toBeTruthy();
+    expect(screen.getByText("น้อยกว่า ฿10,000 จะเป็นจ่ายบางส่วน · กายจะเหลือ ฿5,000")).toBeTruthy();
     expect(screen.getByRole("button", { name: "บันทึกว่ากายจ่าย ฿5,000" })).toBeTruthy();
   });
 
   it("says an overpayment is kept in their Balance", () => {
     renderSheet();
     fireEvent.change(amountInput(), { target: { value: "12,000" } });
-    expect(screen.getByText("ครบยอด กายจะเป็นจ่ายแล้ว · เกินมา ฿2,000 เก็บไว้ในยอด")).toBeTruthy();
+    expect(screen.getByText("ครบตามที่ต้องจ่าย กายจะเป็นจ่ายแล้ว · เกินมา ฿2,000 นับเข้ายอดของกาย")).toBeTruthy();
   });
 
   it("asks for an amount when the box is empty or not a number", () => {
     renderSheet();
     fireEvent.change(amountInput(), { target: { value: "" } });
-    expect(screen.getByText("ใส่ยอดที่ได้รับ เช่น 5,000")).toBeTruthy();
+    expect(screen.getByText("ใส่จำนวนเงินที่ได้รับ เช่น 5,000")).toBeTruthy();
     expect(screen.getByRole("button", { name: "บันทึกการจ่าย" })).toBeTruthy();
   });
 
@@ -101,6 +101,33 @@ describe("RecordPaymentSheet", () => {
     expect(screen.getByText("หมายเหตุยาวไป ใช้ไม่เกิน 200 ตัวอักษร")).toBeTruthy();
   });
 
+  it("ties the method error to the choices, and moves focus there", async () => {
+    renderSheet(vi.fn<FormAction>(async () => ({ ok: false, error: "invalid", issues: [{ path: "method", code: "required" }] })));
+    const form = document.querySelector("form")!;
+    fireEvent.keyDown(form);
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+    const group = screen.getByRole("radiogroup", { name: "จ่ายยังไง" });
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    const error = document.getElementById(group.getAttribute("aria-describedby")!);
+    expect(error?.textContent).toBe("เลือกว่าจ่ายยังไง");
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "โอนเข้าบัญชี" }));
+    expect(document.activeElement?.getAttribute("aria-describedby")).toBe(error?.id);
+  });
+
+  it("keeps the chosen method after a submit that returns errors", async () => {
+    const action = renderSheet(
+      vi.fn<FormAction>(async () => ({ ok: false, error: "invalid", issues: [{ path: "note", code: "too_big" }] })),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "เงินสด" }));
+    await act(async () => {
+      fireEvent.submit(document.querySelector("form")!);
+    });
+    expect(action.mock.calls[0]![1].get("method")).toBe("cash");
+    expect(screen.getByRole("radio", { name: "เงินสด" }).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("offers the two ways to pay as one choice", () => {
     renderSheet();
     const group = screen.getByRole("radiogroup", { name: "จ่ายยังไง" });
@@ -125,6 +152,6 @@ describe("RecordPaymentSheet", () => {
       />,
     );
     expect(amountInput().value).toBe("5,000");
-    expect(screen.getByText("ครบยอด กายจะเป็นจ่ายแล้ว")).toBeTruthy();
+    expect(screen.getByText("ครบตามที่ต้องจ่าย กายจะเป็นจ่ายแล้ว")).toBeTruthy();
   });
 });

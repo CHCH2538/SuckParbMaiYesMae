@@ -78,6 +78,7 @@ describe("Slip page (S09 upload, S10)", () => {
     render(await SlipPage(props({ new: "1" })));
     expect(screen.getByText("กำลังเปลี่ยนคนถือเงิน")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "ส่งสลิปที่โอนแล้ว" })).toBeNull();
+    expect(screen.getByRole("link", { name: "กลับหน้าทริป" }).getAttribute("href")).toBe("/trips/t1");
   });
 
   it("sends a Member with nothing owed and no Slip back to the Collection", async () => {

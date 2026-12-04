@@ -95,7 +95,7 @@ describe("CreateTripForm", () => {
     render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
     fillDetails("Tokyo");
     press(t.next);
-    expect(screen.getByText(/ตามปลายทาง \(สนามบินฮาเนดะ, โตเกียว\)/)).toBeTruthy();
+    expect(screen.getByText(/ตามปลายทาง \(สนามบินฮาเนดะ โตเกียว\)/)).toBeTruthy();
 
     await pressBack();
     type(t.details.destination, "เชียงใหม่");

@@ -148,6 +148,43 @@ describe("RadioChoices segmented", () => {
   });
 });
 
+describe("RadioChoices", () => {
+  const methods = [
+    { value: "transfer", label: "โอน" },
+    { value: "cash", label: "เงินสด" },
+  ];
+
+  it("ties an error to the group and each radio", () => {
+    render(
+      <>
+        <RadioChoices label="จ่ายยังไง" options={methods} describedBy="method-error" invalid />
+        <p id="method-error">เลือกว่าจ่ายยังไง</p>
+      </>,
+    );
+    const group = screen.getByRole("radiogroup", { name: "จ่ายยังไง" });
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(group.getAttribute("aria-describedby")).toBe("method-error");
+    for (const radio of screen.getAllByRole("radio")) expect(radio.getAttribute("aria-describedby")).toBe("method-error");
+  });
+
+  it("keeps a controlled choice when the form is reset (React resets a form after every action)", async () => {
+    const onValueChange = vi.fn();
+    const group = (value: string) => (
+      <form data-testid="form">
+        <RadioChoices label="จ่ายยังไง" options={methods} value={value} onValueChange={onValueChange} />
+      </form>
+    );
+    // Starts with nothing chosen, as the record sheet does; the person then picks เงินสด.
+    const { rerender } = render(group(""));
+    rerender(group("cash"));
+    fireEvent.reset(screen.getByTestId("form"));
+    expect(onValueChange).not.toHaveBeenCalled();
+    await Promise.resolve();
+    fireEvent.click(screen.getByRole("radio", { name: "โอน" }));
+    expect(onValueChange).toHaveBeenCalledWith("transfer");
+  });
+});
+
 describe("TopBar", () => {
   it("goes back with a button when given onBack", () => {
     const onBack = vi.fn();

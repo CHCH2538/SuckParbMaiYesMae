@@ -9,11 +9,12 @@ import { Button, Toast, TopBar, buttonVariants } from "@/components/tp";
 import { tripStyle } from "@/components/tp/trip-style";
 import type { FormAction } from "@/app/(app)/trips/[tripId]/collections/_components/types";
 import { NewCollectionForm } from "@/app/(app)/trips/[tripId]/collections/new/_components/new-collection-form";
-import { CollectionDetail } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/collection-detail";
+import { CollectionDetail, openerId } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/collection-detail";
 import { RecordPaymentSheet } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/record-payment-sheet";
 import { EditCollectionSheet } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/edit-collection-sheet";
 import { DeleteCollectionSheet } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/delete-collection-sheet";
 import { SavedToast } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/saved-toast";
+import { PayBar } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/pay-bar";
 import type {
   CollectionMemberRow,
   CollectionSummary,
@@ -195,6 +196,7 @@ function ManageFromQuery() {
         today="2027-01-16"
         action={sheet === "edit" ? saveAction : editErrorAction}
         closeHref={closeHref}
+        openerId={openerId.edit}
       />
     );
   }
@@ -205,6 +207,7 @@ function ManageFromQuery() {
         collection={collection}
         action={sheet === "delete" ? saveAction : forbiddenAction}
         closeHref={closeHref}
+        openerId={openerId.delete}
       />
     );
   }
@@ -263,6 +266,30 @@ function Screen({ children }: { children: ReactNode }) {
   );
 }
 
+// A LINE display name with no spaces: it must wrap, not run under the pill (B-4).
+const LONG_NAME_VIEW: CollectionMemberRow[] = [
+  { ...owes("m1", "Phatcharaphonworawongsakul"), isViewer: true },
+  ...MEMBER_VIEW.slice(1).map((m) => ({ ...m, isViewer: false })),
+];
+
+/**
+ * S08 as the real page renders it: no tripStyle() wrapper, so the hero must take the Trip's colour
+ * from its `theme` prop (B-3). If this hero turns plain, the page lost its colour too.
+ */
+function RealPageScreen() {
+  return (
+    <div className="flex flex-col border-2 border-dashed border-line px-3">
+      <TopBar as="h2" title={summary.name} backHref="#collections" />
+      <CollectionDetail theme="mint" summary={summary} members={LONG_NAME_VIEW} canRecord={false} hasPayBar />
+      <PayBar className="-mx-3 px-3">
+        <Link href="#collections" className={buttonVariants({ block: true })}>
+          {format(getStrings().collections.detail.pay, { amount: formatBaht(1_000_000) })}
+        </Link>
+      </PayBar>
+    </div>
+  );
+}
+
 /** Opens the record sheet from `?record=<memberId>`, the way a route or query would. */
 function RecordFromQuery() {
   const params = useSearchParams();
@@ -278,6 +305,7 @@ function RecordFromQuery() {
       today="2027-01-16"
       action={saveAction}
       closeHref={`${HERE}#collections`}
+      openerId={openerId.record(member.memberId)}
       holderName="แพร"
     />
   );
@@ -302,9 +330,12 @@ export function CollectionsDemos() {
           <CollectionDetail summary={summary} members={MEMBER_VIEW} canRecord={false} />
         </Screen>
       </State>
-      <State label="S08 overdue">
+      <State label="S08 real page: no Trip-colour wrapper (theme prop, mint); a long Latin name wraps; จ่าย pinned to the bottom">
+        <RealPageScreen />
+      </State>
+      <State label="S08 overdue (2 days)">
         <Screen>
-          <CollectionDetail summary={{ ...summary, isOverdue: true }} members={MEMBER_VIEW} canRecord={false} />
+          <CollectionDetail summary={{ ...summary, isOverdue: true, overdueDays: 2 }} members={MEMBER_VIEW} canRecord={false} />
         </Screen>
       </State>
       <State label="S08 holder: บันทึกเอง on unpaid rows (opens the record sheet); waiting; exempt last">

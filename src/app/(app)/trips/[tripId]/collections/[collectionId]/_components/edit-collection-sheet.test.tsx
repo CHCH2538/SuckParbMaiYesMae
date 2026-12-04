@@ -66,7 +66,7 @@ describe("EditCollectionSheet", () => {
 
   it("says amounts can't change and that the edit goes into Change history", () => {
     renderSheet();
-    expect(screen.getByText("ยอดเงินแก้ไม่ได้ เพราะเริ่มเก็บเงินรอบนี้แล้ว")).toBeTruthy();
+    expect(screen.getByText("จำนวนเงินแก้ไม่ได้ เพราะเริ่มเก็บเงินรอบนี้แล้ว")).toBeTruthy();
     expect(screen.getByText("การแก้ไขจะอยู่ในประวัติการแก้ไขที่ทุกคนเห็น")).toBeTruthy();
     expect(screen.queryByLabelText(/ต่อคน|จำนวน/)).toBeNull();
   });

@@ -25,6 +25,22 @@ export function formatThaiDateRange(start: string, end: string): string {
   return `${a.day}–${b.day} ${b.month}`;
 }
 
+/** True for a real calendar date written as YYYY-MM-DD ("2027-02-30" is not one). */
+function isRealDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/**
+ * The chosen date in Thai with the Buddhist-era year ("3 เม.ย. 2570"), shown under a native date
+ * input, which writes the date in the phone's own format. Nothing for an empty or partial value.
+ */
+export function thaiDateLabel(date: string): string | undefined {
+  if (!isRealDate(date)) return undefined;
+  return `${formatThaiDate(date)} ${Number(date.slice(0, 4)) + 543}`;
+}
+
 /** Bangkok is UTC+7 all year (no daylight saving). */
 const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
 
