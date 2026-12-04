@@ -439,7 +439,8 @@ function statusBubble({round, per, due, groups, of, latest, approvals}) {
       ...(latest ? [T(`ล่าสุด: แพรยืนยันของ${latest[0]} ${latest[1]}`, {size:'13px', color:C.muted, margin:'2px'})] : []),
       ...order.flatMap(k => [
         sep('14px'),
-        chipRow(`${GROUP_KIND[k][0]} · ${groups[k].length} คน`, GROUP_KIND[k][1], '12px'),
+        // the Money holder's own view (approvals shown) says "รอตรวจ": the Slips wait for them, not for someone else
+        chipRow(`${k === 'wait' && approvals ? 'รอตรวจ' : GROUP_KIND[k][0]} · ${groups[k].length} คน`, GROUP_KIND[k][1], '12px'),
         T(groups[k].join(', '), {size:'15px', margin:'6px'})
       ])
     ], true),
@@ -463,7 +464,7 @@ FLEX.B_all = msg('ใครจ่ายแล้ว · เก็บเงิน�
   statusBubble({round:'เก็บเงินรอบที่ 1', per:'คนละ ฿10,000', due:'เก็บได้ ฿60,000', of:6, latest:['กาย', '18:05'],
     groups:{paid:['แพร','ต้น','บอม','มิ้นท์','นุ่น','กาย']}}));
 
-FLEX.B_holder = msg('2 รออนุมัติ (สลิปของนุ่น, กาย) · ใครจ่ายแล้ว เก็บเงินรอบที่ 1: จ่ายแล้ว 3 จาก 6 คน · ยังไม่จ่าย บอม · รอแพรตรวจ นุ่น, กาย · จ่ายแล้ว แพร, ต้น, มิ้นท์',
+FLEX.B_holder = msg('2 รออนุมัติ (สลิปของนุ่น, กาย) · ใครจ่ายแล้ว เก็บเงินรอบที่ 1: จ่ายแล้ว 3 จาก 6 คน · ยังไม่จ่าย บอม · รอตรวจ นุ่น, กาย · จ่ายแล้ว แพร, ต้น, มิ้นท์',
   statusBubble({round:'เก็บเงินรอบที่ 1', per:'คนละ ฿10,000', due:'ภายใน 15 ม.ค.', of:6, latest:['มิ้นท์', '12 ม.ค. 18:40'],
     approvals:{n:2, what:'สลิปของนุ่น, กาย'},
     groups:{unpaid:['บอม'], wait:['นุ่น','กาย'], paid:['แพร','ต้น','มิ้นท์']}}));
@@ -880,7 +881,7 @@ links.collection = LIFF /t/{tripId}/c/{collectionId}`,
    states:[
      {key:'B_one', label:'One open Collection', note:'All four groups. 10 ม.ค.: บอม just confirmed, มิ้นท์ waiting, นุ่น\'s Slip was not accepted.', chat:{title:GROUP, where:'group', me:'ใครจ่ายแล้ว'}},
      {key:'B_two', label:'Two open Collections', note:'A carousel; swipe inside the frame to see round 2.', chat:{title:GROUP, where:'group', me:'status'}},
-     {key:'B_holder', label:'Money holder in 1:1: N รออนุมัติ', note:'New (decided 4 Dec 2026). แพร asks in the 1:1 chat; two Slips wait for her, so the box on top says "2 รออนุมัติ" with a button into S14. The rest is the normal status.', chat:{title:DM, where:'1:1', me:'สถานะ', as:'แพร'}},
+     {key:'B_holder', label:'Money holder in 1:1: N รออนุมัติ', note:'New (decided 4 Dec 2026). แพร asks in the 1:1 chat; two Slips wait for her, so the box on top says "2 รออนุมัติ" with a button into S14. The rest is the normal status, except the waiting group says "รอตรวจ" (not "รอแพรตรวจ"): แพร is reading about her own queue.', chat:{title:DM, where:'1:1', me:'สถานะ', as:'แพร'}},
      {key:'B_all', label:'Everyone paid', note:'Full bar, one paid group, the last confirmation.', chat:{title:DM, where:'1:1', me:'สถานะ'}},
      {key:'B_none', label:'No open Collection', note:'Small card that points to the last round.', chat:{title:GROUP, where:'group', me:'ใครจ่ายแล้ว'}}
    ]},

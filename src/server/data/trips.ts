@@ -2,9 +2,11 @@ import "server-only";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { parsePromptPayId } from "@/domain/promptpay-id";
+import { STICKERS } from "@/domain/stickers";
 import { isTripCode } from "@/domain/trip-code";
 import { bangkokToday, isCalendarDate, tripGroup, tripPhase, type TripGroup, type TripPhase } from "@/domain/trip-phase";
-import { defineMutation, type MutationContext } from "./mutation";
+import { TONES, TRIP_THEMES, type Tone } from "@/domain/trip-theme";
+import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 
 /**
@@ -16,9 +18,10 @@ type Ctx = Pick<MutationContext, "actor" | "db">;
 
 // ---------------------------------------------------------------- input
 
-// Theme and sticker ids are checked by shape; SUC-34 (#18) adds the lists to check them against.
-const themeId = z.string().regex(/^[a-z]{2,24}$/);
-const stickerId = z.string().regex(/^[a-z0-9_-]{1,48}$/);
+// Only what the pickers offer: the 36 themes, the mixer's three tones and the 84 stickers.
+const themeId = z.enum(TRIP_THEMES.map((t) => t.id));
+const tone = z.enum(Object.keys(TONES) as Tone[]);
+const stickerId = z.enum(STICKERS.map((s) => s.id));
 export const rowId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/);
 
 /** A Trip's look: its 3-letter code, one theme or a mixed colour, and one sticker. */
@@ -26,7 +29,7 @@ export const tripLookInput = z.object({
   code: z.string().refine(isTripCode),
   theme: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("preset"), id: themeId }),
-    z.object({ kind: z.literal("mix"), hue: z.number().int().min(0).max(359), tone: z.enum(["sod", "pastel", "khem"]) }),
+    z.object({ kind: z.literal("mix"), hue: z.number().int().min(0).max(359), tone }),
   ]),
   sticker: stickerId,
 });
@@ -99,14 +102,15 @@ function toRecord(row: TripRow): TripRecord {
   const theme: TripLook["theme"] =
     row.mixHue !== null && row.mixTone !== null
       ? { kind: "mix", hue: row.mixHue, tone: row.mixTone }
-      : { kind: "preset", id: row.themeId ?? "tomato" };
+      : { kind: "preset", id: themeId.catch("tomato").parse(row.themeId) };
   return {
     id: row.$id,
     name: row.name,
     destination: row.destination,
     startDate: row.startDate,
     endDate: row.endDate,
-    look: { code: row.code, theme, sticker: row.sticker },
+    // A theme or sticker removed from the pickers later still renders: tomato, the luggage.
+    look: { code: row.code, theme, sticker: stickerId.catch("luggage").parse(row.sticker) },
     creatorUserId: row.creatorUserId,
     closedAt: row.closedAt,
   };
@@ -136,6 +140,27 @@ export async function creatorOfOpenTrip(ctx: Ctx, tripId: string): Promise<TripR
   if (!ctx.actor) return null;
   const trip = await getTripRecord(ctx.db, tripId);
   return trip && trip.creatorUserId === ctx.actor.userId && trip.closedAt === null ? trip : null;
+}
+
+/** A person can be a Member of at most this many Trips that are not Closed. */
+export const MAX_OPEN_TRIPS = 20;
+
+export async function countOpenTrips(db: Ctx["db"], userId: string): Promise<number> {
+  const { rows: memberships } = await db.listRows<MemberRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.members,
+    queries: [Query.equal("userId", userId), Query.select(["tripId"]), Query.limit(100)],
+    total: false,
+  });
+  const tripIds = [...new Set(memberships.map((m) => m.tripId))];
+  if (tripIds.length === 0) return 0;
+  const { rows: trips } = await db.listRows<TripRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.trips,
+    queries: [Query.equal("$id", tripIds), Query.isNull("closedAt"), Query.select(["$id", "closedAt"]), Query.limit(MAX_OPEN_TRIPS)],
+    total: false,
+  });
+  return trips.filter((t) => t.closedAt === null).length;
 }
 
 // ---------------------------------------------------------------- reads
@@ -220,8 +245,9 @@ export async function getTripFor(ctx: Ctx, tripId: string, today: string = bangk
 // ---------------------------------------------------------------- mutations
 
 /**
- * Any signed-in person can create a Trip. In one transaction: the Trip, the creator as its first
- * Member, and its one Pool wallet with the creator as Money holder. All three rows exist, or none do.
+ * Any signed-in person can create a Trip, up to MAX_OPEN_TRIPS that are not Closed (refused as the
+ * issue `trip` / `too_many_trips`). In one transaction: the Trip, the creator as its first Member,
+ * and its one Pool wallet with the creator as Money holder. All three rows exist, or none do.
  */
 export const createTrip = defineMutation({
   name: "createTrip",
@@ -229,6 +255,9 @@ export const createTrip = defineMutation({
   authorize: (ctx) => ctx.actor !== null,
   run: async ({ actor, db }, input): Promise<{ tripId: string }> => {
     const creator = actor!;
+    if ((await countOpenTrips(db, creator.userId)) >= MAX_OPEN_TRIPS) {
+      throw new InvalidInputError("createTrip", [{ path: "trip", code: "too_many_trips" }]);
+    }
     const tripId = ID.unique();
     const memberId = ID.unique();
     const { $id: transactionId } = await db.createTransaction();

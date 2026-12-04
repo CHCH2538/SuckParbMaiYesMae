@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ActionResult } from "@/lib/action-result";
+import { getStrings } from "@/strings";
+
+const createTripAction = vi.fn<(input: unknown) => Promise<ActionResult<never>>>(async () => ({ ok: false, error: "failed" }));
+vi.mock("../../actions", () => ({ createTripAction: (input: unknown) => createTripAction(input) }));
+
+// Radix radio groups (the tone picker) measure themselves; jsdom has no ResizeObserver.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
+const { CreateTripForm } = await import("./create-trip-form");
+const t = getStrings().createTrip;
+
+afterEach(cleanup);
+
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+
+function fillDetails(destination = "Tokyo") {
+  type(t.details.name, "โตเกียว 5 วัน");
+  type(t.details.destination, destination);
+  type(t.details.startDate, "2027-04-03");
+  type(t.details.endDate, "2027-04-07");
+}
+
+async function submit() {
+  await act(async () => press(t.submit));
+}
+
+describe("CreateTripForm", () => {
+  it("won't leave the details step until every field is right", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    press(t.next);
+    expect(screen.getByRole("alert").textContent).toContain("แก้อีก 4 ช่อง");
+    expect(screen.getByText(t.errors.name)).toBeTruthy();
+
+    fillDetails();
+    type(t.details.endDate, "2027-04-01");
+    press(t.next);
+    expect(screen.getByText(t.errors.beforeStart)).toBeTruthy();
+    expect(screen.queryByLabelText(t.look.code)).toBeNull();
+  });
+
+  it("suggests the code from the destination until the creator types one, then offers it back", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails("มุมไบ");
+    press(t.next);
+    expect(field(t.look.code).value).toBe("BOM");
+
+    type(t.look.code, "pua!");
+    expect(field(t.look.code).value).toBe("PUA");
+    press(t.back);
+    type(t.details.destination, "Tokyo");
+    press(t.next);
+    expect(field(t.look.code).value).toBe("PUA");
+
+    press("ใช้ HND ตามปลายทาง");
+    expect(field(t.look.code).value).toBe("HND");
+  });
+
+  it("picks a colour and a sticker, and shuffles to something new", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    fireEvent.click(screen.getByRole("radio", { name: "มิ้นท์" }));
+    expect(screen.getByRole("radio", { name: "มิ้นท์" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("tab", { name: /ของกิน/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "ซูชิ" }));
+    expect(screen.getByRole("radio", { name: "ซูชิ" }).getAttribute("aria-checked")).toBe("true");
+
+    vi.spyOn(Math, "random").mockReturnValue(0.9999);
+    press(t.look.shuffle);
+    expect(screen.getByRole("radio", { name: "ครีม" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("tab", { name: /ปาร์ตี้/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("radio", { name: "เงินบิน" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("says the creator is the Money holder, and masks the PromptPay ID once entered", () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    press(t.next);
+    expect(screen.getByText("ต้น (ฉัน)")).toBeTruthy();
+
+    const promptPay = field(t.money.promptPay);
+    fireEvent.focus(promptPay);
+    type(t.money.promptPay, "081-234-5678");
+    fireEvent.blur(promptPay);
+    expect(promptPay.value).toBe("xxx-xxx-5678");
+    fireEvent.focus(promptPay);
+    expect(promptPay.value).toBe("081-234-5678");
+  });
+
+  it("sends the whole Trip once, and shows the server's field errors on their step", async () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    press(t.next);
+    press(t.submit);
+    expect(screen.getByText(t.errors.promptPayRequired)).toBeTruthy();
+    expect(createTripAction).not.toHaveBeenCalled();
+
+    type(t.money.promptPay, "0812345678");
+    createTripAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "details.name", code: "too_big" }] });
+    await submit();
+    expect(createTripAction).toHaveBeenCalledWith({
+      details: { name: "โตเกียว 5 วัน", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
+      look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "airplane" },
+      promptPayId: "0812345678",
+    });
+    expect(field(t.details.name)).toBeTruthy();
+    expect(screen.getByText(t.errors.name)).toBeTruthy();
+  });
+
+  it("explains the open-Trip cap, and a generic failure", async () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    press(t.next);
+    type(t.money.promptPay, "0812345678");
+
+    createTripAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "trip", code: "too_many_trips" }] });
+    await submit();
+    expect(screen.getByRole("alert").textContent).toContain("มีทริปที่ยังไม่ปิดครบ 20 ทริปแล้ว");
+
+    createTripAction.mockResolvedValueOnce({ ok: false, error: "failed" });
+    await submit();
+    expect(screen.getByRole("alert").textContent).toContain(t.failed);
+  });
+});

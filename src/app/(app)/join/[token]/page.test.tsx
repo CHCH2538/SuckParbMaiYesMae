@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JoinPreview } from "@/server/data/members";
+import type { TripLook } from "@/server/data/trips";
 import { getStrings } from "@/strings";
 
 const redirect = vi.fn((url: string) => {
@@ -22,7 +23,7 @@ const trip = {
   destination: "Tokyo",
   startDate: "2027-04-03",
   endDate: "2027-04-07",
-  look: { code: "HND", theme: { kind: "preset" as const, id: "tomato" }, sticker: "tokyo_tower" },
+  look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" } as TripLook,
 };
 
 afterEach(cleanup);
