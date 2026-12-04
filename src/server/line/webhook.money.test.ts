@@ -417,6 +417,23 @@ describe("in a 1:1 chat", () => {
     expect(json().indexOf("฿450")).toBeLessThan(json().indexOf("฿300"));
   });
 
+  it("pool shows a Shortfall when more was spent than collected: in 1:1, and in a group with 2+ payers", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await pay(tripId, collectionId, "กาย", "1,000");
+    const expense = { tripId, note: "", chargedTo: "all", spentOn: "2027-01-02" };
+    await recordPoolExpense.execute(as(TON), { ...expense, title: "ที่พัก", amount: "2,500", categoryId: "stay" });
+
+    await say("กองกลาง", { userId: MINT.userId });
+    expect(json()).toContain("เงินกองกลางขาด ฿500");
+    expect(altText()).toContain("เงินกองกลางขาด ฿500");
+    expect(json()).not.toContain("เหลือ ฿0");
+
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(json()).toContain("เงินกองกลางขาด ฿500");
+  });
+
   it("pool shows each Pool log row's amount", async () => {
     const { tripId, collectionId } = await newTrip();
     await pay(tripId, collectionId, "มิ้นท์", "1,000");

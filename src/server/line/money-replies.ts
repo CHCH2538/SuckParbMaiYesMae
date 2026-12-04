@@ -222,7 +222,8 @@ function pool(
   }));
   const base = {
     trip: tripOf(home),
-    poolSatang: home.pool.walletSatang,
+    // Below zero is a Shortfall: walletSatang alone is floored at 0, so the card could never show one.
+    poolSatang: home.pool.walletSatang - home.pool.shortfallSatang,
     collect: collectBlock(home, audience),
     // SUC-25: top categories by amount; the card folds the rest.
     spending: home.spending.categories.map((c) => ({ label: c.name, satang: c.satang })),
