@@ -7,7 +7,7 @@ import { getStrings } from "@/strings";
 vi.mock("@/server/auth/session", () => ({
   requireActor: vi.fn(async () => ({ userId: "U0123456789abcdef0123456789abcdef", name: "แพร" })),
 }));
-vi.mock("./actions", () => ({ signOut: vi.fn() }));
+vi.mock("../actions", () => ({ signOut: vi.fn() }));
 const listMyTrips = vi.fn(async (): Promise<TripCard[]> => []);
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
 vi.mock("@/server/data/trips", () => ({ listTripsFor: () => listMyTrips() }));

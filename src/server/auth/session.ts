@@ -5,7 +5,7 @@ import { cache } from "react";
 import { Account, Users } from "node-appwrite";
 import { createAdminClient, createSessionClient } from "../appwrite";
 import type { Actor } from "../data/mutation";
-import { signInLineProfile } from "./account";
+import { findLineActor, signInLineProfile } from "./account";
 import { SESSION_COOKIE } from "./cookies";
 import type { LineProfile } from "./line";
 
@@ -32,6 +32,11 @@ export const getActor = cache(async (): Promise<Actor | null> => {
     return null;
   }
 });
+
+/** For the LINE bot: the person behind a LINE user ID from a signature-checked event, or null. */
+export function findBotActor(lineUserId: string): Promise<Actor | null> {
+  return findLineActor(new Users(createAdminClient()), lineUserId);
+}
 
 /** For pages: the signed-in person, or a redirect to sign-in that comes back to `returnTo`. */
 export async function requireActor(returnTo: string): Promise<Actor> {

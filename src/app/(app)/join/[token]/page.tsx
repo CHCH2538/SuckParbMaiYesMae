@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Clock, Link as LinkIcon, Lock, type LucideIcon } from "lucide-react";
-import { Avatar, buttonVariants, Icon } from "@/components/tp";
+import { Clock, Link as LinkIcon, Lock } from "lucide-react";
+import { Avatar, buttonVariants, ResultState, type ResultStateProps } from "@/components/tp";
 import { formatThaiDateRange } from "@/domain/thai-date";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
@@ -25,13 +25,13 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
   const t = getStrings().members.join;
 
   if (preview.state === "member") redirect(`/trips/${encodeURIComponent(preview.tripId)}`);
-  if (preview.state === "invalid") return <Result icon={LinkIcon} title={t.invalidTitle} body={t.invalidBody} />;
+  if (preview.state === "invalid") return <Result icon={LinkIcon} tone="error" title={t.invalidTitle} body={t.invalidBody} />;
   if (preview.state === "closed") {
     return <Result icon={Lock} title={t.closedTitle} body={format(t.closedBody, { name: preview.tripName })} />;
   }
   if (preview.state === "claim-pending") {
     return (
-      <Result icon={Clock} title={t.pendingTitle} body={format(t.pendingBody, { name: preview.memberName, trip: preview.tripName })} />
+      <Result icon={Clock} glyph="dash" title={t.pendingTitle} body={format(t.pendingBody, { name: preview.memberName, trip: preview.tripName })} />
     );
   }
 
@@ -63,18 +63,21 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
   );
 }
 
-function Result({ icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
+/** S05 invite invalid, Trip closed or claim pending: the shared result screen, whose one way on is My Trips. */
+function Result(props: Pick<ResultStateProps, "icon" | "tone" | "glyph" | "title" | "body">) {
   const t = getStrings().members.join;
   return (
-    <main className="flex flex-1 flex-col items-center gap-1.5 px-2 pt-9 pb-8 text-center">
-      <span aria-hidden="true" className="grid size-[76px] place-items-center border-2 border-ink bg-surface">
-        <Icon icon={icon} size={36} strokeWidth={2.5} />
-      </span>
-      <h1 className="m-0 mt-2.5 text-[22px] leading-[1.3] font-bold">{title}</h1>
-      <p className="m-0 max-w-[30ch] text-body text-ink-muted">{body}</p>
-      <Link href="/" className={buttonVariants({ block: true, className: "mt-auto" })}>
-        {t.toMyTrips}
-      </Link>
+    <main className="flex flex-1 flex-col pb-8">
+      <ResultState
+        {...props}
+        as="h1"
+        className="flex-1"
+        action={
+          <Link href="/" className={buttonVariants({ block: true })}>
+            {t.toMyTrips}
+          </Link>
+        }
+      />
     </main>
   );
 }

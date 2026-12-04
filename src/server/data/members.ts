@@ -42,6 +42,11 @@ async function getMemberOfTrip(db: Ctx["db"], tripId: string, memberId: string):
 
 const isConflict = (error: unknown) => (error as { code?: number }).code === 409;
 
+/** How many Members a Trip has, name-only Members included. */
+export async function countMembers(db: Ctx["db"], tripId: string): Promise<number> {
+  return (await listMemberRows(db, tripId)).length;
+}
+
 /** Kept on an object so tests can stand in for the money records that don't exist yet. */
 export const moneyRecords: {
   /**
@@ -198,7 +203,7 @@ export const joinTrip = defineMutation({
       const pending = await moneyRecords.hasMoneyRecorded(db, tripId, target.$id);
       let claimId: string;
       try {
-        claimId = await createClaim(db, { tripId, memberId: target.$id, userId, name: name.slice(0, 80), status: pending ? "pending" : "done" });
+        claimId = await createClaim(db, { tripId, memberId: target.$id, userId, name: name.slice(0, 80), status: pending ? "pending" : "binding" });
       } catch (error) {
         if (error instanceof AlreadyClaimedError) {
           throw new InvalidInputError(joinTrip.name, [{ path: "claimMemberId", code: "already_claimed" }]);

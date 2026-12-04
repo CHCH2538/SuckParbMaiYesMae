@@ -8,6 +8,8 @@ export type TopBarProps = {
   title: ReactNode;
   /** Where back goes. Omit on a flow's first screen. */
   backHref?: string;
+  /** Back inside one screen, such as the previous step of a multi-step form. Used when there is no backHref. */
+  onBack?: () => void;
   /** A trailing icon button. */
   trailing?: ReactNode;
   /** Multi-step flows: square segments plus "ขั้นที่ 2 จาก 3 · <label>". */
@@ -18,12 +20,17 @@ export type TopBarProps = {
 };
 
 /** The header of every screen that isn't the Trip home: back, title, optional trailing action. */
-export function TopBar({ title, backHref, trailing, steps, as: Heading = "h1", className }: TopBarProps) {
+export function TopBar({ title, backHref, onBack, trailing, steps, as: Heading = "h1", className }: TopBarProps) {
   const t = getStrings().tp;
+  const hasBack = Boolean(backHref || onBack);
   return (
     <div className={className}>
-      <div className={cn("flex min-h-[52px] items-center gap-1", backHref && "-ml-2.5")}>
-        {backHref ? <IconButton href={backHref} icon={ChevronLeft} label={t.back} /> : null}
+      <div className={cn("flex min-h-[52px] items-center gap-1", hasBack && "-ml-2.5")}>
+        {backHref ? (
+          <IconButton href={backHref} icon={ChevronLeft} label={t.back} />
+        ) : onBack ? (
+          <IconButton icon={ChevronLeft} label={t.back} onClick={onBack} />
+        ) : null}
         <Heading className="m-0 min-w-0 flex-1 text-heading">{title}</Heading>
         {trailing}
       </div>

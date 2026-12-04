@@ -3,9 +3,21 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Amount } from "./amount";
 import { Button } from "./button";
+import { RadioChoices } from "./choice";
 import { Field, TextAreaField } from "./field";
 import { Pill } from "./pill";
 import { PoolHero } from "./pool-hero";
+import { TopBar } from "./top-bar";
+
+// Radix radio groups measure themselves; jsdom has no ResizeObserver.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 
 afterEach(cleanup);
 
@@ -61,6 +73,14 @@ describe("Field", () => {
     expect(document.getElementById(input.getAttribute("aria-describedby")!)?.textContent).toBe("เมืองหรือประเทศ");
   });
 
+  it("the code variant is still a labelled text input with its help", () => {
+    render(<Field variant="code" label="ตัวย่อ 3 ตัว" value="HND" readOnly help="ตามปลายทาง" />);
+    const input = screen.getByLabelText("ตัวย่อ 3 ตัว") as HTMLInputElement;
+    expect(input.value).toBe("HND");
+    expect(input.className).toContain("font-display");
+    expect(document.getElementById(input.getAttribute("aria-describedby")!)?.textContent).toBe("ตามปลายทาง");
+  });
+
   it("counts characters in a textarea", () => {
     render(<TextAreaField label="เหตุผล" maxLength={200} help="แพรจะเห็นข้อความนี้" />);
     const area = screen.getByLabelText("เหตุผล");
@@ -103,5 +123,41 @@ describe("PoolHero", () => {
     rerender(<PoolHero label="ปิดทริปแล้ว 12 เม.ย." satang={0} value="ทุกคนเหลือ ฿0" />);
     expect(container.querySelector(".tp-amt")).toBeNull();
     expect(screen.getByText("ทุกคนเหลือ ฿0")).toBeTruthy();
+  });
+});
+
+describe("RadioChoices segmented", () => {
+  const tones = [
+    { value: "sod", label: "สด" },
+    { value: "pastel", label: "พาสเทล" },
+    { value: "khem", label: "เข้ม" },
+  ];
+
+  it("is one labelled radio group of words, with no tick squares", () => {
+    const onValueChange = vi.fn();
+    render(<RadioChoices layout="segmented" label="โทน" value="sod" onValueChange={onValueChange} options={tones} />);
+    const group = screen.getByRole("radiogroup", { name: "โทน" });
+    expect(group.querySelectorAll("[aria-hidden]")).toHaveLength(0);
+    expect(screen.getByRole("radio", { name: "สด" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "พาสเทล" }));
+    expect(onValueChange).toHaveBeenCalledWith("pastel");
+  });
+});
+
+describe("TopBar", () => {
+  it("goes back with a button when given onBack", () => {
+    const onBack = vi.fn();
+    render(<TopBar title="สร้างทริป" onBack={onBack} />);
+    fireEvent.click(screen.getByRole("button", { name: "ย้อนกลับ" }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it("prefers a link when given backHref, and has no back without either", () => {
+    const { unmount } = render(<TopBar title="สร้างทริป" backHref="/" onBack={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "ย้อนกลับ" }).getAttribute("href")).toBe("/");
+    expect(screen.queryByRole("button", { name: "ย้อนกลับ" })).toBeNull();
+    unmount();
+    render(<TopBar title="ทริปของฉัน" />);
+    expect(screen.queryByLabelText("ย้อนกลับ")).toBeNull();
   });
 });

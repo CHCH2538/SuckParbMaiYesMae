@@ -14,7 +14,7 @@ afterEach(cleanup);
 describe("InvitePanel", () => {
   it("S04 just created: confirms the Trip, offers share and copy, and a way to the Trip", () => {
     render(<InvitePanel tripId="t1" state="on" link={link} created={{ tripName: "โตเกียว", tripHref: "/trips/t1" }} />);
-    expect(screen.getByText(t.createdTitle)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: t.createdTitle })).toBeTruthy();
     expect(screen.getByText(format(t.createdBody, { name: "โตเกียว" }))).toBeTruthy();
     expect(screen.getByRole("link", { name: t.share }).getAttribute("href")).toBe(link.shareHref);
     expect(screen.getByRole("button", { name: t.copy })).toBeTruthy();

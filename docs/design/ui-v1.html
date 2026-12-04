@@ -1351,7 +1351,7 @@ const rounds = (body) => sec('รอบเก็บเงิน', '', body);
 def('S06a', {name:'Trip home · Pre-trip', group:'home', surface:'both', flows:[4,5], as:'นุ่น (Member)',
   notes:'Before the start date the home is about collecting: Pool wallet progress, every round I owe (each with its own pay action, so round 2 can be paid early), who has paid. Who-paid marks use a filled, smiling blobatar with a square tick vs. an empty outline, plus hidden text, not colour.',
   states:[
-  {k:'none', label:'No Collection yet', as:'ต้น (Trip creator)', n:'Trip creator / Money holder view: the one action is starting the first Collection. Gear opens Trip settings (creator only).',
+  {k:'none', label:'No Collection yet', as:'ต้น (Trip creator)', n:'Trip creator / Money holder view: the one action is starting the first Collection. Gear opens Trip settings (creator only). "ชวนเพื่อน" shows for the Trip creator only: only they see the Invite link (PM decision, 5 Dec 2026).',
    r:() => scr(`${tripHero({chip:PRE_CHIP, gear:true, label:'กองกลาง', amt:0, sub:'ยังไม่มีเงินเข้า'})}
      <div class="res" style="padding-top:28px">${comp('money_with_wings', 180, 116)}<h3 style="font-size:19px">ยังไม่มีรอบเก็บเงิน</h3><p>เริ่มเก็บเงินเข้ากองกลาง แล้วแชร์ในกลุ่ม LINE ให้ทุกคนกดจ่ายได้เลย</p></div>
      <div style="display:grid;gap:12px;margin-top:20px">${btn('เริ่มเก็บเงิน', 'S07/amount', 'p', {icon:'plus'})}${btn('ชวนเพื่อน', 'S04/copy', 's')}</div>`, tnav('home', 'S06a/none'), true)},
@@ -1704,10 +1704,9 @@ const balTxt = v => v > 0 ? end(A(v, {plus:true}), 'ได้คืน') : v < 0
 def('S16', {name:'Members', group:'people', surface:'both', flows:[3,8], as:'นุ่น (Member)',
   notes:'Every Member sees every Balance (decision). Roles are words in pills, the Money holder pill is filled.',
   states:[
-  {k:'list', label:'List with Balance and role', n:'Balance shows sign and a word (ได้คืน / ต้องจ่าย). Money holder marked with a filled pill.',
+  {k:'list', label:'List with Balance and role', n:'Balance shows sign and a word (ได้คืน / ต้องจ่าย). Money holder marked with a filled pill. No "ชวนเพื่อน" here (PM decision, 5 Dec 2026): only the Trip creator sees the Invite link, from the creator view.',
    r:() => scr(`${topbar('สมาชิก (6)')}<p class="tp-field__help" style="margin:0 0 6px">ยอดสุทธิ = จ่ายเข้า − ส่วนที่ต้องหาร · บวกคือได้คืน ลบคือต้องจ่าย</p>
-     ${list(BAL.map(([n,v,r]) => row({lead:av(n), title:n, sub:r ? (r === 'คนถือเงิน' ? pl('คนถือเงิน', '', 'solid') : pl(r, '', 'line')) : '', trail:balTxt(v)})))}
-     <div style="margin-top:18px">${btn('ชวนเพื่อน', 'S04/copy', 's', {icon:'share'})}</div>`, tnav('members', 'S06c/transfers'), true)},
+     ${list(BAL.map(([n,v,r]) => row({lead:av(n), title:n, sub:r ? (r === 'คนถือเงิน' ? pl('คนถือเงิน', '', 'solid') : pl(r, '', 'line')) : '', trail:balTxt(v)})))}`, tnav('members', 'S06c/transfers'), true)},
   {k:'creator', label:'Trip creator view', as:'ต้น (Trip creator)', n:'New (SUC-9). The creator sees two extra actions (add a name-only Member, manage the invite link) and every row opens that Member\'s sheet. A name-only Member carries a dashed "ยังไม่มี LINE" pill; a Member with nothing recorded says so instead of a Balance.',
    r:() => scr(creatorList(true), tnav('members', 'S06a/open'), true)},
   {k:'add', label:'Add a name-only Member (sheet)', as:'ต้น (Trip creator)', sheet:true, base:'S16/creator', title:'เพิ่มสมาชิกแบบใส่ชื่อ', n:'New (SUC-9). Name only: for a child, or someone who will not sign in. The creator or Money holder records their payments (S08). If that person opens the Invite link later, they can claim this Name-only Member and its payments (S05 claim, where joining as someone new is preselected).',
@@ -1770,6 +1769,7 @@ def('S20', {name:'Offline or error', group:'shared', surface:'both', flows:[], a
 
 /* ---------- LINE chat cards (fixed light colours: LINE draws them on white) ---------- */
 /* from: a share card (C2, C6, C7) is sent through LIFF shareTargetPicker as that person's own message, so it shows under their name, not the bot's */
+/* SUC-42 rule: share cards never show a Balance or a Settlement transfer amount (owner decision: the group sees who paid, never Balances). Collection amounts per person (C2) and Trip totals (C6, C7 closed) are fine. */
 function chat({before = [], card, after = [], from = ''}) {
   const m = (who, text) => `<div class="msg">${av(who, {sm:true})}<div><p class="nm">${who}</p><div class="bub">${text}</div></div></div>`;
   const sender = from ? `<div class="msg">${av(from, {sm:true})}<div><p class="nm">${from}</p>${card}</div></div>`
@@ -1809,8 +1809,8 @@ cardDef('C6', {name:'Settlement started (share card)', sent:'group, shared by th
 cardDef('C7', {name:'Settlement progress and Trip closed (share cards)', sent:'group, shared by the person (not the bot)', flows:[8,9], as:'Group chat แก๊งญี่ปุ่น 2570',
   notes:'Share cards (decided 4 Dec 2026). The bot never posts them. Progress: anyone can tap "แชร์ความคืบหน้าในกลุ่ม" on the Settling progress screen (S06c progress) or after confirming a transfer (S15 done). Closed: anyone can tap "แชร์ในกลุ่ม" on the Closed home (S06d summary). Both open the same LIFF shareTargetPicker as S08 share and S06c share, and LINE sends the card as that person\'s own message (no bot quota). Nobody has to share: the app and the bot\'s replies (สถานะ / กองกลาง) show the same news.',
   states:[
-  {k:'progress', label:'Settlement progress', n:'Shared by ต้น right after confirming นุ่น\'s transfer (S15 done). What just happened and what is left.',
-   r:() => scr(chat({from:'ต้น', card:ccard({t:'เคลียร์แล้ว 3 จาก 4 รายการ', body:`${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น ' + B(770), 'เหลือ|กาย → ต้น ' + B(310)])}${btn('ดูความคืบหน้า', 'S06c/progress', 'c')}`})}))},
+  {k:'progress', label:'Settlement progress', n:'Shared by ต้น right after confirming นุ่น\'s transfer (S15 done). What just happened and what is left, by name only: a transfer amount is a Balance, so no amounts on a share card (owner decision, SUC-42). Amounts stay in the app (S06c progress).',
+   r:() => scr(chat({from:'ต้น', card:ccard({t:'เคลียร์แล้ว 3 จาก 4 รายการ', body:`${bar(75)}${kv(['ล่าสุด|นุ่น → ต้น เรียบร้อย', 'เหลือ|กาย → ต้น'])}${btn('ดูความคืบหน้า', 'S06c/progress', 'c')}`})}))},
   {k:'closed', label:'Trip closed', n:'Shared by แพร from the Closed home (S06d summary). Celebratory but short; button opens the Closed home with its celebration.',
    r:() => scr(chat({from:'แพร', card:ccard({t:'เคลียร์ครบ ปิดทริป', body:`${kv(['ทุกคนเหลือ|฿0', 'ใช้ไปทั้งหมด|' + B(63240)])}${btn('ดูสรุปทริป', 'S06d/celebrate', 'c')}`}), after:[['บอม','ปิดจ็อบ ขอบคุณแพร']]}))}
 ]});

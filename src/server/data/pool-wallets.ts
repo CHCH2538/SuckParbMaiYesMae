@@ -41,6 +41,19 @@ export async function getMoneyHolderMemberId(db: Ctx["db"], tripId: string): Pro
   return (await getPoolWalletRow(db, tripId))?.moneyHolderMemberId ?? null;
 }
 
+/** The Money holder's name as the Trip knows them (the bot's "app" card), or null. */
+export async function getMoneyHolderName(db: Ctx["db"], tripId: string): Promise<string | null> {
+  const memberId = await getMoneyHolderMemberId(db, tripId);
+  if (!memberId) return null;
+  try {
+    const row = await db.getRow<MemberRow>({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: memberId });
+    return row.tripId === tripId ? row.name : null;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+}
+
 /** The Member asked to become Money holder, if a request is open. */
 export async function getPendingHolderMemberId(db: Ctx["db"], tripId: string): Promise<string | null> {
   return pendingOf(await getPoolWalletRow(db, tripId));
