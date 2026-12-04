@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { formatThaiDateRange } from "@/lib/thai-date";
+import { requireActor } from "@/server/auth/session";
+import { getTrip } from "@/server/trips/queries";
+import { getStrings } from "@/strings";
+
+// Trip home placeholder: proves the Member-only check. The real Trip home (S06) is its own ticket.
+export default async function TripPage({ params }: PageProps<"/trips/[tripId]">) {
+  const { tripId } = await params;
+  await requireActor(`/trips/${encodeURIComponent(tripId)}`);
+  const trip = await getTrip(tripId);
+  if (!trip) notFound();
+
+  const strings = getStrings();
+  return (
+    <main className="flex flex-1 flex-col gap-4 py-8">
+      <Link href="/" className="text-base underline">
+        {strings.trip.back}
+      </Link>
+      <p className="text-6xl font-extrabold">{trip.look.code}</p>
+      <h1 className="text-3xl font-bold">{trip.name}</h1>
+      <p className="text-base">
+        {trip.destination} · {formatThaiDateRange(trip.startDate, trip.endDate)}
+      </p>
+      <p className="text-base">{strings.trip.phase[trip.closed ? "closed" : trip.phase]}</p>
+    </main>
+  );
+}
