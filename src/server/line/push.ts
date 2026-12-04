@@ -1,0 +1,58 @@
+import "server-only";
+import type { TablesDB } from "node-appwrite";
+import { bangkokToday } from "@/domain/trip-phase";
+import { findGroupIdForTrip } from "../data/group-links";
+import { countMembers } from "../data/members";
+import { logPush, pushRecipientsInMonth, unlogPush, type PushType } from "../data/push-log";
+import type { LineClient, LineMessage } from "./client";
+
+/**
+ * The only way the bot sends a push message. Everything else is a reply, which is free.
+ * Pushes count toward LINE's free plan: 300 a month, and a push to a group counts once per person
+ * in it. Decided 4 Dec 2026: only Collection reminders (SUC-37) are pushed.
+ */
+
+export const MONTHLY_PUSH_QUOTA = 300;
+
+/** Owner decision (4 Dec 2026): reminders are on; Slip confirmed (C4) and Slip rejected (C8) are off. */
+const PUSH_TYPE_ON: Record<PushType, boolean> = {
+  reminder: true,
+  "slip-confirmed": false,
+  "slip-rejected": false,
+};
+
+export type PushResult = { sent: true } | { sent: false; reason: "type-off" | "no-group" | "quota" | "failed" };
+
+/**
+ * Pushes `messages` to the Trip's linked group chat. The recipient count is the Trip's Member count
+ * (name-only Members included), which can be off if the group has people who aren't Members.
+ *
+ * The push is logged before it is sent, then the month is summed: if that passes the quota, the
+ * entry is taken back and nothing is sent. Two pushes at once can then both be refused, never both
+ * sent past the quota. A push LINE refuses stays logged, so the count errs high, never low.
+ */
+export async function sendPush(
+  deps: { db: TablesDB; line: LineClient },
+  input: { tripId: string; type: PushType; messages: LineMessage[] },
+): Promise<PushResult> {
+  if (!PUSH_TYPE_ON[input.type]) return { sent: false, reason: "type-off" };
+  const { db } = deps;
+  const groupId = await findGroupIdForTrip(db, input.tripId);
+  if (!groupId) return { sent: false, reason: "no-group" };
+
+  const month = bangkokToday().slice(0, 7);
+  const recipientCount = Math.max(1, await countMembers(db, input.tripId));
+  const logId = await logPush(db, { month, recipientCount, messageType: input.type });
+  if ((await pushRecipientsInMonth(db, month)) > MONTHLY_PUSH_QUOTA) {
+    await unlogPush(db, logId);
+    console.warn(`LINE push refused: monthly quota reached (${input.type})`);
+    return { sent: false, reason: "quota" };
+  }
+  try {
+    await deps.line.push(groupId, input.messages);
+    return { sent: true };
+  } catch (error) {
+    console.error(`LINE push failed (${input.type}):`, error instanceof Error ? error.message : "unknown error");
+    return { sent: false, reason: "failed" };
+  }
+}

@@ -76,6 +76,11 @@ export async function findLinkedTrip(db: Ctx["db"], groupId: string): Promise<Tr
   return row ? getTripRecord(db, row.tripId) : null;
 }
 
+/** The LINE group ID a Trip is linked to, for the bot's pushes only. Never send it to the browser. */
+export async function findGroupIdForTrip(db: Ctx["db"], tripId: string): Promise<string | null> {
+  return (await findRow(db, "tripId", tripId))?.groupId ?? null;
+}
+
 // ---------------------------------------------------------------- mutations
 
 const tripInput = z.object({ tripId: rowId });
