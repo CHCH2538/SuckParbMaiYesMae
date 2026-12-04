@@ -4,7 +4,8 @@ const thaiDay = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short
 
 /** "2027-04-03" → "3 เม.ย.": day and month only, Thai short month. */
 export function formatThaiDate(isoDay: string): string {
-  const [year = NaN, month = NaN, day = NaN] = isoDay.split("-").map(Number);
+  const [year, month, day] = isoDay.split("-").map(Number);
+  if (!year || !month || !day) return isoDay;
   return thaiDay.format(new Date(Date.UTC(year, month - 1, day)));
 }
 
