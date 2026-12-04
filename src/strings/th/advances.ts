@@ -1,0 +1,227 @@
+// Advances (SUC-22): a Member pays a trip cost with their own money and records it. Once the Trip
+// creator or the Money holder approves it, the Pool wallet owes that Member the amount: cleared at the
+// Settlement, or paid back earlier by the Money holder.
+// Thai terms: สำรองจ่าย (Advance), กองกลาง (Pool wallet), คนถือเงิน (Money holder), คนสร้างทริป (Trip creator),
+// ยอด (Balance), เคลียร์เงิน (Settlement), บันทึกกองกลาง (Pool log), ประวัติการแก้ไข (Change history),
+// ใบเสร็จ (Receipt), หาร (split). "กองกลางติดเงิน{name}" says the Pool wallet owes them.
+export const advances = {
+  name: "สำรองจ่าย",
+  viewer: "{name} (ฉัน)",
+  /** Who approves, by name: "ต้นหรือแพร". One name when the Trip creator is the Money holder. */
+  approversJoin: "หรือ",
+  /** One generic line for `failed`. */
+  failed: "บันทึกไม่สำเร็จ ลองอีกครั้ง",
+  /** `closed`: the Trip was Closed while the sheet was open. */
+  closed: "ทริปนี้ปิดแล้ว เพิ่ม แก้ไข หรือลบรายการเงินไม่ได้",
+  /** `forbidden`: approved meanwhile (the payer can't change it now), or the viewer lost the role. */
+  forbidden: "ทำรายการนี้ไม่ได้แล้ว สำรองจ่ายที่อนุมัติแล้ว แก้ได้เฉพาะคนสร้างทริปหรือคนถือเงิน",
+
+  /** One word per state, always beside its icon: never colour alone. */
+  status: {
+    pending: "รออนุมัติ",
+    approved: "อนุมัติแล้ว",
+    partlyPaidBack: "คืนแล้วบางส่วน",
+    paidBack: "คืนเงินแล้ว",
+    rejected: "ไม่อนุมัติ",
+  },
+
+  /** The "who paid" switch, first in both sheets for the Trip creator and the Money holder. */
+  paidBySwitch: {
+    label: "ใครจ่าย",
+    pool: "จ่ายจากกองกลาง",
+    own: "ฉันจ่ายเงินตัวเองไปก่อน",
+  },
+
+  form: {
+    titleNew: "บันทึกสำรองจ่าย",
+    titleEdit: "แก้ไขสำรองจ่าย",
+    paidBy: "จ่ายโดย",
+    ownMoney: "เงินตัวเอง",
+    titlePlaceholder: "เช่น ค่าน้ำแข็ง",
+    /** {approvers}: "ต้นหรือแพร". */
+    help: "นับเมื่อ{approvers}อนุมัติ แล้วกองกลางจะติดเงินคุณเท่านี้ คืนให้ตอนเคลียร์เงิน",
+    /** The recorder may approve Advances: it counts on saving. */
+    helpSelf: "คุณอนุมัติสำรองจ่ายได้เอง บันทึกแล้วนับเลย กองกลางจะคืนให้ตอนเคลียร์เงิน",
+    /** Editing a rejected Advance sends it back to be approved. */
+    editRejected: "แก้ตามเหตุผลแล้วบันทึก จะส่งไปรออนุมัติอีกครั้ง",
+    /** The Trip creator or Money holder edits an approved Advance. */
+    editApproved: "อนุมัติแล้ว แก้แล้วยอดของ{name}และคนที่หารจะเปลี่ยนทันที",
+    footnoteNew: "ทุกคนในทริปเห็นสำรองจ่ายนี้ ยังไม่นับจนกว่าจะอนุมัติ",
+    footnoteSelf: "ทุกคนในทริปเห็นสำรองจ่ายนี้ และการแก้ไขอยู่ในประวัติการแก้ไข",
+    footnoteEdit: "การแก้ไขจะอยู่ในประวัติการแก้ไขที่ทุกคนเห็น",
+    submitNew: "ส่งให้อนุมัติ",
+    submitSelf: "บันทึกสำรองจ่าย",
+    submitEdit: "บันทึกการแก้ไข",
+    submitResend: "บันทึกและส่งให้อนุมัติอีกครั้ง",
+  },
+
+  row: {
+    /** "สำรองจ่าย · บีม · หาร 6 คน". */
+    paidBy: "สำรองจ่าย · {name}",
+    split: "หาร {count} คน",
+  },
+
+  detail: {
+    title: "สำรองจ่าย",
+    /** "สำรองจ่าย · เครื่องดื่ม". */
+    kind: "สำรองจ่าย · {category}",
+    explain: {
+      /** {approvers}: "ต้นหรือแพร". */
+      pending: "ยังไม่นับในยอดของใคร รอ{approvers}อนุมัติ",
+      pendingMine: "ยังไม่นับ รอ{approvers}อนุมัติ แก้หรือลบได้จนกว่าจะอนุมัติ",
+      approved: "กองกลางติดเงิน{name} {amount} คืนให้ตอนเคลียร์เงิน",
+      partlyPaidBack: "คืนแล้ว {paid} กองกลางยังติดเงิน{name} {left} คืนให้ตอนเคลียร์เงิน",
+      paidBack: "คืนเงินให้{name}ครบแล้ว ไม่ต้องคืนตอนเคลียร์เงิน",
+      rejected: "ไม่นับในยอดของใคร",
+      rejectedMine: "ไม่นับในยอดของใคร แก้ตามเหตุผลแล้วส่งให้อนุมัติใหม่ หรือลบทิ้งได้",
+    },
+    /** The approver's words, on a rejected Advance: the payer, the Trip creator and the Money holder see it. */
+    reasonFrom: "เหตุผลจาก{name}",
+    paidBy: "จ่ายโดย",
+    /** "บีม · เงินตัวเอง". */
+    paidByValue: "{name} · เงินตัวเอง",
+    recordedAt: "บันทึกเมื่อ",
+    approvedBy: "อนุมัติโดย",
+    rejectedBy: "ไม่อนุมัติโดย",
+    /** "แพร · 4 เม.ย. 12:40 น.". */
+    byValue: "{name} · {time}",
+    spentOn: "วันที่จ่าย",
+    category: "หมวด",
+    split: "หารกับ",
+    splitAll: "ทุกคน ({count})",
+    nameSeparator: ", ",
+    perPerson: "คนละ",
+    note: "หมายเหตุ",
+    shares: "ส่วนของแต่ละคน",
+    /** Pending or rejected: the shares are what it will be, not what counts. */
+    sharesNotCounted: "ยังไม่นับ จะหักจากยอดของแต่ละคนเมื่ออนุมัติ",
+    history: "ดูประวัติการแก้ไขของรายการนี้",
+
+    decide: {
+      title: "อนุมัติสำรองจ่ายนี้",
+      help: "เช็กใบเสร็จและคนที่หารก่อน อนุมัติแล้วยอดของ{name}จะเพิ่ม {amount}",
+      reject: "ไม่อนุมัติ",
+    },
+
+    paybacks: "คืนเงินก่อนเคลียร์",
+    /** "แพรคืนให้ · โอน" */
+    paybackBy: "{name}คืนให้ · {method}",
+    payBack: "คืนเงินให้{name}ตอนนี้",
+    payBackHelp: "ไม่ต้องรีบคืน ถ้าไม่คืนตอนนี้ จะคืนให้ตอนเคลียร์เงิน",
+
+    manage: {
+      title: "จัดการสำรองจ่ายนี้",
+      edit: "แก้ไขสำรองจ่าย",
+      delete: "ลบสำรองจ่าย",
+      deleteSub: "ไม่นับในยอดของใครอีก",
+    },
+  },
+
+  /** S14 Approvals: the Advances section and its cards. */
+  queue: {
+    title: "สำรองจ่ายรออนุมัติ ({count})",
+    /** "บีม · เครื่องดื่ม". */
+    who: "{name} · {category}",
+    recorded: "บันทึก {time}",
+    noReceipt: "ไม่ได้แนบใบเสร็จ",
+    noReceiptHelp: "ถาม{name}ก่อนว่าจ่ายไปเท่าไร หรือให้แนบใบเสร็จแล้วค่อยอนุมัติ",
+    /** On the Trip home's "รออนุมัติ" block. */
+    homeRow: "สำรองจ่ายของ{name}",
+  },
+
+  approve: {
+    submit: "อนุมัติ",
+    saving: "กำลังอนุมัติ…",
+  },
+
+  reject: {
+    title: "ไม่อนุมัติสำรองจ่าย",
+    picksLabel: "เหตุผลที่ใช้บ่อย",
+    /** Short label, then the full sentence it puts in the field. */
+    picks: [
+      ["ไม่มีใบเสร็จ", "ยังไม่เห็นใบเสร็จ แนบรูปใบเสร็จแล้วส่งให้อนุมัติอีกครั้งได้เลย"],
+      ["จำนวนไม่ตรง", "จำนวนเงินไม่ตรงกับใบเสร็จ แก้จำนวนแล้วส่งให้อนุมัติอีกครั้งได้เลย"],
+      ["หารผิดคน", "คนที่หารยังไม่ถูก แก้รายชื่อแล้วส่งให้อนุมัติอีกครั้งได้เลย"],
+      ["บันทึกซ้ำ", "รายการนี้มีบันทึกไว้แล้ว ลบอันนี้ได้เลย"],
+    ],
+    label: "เหตุผล (ต้องใส่)",
+    placeholder: "บอก{name}ว่าไม่อนุมัติเพราะอะไร ต้องแก้อะไร",
+    help: "{name}จะเห็นข้อความนี้ในแอป คนอื่นเห็นแค่ว่าไม่อนุมัติ",
+    preview: "{name}จะเห็นแบบนี้",
+    cancel: "ยกเลิก",
+    submit: "ไม่อนุมัติ ส่งเหตุผล",
+    saving: "กำลังส่ง…",
+    issues: {
+      reason: {
+        required: "ใส่เหตุผลก่อน จะได้รู้ว่าต้องแก้อะไร",
+        too_long: "เหตุผลยาวไป ใช้ไม่เกิน 200 ตัวอักษร",
+      },
+      other: "เช็กช่องนี้อีกครั้ง",
+    },
+  },
+
+  /** The Money holder pays an approved Advance back before the Settlement. */
+  payBack: {
+    title: "คืนเงินให้{name}",
+    owed: "กองกลางติดเงิน{name}",
+    amountLabel: "คืน",
+    statusHint: "ใส่จำนวนที่โอนหรือให้จริง",
+    statusFull: "คืนครบ ไม่ต้องคืนตอนเคลียร์เงิน",
+    statusPart: "คืนบางส่วน · ที่เหลือ {left} คืนตอนเคลียร์เงิน",
+    statusOver: "เกินที่กองกลางติด {owed} ใส่ไม่เกินนี้",
+    methodLabel: "คืนทาง",
+    transfer: "โอน",
+    cash: "เงินสด",
+    dateLabel: "วันที่คืน",
+    noteLabel: "หมายเหตุ (ไม่ใส่ก็ได้)",
+    footnote: "ทุกคนในทริปเห็นเงินก้อนนี้ในบันทึกกองกลาง เป็นเงินออก",
+    submit: "บันทึกการคืน {amount}",
+    submitPlain: "บันทึกการคืน",
+    saving: "กำลังบันทึก…",
+    errorSummary: "แก้ {count} ช่องก่อนบันทึก",
+    issues: {
+      amount: {
+        required: "ใส่จำนวนที่คืน",
+        invalid: "ใส่เป็นตัวเลข เช่น 800",
+        too_small: "ใส่จำนวนมากกว่า ฿0",
+        too_big: "คืนได้ไม่เกินที่กองกลางติดอยู่",
+      },
+      paidOn: {
+        required: "เลือกวันที่คืน",
+        invalid: "เลือกวันจากปฏิทิน",
+        future: "วันที่คืนต้องเป็นวันนี้หรือก่อนหน้า",
+      },
+      method: {
+        required: "เลือกว่าคืนทางไหน",
+      },
+      note: {
+        too_long: "หมายเหตุยาวไป ใช้ไม่เกิน 200 ตัวอักษร",
+      },
+      other: "เช็กช่องนี้อีกครั้ง",
+    },
+  },
+
+  delete: {
+    title: "ลบสำรองจ่าย {title}?",
+    /** Pending or rejected: nothing counted yet. */
+    bodyNotCounted: "ยังไม่ได้นับในยอดของใคร ลบแล้วยังดูได้ในประวัติการแก้ไข",
+    /** Approved: {name} is the payer. */
+    bodyCounted: "ยอดของ{name}จะลด {amount} และยอดของคนที่หารจะเปลี่ยน ยังดูได้ในประวัติการแก้ไข",
+    confirm: "ลบสำรองจ่ายนี้",
+    cancel: "ยกเลิก",
+    close: "ปิด",
+    deleting: "กำลังลบ…",
+  },
+
+  /** One-time toasts after a Server Action redirects. Names come from the records, never the query. */
+  toast: {
+    sent: "ส่งให้อนุมัติแล้ว",
+    saved: "บันทึกสำรองจ่ายแล้ว",
+    edited: "บันทึกการแก้ไขแล้ว",
+    resent: "ส่งให้อนุมัติอีกครั้งแล้ว",
+    deleted: "ลบสำรองจ่ายแล้ว",
+    approved: "อนุมัติแล้ว กองกลางติดเงิน{name} {amount}",
+    rejected: "ส่งเหตุผลให้{name}แล้ว",
+    paidBack: "บันทึกแล้ว คืนเงินให้{name} {amount}",
+  },
+} as const;

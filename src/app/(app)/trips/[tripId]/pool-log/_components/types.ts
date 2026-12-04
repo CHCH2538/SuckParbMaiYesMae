@@ -54,12 +54,28 @@ export type PoolExpenseEntry = PoolLogEntryBase & {
   category: PoolLogCategoryRef;
   /** How many Members it is split across: "หาร 6 คน". */
   shareCount: number;
-  /** Always false in Stage 2. SUC-22 (Advance) widens it to boolean and adds `paidBy`. */
+  /** Always false: an Advance is never a Pool expense row. Only its early pay-back moves money (AdvancePaybackEntry). */
   isAdvance: false;
 };
 
+/**
+ * SUC-22: the Money holder paid an approved Advance back before the Settlement. Money out, the day it
+ * was paid. An approved Advance on its own is not a row: no money moved in the Money holder's
+ * account until this pay-back (it is cleared at the Settlement otherwise).
+ */
+export type AdvancePaybackEntry = PoolLogEntryBase & {
+  kind: "advancePayback";
+  /** Where the page points the row: the Advance detail. */
+  advanceId: string;
+  /** Who got their money back: the Advance's payer. */
+  member: PoolLogMemberRef;
+  /** The Advance's title, "ค่าน้ำแข็ง", so the row says what the money was for. */
+  title: string;
+  method: "transfer" | "cash";
+};
+
 /** Every movement into or out of the Pool wallet. Renderers switch on `kind` exhaustively. */
-export type PoolLogEntry = CollectionPaymentEntry | PoolExpenseEntry;
+export type PoolLogEntry = CollectionPaymentEntry | PoolExpenseEntry | AdvancePaybackEntry;
 
 export type PoolLogDirection = "in" | "out";
 
@@ -67,6 +83,7 @@ export type PoolLogDirection = "in" | "out";
 export const ENTRY_DIRECTION = {
   collectionPayment: "in",
   poolExpense: "out",
+  advancePayback: "out",
 } as const satisfies Record<PoolLogEntry["kind"], PoolLogDirection>;
 
 /** The whole Trip, never filtered. The data layer keeps poolSatang = inSatang − outSatang, floored at 0. */
