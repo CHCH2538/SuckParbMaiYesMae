@@ -186,6 +186,10 @@ const STATUS_DEMOS: Array<{ label: string; slip: Exclude<SlipState, { status: "n
       reason: "ชื่อบัญชีคนรับในสลิปไม่ใช่แพร เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย",
     },
   },
+  {
+    label: "rejected by an earlier Money holder (ต้น), after the holder changed: names ต้น, not แพร",
+    slip: { status: "rejected", rejectedAt: "2027-01-15T08:10:00Z", reason: "ยังไม่เห็นเงินเข้าบัญชี", byName: "ต้น" },
+  },
 ];
 
 /** Confirmed plays once per phone; Run again forgets it so it plays again. */

@@ -13,7 +13,12 @@ export type SavedToastProps = {
   clearHref?: string;
   /** On a screen with the Trip's TabBar (Trip home): sit clear above it. Otherwise 24px off the bottom. */
   aboveTabBar?: boolean;
+  /** S08 with the viewer's pinned PayBar: sit clear above it, so the "จ่าย" button stays in view. */
+  abovePayBar?: boolean;
 };
+
+/** The PayBar's height (12px + a 52px button + at least 16px or the safe area) plus a 16px gap. */
+const PAY_BAR_CLEARANCE = "bottom-[calc(96px+env(safe-area-inset-bottom))]";
 
 /** The current URL without the toast query, keeping any other query and the hash. */
 function currentWithoutToastQuery(): string {
@@ -31,7 +36,7 @@ function currentWithoutToastQuery(): string {
  * The message arrives with the page, so Toast mounts its live region empty and puts the words in
  * after mount: screen readers announce them (C-6).
  */
-export function SavedToast({ message, clearHref, aboveTabBar }: SavedToastProps) {
+export function SavedToast({ message, clearHref, aboveTabBar, abovePayBar }: SavedToastProps) {
   const [shown, setShown] = useState(message);
   // A new message (another save on the same screen) shows again.
   const [seen, setSeen] = useState(message);
@@ -52,6 +57,7 @@ export function SavedToast({ message, clearHref, aboveTabBar }: SavedToastProps)
       onDismiss={dismiss}
       aboveTabBar={aboveTabBar}
       atBottom={!aboveTabBar}
+      className={abovePayBar && !aboveTabBar ? PAY_BAR_CLEARANCE : undefined}
     />
   );
 }

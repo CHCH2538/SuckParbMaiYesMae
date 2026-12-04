@@ -6,7 +6,9 @@ export const pay = {
   early: "ยังไม่ถึงกำหนด จ่ายก่อนได้เลย",
   qrLabel: "QR พร้อมเพย์ {amount} ให้{name}",
   payTo: "พร้อมเพย์ {name} (คนถือเงิน)",
-  amountInQr: "ยอดเงินอยู่ใน QR แล้ว",
+  amountInQr: "จำนวนเงินอยู่ใน QR แล้ว",
+  /** Screen readers, in place of the masked ID ("xxx-xxx-4821"), which they read letter by letter. */
+  promptPayEnds: "พร้อมเพย์ลงท้าย {digits}",
   longPressSave: "หรือกดค้างที่รูป QR เพื่อบันทึก",
   stepsLabel: "ขั้นตอนการจ่าย",
   stepScan: "สแกน",

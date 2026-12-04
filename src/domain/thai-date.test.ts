@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bangkokDay, formatThaiDate, formatThaiDateRange, formatThaiTime } from "./thai-date";
+import { bangkokDay, formatThaiDate, formatThaiDateRange, formatThaiTime, thaiDateLabel } from "./thai-date";
 
 describe("formatThaiDate", () => {
   it("writes day and short month", () => {
@@ -45,5 +45,17 @@ describe("formatThaiTime", () => {
     // 18:30 UTC on 2 Jan is 01:30 on 3 Jan in Bangkok: today.
     expect(formatThaiTime("2027-01-02T18:30:00Z", "2027-01-03")).toBe("01:30 น.");
     expect(formatThaiTime("2027-01-02T18:30:00Z", "2027-01-02")).toBe("3 ม.ค. 01:30 น.");
+  });
+});
+
+describe("thaiDateLabel", () => {
+  it("writes a date as Thai day, short month and Buddhist-era year", () => {
+    expect(thaiDateLabel("2027-04-03")).toBe("3 เม.ย. 2570");
+    expect(thaiDateLabel("2027-01-15")).toBe("15 ม.ค. 2570");
+  });
+
+  it("gives nothing for an empty or unreadable value", () => {
+    expect(thaiDateLabel("")).toBeUndefined();
+    expect(thaiDateLabel("2027-02-30")).toBeUndefined();
   });
 });

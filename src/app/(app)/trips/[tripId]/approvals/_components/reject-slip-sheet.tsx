@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { SlipToReview } from "@/server/data/slip-review";
 import { format, getStrings } from "@/strings";
 import { formErrors } from "../../collections/_components/issues";
+import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
 import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
@@ -21,6 +22,8 @@ export type RejectSlipSheetProps = {
   /** The Server Action. FormData: `reason` (1–200 characters). */
   action: FormAction;
   closeHref: string;
+  /** The ID of the card button that opens this sheet: focus goes back to it after closing. */
+  openerId?: string;
   sentTime: string;
 };
 
@@ -30,10 +33,11 @@ const REASON_MAX = 200;
  * S14 reject: a required reason only the Member who sent the Slip sees. A quick pick puts a full,
  * editable sentence in the field; the preview shows it as the Member will.
  */
-export function RejectSlipSheet({ slip, holderName, action, closeHref, sentTime }: RejectSlipSheetProps) {
+export function RejectSlipSheet({ slip, holderName, action, closeHref, openerId, sentTime }: RejectSlipSheetProps) {
   const t = getStrings().approvals;
   const r = t.rejectSheet;
   const router = useRouter();
+  useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
   const [reason, setReason] = useState("");
   const errors = formErrors(state, r.issues, t.failed);
@@ -56,7 +60,8 @@ export function RejectSlipSheet({ slip, holderName, action, closeHref, sentTime 
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open) router.push(closeHref);
+        // Replace, so Back does not reopen the sheet; keep the scroll, so the card is still in view.
+        if (!open) router.replace(closeHref, { scroll: false });
       }}
       title={r.title}
       footer={

@@ -12,7 +12,7 @@ import { SavedToast } from "../collections/[collectionId]/_components/saved-toas
 import { ConfirmSlipSheet } from "./_components/confirm-slip-sheet";
 import { decisionToastText } from "./_components/decision-toast";
 import { RejectSlipSheet } from "./_components/reject-slip-sheet";
-import { SlipCard } from "./_components/slip-card";
+import { SlipCard, slipOpenerId } from "./_components/slip-card";
 import { confirmSlipAction, rejectSlipAction } from "./actions";
 
 // S14 Approvals: the Money holder's queue of waiting Slips, oldest first. Anyone else goes to the
@@ -78,6 +78,7 @@ export default async function ApprovalsPage({ params, searchParams }: PageProps<
           sentTime={formatThaiTime(confirming.sentAt, today)}
           action={confirmSlipAction.bind(null, tripId, confirming.slipId)}
           closeHref={path}
+          openerId={slipOpenerId.confirm(confirming.slipId)}
         />
       ) : rejecting ? (
         <RejectSlipSheet
@@ -87,6 +88,7 @@ export default async function ApprovalsPage({ params, searchParams }: PageProps<
           sentTime={formatThaiTime(rejecting.sentAt, today)}
           action={rejectSlipAction.bind(null, tripId, rejecting.slipId)}
           closeHref={path}
+          openerId={slipOpenerId.reject(rejecting.slipId)}
         />
       ) : null}
       {toast ? <SavedToast message={toast} clearHref={path} /> : null}

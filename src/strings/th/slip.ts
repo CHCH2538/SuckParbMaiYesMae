@@ -21,22 +21,24 @@ export const slip = {
   // waiting (S10 sent)
   waitingTitle: "ส่งสลิปให้{name}แล้ว",
   waitingBody: "{name}จะเช็กเงินที่เข้าในแอปธนาคารแล้วกดยืนยัน ดูผลได้ในหน้าทริป หรือพิมพ์ “สถานะ” ในแชท ไม่ต้องจ่ายซ้ำ",
-  waitingPill: "รอคนถือเงินตรวจ",
+  waitingPill: "รอตรวจสลิป",
   unchecked: "อ่าน QR ในสลิปไม่ได้ {name}จะเห็นว่าสลิปนี้ยังเช็กไม่ได้ว่าเคยใช้หรือยัง",
-  sentAlt: "สลิปที่ส่ง",
+  sentAlt: "สลิปที่ส่ง {collection}",
 
   // confirmed (S10 verified)
   confirmedTitle: "{name}ยืนยันแล้ว",
   confirmedBody: "เข้ากองกลาง {time}", // after the amount
   stamp: "จ่ายแล้ว",
   statusPaid: "จ่ายแล้ว",
-  statusPartial: "จ่ายแล้วบางส่วน · เหลือ {amount}",
+  statusPartial: "จ่ายบางส่วน · เหลือ {amount}",
   payRest: "จ่ายส่วนที่เหลือ",
 
   // rejected (S10 rejected)
   rejectedTitle: "สลิปไม่ผ่าน",
-  rejectedBody: "{name}ตรวจแล้ว ยังไม่นับว่าจ่าย{collection}",
+  rejectedBody: "{name}ตรวจแล้ว ยังไม่นับว่าจ่ายรอบนี้",
   rejectedAt: "ตรวจเมื่อ {time}",
+  /** The reason's heading when whoever rejected it is no longer the Money holder. */
+  reasonFromEarlier: "เหตุผลจาก{name}",
   // The same transfer can't be sent twice, so a real one rejected by mistake goes through the Money holder.
   rejectedHelp: "ถ้าโอนไปแล้วจริง ให้{name}เช็กแอปธนาคาร แล้วบันทึกจำนวนที่ได้รับให้เองในแอป ไม่ต้องส่งสลิปเดิมซ้ำ",
   sendNew: "ส่งสลิปใหม่",
@@ -54,7 +56,7 @@ export const slip = {
   pickOther: "เลือกสลิปอื่น",
 
   // details list
-  kvCollection: "รอบ",
+  kvCollection: "รอบเก็บเงิน",
   kvTo: "โอนเข้า",
   kvStatus: "สถานะ",
   kvSent: "ส่งเมื่อ",

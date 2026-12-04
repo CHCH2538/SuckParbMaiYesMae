@@ -40,14 +40,14 @@ describe("NewCollectionForm", () => {
   it("lets one Member's amount differ, and 0 takes them out of the count", () => {
     renderForm();
     type("จำนวนต่อคน", "1,000");
-    const toggle = screen.getByRole("button", { name: "ปรับยอดรายคน" });
+    const toggle = screen.getByRole("button", { name: "ปรับจำนวนรายคน" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
 
-    type("ยอดของกาย", "2,500");
+    type("จำนวนของกาย", "2,500");
     expect(screen.getByText("รวม ฿4,500 จาก 3 คน")).toBeTruthy();
-    type("ยอดของนุ่น", "0");
+    type("จำนวนของนุ่น", "0");
     expect(screen.getByText("รวม ฿3,500 จาก 2 คน")).toBeTruthy();
     expect(screen.getByText("ปรับแล้ว 2 คน")).toBeTruthy();
   });
@@ -55,8 +55,8 @@ describe("NewCollectionForm", () => {
   it("sends amount.<memberId> only for changed Members", async () => {
     const action = renderForm();
     type("จำนวนต่อคน", "1,000");
-    fireEvent.click(screen.getByRole("button", { name: "ปรับยอดรายคน" }));
-    type("ยอดของกาย", "0");
+    fireEvent.click(screen.getByRole("button", { name: "ปรับจำนวนรายคน" }));
+    type("จำนวนของกาย", "0");
     await submit();
     const data = action.mock.calls[0]![1];
     expect(data.get("amount")).toBe("1,000");
@@ -86,8 +86,8 @@ describe("NewCollectionForm", () => {
     expect(screen.getByText("ใส่จำนวนเงินมากกว่า ฿0")).toBeTruthy();
     expect(screen.getByText("วันครบกำหนดต้องเป็นวันนี้หรือหลังจากนี้")).toBeTruthy();
     expect(screen.getByText("ชื่อยาวไป ตัดให้สั้นลง")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "ปรับยอดรายคน" }).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByLabelText("ยอดของนุ่น").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("button", { name: "ปรับจำนวนรายคน" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByLabelText("จำนวนของนุ่น").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("ใส่เป็นตัวเลข หรือ 0 ถ้าไม่ต้องจ่าย")).toBeTruthy();
   });
 
@@ -114,7 +114,7 @@ describe("NewCollectionForm", () => {
         action={action}
       />,
     );
-    expect(screen.getByText("เก็บเพิ่มเพื่อปิดยอดที่ขาด ฿3,240")).toBeTruthy();
+    expect(screen.getByText("เก็บเพิ่มเพื่อปิดเงินที่ขาด ฿3,240")).toBeTruthy();
     expect((screen.getByLabelText("จำนวนต่อคน") as HTMLInputElement).value).toBe("1,080");
     expect(screen.getByText("รวม ฿3,240 จาก 3 คน")).toBeTruthy();
     // The default name stays "เก็บเงินรอบที่ N".
