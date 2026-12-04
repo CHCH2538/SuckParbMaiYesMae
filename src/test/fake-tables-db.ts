@@ -13,6 +13,7 @@ const UNIQUE: Record<string, string[][]> = {
   group_links: [["tripId"], ["groupId"], ["code"]],
   claims: [["memberId"]],
   unlinked_notices: [["groupId"]],
+  reminders_sent: [["collectionId", "kind", "date"]],
 };
 
 /**

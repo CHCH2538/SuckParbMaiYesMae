@@ -683,8 +683,11 @@ export type BalanceUserInput = {
     label: string;
     /** "YYYY-MM-DD". */
     dueDate: string;
-    /** rejected = their latest Slip for it was not accepted; it still counts as unpaid. */
-    state: "paid" | "unpaid" | "rejected";
+    /**
+     * rejected = their latest Slip for it was not accepted; it still counts as unpaid.
+     * waiting = a Slip was sent and the Money holder has not confirmed it yet (the app's "waiting"): not asked to pay.
+     */
+    state: "paid" | "unpaid" | "rejected" | "waiting";
     satang: Satang;
   }>;
   links: {
@@ -720,17 +723,32 @@ function balancePre(input: BalanceUserInput): LineMessage {
   const s = t().balance;
   const unpaid = input.collections.filter((c) => c.state === "unpaid");
   const rejected = input.collections.filter((c) => c.state === "rejected");
-  const chipLabel = (c: BalanceUserInput["collections"][number]) =>
-    c.state === "paid" ? s.collectionPaid : c.state === "rejected" ? s.collectionRejected : format(s.collectionOwes, { amount: formatBaht(c.satang) });
+  const waiting = input.collections.filter((c) => c.state === "waiting");
+  const chipLabel = (c: BalanceUserInput["collections"][number]): string => {
+    switch (c.state) {
+      case "paid":
+        return s.collectionPaid;
+      case "rejected":
+        return s.collectionRejected;
+      case "waiting":
+        return s.collectionWaiting;
+      case "unpaid":
+        return format(s.collectionOwes, { amount: formatBaht(c.satang) });
+    }
+  };
+  const chipKind = (c: BalanceUserInput["collections"][number]): ChipKind =>
+    c.state === "paid" ? "paid" : c.state === "waiting" ? "wait" : "unpaid";
+  // Paid and waiting have nothing left to do by a date, so no due line.
+  const showDue = (c: BalanceUserInput["collections"][number]) => c.state === "unpaid" || c.state === "rejected";
   const rows = input.collections.flatMap((c, i) => [
     ...(i ? [sep("8px")] : []),
     hbox(
       [
-        vbox([text(c.label), ...(c.state !== "paid" ? [text(format(t().dueOpen, { date: formatThaiDate(c.dueDate) }), { size: "13px", color: C.muted })] : [])], {
+        vbox([text(c.label), ...(showDue(c) ? [text(format(t().dueOpen, { date: formatThaiDate(c.dueDate) }), { size: "13px", color: C.muted })] : [])], {
           flex: 1,
         }),
         // The reason never shows here: it lives in the app (S10), behind the footer button.
-        chip(chipLabel(c), c.state === "paid" ? "paid" : "unpaid"),
+        chip(chipLabel(c), chipKind(c)),
       ],
       { margin: i ? "8px" : "10px", alignItems: "center", spacing: "md" },
     ),
@@ -738,6 +756,7 @@ function balancePre(input: BalanceUserInput): LineMessage {
   const alt = [
     format(s.altPre, { name: input.memberName, trip: input.trip.name, amount: formatBaht(input.paidInSatang) }),
     ...rejected.map((c) => format(s.altPreRejected, { label: c.label })),
+    ...waiting.map((c) => format(s.altPreWaiting, { label: c.label })),
     ...unpaid.map((c) => format(s.altPreOwes, { label: c.label, amount: formatBaht(c.satang), date: formatThaiDate(c.dueDate) })),
   ].join(" · ");
   // One primary: the rejected Slip first (S10, where they can see why and send again), else Pay, else the app.

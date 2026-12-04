@@ -1,0 +1,127 @@
+import "server-only";
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { TablesDB } from "node-appwrite";
+import { collectionTotals } from "@/domain/collections";
+import { bangkokToday } from "@/domain/trip-phase";
+import { listAmountRows, listCollectionsDueOn, listMemberRows, standingOf } from "../data/collections";
+import { tablesDb } from "../data/db";
+import { findGroupIdForTrip } from "../data/group-links";
+import { listPaymentRowsOfTrip } from "../data/pool-log";
+import { claimReminder, markReminder, type ReminderKind } from "../data/reminders-sent";
+import { getTripRecord } from "../data/trips";
+import { readAppOriginEnv, readCronEnv, readLineBotEnv } from "../env";
+import { collectionReminderCard } from "./cards/reminder";
+import { createLineClient, type LineClient } from "./client";
+import { appLinks, type AppLinks } from "./links";
+import { tripThemeKey } from "./messages";
+import { sendPush } from "./push";
+
+/**
+ * The Collection reminder (SUC-37): a daily job pushes card C3 into a Trip's linked group 3 days and 1
+ * day before a Collection's due date, while someone is unpaid. At most 2 pushes per Collection, within
+ * LINE's free 300 a month (sendPush counts them and refuses past the quota).
+ *
+ * Idempotent: a marker row (reminders_sent, unique on Collection, kind and Bangkok day) is written
+ * before the push, so a rerun on the same day, or two runs at once, never sends twice. A push skipped
+ * for the quota or refused by LINE keeps its marker and is not retried that day.
+ *
+ * Logs counts only: never a group ID, a name, an amount or a message.
+ */
+
+type Deps = { db: TablesDB; line: LineClient; links: AppLinks };
+const KINDS: ReadonlyArray<{ kind: ReminderKind; daysLeft: number }> = [
+  { kind: "3-days", daysLeft: 3 },
+  { kind: "1-day", daysLeft: 1 },
+];
+
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+export type ReminderRun = { sent: number; skipped: number };
+
+export async function sendCollectionReminders(deps: Deps, now: Date = new Date()): Promise<ReminderRun> {
+  const { db } = deps;
+  const today = bangkokToday(now);
+  const kindOf = new Map(KINDS.map((k) => [addDays(today, k.daysLeft), k]));
+  const due = await listCollectionsDueOn(db, [...kindOf.keys()]);
+  const run: ReminderRun = { sent: 0, skipped: 0 };
+
+  for (const collection of due) {
+    const { kind, daysLeft } = kindOf.get(collection.dueDate)!;
+    const trip = await getTripRecord(db, collection.tripId);
+    if (!trip || trip.closedAt !== null) continue;
+    if (!(await findGroupIdForTrip(db, trip.id))) continue;
+
+    const [members, amounts, payments] = await Promise.all([
+      listMemberRows(db, trip.id),
+      listAmountRows(db, collection.$id),
+      listPaymentRowsOfTrip(db, trip.id),
+    ]);
+    const own = new Map(amounts.map((a) => [a.memberId, a.amountSatang]));
+    const standings = members.map((member) => {
+      const owedSatang = own.get(member.$id) ?? collection.amountSatang;
+      const mine = payments.filter((p) => p.collectionId === collection.$id && p.memberId === member.$id);
+      return { member, owedSatang, ...standingOf(owedSatang, mine) };
+    });
+    // A Member whose Slip waits for the Money holder has paid as far as they know: not reminded.
+    const unpaid = standings.filter((s) => s.status === "unpaid" || s.status === "partial");
+    if (unpaid.length === 0) continue;
+
+    const marker = await claimReminder(db, { tripId: trip.id, collectionId: collection.$id, kind, date: today });
+    if (!marker) continue;
+
+    const { paidCount, memberCount } = collectionTotals(standings);
+    const owing = new Set(standings.filter((s) => s.owedSatang > 0).map((s) => s.owedSatang));
+    const card = collectionReminderCard({
+      tripName: trip.name,
+      themeKey: tripThemeKey(trip.look),
+      collectionNumber: collection.number,
+      ...(collection.name ? { collectionName: collection.name } : {}),
+      daysLeft,
+      dueDate: collection.dueDate,
+      // Only when every Member owes the same: never one Member's amount in a group.
+      ...(owing.size === 1 ? { perMemberSatang: [...owing][0]! } : {}),
+      paidCount,
+      memberCount,
+      unpaid: unpaid.map((s) => ({ displayName: s.member.name })),
+      payUrl: deps.links.pay(trip.id, collection.$id),
+    });
+    const result = await sendPush({ db, line: deps.line }, { tripId: trip.id, type: "reminder", messages: [card] });
+    await markReminder(db, marker, result.sent ? "sent" : result.reason);
+    if (result.sent) run.sent += 1;
+    else run.skipped += 1;
+  }
+  console.info(`Reminders: ${run.sent} sent, ${run.skipped} skipped`);
+  return run;
+}
+
+/** Constant-time comparison of two strings of any length (both hashed first). */
+function sameSecret(given: string, expected: string): boolean {
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(given), digest(expected));
+}
+
+function defaultJob(): Promise<ReminderRun> {
+  const env = readLineBotEnv();
+  return sendCollectionReminders({
+    db: tablesDb(),
+    line: createLineClient({ channelAccessToken: env.channelAccessToken }),
+    links: appLinks({ liffId: env.liffId, origin: readAppOriginEnv().APP_ORIGIN }),
+  });
+}
+
+/**
+ * GET /api/cron/reminders, called daily by Vercel Cron (vercel.json) with "Authorization: Bearer
+ * <CRON_SECRET>". Anything else gets 401 and nothing runs; with no CRON_SECRET set, nothing ever runs.
+ */
+export async function receiveReminderCron(request: Request, job: () => Promise<ReminderRun> = defaultJob): Promise<Response> {
+  let secret: string;
+  try {
+    secret = readCronEnv().CRON_SECRET;
+  } catch (error) {
+    console.error("Reminder job not configured:", error instanceof Error ? error.message : "unknown error");
+    return new Response(null, { status: 500 });
+  }
+  if (!sameSecret(request.headers.get("authorization") ?? "", `Bearer ${secret}`)) return new Response(null, { status: 401 });
+  const run = await job();
+  return Response.json(run);
+}
