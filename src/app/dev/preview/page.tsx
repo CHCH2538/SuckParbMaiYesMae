@@ -50,6 +50,7 @@ import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
 import { TripLifecycleDemos } from "./trip-lifecycle-demos";
+import { ReceivingAccountDemos } from "./receiving-account-demos";
 import { TripsCascadeDemo } from "./trips-cascade-demo";
 import {
   ButtonDemo,
@@ -595,6 +596,10 @@ export default function PreviewPage() {
 
       <Block id="lifecycle" name="Archive and delete a Trip (SUC-46)">
         <TripLifecycleDemos />
+      </Block>
+
+      <Block id="receiving-account" name="Receiving account: upload own QR, change it (SUC-48)">
+        <ReceivingAccountDemos />
       </Block>
 
       <Block id="balance" name="Balance (SUC-24)">
