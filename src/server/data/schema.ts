@@ -126,9 +126,10 @@ export const SCHEMA: TableSpec[] = [
     columns: [
       { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
       { key: "moneyHolderMemberId", type: "varchar", size: ID_SIZE, required: true },
-      // Normalized digits: a Thai mobile number or a national ID. Never queried, never logged, masked
-      // in the UI. Not encrypted: Appwrite's free plan has no encrypted columns (accepted risk, SUC-31).
-      { key: "promptPayId", type: "varchar", size: 13, required: true },
+      // Normalized digits: a Thai mobile number, a national ID, or a 15-digit e-Wallet ID read from the
+      // holder's own QR (SUC-48). Never queried, never logged, masked in the UI. Not encrypted:
+      // Appwrite's free plan has no encrypted columns (accepted risk, SUC-31).
+      { key: "promptPayId", type: "varchar", size: 15, required: true },
       // The Member the Trip creator asked to become Money holder (SUC-9). Empty when nobody is asked.
       // Only that Member can accept, with their own PromptPay ID.
       { key: "pendingHolderMemberId", type: "varchar", size: ID_SIZE, required: false },
