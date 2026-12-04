@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Glass } from "./glass";
@@ -18,6 +18,8 @@ export type ToastProps = {
    * Without it the region sits where it is placed: position it with className.
    */
   aboveTabBar?: boolean;
+  /** Fixed 24px above the bottom edge and the safe area (a screen with no tab bar). */
+  atBottom?: boolean;
   /** Position the region (e.g. fixed at the bottom of a screen with no tab bar). */
   className?: string;
 };
@@ -26,23 +28,52 @@ export type ToastProps = {
 const ABOVE_TAB_BAR =
   "fixed inset-x-0 z-50 bottom-[calc(var(--tab-bar-gap)*2+var(--tab-bar-height)+env(safe-area-inset-bottom))]";
 
+const AT_BOTTOM = "fixed inset-x-0 z-50 bottom-[calc(24px+env(safe-area-inset-bottom))]";
+
+/**
+ * How long the live region stays empty after it mounts. Screen readers only announce changes to a
+ * region they already know, so a toast that arrives with the page (a `?deleted=` redirect) must not
+ * be in the first render.
+ */
+export const TOAST_ANNOUNCE_DELAY = 150;
+
 /** A short confirmation on round glass that leaves after 3 seconds. Keep the region mounted. */
-export function Toast({ message, icon = Check, duration = 3000, onDismiss, aboveTabBar, className }: ToastProps) {
+export function Toast({ message, icon = Check, duration = 3000, onDismiss, aboveTabBar, atBottom, className }: ToastProps) {
+  // A message that comes with the mount waits: the region goes in empty and the words follow (C-6).
+  // One that arrives later shows at once, into a region that is already there.
+  const [holding, setHolding] = useState(() => Boolean(message));
   useEffect(() => {
-    if (!message || !onDismiss) return;
+    if (!holding) return;
+    const timer = setTimeout(() => setHolding(false), TOAST_ANNOUNCE_DELAY);
+    return () => clearTimeout(timer);
+  }, [holding]);
+  const shown = holding ? undefined : message;
+
+  useEffect(() => {
+    if (!shown || !onDismiss) return;
     const timer = setTimeout(onDismiss, duration);
     return () => clearTimeout(timer);
-  }, [message, duration, onDismiss]);
+  }, [shown, duration, onDismiss]);
 
   return (
-    <div role="status" className={cn("pointer-events-none flex justify-center px-4", aboveTabBar && ABOVE_TAB_BAR, className)}>
-      {message ? (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      className={cn(
+        "pointer-events-none flex justify-center px-4",
+        aboveTabBar && ABOVE_TAB_BAR,
+        atBottom && AT_BOTTOM,
+        className,
+      )}
+    >
+      {shown ? (
         <Glass
           dense
           className="pointer-events-auto inline-flex max-w-full animate-in items-center gap-2 px-[18px] py-2.5 text-[14px] leading-[1.3] font-semibold fade-in-0 slide-in-from-bottom-2 duration-300"
         >
           <Icon icon={icon} />
-          <span>{message}</span>
+          <span>{shown}</span>
         </Glass>
       ) : null}
     </div>

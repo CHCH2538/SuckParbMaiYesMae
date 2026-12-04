@@ -295,7 +295,7 @@ export const createTrip = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.poolWallets,
         rowId: ID.unique(),
-        data: { tripId, moneyHolderMemberId: memberId, promptPayId: input.promptPayId },
+        data: { tripId, moneyHolderMemberId: memberId, promptPayId: input.promptPayId, holderSince: new Date().toISOString() },
         transactionId,
       });
       // The first Invite link, so S04 "just created" can offer it straight away (SUC-9).
@@ -320,6 +320,7 @@ export const createTrip = defineMutation({
           {
             tripId,
             memberId,
+            memberName: creator.name,
             action: "collection_created",
             targetId: collectionId,
             fields: [

@@ -37,8 +37,7 @@ export function LineSignInLink({ href, label, busyLabel }: Props) {
         onClick={press}
         aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
-        // TODO(A-1): switch to the `lineBrand` variant once it lands on main.
-        className={cn(buttonVariants({ variant: "line", block: true }), busy && "cursor-progress")}
+        className={cn(buttonVariants({ variant: "lineBrand", block: true }), busy && "cursor-progress")}
       >
         {busy ? (
           <span

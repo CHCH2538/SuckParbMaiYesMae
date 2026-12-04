@@ -76,6 +76,28 @@ describe("TripHome", () => {
     expect(banners[0]?.textContent).toContain("แพร (คนถือเงิน)");
   });
 
+  it("trip: the Shortfall Banner offers เก็บเงินเพิ่ม to whoever can start a Collection", () => {
+    const pool = { walletSatang: 0, collectedSatang: 6_000_000, targetSatang: 6_000_000, spentSatang: 6_324_000, shortfallSatang: 324_000 };
+    renderHome({
+      phaseInfo: { phase: "trip", day: 4, days: 5 },
+      pool,
+      viewer: { memberId: "m0", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true },
+      collections: [],
+    });
+    const topUp = screen.getByRole("link", { name: "เก็บเงินเพิ่ม" });
+    expect(topUp.getAttribute("href")).toBe("/trips/t1/collections/new?topUp=1");
+    // The action is outside the Banner's status region.
+    expect(screen.getByRole("status").contains(topUp)).toBe(false);
+    cleanup();
+    renderHome({ phaseInfo: { phase: "trip", day: 4, days: 5 }, pool, collections: [] });
+    expect(screen.queryByRole("link", { name: "เก็บเงินเพิ่ม" })).toBeNull();
+  });
+
+  it("trip: the ยอดของฉัน row opens the viewer's own Balance breakdown", () => {
+    renderHome({ phaseInfo: { phase: "trip", day: 2, days: 5 }, balance: { satang: 27_500, hasShares: true } });
+    expect(screen.getByRole("link", { name: /ยอดของฉัน/ }).getAttribute("href")).toBe("/trips/t1/balance/m2");
+  });
+
   it("trip: no Collections section when everyone has paid", () => {
     renderHome({ phaseInfo: { phase: "trip", day: 2, days: 5 }, collections: [collection(1, {}, { paidCount: 6 })] });
     expect(h2s()).toEqual(["บันทึกกองกลาง"]);

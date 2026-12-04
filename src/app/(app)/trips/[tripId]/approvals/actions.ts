@@ -1,0 +1,37 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { ActionResult } from "@/lib/action-result";
+import { runAction } from "@/server/data";
+import { confirmSlip, rejectSlip } from "@/server/data/slip-review";
+
+const approvalsPath = (tripId: string) => `/trips/${encodeURIComponent(tripId)}/approvals`;
+const text = (formData: FormData, key: string) => {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+};
+
+/**
+ * S14 amount. FormData: `amount` (baht text) and `checkedBank` ("true" when ticked). The Slip, the
+ * Member and every rule come from the server's records; the server decides whether the tick is needed.
+ */
+export async function confirmSlipAction(tripId: string, slipId: string, _state: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const result = await runAction(confirmSlip, {
+    tripId,
+    slipId,
+    amount: text(formData, "amount"),
+    checkedBank: text(formData, "checkedBank") === "true",
+  });
+  if (!result.ok) return result;
+  revalidatePath("/trips/[tripId]", "layout");
+  redirect(approvalsPath(tripId));
+}
+
+/** S14 reject. FormData: `reason` (1–200 characters), shown only to the Member who sent the Slip. */
+export async function rejectSlipAction(tripId: string, slipId: string, _state: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const result = await runAction(rejectSlip, { tripId, slipId, reason: text(formData, "reason") });
+  if (!result.ok) return result;
+  revalidatePath("/trips/[tripId]", "layout");
+  redirect(approvalsPath(tripId));
+}

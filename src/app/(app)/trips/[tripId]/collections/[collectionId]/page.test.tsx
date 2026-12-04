@@ -96,6 +96,24 @@ describe("Collection page (S08)", () => {
     expect(screen.getByRole("link", { name: "จ่าย ฿4,000" }).getAttribute("href")).toBe("/trips/t1/collections/c1/pay");
   });
 
+  it("links a Member whose Slip waits to it, with no pay button", async () => {
+    getCollectionFor.mockResolvedValueOnce(
+      view({ canManage: false, members: [row({ memberId: "m2", displayName: "กาย", isViewer: true, remainingSatang: 400000, status: "waiting" })] }),
+    );
+    render(await CollectionPage(props()));
+    expect(screen.queryByRole("link", { name: "จ่าย ฿4,000" })).toBeNull();
+    expect(screen.getByRole("link", { name: t.detail.viewSlip }).getAttribute("href")).toBe("/trips/t1/collections/c1/slip");
+  });
+
+  it.each(["unpaid", "partial", "paid", "exempt"] as const)("shows no Slip link to a Member who is %s", async (status) => {
+    const remainingSatang = status === "paid" || status === "exempt" ? 0 : 400000;
+    getCollectionFor.mockResolvedValueOnce(
+      view({ canManage: false, members: [row({ memberId: "m2", displayName: "กาย", isViewer: true, remainingSatang, status })] }),
+    );
+    render(await CollectionPage(props()));
+    expect(screen.queryByRole("link", { name: t.detail.viewSlip })).toBeNull();
+  });
+
   it("opens the record sheet for a Member who still owes, starting at what is left", async () => {
     getCollectionFor.mockResolvedValueOnce(
       view({ members: [row({ memberId: "m2", displayName: "กาย", status: "partial", paidSatang: 500000, remainingSatang: 500000 })] }),
@@ -150,7 +168,7 @@ describe("Collection page (S08)", () => {
       }),
     );
     render(await CollectionPage(props({ recorded: "m2" })));
-    expect(screen.getByText(/กาย/, { selector: "[role=status] *, [role=status]" })).toBeTruthy();
+    expect(await screen.findByText(/กาย/, { selector: "[role=status] *, [role=status]" })).toBeTruthy();
     expect(document.body.textContent).toContain("฿5,000");
   });
 });

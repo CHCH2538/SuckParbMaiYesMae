@@ -1,10 +1,14 @@
 import { notFound } from "next/navigation";
+import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getMoneyHolderRequestFor } from "@/server/data/pool-wallets";
+import { listSlipsToReviewFor } from "@/server/data/slip-review";
+import { myRejectionsFor } from "@/server/data/slips";
 import { getTripHomeFor } from "@/server/data/trip-home";
 import { format, getStrings } from "@/strings";
 import { themeKey } from "../_components/look-draft";
+import { ApprovalsBlock } from "./approvals/_components/approvals-block";
 import { SavedToast } from "./collections/[collectionId]/_components/saved-toast";
 import { PoolLogList } from "./pool-log/_components/pool-log-list";
 import { TripHome } from "./_components/trip-home";
@@ -19,13 +23,21 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
   await requireActor(tripPath);
   const ctx = await getDataContext();
-  const [home, holderRequest] = await Promise.all([getTripHomeFor(ctx, tripId), getMoneyHolderRequestFor(ctx, tripId)]);
+  const today = bangkokToday();
+  // The queue is the Money holder's only (null for anyone else); rejections are the viewer's own only.
+  const [home, holderRequest, queue, rejections] = await Promise.all([
+    getTripHomeFor(ctx, tripId, today),
+    getMoneyHolderRequestFor(ctx, tripId),
+    listSlipsToReviewFor(ctx, tripId),
+    myRejectionsFor(ctx, tripId),
+  ]);
   if (!home) notFound();
 
   const strings = getStrings();
   const collectionPath = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
   const deletedNumber = typeof deleted === "string" && DELETED.test(deleted) ? Number(deleted) : null;
   const recent = home.recentPoolLog.map((entry) => ({ ...entry, href: collectionPath(entry.collection.collectionId) }));
+  const waiting = queue?.slips ?? [];
 
   return (
     <main className="flex flex-1 flex-col">
@@ -35,20 +47,29 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         viewer={home.viewer}
         moneyHolderName={home.moneyHolderName}
         pool={home.pool}
-        collections={home.collections.map((c) => ({
-          ...c,
-          detailHref: collectionPath(c.collectionId),
-          payHref: `${collectionPath(c.collectionId)}/pay`,
-        }))}
+        collections={home.collections.map((c) => {
+          // A rejected Slip shows only while the viewer still owes for it (status back to unpaid).
+          const rejection = c.viewer.status === "unpaid" || c.viewer.status === "partial" ? rejections.get(c.collectionId) : undefined;
+          return {
+            ...c,
+            viewer: rejection ? { ...c.viewer, rejection: { byName: rejection.byName, reason: rejection.reason } } : c.viewer,
+            detailHref: collectionPath(c.collectionId),
+            payHref: `${collectionPath(c.collectionId)}/pay`,
+            slipHref: `${collectionPath(c.collectionId)}/slip?new=1`,
+          };
+        })}
         balance={home.balance}
         recentPoolLog={recent.length > 0 ? <PoolLogList entries={recent} grouping="none" /> : null}
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
         }
+        approvalsSlot={waiting.length > 0 ? <ApprovalsBlock slips={waiting} today={today} href={`${tripPath}/approvals`} /> : undefined}
+        approvalsCount={waiting.length > 0 ? waiting.length : undefined}
         hrefs={{
           trips: "/",
           settings: `${tripPath}/settings`,
           members: `${tripPath}/members`,
+          balance: `${tripPath}/balance/${encodeURIComponent(home.viewer.memberId)}`,
           poolLog: `${tripPath}/pool-log`,
           newCollection: `${tripPath}/collections/new`,
           invite: `${tripPath}/invite`,

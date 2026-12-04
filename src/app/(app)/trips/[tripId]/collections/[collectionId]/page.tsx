@@ -106,6 +106,12 @@ export default async function CollectionPage({ params, searchParams }: PageProps
             {format(t.detail.pay, { amount: formatBaht(me.remainingSatang) })}
           </Link>
         </div>
+      ) : me?.status === "waiting" ? (
+        <div className="mt-auto pt-6">
+          <Link href={`${path}/slip`} className={buttonVariants({ variant: "secondary", block: true })}>
+            {t.detail.viewSlip}
+          </Link>
+        </div>
       ) : null}
       {recording ? (
         <RecordPaymentSheet

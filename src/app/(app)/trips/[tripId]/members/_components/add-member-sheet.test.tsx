@@ -54,7 +54,7 @@ describe("AddMemberSheet", () => {
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: getStrings().tp.close })));
     // jsdom never finishes the slide-out, so the trigger is still under the (hidden) sheet.
-    fireEvent.click(screen.getByRole("button", { name: t.list.addName, hidden: true }));
+    fireEvent.click(screen.getAllByRole("button", { hidden: true }).find((b) => b.textContent === t.list.addName)!);
     expect(screen.queryByText(t.add.nameError)).toBeNull();
   });
 });

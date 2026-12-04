@@ -218,3 +218,25 @@ export function resolveTripColors(key: string): TripColors {
   if (match && Number(match[1]) < 360) return mixTheme(Number(match[1]), match[2] as Tone);
   return getTripTheme("tomato").colors;
 }
+
+/** Non-text parts on a Trip colour (focus ring, icons) must reach this (WCAG 1.4.11). */
+export const MIN_UI_CONTRAST = 3;
+
+/** A #RRGGBB colour laid over another at `alpha` (0–1), as the browser composites it in sRGB. */
+export function overlay(top: string, alpha: number, under: string): string {
+  const channel = (i: number) => {
+    const value = parseInt(top.slice(i, i + 2), 16) * alpha + parseInt(under.slice(i, i + 2), 16) * (1 - alpha);
+    return Math.round(value).toString(16).padStart(2, "0");
+  };
+  return `#${channel(1)}${channel(3)}${channel(5)}`.toUpperCase();
+}
+
+/**
+ * The Trip switcher's glass lens on the Trip home hero (S06): a white tint over light Trip colours and
+ * a navy smoke over dark ones, so the lens pushes the field away from the text colour instead of toward
+ * it, and the Trip name on it stays at least 4.5:1 (C-5; trip-theme.test.ts checks every colour). The
+ * lens sits on the plain field: the hero keeps it clear of the accent disc.
+ */
+export function switcherLens(colors: TripColors): { tint: string; alpha: number } {
+  return colors.fg === NAVY ? { tint: "#FFFFFF", alpha: 0.3 } : { tint: NAVY, alpha: 0.16 };
+}

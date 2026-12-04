@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { getStrings } from "@/strings";
 import { cn } from "@/lib/utils";
@@ -31,7 +31,8 @@ export type SheetProps = {
 
 /**
  * A bottom sheet over the screen it came from (New Collection, Pay, Add expense, Reject).
- * Focus moves in and is trapped; Escape, the close button, the scrim or a drag down closes it.
+ * Focus moves in (to the close button, the first control) and is trapped; Escape, the close button,
+ * the scrim or a drag down closes it, and focus goes back to what opened it.
  */
 export function Sheet({
   open,
@@ -45,13 +46,28 @@ export function Sheet({
   className,
 }: SheetProps) {
   const t = getStrings().tp;
+  // A controlled sheet with no `trigger` (opened from a row, a step in the URL) has nothing for Radix to
+  // return focus to, so remember what had focus when it opened.
+  const opener = useRef<HTMLElement | null>(null);
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} defaultOpen={defaultOpen}>
+    // vaul 1.1.2 cancels Radix's open auto-focus unless autoFocus is set, and then never traps focus (C-1).
+    <Drawer open={open} onOpenChange={onOpenChange} defaultOpen={defaultOpen} autoFocus>
       {trigger ? <DrawerTrigger asChild>{trigger}</DrawerTrigger> : null}
       <DrawerContent
         className={cn("rounded-t-lg bg-surface-raised text-ink shadow-sheet", className)}
         // Radix links the description itself; without one, opt out explicitly.
         {...(description ? {} : { "aria-describedby": undefined })}
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          const target = opener.current;
+          opener.current = null;
+          // With a trigger, Radix focuses it. Without one, go back to the opener if it is still on screen.
+          if (trigger || !target?.isConnected) return;
+          event.preventDefault();
+          target.focus();
+        }}
       >
         <div aria-hidden="true" className="mx-auto mt-2.5 mb-1 h-[5px] w-11 shrink-0 rounded-full bg-line" />
         <div className="flex shrink-0 items-center gap-2 pr-2 pl-5">

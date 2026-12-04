@@ -11,10 +11,10 @@ describe("MyTripsSkeleton (S02 loading)", () => {
     const t = getStrings().home;
     render(<MyTripsSkeleton />);
     expect(screen.getByRole("heading", { level: 1, name: t.heading })).toBeTruthy();
-    // A live region announces its text, not an aria-label: the loading line must be inside it.
-    const status = screen.getByRole("status");
+    const status = screen.getByRole("status", { name: t.loading });
+    // A live region announces its text, not its label: the loading line must be inside it as text.
     expect(status.textContent).toBe(t.loading);
-    expect(status.lastElementChild?.getAttribute("aria-hidden")).toBe("true");
+    expect(status.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
     expect(status.querySelectorAll("li")).toHaveLength(3);
   });
 });

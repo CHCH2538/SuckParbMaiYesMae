@@ -37,12 +37,14 @@ import { STICKER_CATEGORIES } from "@/domain/stickers";
 import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
 import { format, getStrings } from "@/strings";
 import { InvitePanel } from "@/app/(app)/trips/[tripId]/invite/_components/invite-panel";
+import { BalanceDemos } from "./balance-demos";
 import { CollectionsDemos } from "./collections-demos";
 import { CreateTripDemos } from "./create-trip-demos";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
 import { SlipDemos } from "./slip-demos";
+import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
 import {
@@ -121,6 +123,7 @@ const BLOCKS = [
   ["paysheet", "PaySheet (S09)"],
   ["result", "ResultState"],
   ["offline", "OfflineState"],
+  ["states", "Not found, error and loading (S19, S20)"],
   ["collections", "Collections (SUC-10)"],
   ["slip", "Slip (SUC-12)"],
   ["poollog", "Pool log + change history (SUC-14)"],
@@ -539,6 +542,10 @@ export default function PreviewPage() {
         <OfflineDemo />
       </Block>
 
+      <Block id="states" name="Not found, error and loading (S19, S20)">
+        <StatesDemos />
+      </Block>
+
       <Block id="collections" name="Collections (SUC-10)">
         <CollectionsDemos />
       </Block>
@@ -553,6 +560,10 @@ export default function PreviewPage() {
 
       <Block id="triphome" name="Trip home (SUC-15)">
         <TripHomeDemos />
+      </Block>
+
+      <Block id="balance" name="Balance (SUC-24)">
+        <BalanceDemos />
       </Block>
 
       <Block id="create-trip" name="Create trip (SUC-8)">

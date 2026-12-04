@@ -12,7 +12,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { formErrors } from "../../../_components/issues";
-import { prepareSlipImage } from "./prepare-slip-image";
+import { prepareSlipImage } from "@/lib/slip-image";
 import { SlipGlyph, SlipResult, SlipThumb } from "./slip-result";
 import { SlipStatus } from "./slip-status";
 import type { SlipAction, SlipContext, SlipOutcome, SlipView } from "./types";
