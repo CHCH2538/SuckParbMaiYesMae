@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const redirect = vi.fn((url: string) => {
+  throw new Error(`redirect ${url}`);
+});
+vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
+const runAction = vi.fn();
+vi.mock("@/server/data", () => ({ runAction: (...args: unknown[]) => runAction(...args) }));
+vi.mock("@/server/data/account-promptpay", () => ({
+  setMyPromptPay: { name: "setMyPromptPay" },
+  removeMyPromptPay: { name: "removeMyPromptPay" },
+}));
+
+const { removeMyPromptPayAction, setMyPromptPayAction } = await import("./actions");
+
+const form = (entries: Record<string, string>) => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries(entries)) data.append(k, v);
+  return data;
+};
+
+beforeEach(() => {
+  runAction.mockReset();
+  redirect.mockClear();
+});
+
+describe("setMyPromptPayAction (SUC-38)", () => {
+  it("sends only the typed ID or the QR text, leaving out blanks and anything else, then lands with the toast", async () => {
+    runAction.mockResolvedValueOnce({ ok: true, data: "saved" });
+    await expect(setMyPromptPayAction("t1", null, form({ promptPayId: "", promptPayQr: "000201...", userId: "U2" }))).rejects.toThrow(
+      "redirect /trips/t1/members?promptPay=saved",
+    );
+    expect(runAction).toHaveBeenCalledWith({ name: "setMyPromptPay" }, { promptPayId: undefined, promptPayQr: "000201..." });
+  });
+
+  it("says changed after a change, on this screen when not opened from a Trip", async () => {
+    runAction.mockResolvedValueOnce({ ok: true, data: "changed" });
+    await expect(setMyPromptPayAction(undefined, null, form({ promptPayId: "0898765432" }))).rejects.toThrow(
+      "redirect /account/promptpay?promptPay=changed",
+    );
+  });
+
+  it("returns a refusal as it is, without leaving the screen", async () => {
+    const refusal = { ok: false, error: "invalid", issues: [{ path: "promptPayId", code: "same" }] };
+    runAction.mockResolvedValueOnce(refusal);
+    expect(await setMyPromptPayAction("t1", null, form({ promptPayId: "0898765432" }))).toEqual(refusal);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("removeMyPromptPayAction (SUC-38)", () => {
+  it("removes the actor's own, sending nothing from the form", async () => {
+    runAction.mockResolvedValueOnce({ ok: true, data: undefined });
+    await expect(removeMyPromptPayAction("t1")).rejects.toThrow("redirect /trips/t1/members?promptPay=removed");
+    expect(runAction).toHaveBeenCalledWith({ name: "removeMyPromptPay" }, {});
+  });
+
+  it("returns a failure as it is", async () => {
+    runAction.mockResolvedValueOnce({ ok: false, error: "failed" });
+    expect(await removeMyPromptPayAction(undefined)).toEqual({ ok: false, error: "failed" });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});

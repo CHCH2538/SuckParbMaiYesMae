@@ -6,7 +6,7 @@ import { promptPayPayload } from "@/domain/promptpay-qr";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
 import { balancesOf, listBalanceRows } from "./balance";
 import { actorMemberRow, listMemberRows } from "./collections";
-import { defineMutation, type MutationContext } from "./mutation";
+import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { receivingAccountFields, receivingAccountOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { getTripRecord, rowId } from "./trips";
@@ -37,25 +37,30 @@ const isConflict = (error: unknown) => (error as { code?: number }).code === 409
 /**
  * Sets or changes the actor's own PromptPay, typed or from their own bank QR, validated exactly as the
  * Money holder's (receiving-account.ts). The row is always the session's: nothing in the input names
- * whose it is. A Left member may set theirs: they may still be owed money.
+ * whose it is. A Left member may set theirs: they may still be owed money. The number already on file is
+ * refused as `same` (as the Money holder's change). Returns which toast fits: a first one, or a change.
  */
 export const setMyPromptPay = defineMutation({
   name: "setMyPromptPay",
   input: z.object(receivingAccountFields).transform((sent, ctx) => ({ promptPayId: receivingAccountOf(sent, ctx) })),
   authorize: (ctx) => ctx.actor !== null,
-  run: async ({ actor, db }, input) => {
+  run: async ({ actor, db }, input): Promise<"saved" | "changed"> => {
     const userId = actor!.userId;
-    const update = (row: AccountPromptPayRow) =>
-      db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: row.$id, data: { promptPayId: input.promptPayId } });
+    const update = async (row: AccountPromptPayRow) => {
+      if (row.promptPayId === input.promptPayId) throw new InvalidInputError("setMyPromptPay", [{ path: "promptPayId", code: "same" }]);
+      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: row.$id, data: { promptPayId: input.promptPayId } });
+      return "changed" as const;
+    };
     const existing = await rowOf(db, userId);
-    if (existing) return void (await update(existing));
+    if (existing) return update(existing);
     try {
       await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: ID.unique(), data: { userId, promptPayId: input.promptPayId } });
+      return "saved";
     } catch (error) {
       // A second tab set one in between: the unique index on userId refused this one; change that row.
       const raced = isConflict(error) ? await rowOf(db, userId) : null;
       if (!raced) throw error;
-      await update(raced);
+      return update(raced);
     }
   },
 });

@@ -99,6 +99,15 @@ describe("setMyPromptPay (SUC-38)", () => {
     expect(stored()).toHaveLength(1);
   });
 
+  it("says whether it was a first save or a change, and refuses the same number again as `same`", async () => {
+    expect(await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE })).toBe("saved");
+    expect(await codesOf(setMyPromptPay.execute(prae(), { promptPayId: "089-876-5432" }))).toEqual(["same"]);
+    expect(await codesOf(setMyPromptPay.execute(prae(), { promptPayQr: qrOf(PRAE_PHONE) }))).toEqual(["same"]);
+    expect(await setMyPromptPay.execute(prae(), { promptPayId: PRAE_NATIONAL_ID })).toBe("changed");
+    // Another person's number being the same is no concern of this one's.
+    expect(await setMyPromptPay.execute(guy(), { promptPayId: PRAE_NATIONAL_ID })).toBe("saved");
+  });
+
   it("ignores any userId sent in the input: the row is the session's", async () => {
     await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE, userId: GUY });
     expect(stored()).toEqual([expect.objectContaining({ userId: PRAE })]);

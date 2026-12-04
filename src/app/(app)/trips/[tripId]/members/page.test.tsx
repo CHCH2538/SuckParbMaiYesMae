@@ -38,9 +38,13 @@ vi.mock("@/server/data/balance", () => ({ listBalancesFor: () => balances() }));
 const receivingAccount = vi.fn(async (): Promise<{ kind: "phone"; masked: MaskedPromptPayId; last4: string } | null> => null);
 const holderRequest = vi.fn(async (): Promise<{ requestedBy: string; currentHolder: string } | null> => null);
 vi.mock("@/server/data/pool-wallets", () => ({ getMoneyHolderRequestFor: () => holderRequest(), getReceivingAccountFor: () => receivingAccount() }));
+const myPromptPay = vi.fn(async (): Promise<{ kind: "phone"; masked: MaskedPromptPayId; last4: string } | null> => null);
+vi.mock("@/server/data/account-promptpay", () => ({ getMyPromptPayFor: () => myPromptPay() }));
 
 const { default: MembersPage } = await import("./page");
 const t = getStrings().members;
+/** The Members' rows, without the viewer's own PromptPay row (SUC-38) above them. */
+const memberRows = () => screen.getAllByRole("listitem").filter((li) => !within(li).queryByText(getStrings().myPromptPay.row.title));
 
 const member = (overrides: Partial<MemberView>): MemberView => ({
   id: "m",
@@ -75,7 +79,7 @@ describe("Members page (S16)", () => {
     listMembers.mockResolvedValueOnce(data(false));
     render(await MembersPage(props));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("สมาชิก (3)");
-    const rows = screen.getAllByRole("listitem");
+    const rows = memberRows();
     expect(within(rows[0]!).getByText(t.list.creator)).toBeTruthy();
     expect(within(rows[1]!).getByText("แพร (ฉัน)")).toBeTruthy();
     expect(within(rows[1]!).getByText(t.list.moneyHolder)).toBeTruthy();
@@ -85,7 +89,7 @@ describe("Members page (S16)", () => {
   it("shows every Member's Balance, each opening its breakdown, and the Pool line", async () => {
     listMembers.mockResolvedValueOnce(data(false));
     render(await MembersPage(props));
-    const rows = screen.getAllByRole("listitem");
+    const rows = memberRows();
     expect(within(rows[0]!).getByText(getStrings().balance.word.owed)).toBeTruthy();
     expect(within(rows[1]!).getByText(getStrings().balance.word.owes)).toBeTruthy();
     expect(within(rows[2]!).getByText(getStrings().balance.summary.nothingRecorded)).toBeTruthy();
@@ -184,14 +188,26 @@ describe("Members page (S16)", () => {
     listMembers.mockResolvedValueOnce(data(false));
     receivingAccount.mockResolvedValueOnce({ kind: "phone", masked: "xxx-xxx-5678" as MaskedPromptPayId, last4: "5678" });
     render(await MembersPage(props));
-    expect(screen.getByRole("link", { name: /พร้อมเพย์รับเงิน/ }).getAttribute("href")).toBe("/trips/t1/promptpay");
+    expect(document.querySelector('a[href="/trips/t1/promptpay"]')).not.toBeNull();
     expect(screen.getByText(/xxx-xxx-5678/)).toBeTruthy();
   });
 
   it("shows no such row to anyone else", async () => {
     listMembers.mockResolvedValueOnce(data(true));
     render(await MembersPage(props));
-    expect(screen.queryByRole("link", { name: /พร้อมเพย์รับเงิน/ })).toBeNull();
+    expect(document.querySelector('a[href="/trips/t1/promptpay"]')).toBeNull();
+  });
+
+  it("gives every Member the way in to their own PromptPay (SUC-38), masked, and its toasts", async () => {
+    listMembers.mockResolvedValueOnce(data(false));
+    render(await MembersPage(props));
+    expect(document.querySelector('a[href="/account/promptpay?from=t1"]')?.textContent).toContain(getStrings().myPromptPay.row.none);
+    cleanup();
+    listMembers.mockResolvedValueOnce(data(true));
+    myPromptPay.mockResolvedValueOnce({ kind: "phone", masked: "xxx-xxx-5432" as MaskedPromptPayId, last4: "5432" });
+    render(await MembersPage({ ...props, searchParams: Promise.resolve({ promptPay: "changed" }) }));
+    expect(document.querySelector('a[href="/account/promptpay?from=t1"]')?.textContent).toContain("xxx-xxx-5432");
+    expect(await screen.findByText(getStrings().myPromptPay.toast.changed)).toBeTruthy();
   });
 
   it("says the account changed after a change", async () => {
@@ -225,7 +241,7 @@ describe("Members page (S16)", () => {
     it("marks a Left member on their row and offers to bring them back", async () => {
       listMembers.mockResolvedValueOnce(withMoney({ isLeft: true }));
       render(await MembersPage(props));
-      expect(within(screen.getAllByRole("listitem")[2]!).getByText(l.pill)).toBeTruthy();
+      expect(within(memberRows()[2]!).getByText(l.pill)).toBeTruthy();
       cleanup();
       listMembers.mockResolvedValueOnce(withMoney({ isLeft: true }));
       render(await MembersPage({ ...props, searchParams: Promise.resolve({ member: "m4" }) }));
