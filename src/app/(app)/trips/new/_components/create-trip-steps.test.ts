@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { checkStep, errorsFromIssues, type CreateTripDraft } from "./create-trip-steps";
+
+const draft: CreateTripDraft = {
+  details: { name: "โตเกียว 5 วัน", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
+  look: { code: "HND", typed: false, theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+  promptPayId: "081-234-5678",
+};
+
+describe("checkStep", () => {
+  it("passes a complete draft on every step", () => {
+    expect(checkStep("details", draft)).toEqual({});
+    expect(checkStep("look", draft)).toEqual({});
+    expect(checkStep("money", draft)).toEqual({});
+  });
+
+  it("details: name, destination and both dates are required, and the trip can't end before it starts", () => {
+    const empty = { ...draft, details: { name: "  ", destination: "", startDate: "", endDate: "" } };
+    expect(checkStep("details", empty)).toEqual({
+      name: "required",
+      destination: "required",
+      startDate: "required",
+      endDate: "required",
+    });
+    const backwards = { ...draft, details: { ...draft.details, endDate: "2027-04-02" } };
+    expect(checkStep("details", backwards)).toEqual({ endDate: "beforeStart" });
+    const sameDay = { ...draft, details: { ...draft.details, endDate: "2027-04-03" } };
+    expect(checkStep("details", sameDay)).toEqual({});
+  });
+
+  it("look: the code must be exactly 3 letters", () => {
+    expect(checkStep("look", { ...draft, look: { ...draft.look, code: "HN" } })).toEqual({ code: "invalid" });
+    expect(checkStep("look", { ...draft, look: { ...draft.look, code: "" } })).toEqual({ code: "invalid" });
+  });
+
+  it("money: a PromptPay ID is required and must be a mobile number or a valid national ID", () => {
+    expect(checkStep("money", { ...draft, promptPayId: " " })).toEqual({ promptPayId: "required" });
+    expect(checkStep("money", { ...draft, promptPayId: "12345" })).toEqual({ promptPayId: "invalid" });
+    expect(checkStep("money", { ...draft, promptPayId: "1-1017-00230-70-8" })).toEqual({});
+  });
+});
+
+describe("errorsFromIssues", () => {
+  it("opens the earliest step with a problem and puts each issue under its field", () => {
+    expect(
+      errorsFromIssues([
+        { path: "promptPayId", code: "custom" },
+        { path: "details.endDate", code: "custom" },
+        { path: "details.name", code: "too_big" },
+      ]),
+    ).toEqual({ step: "details", errors: { promptPayId: "invalid", endDate: "beforeStart", name: "required" }, tooManyTrips: false });
+    expect(errorsFromIssues([{ path: "look.code", code: "custom" }])).toEqual({
+      step: "look",
+      errors: { code: "invalid" },
+      tooManyTrips: false,
+    });
+  });
+
+  it("reports the open-Trip cap on the money step", () => {
+    expect(errorsFromIssues([{ path: "trip", code: "too_many_trips" }])).toEqual({
+      step: "money",
+      errors: {},
+      tooManyTrips: true,
+    });
+  });
+});
