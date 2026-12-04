@@ -21,4 +21,11 @@ describe("liffStateTarget", () => {
       expect(target(state)).toBeNull();
     }
   });
+
+  it("never leaves the site once dot segments are folded", () => {
+    for (const state of ["/.//evil.com", "/..//evil.com", "/%2e//evil.com", "/a/..//evil.com", "/%2e%2e//evil.com", "/a/b/../..//evil.com/x?y=1"]) {
+      expect(target(state)).toBeNull();
+    }
+    expect(target("/trips/a/../b")).toBe("/trips/b");
+  });
 });

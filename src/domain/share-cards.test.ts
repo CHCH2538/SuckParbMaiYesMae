@@ -63,6 +63,7 @@ describe("collectionStartedCard (C2)", () => {
     expect(card.altText).toBe("โตเกียว 5 วัน: เริ่มเก็บเงินรอบที่ 1 · ครบกำหนด 15 ม.ค.");
     const text = readable(card.contents);
     expect(text).not.toContain("ต่อคน");
+    expect(text).toContain("ยอดแต่ละคนไม่เท่ากัน กดจ่ายเลยเพื่อดูยอดของคุณ");
     expect(text).toContain("฿60,000 จาก 6 คน");
   });
 

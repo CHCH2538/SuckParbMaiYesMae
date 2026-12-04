@@ -7,7 +7,7 @@ const BASE = "https://same-site.invalid";
 
 export function liffStateTarget(search: URLSearchParams): string | null {
   const state = search.get("liff.state");
-  if (!state || !state.startsWith("/") || state.startsWith("//") || state.includes("\\")) return null;
+  if (!state || !isSameSitePath(state)) return null;
   let url: URL;
   try {
     url = new URL(state, BASE);
@@ -16,5 +16,13 @@ export function liffStateTarget(search: URLSearchParams): string | null {
   }
   if (url.origin !== BASE) return null;
   const target = `${url.pathname}${url.search}${url.hash}`;
-  return target === "/" ? null : target;
+  // Check the result too: URL folds dot segments, so "/.//evil.com" becomes "//evil.com", which a
+  // redirect would read as another host.
+  if (!isSameSitePath(target) || target === "/") return null;
+  return target;
+}
+
+/** A path on this site: starts with one "/", never "//", and has no backslash (browsers read "\\" as "/"). */
+function isSameSitePath(path: string): boolean {
+  return path.startsWith("/") && !path.startsWith("//") && !path.includes("\\");
 }

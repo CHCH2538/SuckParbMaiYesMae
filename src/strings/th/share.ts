@@ -21,6 +21,8 @@ export const share = {
     alt: "{trip}: {title} · ครบกำหนด {date}",
     altPerMember: "{trip}: {title} · คนละ {amount} · ครบกำหนด {date}",
     perMember: "ต่อคน",
+    /** When Members owe different amounts: no single amount on the card. */
+    perMemberVaries: "ยอดแต่ละคนไม่เท่ากัน กดจ่ายเลยเพื่อดูยอดของคุณ",
     due: "ครบกำหนด",
     total: "รวม",
     totalValue: "{amount} จาก {count} คน",

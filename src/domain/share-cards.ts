@@ -131,7 +131,7 @@ export function collectionStartedCard(input: CollectionStartedCardInput): FlexSh
   const body: Flex[] = [
     ...(isCustomName ? [text(input.collectionName!, { size: "15px", weight: "bold" })] : []),
     ...(perMember === undefined
-      ? []
+      ? [text(t.perMemberVaries, { size: "13px", color: C.muted, ...(isCustomName ? { margin: "8px" } : {}) })]
       : [
           { ...bigAmount(perMember), ...(isCustomName ? { margin: "8px" } : {}) },
           text(t.perMember, { size: "13px", color: C.muted }),
@@ -141,7 +141,7 @@ export function collectionStartedCard(input: CollectionStartedCardInput): FlexSh
         [t.due, date],
         [t.total, format(t.totalValue, { amount: formatBaht(input.totalSatang), count: input.memberCount })],
       ],
-      isCustomName || perMember !== undefined ? "12px" : undefined,
+      "12px",
     ),
   ];
 
