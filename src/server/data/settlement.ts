@@ -8,6 +8,7 @@ import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from 
 import { promptPayPayload } from "@/domain/promptpay-qr";
 import { settlementTransfers, type SettlementTransfer } from "@/domain/settlement";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
+import { getPayeePromptPayFor } from "./account-promptpay";
 import { balancesOf, listBalanceRows, poolWalletOf } from "./balance";
 import { addChange } from "./change-history";
 import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWalletRoles, writerMemberRow } from "./collections";
@@ -189,16 +190,6 @@ export async function readSettlement(db: Db, tripId: string): Promise<Settlement
 
 export const isTryAgain = (state: object | null): state is TryAgain => state !== null && "tryAgain" in state;
 
-/** A Member's own PromptPay ID as stored (digits), or null when they have none on file. */
-export type PromptPayIdOf = (db: Db, tripId: string, memberId: string) => Promise<string | null>;
-
-/**
- * TODO(SUC-38, PR #152): read the payee's stored PromptPay ID through SUC-38's data layer
- * (account-promptpay.ts) once it is on main. Until then no Member has one on file: only transfers into
- * the Pool wallet get a QR.
- */
-export const payeePromptPayIdOf: PromptPayIdOf = async () => null;
-
 /**
  * The actor's Member row when they may start the Settlement: the Trip creator or the Money holder, not
  * a Left member, of a Trip that accepts changes and is in its Settling phase. Null otherwise.
@@ -220,11 +211,7 @@ function starterNamesOf(trip: TripRecord, members: readonly MemberRow[], holderI
  * The Settlement as it stands, for a Member of the Trip (a Left member too); null for anyone else.
  * Before it starts, the transfers it would make now.
  */
-export async function getSettlementFor(
-  ctx: Ctx,
-  tripId: string,
-  { today = bangkokToday(), promptPayIdOf = payeePromptPayIdOf }: { today?: string; promptPayIdOf?: PromptPayIdOf } = {},
-): Promise<SettlementView | TryAgain | null> {
+export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangkokToday() }: { today?: string } = {}): Promise<SettlementView | TryAgain | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const { db } = ctx;
   const [me, trip] = await Promise.all([actorMemberRow(ctx, tripId), getTripRecord(db, tripId)]);
@@ -239,16 +226,21 @@ export async function getSettlementFor(
       ? { kind: "pool", holderName: nameOf(holderId), holderIsMe: holderId === me.$id }
       : { kind: "member", memberId, displayName: nameOf(memberId), isMe: memberId === me.$id };
 
-  // Each receiver's PromptPay ID, read once. The Pool wallet's is its receiving account, except while a
-  // new Money holder is asked: nobody knows yet whose account to pay (as the pay screen, S09).
-  const wallet = holderIsPool ? await getPoolWalletRow(db, tripId) : null;
-  const ids = new Map<string, Promise<string | null>>();
-  const storedIdOf = (memberId: string) => {
-    if (memberId === holderId && holderIsPool) return Promise.resolve(wallet && !wallet.pendingHolderMemberId ? wallet.promptPayId : null);
-    if (!ids.has(memberId)) ids.set(memberId, promptPayIdOf(db, tripId, memberId));
-    return ids.get(memberId)!;
-  };
   const mayPay = settlement !== null && tripPhaseInfo(trip, today).phase === "settling";
+  // Pool money goes where Pool money goes: the Pool wallet's receiving account (as Collection payments),
+  // except while a new Money holder is asked, when nobody knows yet whose account to pay (S09).
+  const wallet = holderIsPool ? await getPoolWalletRow(db, tripId) : null;
+  const poolId = wallet && !wallet.pendingHolderMemberId ? parseStoredPromptPayId(wallet.promptPayId) : null;
+  /**
+   * The QR for a transfer the viewer pays, once started and while Settling. Into the Pool wallet: its
+   * receiving account. To a Member: their own PromptPay, only through SUC-38's gate (getPayeePromptPayFor).
+   */
+  const qrOf = async (t: SettlementTransfer): Promise<SettlementTransferView["qr"] | null> => {
+    if (!mayPay || t.fromMemberId !== me.$id) return null;
+    if (t.toMemberId === holderId && holderIsPool) return poolId ? { masked: maskPromptPayId(poolId), payload: promptPayPayload(poolId, t.satang) } : null;
+    const payee = await getPayeePromptPayFor(ctx, tripId, t.toMemberId, today, t.satang);
+    return payee ? { masked: payee.payee.maskedPromptPayId, payload: payee.payload } : null;
+  };
 
   const done = completed.map(
     (t): SettlementTransferView => ({
@@ -263,7 +255,7 @@ export async function getSettlementFor(
   );
   const todo = await Promise.all(
     remaining.map(async (t): Promise<SettlementTransferView> => {
-      const id = parseStoredPromptPayId((await storedIdOf(t.toMemberId)) ?? "");
+      const qr = await qrOf(t);
       const isPool = t.toMemberId === holderId && holderIsPool;
       return {
         transferId: transferIdOf(tripId, t),
@@ -271,8 +263,9 @@ export async function getSettlementFor(
         to: partyOf(t.toMemberId),
         satang: t.satang,
         status: "todo",
-        receiverHasPromptPay: isPool || id !== null,
-        ...(mayPay && t.fromMemberId === me.$id && id && { qr: { masked: maskPromptPayId(id), payload: promptPayPayload(id, t.satang) } }),
+        // Whether a Member has one is only the payer's to know, through the gate.
+        receiverHasPromptPay: isPool || Boolean(qr),
+        ...(qr && { qr }),
       };
     }),
   );

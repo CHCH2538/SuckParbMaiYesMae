@@ -8,7 +8,7 @@ import { getBalanceFor, listBalancesFor } from "./balance";
 import { listMembersFor } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { getReceivingAccountFor } from "./pool-wallets";
-import { getSettlementPreviewFor } from "./settlement";
+import { getSettlementFor } from "./settlement";
 import { getTripHomeFor } from "./trip-home";
 import { createTrip } from "./trips";
 
@@ -237,7 +237,7 @@ describe("no leak in other reads", () => {
         listBalancesFor(viewer, tripId),
         getTripHomeFor(viewer, tripId, SETTLING),
         getReceivingAccountFor(viewer, tripId),
-        getSettlementPreviewFor(viewer, tripId),
+        getSettlementFor(viewer, tripId, { today: SETTLING }),
       ]);
       const text = JSON.stringify(reads);
       expect(text).not.toContain(PRAE_PHONE);

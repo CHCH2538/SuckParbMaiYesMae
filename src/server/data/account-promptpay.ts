@@ -1,16 +1,15 @@
 import "server-only";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
+import type { Satang } from "@/domain/money";
 import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
-import { settlementTransfers } from "@/domain/settlement";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
-import { balancesOf, listBalanceRows, poolWalletOf } from "./balance";
-import { actorMemberRow, listMemberRows, poolWalletRoles } from "./collections";
-import { listExpenseRows } from "./pool-expenses";
+import { actorMemberRow, listMemberRows } from "./collections";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { receivingAccountFields, receivingAccountOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
+import { isTryAgain, readSettlement } from "./settlement";
 import { getTripRecord, rowId } from "./trips";
 
 /**
@@ -93,33 +92,19 @@ export async function getMyPromptPayFor(ctx: Ctx): Promise<{ kind: PromptPayId["
 
 /**
  * THE Settlement gate: true when the Trip's Settlement (SUC-27) has a transfer still to make from
- * `fromMemberId` to `toMemberId`, from the same records and rules as getSettlementPreviewFor. The Money
- * holder counts with the Pool wallet they hold, so they owe Members when money is left over. When
- * SUC-27 stores completed transfers, they go in `completed` here too.
+ * `fromMemberId` to `toMemberId`. The same read as the Settlement screen (readSettlement): the Money
+ * holder counts with the Pool wallet they hold, and a transfer already received no longer counts.
+ * False while the reads disagree (readSettlement logs the Trip ID only).
  */
 export async function owesInSettlement(db: Ctx["db"], tripId: string, fromMemberId: string, toMemberId: string): Promise<boolean> {
-  const [members, rows, expenses, { holderId }] = await Promise.all([
-    listMemberRows(db, tripId),
-    listBalanceRows(db, tripId),
-    listExpenseRows(db, tripId),
-    poolWalletRoles(db, tripId),
-  ]);
-  if (!holderId) return false;
-  const transfers = settlementTransfers({
-    balances: balancesOf(
-      members.map((m) => m.$id),
-      rows,
-    ),
-    pool: poolWalletOf(rows, expenses),
-    moneyHolderMemberId: holderId,
-    completed: [],
-  });
-  return transfers.some((t) => t.fromMemberId === fromMemberId && t.toMemberId === toMemberId);
+  const state = await readSettlement(db, tripId);
+  if (!state || isTryAgain(state)) return false;
+  return state.remaining.some((t) => t.fromMemberId === fromMemberId && t.toMemberId === toMemberId);
 }
 
 export type PayeePromptPayView = {
   payee: { memberId: string; displayName: string; maskedPromptPayId: MaskedPromptPayId };
-  /** The PromptPay QR payload to the payee, with no amount (SUC-27 adds the transfer's). */
+  /** The PromptPay QR payload to the payee: with the transfer's amount when one is given (SUC-27). */
   payload: string;
 };
 
@@ -128,9 +113,16 @@ export type PayeePromptPayView = {
  * hold: the actor is a Member of the Trip (a Left member too: their Balance still counts); the Trip is in
  * its Settling phase (not Closed, not archived); the payee is another Member of the same Trip, with an
  * account; the actor owes the payee (owesInSettlement); and the payee has set a PromptPay. The number is
- * read only after every check passes, and leaves only inside the payload and masked.
+ * read only after every check passes, and leaves only inside the payload and masked. `satang`: the
+ * transfer's amount, as the server worked it out, put in the QR so the bank app fills it in.
  */
-export async function getPayeePromptPayFor(ctx: Ctx, tripId: string, payeeMemberId: string, today: string = bangkokToday()): Promise<PayeePromptPayView | null> {
+export async function getPayeePromptPayFor(
+  ctx: Ctx,
+  tripId: string,
+  payeeMemberId: string,
+  today: string = bangkokToday(),
+  satang?: Satang,
+): Promise<PayeePromptPayView | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(payeeMemberId).success) return null;
   const { db } = ctx;
   const me = await actorMemberRow(ctx, tripId);
@@ -144,5 +136,5 @@ export async function getPayeePromptPayFor(ctx: Ctx, tripId: string, payeeMember
   const row = await rowOf(db, payee.userId);
   const id = row && parseStoredPromptPayId(row.promptPayId);
   if (!id) return null;
-  return { payee: { memberId: payee.$id, displayName: payee.name, maskedPromptPayId: maskPromptPayId(id) }, payload: promptPayPayload(id) };
+  return { payee: { memberId: payee.$id, displayName: payee.name, maskedPromptPayId: maskPromptPayId(id) }, payload: promptPayPayload(id, satang) };
 }
