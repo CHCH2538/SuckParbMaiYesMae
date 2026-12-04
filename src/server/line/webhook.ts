@@ -8,6 +8,8 @@ import { countMembers } from "../data/members";
 import { ForbiddenError, type Actor } from "../data/mutation";
 import { getMoneyHolderName } from "../data/pool-wallets";
 import { isMember, listTripsFor, type TripRecord } from "../data/trips";
+import { claimUnlinkedNotice } from "../data/unlinked-notices";
+import { slipReply } from "./cards/slip-replies";
 import type { LineClient, LineMessage } from "./client";
 import type { AppLinks } from "./links";
 import {
@@ -21,11 +23,14 @@ import {
   tripsMessage,
   unknownMessage,
 } from "./messages";
+import { forTripMessage, moneyReply, nearestOpenTrip, type MoneyCommand } from "./money-replies";
 
 /**
  * What the bot does with each webhook event (SUC-16). Every answer is a reply (free), never a push.
  * Group rule (SUC-36): in a group the bot answers only an exact keyword or the link command and stays
- * silent on everything else; in a 1:1 chat it answers everything. Group replies carry no money.
+ * silent on everything else; in a 1:1 chat it answers everything. Group replies carry no Balance and no
+ * one Member's amount (SUC-18). A group with no linked Trip hears "not linked" at most once a day, and
+ * a sender who isn't a Member of the linked Trip gets no reply about it.
  *
  * The events come from a signature-checked request, so their user and group IDs are LINE's own.
  * Never log them, nor message text or reply tokens: errors are logged by name only.
@@ -59,9 +64,27 @@ type Source = z.output<typeof source>;
 /** "ผูกทริป 123456" or "link 123456", the whole message. */
 const LINK_COMMAND = /^(?:ผูกทริป|link)\s*(\d{6})$/i;
 
-function isAppKeyword(text: string): boolean {
-  const word = text.toLowerCase();
-  return word === "app" || word === getStrings().bot.keywords.app;
+type Command = "app" | MoneyCommand;
+
+/** Other spellings the bot answers, beside the keywords in the strings (SUC-18). */
+const OTHER_SPELLINGS = new Map<string, Command>([
+  ["app", "app"],
+  ["pool", "pool"],
+  ["สถานะ", "status"],
+  ["status", "status"],
+  ["ใครยังไม่จ่าย", "status"],
+  ["balance", "balance"],
+  ["เช็คยอด", "balance"],
+]);
+
+const folded = (text: string) => text.trim().normalize("NFC").toLowerCase();
+
+/** The command a message is, compared as a whole (trimmed, NFC, lowercase), never a part of it. */
+function commandOf(text: string): Command | null {
+  const word = folded(text);
+  const keywords = getStrings().bot.keywords;
+  const keyword = (Object.keys(keywords) as Command[]).find((key) => folded(keywords[key]) === word);
+  return keyword ?? OTHER_SPELLINGS.get(word) ?? null;
 }
 
 /** Handles each event on its own: one that fails is logged and the rest still run. */
@@ -71,25 +94,33 @@ export async function handleLineEvents(deps: BotDeps, events: unknown[]): Promis
     if (!parsed.success) continue;
     try {
       const reply = await answer(deps, parsed.data);
-      if (reply) await deps.line.reply(parsed.data.replyToken, [reply]);
+      if (reply.length) await deps.line.reply(parsed.data.replyToken, reply);
     } catch (error) {
       console.error(`LINE ${parsed.data.type} event failed:`, error instanceof Error ? error.name : "unknown error");
     }
   }
 }
 
-async function answer(deps: BotDeps, e: BotEvent): Promise<LineMessage | null> {
-  if (e.type === "join") return e.source.type === "group" ? joinedMessage({ trips: deps.links.trips() }) : null;
+const one = async (message: Promise<LineMessage | null> | LineMessage | null): Promise<LineMessage[]> => {
+  const m = await message;
+  return m ? [m] : [];
+};
+
+async function answer(deps: BotDeps, e: BotEvent): Promise<LineMessage[]> {
+  if (e.type === "join") return one(e.source.type === "group" ? joinedMessage({ trips: deps.links.trips() }) : null);
   const text = e.message.text.trim();
   if (e.source.type === "group") {
     const link = LINK_COMMAND.exec(text);
-    if (link) return linkThisGroup(deps, e.source, link[1]!);
-    if (isAppKeyword(text)) return groupApp(deps, e.source);
-    return null;
+    if (link) return one(linkThisGroup(deps, e.source, link[1]!));
+    const command = commandOf(text);
+    return command ? one(groupCommand(deps, e.source, command)) : [];
   }
   const actor = await deps.findActor(e.source.userId);
-  if (!actor) return signInMessage(deps.links.signIn("/"));
-  return isAppKeyword(text) ? myTrips(deps, actor) : unknownMessage({ trips: deps.links.trips() });
+  if (!actor) return one(signInMessage(deps.links.signIn("/")));
+  const command = commandOf(text);
+  if (command === "app") return one(myTrips(deps, actor));
+  if (command) return myMoney(deps, actor, command);
+  return one(unknownMessage({ trips: deps.links.trips() }));
 }
 
 const senderOf = (deps: BotDeps, s: Source) => (s.userId ? deps.findActor(s.userId) : Promise.resolve(null));
@@ -119,11 +150,31 @@ async function linkThisGroup(deps: BotDeps, s: Extract<Source, { type: "group" }
   }
 }
 
-async function groupApp(deps: BotDeps, s: Extract<Source, { type: "group" }>): Promise<LineMessage> {
+/** A keyword in a group: about the linked Trip, for its Members only. */
+async function groupCommand(deps: BotDeps, s: Extract<Source, { type: "group" }>, command: Command): Promise<LineMessage | null> {
   const [actor, trip] = await Promise.all([senderOf(deps, s), findLinkedTrip(deps.db, s.groupId)]);
-  if (!actor) return signInMessage(deps.links.signIn(trip ? `/trips/${trip.id}` : "/"));
-  if (!trip) return joinedMessage({ trips: deps.links.trips() });
-  return tripApp(deps, trip);
+  if (!trip) {
+    // No Trip, so nothing to name: the generic "not linked", at most once a day per group.
+    return (await claimUnlinkedNotice(deps.db, s.groupId)) ? slipReply({ kind: "notLinked", where: "group", signInUrl: deps.links.trips() }) : null;
+  }
+  if (!actor) return signInMessage(deps.links.signIn(command === "app" ? `/trips/${trip.id}` : "/"));
+  if (command !== "app") return moneyReply(deps, { actor, tripId: trip.id, command, audience: "group" });
+  // Only a Member may learn the Trip's name, dates and Money holder.
+  return (await isMember(deps.db, trip.id, actor.userId)) ? tripApp(deps, trip) : null;
+}
+
+/**
+ * A money keyword in 1:1: about the person's open Trip nearest today. With several open Trips, a line
+ * first says which one it is.
+ */
+async function myMoney(deps: BotDeps, actor: Actor, command: MoneyCommand): Promise<LineMessage[]> {
+  const trips = await listTripsFor({ actor, db: deps.db });
+  const trip = nearestOpenTrip(trips);
+  if (!trip) return one(myTrips(deps, actor));
+  const reply = await moneyReply(deps, { actor, tripId: trip.id, command, audience: "user" });
+  if (!reply) return [];
+  const open = trips.filter((t) => !t.closed).length;
+  return open > 1 ? [forTripMessage(trip.name, open), reply] : [reply];
 }
 
 async function tripApp(deps: BotDeps, trip: Pick<TripRecord, "id" | "name" | "look" | "startDate" | "endDate">) {
