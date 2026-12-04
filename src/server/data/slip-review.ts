@@ -41,8 +41,11 @@ async function decision(ctx: Ctx, tripId: string, slipId: string) {
   return { me, wallet, slip, payment };
 }
 
-/** The holder must say they found the money: the holder changed, or nothing was owed to compare with. */
-const needsBankCheck = (slip: SlipRow) => slip.holderChanged || !slip.collectionId;
+/**
+ * The holder must say they found the money: the holder changed, nothing was owed to compare with, or
+ * the QR could not be read, so neither reuse nor anything else about the transfer was checked.
+ */
+const needsBankCheck = (slip: SlipRow) => slip.holderChanged || !slip.collectionId || slip.qrStatus === "unreadable";
 
 /**
  * S14 amount: the Money holder confirms the amount that reached their bank account. It starts at what

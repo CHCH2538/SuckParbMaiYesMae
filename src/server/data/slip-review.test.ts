@@ -246,7 +246,18 @@ describe("the queue and the badge", () => {
     const { tripId, collectionId } = await setup();
     await send(guy(), { tripId, collectionId, image: await slipImage(null) });
     await sendUnreadableSlip.execute(guy(), { tripId, collectionId, slipId: slipRow().$id });
-    expect((await listSlipsToReviewFor(prae(), tripId))!.slips[0]).toMatchObject({ isUnchecked: true });
+    expect((await listSlipsToReviewFor(prae(), tripId))!.slips[0]).toMatchObject({ isUnchecked: true, needsBankCheck: true });
     expect(bucket.files.size).toBe(1);
+  });
+
+  it("confirms a Slip sent anyway only with the bank tick", async () => {
+    const { tripId, collectionId } = await setup();
+    await send(guy(), { tripId, collectionId, image: await slipImage(null) });
+    const slipId = slipRow().$id;
+    await sendUnreadableSlip.execute(guy(), { tripId, collectionId, slipId });
+    expect(await issuesOf(confirmSlip.execute(prae(), { tripId, slipId, amount: "10,000" }))).toEqual([{ path: "checkedBank", code: "required" }]);
+    await confirmSlip.execute(prae(), { tripId, slipId, amount: "10,000", checkedBank: true });
+    expect(slipRow()).toMatchObject({ status: "confirmed" });
+    expect(fake.tables("change_history").at(-1)!.fields).toContain("checkedBank");
   });
 });
