@@ -32,6 +32,7 @@ export const TABLES = {
   poolExpenses: "pool_expenses",
   poolExpenseShares: "pool_expense_shares",
   expenseCategories: "expense_categories",
+  advanceRepayments: "advance_repayments",
   sideExpenses: "side_expenses",
   sideExpenseShares: "side_expense_shares",
   deletedTrips: "deleted_trips",
@@ -243,6 +244,13 @@ export const SCHEMA: TableSpec[] = [
           "trip_unarchived",
           "promptpay_set",
           "promptpay_changed",
+          // SUC-22. targetId: the Advance (also for advance_repaid).
+          "advance_recorded",
+          "advance_updated",
+          "advance_deleted",
+          "advance_approved",
+          "advance_rejected",
+          "advance_repaid",
           "receipt_attached",
           "receipt_waived",
           "side_expense_created",
@@ -469,6 +477,18 @@ export const SCHEMA: TableSpec[] = [
       { key: "note", type: "varchar", size: 200, required: false },
       // The Trip creator or Money holder who recorded it. Every Member of the Trip sees who.
       { key: "recordedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+      // ---- SUC-22 Advances (advances.ts). All empty on a Pool expense paid from the Pool wallet.
+      // The Member who paid with their own money: set means the row is an Advance, never money out of
+      // the Pool wallet. They also recorded it.
+      { key: "paidByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      // Only an approved Advance counts. The Trip creator or Money holder (never the payer) decides.
+      { key: "advanceStatus", type: "enum", required: false, elements: ["pending", "approved", "rejected"] },
+      // Who approved or rejected it, their name then, when, and why (rejected: 1–200 characters).
+      { key: "decidedByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      { key: "decidedByName", type: "varchar", size: 80, required: false },
+      { key: "decidedAt", type: "datetime", required: false },
+      { key: "rejectReason", type: "varchar", size: 200, required: false },
+      // ---- end SUC-22
       // SUC-21 Receipts. The Receipt photo: a file in the private `receipts` bucket. Empty: none yet.
       { key: "receiptFileId", type: "varchar", size: ID_SIZE, required: false },
       // The Trip creator or Money holder who waived the Receipt, their name then (so it still names
@@ -508,6 +528,28 @@ export const SCHEMA: TableSpec[] = [
       { key: "nameKey", type: "varchar", size: 80, required: true },
     ],
     indexes: [{ key: "trip_name", type: "unique", columns: ["tripId", "nameKey"] }],
+  },
+  {
+    // SUC-22: the Money holder paying an approved Advance back before the Settlement. Money out of the
+    // Pool wallet, shown in the Pool log. Never more than the Advance still owed.
+    id: TABLES.advanceRepayments,
+    name: "Advance repayments",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // The Advance (a pool_expenses row) this pays back.
+      { key: "expenseId", type: "varchar", size: ID_SIZE, required: true },
+      // Who was paid back: the Advance's payer, kept so Balances read it without the Advance.
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
+      // The Bangkok calendar day the money went out, YYYY-MM-DD.
+      { key: "paidOn", type: "varchar", size: 10, required: true },
+      // The Money holder who recorded it.
+      { key: "recordedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+    ],
+    indexes: [
+      { key: "trip", type: "key", columns: ["tripId"] },
+      { key: "expense", type: "key", columns: ["expenseId"] },
+    ],
   },
   {
     // SUC-23: a cost one Member paid for a subset of Members. It never touches the Pool wallet: it is

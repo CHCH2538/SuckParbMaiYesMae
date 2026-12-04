@@ -23,6 +23,13 @@ export type ChangeAction =
   /** SUC-48: the Money holder's receiving account, set at create-Trip and changed later. Masked values only. */
   | "promptpay_set"
   | "promptpay_changed"
+  /** SUC-22: an Advance's life. targetId is the Advance, also for a repayment. A reject keeps its reason. */
+  | "advance_recorded"
+  | "advance_updated"
+  | "advance_deleted"
+  | "advance_approved"
+  | "advance_rejected"
+  | "advance_repaid"
   /** SUC-21: a Pool expense's Receipt attached (or replaced), or waived. No fields; the target is the expense. */
   | "receipt_attached"
   | "receipt_waived"

@@ -1,0 +1,678 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { ID, Query } from "node-appwrite";
+import { z } from "zod";
+import type { Satang } from "@/domain/money";
+import { splitEqually } from "@/domain/split";
+import { bangkokToday } from "@/domain/trip-phase";
+import { getStrings } from "@/strings";
+import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
+import { addChange, type FieldChange } from "./change-history";
+import { actorMemberRow, listMemberRows, poolWalletRoles } from "./collections";
+import { bahtAmount, requiredText, spentOn } from "./fields";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+import {
+  chargedMemberIds,
+  checkCategory,
+  expenseFields,
+  inTransaction,
+  inTripOrder,
+  isAdvanceRow,
+  isChargedToAll,
+  listAllExpenseRows,
+  listCategories,
+  listShareRows,
+  mustFitOneTransaction,
+  noOneChosen,
+  planExpenseUpdate,
+  recordFields,
+  shareWrites,
+  someoneChosen,
+  splitMemberIds,
+  stageShares,
+  type ExpenseCategory,
+  type ExpenseMember,
+  type ExpenseRow,
+  type MemberRow,
+  type ShareRow,
+} from "./pool-expenses";
+import { DATABASE_ID, TABLES } from "./schema";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
+
+/**
+ * Advances (SUC-22): a Pool expense a Member paid with their own money, which the Pool wallet owes back
+ * once approved. Stored as a pool_expenses row with `paidByMemberId` set, split with splitEqually like
+ * any Pool expense (pool-expenses.ts), so its shares are pool_expense_shares rows.
+ *
+ * - Any Member of an open Trip records one; it waits (`pending`) and counts nowhere until approved.
+ * - The Trip creator or Money holder approves it, or rejects it with a reason. Never the payer:
+ *   nobody approves money owed to themselves.
+ * - Until approved, only the payer edits or deletes it (editing a rejected one sends it back to wait).
+ *   Once approved, only the Trip creator or Money holder does, again never the payer.
+ * - An approved Advance is not money out of the Pool wallet (the Member's own money paid). It is cleared
+ *   at the Settlement, or earlier by the Money holder: that repayment IS money out (advance-repayments.ts).
+ *
+ * Every mutation reads who the actor is again inside `run`, just before writing, and writes the change
+ * and its Change history row in one transaction. Balances fold Advances in with SUC-24: see
+ * listApprovedAdvanceRecords and advanceAmountsOf.
+ */
+
+type Ctx = Pick<MutationContext, "actor" | "db">;
+type Db = Ctx["db"];
+
+export type AdvanceStatus = "pending" | "approved" | "rejected";
+
+export type AdvanceRow = ExpenseRow & {
+  paidByMemberId: string;
+  advanceStatus: AdvanceStatus;
+  decidedByMemberId?: string | null;
+  decidedByName?: string | null;
+  decidedAt?: string | null;
+  rejectReason?: string | null;
+  // SUC-21's Receipt columns (receiptFileId, receiptWaivedAt) come with ExpenseRow.
+};
+
+/** PM decision (SUC-22): an Advance is approved, and so ever counts, only with a Receipt or a waiver. */
+export const hasReceiptOrWaiver = (row: Pick<AdvanceRow, "receiptFileId" | "receiptWaivedAt">): boolean =>
+  Boolean(row.receiptFileId) || Boolean(row.receiptWaivedAt);
+
+const asAdvance = (row: ExpenseRow): AdvanceRow | null => (isAdvanceRow(row) ? (row as AdvanceRow) : null);
+
+/** An Advance of this Trip, or null (also a Pool expense, or one of another Trip). */
+async function getAdvanceRow(db: Db, tripId: string, expenseId: string): Promise<AdvanceRow | null> {
+  try {
+    const row = await db.getRow<ExpenseRow>({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: expenseId });
+    return row.tripId === tripId ? asAdvance(row) : null;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+}
+
+async function repaymentsOf(db: Db, tripId: string, expenseId: string): Promise<RepaymentRow[]> {
+  return (await listRepaymentRows(db, tripId)).filter((r) => r.expenseId === expenseId);
+}
+
+// ---------------------------------------------------------------- who may do what
+
+type Standing = {
+  me: MemberRow;
+  /** The Trip creator or the Money holder. */
+  isManager: boolean;
+  isHolder: boolean;
+};
+
+/** The actor in a Trip they belong to that takes changes (not Closed, not archived), or null. Read in `authorize` and again in `run`. */
+async function standingIn(ctx: Ctx, tripId: string): Promise<Standing | null> {
+  if (!ctx.actor) return null;
+  const [trip, me, { holderId }] = await Promise.all([getTripRecord(ctx.db, tripId), actorMemberRow(ctx, tripId), poolWalletRoles(ctx.db, tripId)]);
+  if (!trip || !acceptsChanges(trip) || !me) return null;
+  const isHolder = me.$id === holderId;
+  return { me, isHolder, isManager: isHolder || me.userId === trip.creatorUserId };
+}
+
+/** The actor and the Advance, as they are now. */
+async function standingOn(ctx: Ctx, tripId: string, expenseId: string): Promise<(Standing & { advance: AdvanceRow }) | null> {
+  const [standing, advance] = await Promise.all([standingIn(ctx, tripId), getAdvanceRow(ctx.db, tripId, expenseId)]);
+  return standing && advance ? { ...standing, advance } : null;
+}
+
+const isPayer = (s: Standing & { advance: AdvanceRow }) => s.advance.paidByMemberId === s.me.$id;
+
+/** Edit or delete: the payer until it is approved; after that the Trip creator or Money holder, not the payer. */
+const mayChange = (s: Standing & { advance: AdvanceRow }) => (s.advance.advanceStatus === "approved" ? s.isManager && !isPayer(s) : isPayer(s));
+/** Approve or reject: a waiting Advance, by the Trip creator or Money holder, not the payer. */
+const mayDecide = (s: Standing & { advance: AdvanceRow }) => s.advance.advanceStatus === "pending" && s.isManager && !isPayer(s);
+/** Pay back early: an approved Advance, by the Money holder, never their own (the Settlement settles that one). */
+const mayRepay = (s: Standing & { advance: AdvanceRow }) => s.advance.advanceStatus === "approved" && s.isHolder && !isPayer(s);
+
+/**
+ * What a viewer saw of an Advance: its fields, split, status, Receipt and what was paid back. The page
+ * binds it into approve, reject, edit, delete and pay back; `run` refuses (`version` / `changed`) when the
+ * Advance moved on since, so nobody approves or changes an amount they never saw.
+ */
+export function advanceVersionOf(
+  advance: AdvanceRow,
+  shares: readonly Pick<ShareRow, "memberId" | "amountSatang">[],
+  repayments: readonly Pick<RepaymentRow, "amountSatang">[],
+): string {
+  const parts = [
+    advance.title,
+    advance.amountSatang,
+    advance.spentOn,
+    advance.categoryId,
+    advance.note ?? "",
+    advance.advanceStatus,
+    advance.receiptFileId ?? "",
+    advance.receiptWaivedAt ?? "",
+    shares.map((s) => `${s.memberId}:${s.amountSatang}`).toSorted(),
+    repayments.length,
+    repaidSatangOf(repayments),
+  ];
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 16);
+}
+
+function mustBeAsSeen(mutation: string, seen: string, now: string): void {
+  if (seen !== now) throw new InvalidInputError(mutation, [{ path: "version", code: "changed" }]);
+}
+
+const invalid = (mutation: string, path: string, code: string) => new InvalidInputError(mutation, [{ path, code }]);
+const isConflict = (error: unknown) => (error as { code?: number }).code === 409;
+
+/** A transaction whose fixed Change history row ID was taken a moment ago: someone else got there first. */
+async function onceOnly(mutation: string, write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    if (isConflict(error)) throw new ForbiddenError(mutation);
+    throw error;
+  }
+}
+
+/** The stored fields as the Change history records them, with nothing empty. */
+const storedFields = (fields: ReturnType<typeof recordFields>, side: "before" | "after"): FieldChange[] =>
+  fields.filter(([, value]) => value !== null).map(([field, value]) => ({ field, [side]: value as FieldChange["after"] }));
+
+// ---------------------------------------------------------------- mutations
+
+const advanceInput = z.object({ tripId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
+/** advanceVersionOf, as the viewer's screen had it. */
+const version = z.string().regex(/^[0-9a-f]{16}$/);
+const advanceUpdateInput = z.object({ tripId: rowId, expenseId: rowId, version, ...expenseFields }).refine(someoneChosen, noOneChosen());
+const oneAdvance = z.object({ tripId: rowId, expenseId: rowId });
+/** An action on an Advance someone is looking at: approve, reject, edit, delete, pay back. */
+const seenAdvance = oneAdvance.extend({ version });
+
+/** S11 "I paid with my own money": any Member of an open Trip records an Advance they paid. It waits for approval. */
+export const recordAdvance = defineMutation({
+  name: "recordAdvance",
+  input: advanceInput,
+  authorize: async (ctx, input) => (await standingIn(ctx, input.tripId)) !== null,
+  run: async (ctx, input): Promise<{ expenseId: string }> => {
+    const { db } = ctx;
+    const now = await standingIn(ctx, input.tripId);
+    if (!now) throw new ForbiddenError(recordAdvance.name);
+    const members = inTripOrder(await listMemberRows(db, input.tripId));
+    await checkCategory(recordAdvance.name, db, input.tripId, input.categoryId);
+    const shares = splitEqually(input.amount, chargedMemberIds(recordAdvance.name, input, members));
+    // The Advance, one row per share, and the Change history row.
+    mustFitOneTransaction(recordAdvance.name, 1 + shares.length + 1);
+
+    const expenseId = ID.unique();
+    const data = {
+      tripId: input.tripId,
+      title: input.title,
+      amountSatang: input.amount,
+      spentOn: input.spentOn,
+      categoryId: input.categoryId,
+      note: input.note,
+      recordedByMemberId: now.me.$id,
+      paidByMemberId: now.me.$id,
+      advanceStatus: "pending",
+    };
+    // The Receipt is attached afterwards, on the expense, through SUC-21's attachReceipt.
+    await inTransaction(db, async (transactionId) => {
+      await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: expenseId, data, transactionId });
+      await stageShares(db, { tripId: input.tripId, expenseId }, shares, [], transactionId);
+      const fields = storedFields(recordFields(data, shares.map((s) => s.memberId)), "after");
+      await addChange(
+        db,
+        { tripId: input.tripId, memberId: now.me.$id, memberName: now.me.name, action: "advance_recorded", targetId: expenseId, fields },
+        transactionId,
+      );
+    });
+    return { expenseId };
+  },
+});
+
+/**
+ * Edit an Advance: the payer while it waits or after it was rejected (a rejected one goes back to wait);
+ * once approved, the Trip creator or Money holder. Never below what was already paid back.
+ */
+export const updateAdvance = defineMutation({
+  name: "updateAdvance",
+  input: advanceUpdateInput,
+  authorize: async (ctx, input) => {
+    const s = await standingOn(ctx, input.tripId, input.expenseId);
+    return s !== null && mayChange(s);
+  },
+  run: async (ctx, input) => {
+    const { db } = ctx;
+    const now = await standingOn(ctx, input.tripId, input.expenseId);
+    if (!now || !mayChange(now)) throw new ForbiddenError(updateAdvance.name);
+    const { advance, me } = now;
+    const [memberRows, stored, repayments] = await Promise.all([
+      listMemberRows(db, input.tripId),
+      listShareRows(db, input.expenseId),
+      repaymentsOf(db, input.tripId, input.expenseId),
+    ]);
+    mustBeAsSeen(updateAdvance.name, input.version, advanceVersionOf(advance, stored, repayments));
+    await checkCategory(updateAdvance.name, db, input.tripId, input.categoryId);
+    if (input.amount < repaidSatangOf(repayments)) throw invalid(updateAdvance.name, "amount", "below_repaid");
+    const { after, shares, fields } = planExpenseUpdate(updateAdvance.name, input, advance, stored, inTripOrder(memberRows));
+    if (fields.length === 0) return;
+    const resubmit = advance.advanceStatus === "rejected";
+    const status = resubmit ? { advanceStatus: "pending", decidedByMemberId: null, decidedByName: null, decidedAt: null, rejectReason: null } : {};
+    const changed: FieldChange[] = resubmit ? [...fields, { field: "advanceStatus", before: "rejected", after: "pending" }] : fields;
+    mustFitOneTransaction(updateAdvance.name, 1 + shareWrites(shares, stored) + 1);
+
+    await inTransaction(db, async (transactionId) => {
+      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: input.expenseId, data: { ...after, ...status }, transactionId });
+      await stageShares(db, { tripId: input.tripId, expenseId: input.expenseId }, shares, stored, transactionId);
+      await addChange(
+        db,
+        { tripId: input.tripId, memberId: me.$id, memberName: me.name, action: "advance_updated", targetId: input.expenseId, fields: changed },
+        transactionId,
+      );
+    });
+  },
+});
+
+/** Delete an Advance: the same people as editing it. Not once any of it was paid back. */
+export const deleteAdvance = defineMutation({
+  name: "deleteAdvance",
+  input: seenAdvance,
+  authorize: async (ctx, input) => {
+    const s = await standingOn(ctx, input.tripId, input.expenseId);
+    return s !== null && mayChange(s);
+  },
+  run: async (ctx, input) => {
+    const { db } = ctx;
+    const now = await standingOn(ctx, input.tripId, input.expenseId);
+    if (!now || !mayChange(now)) throw new ForbiddenError(deleteAdvance.name);
+    const { advance, me } = now;
+    const [memberRows, stored, repayments] = await Promise.all([
+      listMemberRows(db, input.tripId),
+      listShareRows(db, input.expenseId),
+      repaymentsOf(db, input.tripId, input.expenseId),
+    ]);
+    mustBeAsSeen(deleteAdvance.name, input.version, advanceVersionOf(advance, stored, repayments));
+    if (repayments.length > 0) throw invalid(deleteAdvance.name, "expenseId", "repaid");
+    const fields = [
+      ...storedFields(recordFields(advance, splitMemberIds(stored, inTripOrder(memberRows))), "before"),
+      { field: "advanceStatus", before: advance.advanceStatus },
+    ];
+    // Fits whenever saving it did: its shares, the Advance and the Change history row.
+    mustFitOneTransaction(deleteAdvance.name, stored.length + 2);
+
+    await inTransaction(db, async (transactionId) => {
+      for (const share of stored) {
+        await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenseShares, rowId: share.$id, transactionId });
+      }
+      await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: input.expenseId, transactionId });
+      await addChange(
+        db,
+        { tripId: input.tripId, memberId: me.$id, memberName: me.name, action: "advance_deleted", targetId: input.expenseId, fields },
+        transactionId,
+      );
+    });
+  },
+});
+
+/**
+ * The Change history row ID of the next decision on an Advance: the Advance plus how many decisions it
+ * already has. Two decisions at once read the same count, so the second write is a 409 and rolls back.
+ */
+async function nextDecisionId(db: Db, tripId: string, expenseId: string): Promise<string> {
+  const { rows } = await db.listRows({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.changeHistory,
+    queries: [
+      Query.equal("tripId", tripId),
+      Query.equal("targetId", expenseId),
+      Query.equal("action", ["advance_approved", "advance_rejected"]),
+      Query.select(["$id"]),
+      Query.limit(1000),
+    ],
+    total: false,
+  });
+  return `${expenseId}-d${rows.length}`;
+}
+
+async function decide(ctx: Ctx, mutation: string, input: { tripId: string; expenseId: string; version: string; reason?: string }): Promise<void> {
+  const { db } = ctx;
+  const now = await standingOn(ctx, input.tripId, input.expenseId);
+  if (!now || !mayDecide(now)) throw new ForbiddenError(mutation);
+  const { me } = now;
+  const [shares, repayments] = await Promise.all([listShareRows(db, input.expenseId), repaymentsOf(db, input.tripId, input.expenseId)]);
+  // The amount and split the approver saw, not whatever the payer saved after they opened it.
+  mustBeAsSeen(mutation, input.version, advanceVersionOf(now.advance, shares, repayments));
+  const approved = input.reason === undefined;
+  // Checked here, on the Advance as it is now: no Receipt and no waiver, no approval. Rejecting is fine.
+  if (approved && !hasReceiptOrWaiver(now.advance)) throw invalid(mutation, "receipt", "receipt-required");
+  const status: AdvanceStatus = approved ? "approved" : "rejected";
+  const changeId = await nextDecisionId(db, input.tripId, input.expenseId);
+  await onceOnly(mutation, () =>
+    inTransaction(db, async (transactionId) => {
+      // First the one-time Change history row: a second decision at the same moment fails here.
+      await addChange(
+        db,
+        {
+          rowId: changeId,
+          tripId: input.tripId,
+          memberId: me.$id,
+          memberName: me.name,
+          action: approved ? "advance_approved" : "advance_rejected",
+          targetId: input.expenseId,
+          fields: [{ field: "advanceStatus", before: "pending", after: status }],
+          ...(input.reason !== undefined && { reason: input.reason }),
+        },
+        transactionId,
+      );
+      await db.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.poolExpenses,
+        rowId: input.expenseId,
+        data: {
+          advanceStatus: status,
+          decidedByMemberId: me.$id,
+          decidedByName: me.name.slice(0, 80),
+          decidedAt: new Date().toISOString(),
+          rejectReason: input.reason ?? null,
+        },
+        transactionId,
+      });
+    }),
+  );
+}
+
+/**
+ * S14: the Trip creator or Money holder approves a waiting Advance (not their own). From now on it
+ * counts. Refused (`receipt` / `receipt-required`) while it has neither a Receipt nor a waiver.
+ */
+export const approveAdvance = defineMutation({
+  name: "approveAdvance",
+  input: seenAdvance,
+  authorize: async (ctx, input) => {
+    const s = await standingOn(ctx, input.tripId, input.expenseId);
+    return s !== null && mayDecide(s);
+  },
+  run: (ctx, input): Promise<void> => decide(ctx, "approveAdvance", input),
+});
+
+/** S14: the Trip creator or Money holder rejects a waiting Advance (not their own), with a reason of 1–200 characters. */
+export const rejectAdvance = defineMutation({
+  name: "rejectAdvance",
+  input: seenAdvance.extend({ reason: requiredText(200) }),
+  authorize: async (ctx, input) => {
+    const s = await standingOn(ctx, input.tripId, input.expenseId);
+    return s !== null && mayDecide(s);
+  },
+  run: (ctx, input): Promise<void> => decide(ctx, "rejectAdvance", input),
+});
+
+/**
+ * The Money holder pays an approved Advance back before the Settlement, and records the transfer: money
+ * out of the Pool wallet, in the Pool log. Never more than is still owed on it. Two repayments at once
+ * read the same count of earlier ones and share a Change history row ID: the second rolls back.
+ */
+export const recordAdvanceRepayment = defineMutation({
+  name: "recordAdvanceRepayment",
+  input: seenAdvance.extend({ amount: bahtAmount, paidOn: spentOn }),
+  authorize: async (ctx, input) => {
+    const s = await standingOn(ctx, input.tripId, input.expenseId);
+    return s !== null && mayRepay(s);
+  },
+  run: async (ctx, input): Promise<{ repaymentId: string; owedSatang: Satang }> => {
+    const { db } = ctx;
+    const now = await standingOn(ctx, input.tripId, input.expenseId);
+    if (!now || !mayRepay(now)) throw new ForbiddenError(recordAdvanceRepayment.name);
+    const { advance, me } = now;
+    const [earlier, shares] = await Promise.all([repaymentsOf(db, input.tripId, input.expenseId), listShareRows(db, input.expenseId)]);
+    mustBeAsSeen(recordAdvanceRepayment.name, input.version, advanceVersionOf(advance, shares, earlier));
+    const owed = advance.amountSatang - repaidSatangOf(earlier);
+    if (input.amount > owed) throw invalid(recordAdvanceRepayment.name, "amount", "more_than_owed");
+
+    const repaymentId = ID.unique();
+    await onceOnly(recordAdvanceRepayment.name, () =>
+      inTransaction(db, async (transactionId) => {
+        await addChange(
+          db,
+          {
+            rowId: `${input.expenseId}-r${earlier.length}`,
+            tripId: input.tripId,
+            memberId: me.$id,
+            memberName: me.name,
+            action: "advance_repaid",
+            targetId: input.expenseId,
+            fields: [
+              { field: "amountSatang", after: input.amount, memberId: advance.paidByMemberId },
+              { field: "paidOn", after: input.paidOn },
+            ],
+          },
+          transactionId,
+        );
+        await db.createRow({
+          databaseId: DATABASE_ID,
+          tableId: TABLES.advanceRepayments,
+          rowId: repaymentId,
+          data: {
+            tripId: input.tripId,
+            expenseId: input.expenseId,
+            memberId: advance.paidByMemberId,
+            amountSatang: input.amount,
+            paidOn: input.paidOn,
+            recordedByMemberId: me.$id,
+          },
+          transactionId,
+        });
+      }),
+    );
+    return { repaymentId, owedSatang: owed - input.amount };
+  },
+});
+
+// ---------------------------------------------------------------- reads
+
+function memberRef(memberId: string, members: readonly MemberRow[], viewerId: string): ExpenseMember {
+  const row = members.find((m) => m.$id === memberId);
+  if (!row) return { memberId, displayName: getStrings().poolLog.history.formerMember, isLeft: true };
+  return { memberId, displayName: row.name, ...(memberId === viewerId && { isViewer: true }) };
+}
+
+const categoryOf = (categories: readonly ExpenseCategory[], categoryId: string): ExpenseCategory =>
+  categories.find((c) => c.categoryId === categoryId) ?? { categoryId, name: getStrings().expenses.categories.other };
+
+/** S11 "I paid with my own money": the form's props, for any Member of an open Trip (null otherwise). */
+export async function getNewAdvanceFor(
+  ctx: Ctx,
+  tripId: string,
+): Promise<{ members: ExpenseMember[]; categories: ExpenseCategory[]; defaultCategoryId: string; today: string } | null> {
+  if (!rowId.safeParse(tripId).success) return null;
+  const now = await standingIn(ctx, tripId);
+  if (!now) return null;
+  const [members, categories] = await Promise.all([listMemberRows(ctx.db, tripId), listCategories(ctx.db, tripId)]);
+  return {
+    members: inTripOrder(members).map((m) => memberRef(m.$id, members, now.me.$id)),
+    categories,
+    defaultCategoryId: categories[0]!.categoryId,
+    today: bangkokToday(),
+  };
+}
+
+export type PendingAdvance = {
+  expenseId: string;
+  title: string;
+  satang: Satang;
+  spentOn: string;
+  category: ExpenseCategory;
+  note?: string;
+  paidBy: ExpenseMember;
+  recordedAt: string;
+  shareCount: number;
+  chargedToAll: boolean;
+  /** False for the viewer's own Advance: someone else decides it. */
+  canDecide: boolean;
+  /** Approving needs a Receipt or a waiver; without either it can only be rejected. */
+  hasReceiptOrWaiver: boolean;
+  /** Bind into approve and reject: refused if the Advance changed since this was read. */
+  version: string;
+};
+
+/** S14 "Advances to approve": the waiting Advances, oldest first. For the Trip creator or Money holder of an open Trip (null otherwise). */
+export async function listPendingAdvancesFor(ctx: Ctx, tripId: string): Promise<PendingAdvance[] | null> {
+  if (!rowId.safeParse(tripId).success) return null;
+  const now = await standingIn(ctx, tripId);
+  if (!now?.isManager) return null;
+  const { db } = ctx;
+  const [rows, memberRows, categories] = await Promise.all([listAllExpenseRows(db, tripId), listMemberRows(db, tripId), listCategories(db, tripId)]);
+  const pending = rows
+    .map(asAdvance)
+    .filter((a): a is AdvanceRow => a?.advanceStatus === "pending")
+    .toSorted((a, b) => a.$createdAt.localeCompare(b.$createdAt));
+  const members = inTripOrder(memberRows);
+  const [shares, repayments] = await Promise.all([Promise.all(pending.map((a) => listShareRows(db, a.$id))), listRepaymentRows(db, tripId)]);
+  return pending.map((a, i) => ({
+    expenseId: a.$id,
+    title: a.title,
+    satang: a.amountSatang,
+    spentOn: a.spentOn,
+    category: categoryOf(categories, a.categoryId),
+    ...(a.note ? { note: a.note } : {}),
+    paidBy: memberRef(a.paidByMemberId, members, now.me.$id),
+    recordedAt: a.$createdAt,
+    shareCount: shares[i]!.length,
+    chargedToAll: isChargedToAll(shares[i]!, members),
+    canDecide: a.paidByMemberId !== now.me.$id,
+    hasReceiptOrWaiver: hasReceiptOrWaiver(a),
+    version: advanceVersionOf(a, shares[i]!, repayments.filter((r) => r.expenseId === a.$id)),
+  }));
+}
+
+export type AdvanceView = {
+  advance: {
+    expenseId: string;
+    title: string;
+    satang: Satang;
+    spentOn: string;
+    category: ExpenseCategory;
+    note?: string;
+    paidBy: ExpenseMember;
+    recordedAt: string;
+    status: AdvanceStatus;
+    /** Current Members in Trip order, then any Left member in the split. */
+    shares: Array<{ member: ExpenseMember; satang: Satang }>;
+    chargedToAll: boolean;
+    /** Who approved or rejected it, when, and (rejected) why. */
+    decision?: { byName: string; at: string; reason?: string };
+    /** Paid back early by the Money holder, oldest first. */
+    repayments: Array<{ repaymentId: string; satang: Satang; paidOn: string }>;
+    /** What the Pool wallet still owes on it: the amount less every repayment. */
+    owedSatang: Satang;
+  };
+  canEdit: boolean;
+  /** Not once any of it was paid back. */
+  canDelete: boolean;
+  /** Approve or reject. Approving also needs `hasReceiptOrWaiver`; rejecting doesn't. */
+  canDecide: boolean;
+  hasReceiptOrWaiver: boolean;
+  /** The Money holder, while something is still owed. */
+  canRepay: boolean;
+  /** Bind into approve, reject, edit, delete and pay back: refused if the Advance changed since this was read. */
+  version: string;
+};
+
+/**
+ * One Advance. Its payer, the Trip creator and the Money holder always see it; other Members only once
+ * it is approved (until then it counts for nobody). Null for anyone else, or a Pool expense's ID.
+ */
+export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string): Promise<AdvanceView | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(expenseId).success) return null;
+  const { db } = ctx;
+  const [me, advance] = await Promise.all([actorMemberRow(ctx, tripId), getAdvanceRow(db, tripId, expenseId)]);
+  if (!me || !advance) return null;
+  // Closed Trip: read-only, so `standing` (open Trips only) is null and nothing can be done.
+  const [standing, trip, { holderId }, memberRows, stored, repayments, categories] = await Promise.all([
+    standingOn(ctx, tripId, expenseId),
+    getTripRecord(db, tripId),
+    poolWalletRoles(db, tripId),
+    listMemberRows(db, tripId),
+    listShareRows(db, expenseId),
+    repaymentsOf(db, tripId, expenseId),
+    listCategories(db, tripId),
+  ]);
+  const isManager = me.$id === holderId || me.userId === trip?.creatorUserId;
+  if (advance.advanceStatus !== "approved" && advance.paidByMemberId !== me.$id && !isManager) return null;
+
+  const members = inTripOrder(memberRows);
+  const satangOf = new Map(stored.map((s) => [s.memberId, s.amountSatang]));
+  const owedSatang = advance.amountSatang - repaidSatangOf(repayments);
+  const decided = advance.decidedAt && advance.decidedByName;
+  return {
+    advance: {
+      expenseId: advance.$id,
+      title: advance.title,
+      satang: advance.amountSatang,
+      spentOn: advance.spentOn,
+      category: categoryOf(categories, advance.categoryId),
+      ...(advance.note ? { note: advance.note } : {}),
+      paidBy: memberRef(advance.paidByMemberId, members, me.$id),
+      recordedAt: advance.$createdAt,
+      status: advance.advanceStatus,
+      shares: splitMemberIds(stored, members).map((memberId) => ({ member: memberRef(memberId, members, me.$id), satang: satangOf.get(memberId)! })),
+      chargedToAll: isChargedToAll(stored, members),
+      ...(decided && {
+        decision: { byName: advance.decidedByName!, at: advance.decidedAt!, ...(advance.rejectReason ? { reason: advance.rejectReason } : {}) },
+      }),
+      repayments: repayments
+        .toSorted((a, b) => a.$createdAt.localeCompare(b.$createdAt))
+        .map((r) => ({ repaymentId: r.$id, satang: r.amountSatang, paidOn: r.paidOn })),
+      owedSatang,
+    },
+    canEdit: standing !== null && mayChange(standing),
+    canDelete: standing !== null && mayChange(standing) && repayments.length === 0,
+    canDecide: standing !== null && mayDecide(standing),
+    hasReceiptOrWaiver: hasReceiptOrWaiver(advance),
+    canRepay: standing !== null && mayRepay(standing) && owedSatang > 0,
+    version: advanceVersionOf(advance, stored, repayments),
+  };
+}
+
+// ---------------------------------------------------------------- for Balances (SUC-24)
+
+/** An approved Advance's records: SUC-24 adds these to Balances (balance.ts doesn't read them yet). */
+export type ApprovedAdvanceRecords = {
+  advances: AdvanceRow[];
+  /** The approved Advances' shares: charged like any Pool expense's. */
+  shares: ShareRow[];
+  /** Early repayments: money out of the Pool wallet, and money the payer has back. */
+  repayments: RepaymentRow[];
+};
+
+/** The Trip's approved Advances, their shares and their repayments. Waiting and rejected ones are left out. */
+export async function listApprovedAdvanceRecords(db: Db, tripId: string): Promise<ApprovedAdvanceRecords> {
+  const [rows, allShares, repayments] = await Promise.all([
+    listAllExpenseRows(db, tripId),
+    // Every share, Advances' included: listShareRowsOfTrip leaves those out, so read the table here.
+    db.listRows<ShareRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.poolExpenseShares,
+      queries: [Query.equal("tripId", tripId), Query.limit(5000)],
+      total: false,
+    }),
+    listRepaymentRows(db, tripId),
+  ]);
+  const advances = rows.map(asAdvance).filter((a): a is AdvanceRow => a?.advanceStatus === "approved");
+  const ids = new Set(advances.map((a) => a.$id));
+  return { advances, shares: allShares.rows.filter((s) => ids.has(s.expenseId)), repayments: repayments.filter((r) => ids.has(r.expenseId)) };
+}
+
+/** Per Member, in satang: approved Advances they paid on the Pool's behalf, and how much of that was paid back early. */
+export type AdvanceAmounts = { paidSatang: Satang; repaidSatang: Satang };
+
+/**
+ * SUC-24: for each memberId, what the Pool wallet owes them from Advances. A Member's Balance gains
+ * `paidSatang - repaidSatang`, and loses their share of each approved Advance (records.shares).
+ */
+export function advanceAmountsOf(memberIds: readonly string[], records: Pick<ApprovedAdvanceRecords, "advances" | "repayments">): Map<string, AdvanceAmounts> {
+  const amounts = new Map(memberIds.map((id) => [id, { paidSatang: 0, repaidSatang: 0 }]));
+  for (const a of records.advances) {
+    const m = amounts.get(a.paidByMemberId);
+    if (m) m.paidSatang += a.amountSatang;
+  }
+  for (const r of records.repayments) {
+    const m = amounts.get(r.memberId);
+    if (m) m.repaidSatang += r.amountSatang;
+  }
+  return amounts;
+}

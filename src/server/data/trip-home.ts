@@ -9,12 +9,14 @@ import type { BalanceFigures } from "@/server/line/cards/money";
 import { balancesFromRows } from "./balance";
 import { actorMemberRow, listAmountRows, listCollectionRows, listMemberRows, poolWalletRoles, standingOf } from "./collections";
 import type { MutationContext } from "./mutation";
-import { listCategories, listExpenseRows, listShareRowsOfTrip } from "./pool-expenses";
+import { listRepaymentRows, repaidSatangOf } from "./advance-repayments";
+import { isAdvanceRow, listAllExpenseRows, listCategories, listShareRowsOfTrip } from "./pool-expenses";
 import {
   editedRecordIds,
   listPaymentRowsOfTrip,
   newestFirst,
   refsOf,
+  toAdvanceRepaymentEntries,
   toPoolExpenseEntries,
   toPoolLogEntries,
   type PaymentRow,
@@ -103,18 +105,21 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
   const { db } = ctx;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const [trip, members, collectionRows, { holderId }, payments, edited, expenses, shares, categories] = await Promise.all([
+  const [trip, members, collectionRows, { holderId }, payments, edited, allExpenses, shares, categories, repayments] = await Promise.all([
     getTripRecord(db, tripId),
     listMemberRows(db, tripId),
     listCollectionRows(db, tripId),
     poolWalletRoles(db, tripId),
     listPaymentRowsOfTrip(db, tripId),
     editedRecordIds(db, tripId),
-    listExpenseRows(db, tripId),
+    listAllExpenseRows(db, tripId),
     listShareRowsOfTrip(db, tripId),
     listCategories(db, tripId),
+    listRepaymentRows(db, tripId),
   ]);
   if (!trip) return null;
+  // SUC-22: Advances are not money out of the Pool wallet; their early repayments are.
+  const expenses = allExpenses.filter((e) => !isAdvanceRow(e));
   const amounts = await Promise.all(collectionRows.map((c) => listAmountRows(db, c.$id)));
   const refs = refsOf(members, collectionRows, me.$id);
   const nameOf = (memberId: string | null) => (memberId ? refs.members.get(memberId)?.displayName : undefined);
@@ -183,7 +188,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
 
   const collectedSatang = payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0);
   const spentSatang = expenses.reduce((sum, e) => sum + e.amountSatang, 0);
-  const { walletSatang, shortfallSatang } = poolWalletFigures({ inSatang: collectedSatang, outSatang: spentSatang });
+  const { walletSatang, shortfallSatang } = poolWalletFigures({ inSatang: collectedSatang, outSatang: spentSatang + repaidSatangOf(repayments) });
   const mine = balancesFromRows([me.$id], payments, shares).get(me.$id)!;
   const isCreator = trip.creatorUserId === ctx.actor.userId;
   const isMoneyHolder = me.$id === holderId;
@@ -234,6 +239,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
         categories.map(({ categoryId, name }) => ({ categoryId, name })),
         edited,
       ),
+      ...toAdvanceRepaymentEntries(repayments, allExpenses, refs),
     ]
       .sort(newestFirst)
       .slice(0, RECENT_POOL_LOG),

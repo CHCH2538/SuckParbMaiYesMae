@@ -33,7 +33,16 @@ type ReceiptRow = Models.Row & {
   receiptWaivedByMemberId?: string | null;
   receiptWaivedByName?: string | null;
   receiptWaivedAt?: string | null;
+  /** SUC-22: set on an Advance; its payer and status. */
+  paidByMemberId?: string | null;
+  advanceStatus?: "pending" | "approved" | "rejected" | null;
 };
+
+/**
+ * An approved Advance's Receipt is what it was approved on: nobody replaces or waives it after (SUC-22).
+ * Nor does an Advance's payer waive their own Receipt: approval needs a Receipt or someone else's waiver.
+ */
+const isLockedAdvance = (row: ReceiptRow) => row.advanceStatus === "approved";
 
 export const receiptImageSrc = (tripId: string, expenseId: string) =>
   `/api/trips/${encodeURIComponent(tripId)}/expenses/${encodeURIComponent(expenseId)}/receipt`;
@@ -63,7 +72,7 @@ async function attacherOf(ctx: Ctx, tripId: string, expenseId: string) {
     poolWalletRoles(ctx.db, tripId),
     getReceiptRow(ctx.db, tripId, expenseId),
   ]);
-  if (!trip || !acceptsChanges(trip) || !me || !row) return null;
+  if (!trip || !acceptsChanges(trip) || !me || !row || isLockedAdvance(row)) return null;
   const may = row.recordedByMemberId === me.$id || me.userId === trip.creatorUserId || me.$id === holderId;
   return may ? { me, row } : null;
 }
@@ -142,7 +151,7 @@ export const waiveReceipt = defineMutation({
       creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId),
       getReceiptRow(ctx.db, input.tripId, input.expenseId),
     ]);
-    if (!me || managerId === null || !row) throw new ForbiddenError("waiveReceipt");
+    if (!me || managerId === null || !row || isLockedAdvance(row) || row.paidByMemberId === me.$id) throw new ForbiddenError("waiveReceipt");
     if (row.receiptFileId) throw invalid("waiveReceipt", "attached");
     if (row.receiptWaivedAt) return;
     await inTransaction(ctx.db, async (transactionId) => {
