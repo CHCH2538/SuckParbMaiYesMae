@@ -109,7 +109,7 @@ describe("linking a group with the one-time code", () => {
 
     await handleLineEvents(deps(), [text(`  ผูกทริป ${code} `, { userId: CREATOR.userId, groupId: GROUP_A })]);
     expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(tripId);
-    expect(altText()).toContain("ผูกกลุ่มนี้กับทริปโตเกียว 5 วันแล้ว");
+    expect(altText()).toContain("ผูกกลุ่มนี้กับทริป “โตเกียว 5 วัน” แล้ว");
     expect(json()).toContain(`${LIFF}/trips/${tripId}`);
   });
 
@@ -196,7 +196,7 @@ describe("linking a group with the one-time code", () => {
 
     await handleLineEvents(deps(), [text(`ผูกทริป ${await codeFor(tokyo)}`, { userId: CREATOR.userId, groupId: GROUP_A })]);
     expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(khaoYai);
-    expect(altText()).toContain("กลุ่มนี้ผูกกับทริปเขาใหญ่ 2 วันอยู่แล้ว");
+    expect(altText()).toContain("กลุ่มนี้ผูกกับทริป “เขาใหญ่ 2 วัน” อยู่แล้ว");
   });
 });
 
@@ -208,7 +208,7 @@ describe("app link", () => {
 
     for (const word of ["แอป", " App "]) {
       await handleLineEvents(deps(), [text(word, { userId: MEMBER.userId, groupId: GROUP_A })]);
-      expect(altText()).toBe("เปิดทริปโตเกียว 5 วันในแอป (3–7 เม.ย. · 2 คน)");
+      expect(altText()).toBe("เปิดทริป “โตเกียว 5 วัน” ในแอป (3–7 เม.ย. · 2 คน)");
       expect(json()).toContain(`${LIFF}/trips/${tripId}`);
       expect(json()).toContain("ต้น"); // the Money holder
       expect(json()).not.toMatch(/฿|บาท/);
@@ -257,7 +257,7 @@ describe("app link", () => {
     const tokyo = await newTrip("โตเกียว 5 วัน");
     await handleLineEvents(deps(), [text("app", { userId: CREATOR.userId })]);
     expect(json()).toContain(`${LIFF}/trips/${tokyo}`);
-    expect(altText()).toContain("เปิดทริปโตเกียว 5 วันในแอป");
+    expect(altText()).toContain("เปิดทริป “โตเกียว 5 วัน” ในแอป");
 
     const khaoYai = await newTrip("เขาใหญ่ 2 วัน");
     await handleLineEvents(deps(), [text("แอป", { userId: CREATOR.userId })]);

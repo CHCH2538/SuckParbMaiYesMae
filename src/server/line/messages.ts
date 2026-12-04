@@ -281,7 +281,7 @@ export function tripsMessage(
     ),
   ]);
   return flex(
-    format(s.alt, { count: trips.length, names: trips.map((trip) => trip.name).join(", ") }),
+    trips.length ? format(s.alt, { count: trips.length, names: trips.map((trip) => trip.name).join(", ") }) : s.altNone,
     bubble("kilo", {
       header: head(s.title, BRAND, t().brand),
       body: body(rows.length ? rows : [text(s.none)]),
