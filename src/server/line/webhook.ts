@@ -16,6 +16,7 @@ import type { AppLinks } from "./links";
 import {
   appMessage,
   badCodeMessage,
+  helpMessage,
   joinedMessage,
   linkedMessage,
   notCreatorMessage,
@@ -30,7 +31,8 @@ import { slipImageReply, slipPostbackReply } from "./slips";
 /**
  * What the bot does with each webhook event (SUC-16). Every answer is a reply (free), never a push.
  * Group rule (SUC-36): in a group the bot answers only an exact keyword or the link command and stays
- * silent on everything else; in a 1:1 chat it answers everything. Group replies carry no Balance and no
+ * silent on everything else; in a 1:1 chat it answers everything. The help word (SUC-49) answers anyone
+ * in a group, since its card carries no money and no names. Group replies carry no Balance and no
  * one Member's amount (SUC-18). A group with no linked Trip hears "not linked" at most once a day, and
  * a sender who isn't a Member of the linked Trip gets no reply about it. Images and the Slip buttons
  * (SUC-17) are handled in slips.ts: in a group, only an image with a Slip QR gets a reply.
@@ -85,6 +87,10 @@ const OTHER_SPELLINGS = new Map<string, Command>([
 
 const folded = (text: string) => text.trim().normalize("NFC").toLowerCase();
 
+/** The help words (SUC-49), each only as the whole message. ทริปป่วน is the one the cards tell people. */
+const HELP_WORDS = new Set(["ทริปป่วน", "ช่วยด้วย", "ทริปป่วนช่วยด้วย", "เมนู", "คำสั่ง", "วิธีใช้", "help", "menu"].map(folded));
+const isHelp = (text: string) => HELP_WORDS.has(folded(text));
+
 /** The command a message is, compared as a whole (trimmed, NFC, lowercase), never a part of it. */
 function commandOf(text: string): Command | null {
   const word = folded(text);
@@ -120,11 +126,13 @@ async function answer(deps: BotDeps, e: BotEvent): Promise<LineMessage[]> {
   if (e.source.type === "group") {
     const link = LINK_COMMAND.exec(text);
     if (link) return one(linkThisGroup(deps, e.source, link[1]!));
+    if (isHelp(text)) return one(groupHelp(deps, e.source));
     const command = commandOf(text);
     return command ? one(groupCommand(deps, e.source, command)) : [];
   }
   const actor = await deps.findActor(e.source.userId);
   if (!actor) return one(signInMessage(deps.links.signIn("/")));
+  if (isHelp(text)) return one(myHelp(deps, actor));
   const command = commandOf(text);
   if (command === "app") return one(myTrips(deps, actor));
   if (command) return myMoney(deps, actor, command);
@@ -169,6 +177,24 @@ async function groupCommand(deps: BotDeps, s: Extract<Source, { type: "group" }>
   if (command !== "app") return moneyReply(deps, { actor, tripId: trip.id, command, audience: "group" });
   // Only a Member may learn the Trip's name, dates and Money holder.
   return (await isMember(deps.db, trip.id, actor.userId)) ? tripApp(deps, trip) : null;
+}
+
+/**
+ * The help word in a group (SUC-49), for anyone in it: no money and no names, so no sign-in or Member
+ * check. A group with no linked Trip gets the welcome card, and an asked-for answer isn't held to the
+ * once-a-day not-linked notice.
+ */
+async function groupHelp(deps: BotDeps, s: Extract<Source, { type: "group" }>): Promise<LineMessage> {
+  const trip = await findLinkedTrip(deps.db, s.groupId);
+  if (!trip) return joinedMessage({ newTrip: deps.links.newTrip(), linkTrip: deps.links.linkTrip() });
+  return helpMessage({ audience: "group", links: { trip: deps.links.trip(trip.id) } });
+}
+
+/** The help word in 1:1 (SUC-49). Someone with no Trip yet gets the "no Trip" list instead. */
+async function myHelp(deps: BotDeps, actor: Actor): Promise<LineMessage> {
+  const trips = await listTripsFor({ actor, db: deps.db });
+  if (!trips.length) return myTrips(deps, actor);
+  return helpMessage({ audience: "chat", links: { trips: deps.links.trips() } });
 }
 
 /**
