@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BalanceView } from "@/server/data/balance";
+
+class NotFound extends Error {}
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new NotFound();
+  },
+}));
+const requireActor = vi.fn(async (returnTo: string) => ({ userId: "U1", name: returnTo }));
+vi.mock("@/server/auth/session", () => ({ requireActor: (returnTo: string) => requireActor(returnTo) }));
+vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
+const getBalanceFor = vi.fn<(ctx: unknown, tripId: string, memberId: string) => Promise<BalanceView | null>>(async () => null);
+vi.mock("@/server/data/balance", () => ({
+  getBalanceFor: (ctx: unknown, tripId: string, memberId: string) => getBalanceFor(ctx, tripId, memberId),
+}));
+
+const { default: BalancePage } = await import("./page");
+
+const view: BalanceView = {
+  member: { memberId: "m2", displayName: "Guy" },
+  isViewer: false,
+  balanceSatang: 74_998,
+  totals: { paidInSatang: 100_000, sharesSatang: 25_002 },
+  items: [
+    {
+      kind: "poolExpenseShare",
+      itemId: "s1",
+      at: "2027-01-03T05:00:00.000Z",
+      satang: 25_002,
+      expense: { expenseId: "x1", title: "ราเมน", satang: 100_008, shareCount: 4, categoryName: "อาหาร" },
+    },
+    {
+      kind: "collectionPayment",
+      itemId: "p1",
+      at: "2027-01-02T03:00:00.000Z",
+      satang: 100_000,
+      collection: { collectionId: "c1", collectionNumber: 1, name: "เก็บเงินรอบที่ 1" },
+    },
+  ],
+  phase: "pre-trip",
+  moneyHolderName: "แพร",
+};
+
+const props = () =>
+  ({ params: Promise.resolve({ tripId: "t1", memberId: "m2" }), searchParams: Promise.resolve({}) }) as PageProps<"/trips/[tripId]/balance/[memberId]">;
+
+afterEach(cleanup);
+
+describe("Balance page (S16 breakdown)", () => {
+  it("asks for sign-in back to the page, and is not found for anyone who isn't a Member or a memberId not of this Trip", async () => {
+    await expect(BalancePage(props())).rejects.toBeInstanceOf(NotFound);
+    expect(requireActor).toHaveBeenCalledWith("/trips/t1/balance/m2");
+    expect(getBalanceFor).toHaveBeenLastCalledWith({}, "t1", "m2");
+  });
+
+  it("shows the Balance with each record linking to where it came from", async () => {
+    getBalanceFor.mockResolvedValue(view);
+    render(await BalancePage(props()));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Guy");
+    expect(screen.getByRole("link", { name: /ราเมน/ }).getAttribute("href")).toBe("/trips/t1/expenses/x1");
+    expect(screen.getByRole("link", { name: /จ่ายรอบที่ 1/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
+  });
+});

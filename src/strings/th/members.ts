@@ -2,12 +2,10 @@
 export const members = {
   list: {
     title: "สมาชิก ({count})",
-    help: "ทุกคนในทริปเห็นรายชื่อและยอดของกันและกัน",
     creator: "คนสร้างทริป",
     moneyHolder: "คนถือเงิน",
     nameOnly: "ยังไม่มี LINE",
     me: "{name} (ฉัน)",
-    nothingRecorded: "ยังไม่มีรายการ",
     addName: "เพิ่มชื่อ",
     inviteLink: "ลิงก์เชิญ",
     removed: "ลบ{name}ออกจากทริปแล้ว",

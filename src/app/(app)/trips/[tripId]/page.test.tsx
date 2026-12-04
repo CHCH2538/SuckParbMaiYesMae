@@ -64,6 +64,7 @@ const home = (overrides: Partial<TripHomeView> = {}): TripHomeView => ({
       ],
     },
   ],
+  myBalance: { satang: -25_000, hasShares: true },
   balance: null,
   recentPoolLog: [
     {
@@ -102,6 +103,8 @@ describe("Trip home page (S06)", () => {
     // The latest Pool log entry opens its Collection.
     expect(screen.getByRole("link", { name: /แพร จ่ายรอบที่ 1/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
     expect(screen.getByRole("link", { name: strings.trip.settings.title }).getAttribute("href")).toBe("/trips/t1/settings");
+    // The viewer's own Balance opens their breakdown.
+    expect(screen.getByRole("link", { name: new RegExp(strings.tripHome.balance.title) }).getAttribute("href")).toBe("/trips/t1/balance/m1");
   });
 
   it("lets the Trip creator or Money holder start another Collection", async () => {
