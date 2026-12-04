@@ -5,7 +5,7 @@ import { bangkokToday, isCalendarDate } from "@/domain/trip-phase";
 import { MAX_SATANG } from "./schema";
 
 /**
- * Form fields the money screens share (S03 rounds, S07, S08 record). Each failure names the code the
+ * Form fields the money screens share (S03 collections, S07, S08 record). Each failure names the code the
  * form shows (params.code, see defineMutation): required, invalid, too_small, past, future, too_long.
  */
 

@@ -439,5 +439,6 @@ export const deleteCollection = defineMutation({
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
       throw error;
     }
+    return { collectionNumber: before!.number };
   },
 });

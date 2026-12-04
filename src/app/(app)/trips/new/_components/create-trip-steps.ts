@@ -8,8 +8,8 @@ import type { LookDraft } from "../../_components/look-draft";
 export const STEPS = ["details", "look", "money"] as const;
 export type Step = (typeof STEPS)[number];
 
-/** A Collection round planned on the money step: baht per person as typed, and a due date. */
-export type RoundDraft = { key: number; amount: string; dueDate: string };
+/** A Collection planned on the money step: baht per person as typed, and a due date. */
+export type CollectionDraft = { key: number; amount: string; dueDate: string };
 
 export type CreateTripDraft = {
   details: { name: string; destination: string; startDate: string; endDate: string };
@@ -17,16 +17,16 @@ export type CreateTripDraft = {
   /** As typed. Sent once, on submit; never shown back unmasked after it is entered. */
   promptPayId: string;
   /** Saved as Collections "เก็บเงินรอบที่ 1, 2…". May be empty. */
-  rounds: RoundDraft[];
+  collections: CollectionDraft[];
 };
 
-/** A round's field, by its position: the server reports `rounds.<index>.amount`. */
-export type RoundFieldName = `rounds.${number}.amount` | `rounds.${number}.dueDate`;
-export type FieldName = "name" | "destination" | "startDate" | "endDate" | "code" | "promptPayId" | RoundFieldName;
+/** A collection's field, by its position: the server reports `collections.<index>.amount`. */
+export type CollectionFieldName = `collections.${number}.amount` | `collections.${number}.dueDate`;
+export type FieldName = "name" | "destination" | "startDate" | "endDate" | "code" | "promptPayId" | CollectionFieldName;
 export type FieldError = "required" | "invalid" | "beforeStart" | "too_small" | "past";
 export type FieldErrors = Partial<Record<FieldName, FieldError>>;
 
-const FIELD_STEP: Record<Exclude<FieldName, RoundFieldName>, Step> = {
+const FIELD_STEP: Record<Exclude<FieldName, CollectionFieldName>, Step> = {
   name: "details",
   destination: "details",
   startDate: "details",
@@ -35,8 +35,8 @@ const FIELD_STEP: Record<Exclude<FieldName, RoundFieldName>, Step> = {
   promptPayId: "money",
 };
 
-export const isRoundField = (field: FieldName): field is RoundFieldName => field.startsWith("rounds.");
-const stepOf = (field: FieldName): Step => (isRoundField(field) ? "money" : FIELD_STEP[field]);
+export const isCollectionField = (field: FieldName): field is CollectionFieldName => field.startsWith("collections.");
+const stepOf = (field: FieldName): Step => (isCollectionField(field) ? "money" : FIELD_STEP[field]);
 
 /**
  * What stops "ต่อไป" on a step. The server checks everything again (createTripInput); these checks
@@ -57,19 +57,19 @@ export function checkStep(step: Step, draft: CreateTripDraft): FieldErrors {
   if (step === "money") {
     if (!draft.promptPayId.trim()) errors.promptPayId = "required";
     else if (!parsePromptPayId(draft.promptPayId)) errors.promptPayId = "invalid";
-    draft.rounds.forEach((round, index) => {
-      const satang = round.amount.trim() ? parseBaht(round.amount) : undefined;
-      if (satang === undefined) errors[`rounds.${index}.amount`] = "required";
-      else if (satang === null) errors[`rounds.${index}.amount`] = "invalid";
-      else if (satang === 0) errors[`rounds.${index}.amount`] = "too_small";
-      if (!round.dueDate) errors[`rounds.${index}.dueDate`] = "required";
+    draft.collections.forEach((collection, index) => {
+      const satang = collection.amount.trim() ? parseBaht(collection.amount) : undefined;
+      if (satang === undefined) errors[`collections.${index}.amount`] = "required";
+      else if (satang === null) errors[`collections.${index}.amount`] = "invalid";
+      else if (satang === 0) errors[`collections.${index}.amount`] = "too_small";
+      if (!collection.dueDate) errors[`collections.${index}.dueDate`] = "required";
     });
   }
   return errors;
 }
 
-const ROUND_PATH = /^rounds\.\d+\.(amount|dueDate)$/;
-const ROUND_CODES: readonly string[] = ["required", "invalid", "too_small", "past"];
+const COLLECTION_PATH = /^collections\.\d+\.(amount|dueDate)$/;
+const COLLECTION_CODES: readonly string[] = ["required", "invalid", "too_small", "past"];
 
 function fieldError(path: string, code: string): [FieldName, FieldError] | null {
   switch (path) {
@@ -84,8 +84,8 @@ function fieldError(path: string, code: string): [FieldName, FieldError] | null 
     case "promptPayId":
       return ["promptPayId", "invalid"];
     default:
-      if (!ROUND_PATH.test(path)) return null;
-      return [path as RoundFieldName, ROUND_CODES.includes(code) ? (code as FieldError) : "invalid"];
+      if (!COLLECTION_PATH.test(path)) return null;
+      return [path as CollectionFieldName, COLLECTION_CODES.includes(code) ? (code as FieldError) : "invalid"];
   }
 }
 

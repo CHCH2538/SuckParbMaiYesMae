@@ -96,7 +96,7 @@ describe("isPayingEarly", () => {
     expect(isPayingEarly({ dueDate: "2027-01-15", otherDueDates: ["2027-03-01"], today })).toBe(false);
   });
 
-  it("is true for a later Collection while an earlier one is still to come (pay round 2 early)", () => {
+  it("is true for a later Collection while an earlier one is still to come (pay collection 2 early)", () => {
     expect(isPayingEarly({ dueDate: "2027-03-01", otherDueDates: ["2027-01-15"], today })).toBe(true);
   });
 

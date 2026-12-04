@@ -12,12 +12,12 @@ import { createTripAction } from "../../actions";
 import {
   checkStep,
   errorsFromIssues,
-  isRoundField,
+  isCollectionField,
   STEPS,
   type CreateTripDraft,
   type FieldErrors,
   type FieldName,
-  type RoundDraft,
+  type CollectionDraft,
 } from "./create-trip-steps";
 import { fieldErrorText } from "./field-error-text";
 import { MoneyStep } from "./money-step";
@@ -27,7 +27,7 @@ const EMPTY: CreateTripDraft = {
   details: { name: "", destination: "", startDate: "", endDate: "" },
   look: { code: "", typed: false, theme: { kind: "preset", id: "tomato" }, sticker: "airplane" },
   promptPayId: "",
-  rounds: [],
+  collections: [],
 };
 
 type Problem = { kind: "fields"; count: number } | { kind: "failed" } | { kind: "tooManyTrips" };
@@ -57,10 +57,10 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
     return count === 0;
   };
 
-  // Rounds move up when one is removed, so their errors (kept by position) are cleared on any change.
-  const setRounds = (rounds: RoundDraft[]) => {
-    setDraft((d) => ({ ...d, rounds }));
-    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !isRoundField(field as FieldName))));
+  // Collections move up when one is removed, so their errors (kept by position) are cleared on any change.
+  const setCollections = (collections: CollectionDraft[]) => {
+    setDraft((d) => ({ ...d, collections }));
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !isCollectionField(field as FieldName))));
   };
 
   // Every step is a history entry: the phone's back goes back one step, and so does the top bar's.
@@ -99,7 +99,7 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
         details: draft.details,
         look: toTripLook(draft.look),
         promptPayId: draft.promptPayId,
-        rounds: draft.rounds.map(({ amount, dueDate }) => ({ amount, dueDate })),
+        collections: draft.collections.map(({ amount, dueDate }) => ({ amount, dueDate })),
       });
       if (result.ok) return; // createTripAction redirects to the new Trip.
       if (result.error !== "invalid") return setProblem({ kind: "failed" });
@@ -165,9 +165,9 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
             promptPayId={draft.promptPayId}
             onPromptPayIdChange={(value) => update("promptPayId", (d) => ({ ...d, promptPayId: value }))}
             error={errorFor("promptPayId")}
-            rounds={draft.rounds}
-            onRoundsChange={setRounds}
-            roundError={(index, field) => errorFor(`rounds.${index}.${field}`)}
+            collections={draft.collections}
+            onCollectionsChange={setCollections}
+            collectionError={(index, field) => errorFor(`collections.${index}.${field}`)}
           />
         )}
 

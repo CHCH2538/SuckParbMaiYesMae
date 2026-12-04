@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/server/data";
-import { createCollection } from "@/server/data/collections";
+import { createCollection, deleteCollection, updateCollection } from "@/server/data/collections";
 import { recordPayment } from "@/server/data/payments";
-import { newCollectionInput, recordPaymentInput, toNewCollectionResult } from "./form-data";
+import { editCollectionInput, newCollectionInput, recordPaymentInput, toNewCollectionResult } from "./form-data";
 
 // The page binds tripId (and collectionId). Bound values come back from the browser, so the data
 // layer checks them like any other input: authorize decides, never these arguments.
@@ -22,15 +22,41 @@ export async function createCollectionAction(tripId: string, _state: ActionResul
   redirect(`${collectionPath(tripId, result.data.collectionId)}?created=1`);
 }
 
-/** S08 record: the Trip creator or Money holder records a payment by hand, then back to the Collection. */
+/** S08 record: the Trip creator or Money holder records a payment by hand, then back to the Collection
+ * with `?recorded=<memberId>` for the one-time "saved" toast. The page checks the id is a Member. */
 export async function recordPaymentAction(
   tripId: string,
   collectionId: string,
   _state: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const result = await runAction(recordPayment, recordPaymentInput(tripId, collectionId, formData));
+  const input = recordPaymentInput(tripId, collectionId, formData);
+  const result = await runAction(recordPayment, input);
+  if (!result.ok) return result;
+  revalidatePath("/trips/[tripId]", "layout");
+  redirect(`${collectionPath(tripId, collectionId)}?recorded=${encodeURIComponent(input.memberId)}`);
+}
+
+/** S08 edit: the Trip creator or Money holder changes the name or due date, then back to the Collection. */
+export async function updateCollectionAction(
+  tripId: string,
+  collectionId: string,
+  _state: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runAction(updateCollection, editCollectionInput(tripId, collectionId, formData));
   if (!result.ok) return result;
   revalidatePath("/trips/[tripId]", "layout");
   redirect(collectionPath(tripId, collectionId));
+}
+
+/**
+ * S08 delete: only while nothing is paid or waiting (otherwise `forbidden`). Then the Trip home with
+ * `?deleted=<number>` for the one-time toast. Bound to (tripId, collectionId); usable as a useActionState action.
+ */
+export async function deleteCollectionAction(tripId: string, collectionId: string): Promise<ActionResult> {
+  const result = await runAction(deleteCollection, { tripId, collectionId });
+  if (!result.ok) return result;
+  revalidatePath("/trips/[tripId]", "layout");
+  redirect(`/trips/${encodeURIComponent(tripId)}?deleted=${result.data.collectionNumber}`);
 }

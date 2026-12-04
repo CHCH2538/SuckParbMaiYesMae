@@ -46,15 +46,15 @@ export const tripDetailsInput = z
   .object({ name: text(60), destination: text(60), startDate: calendarDate, endDate: calendarDate })
   .refine((d) => d.endDate >= d.startDate, { path: ["endDate"], message: "ends before it starts" });
 
-/** At most this many Collection rounds can be planned while creating a Trip (S03). */
-export const MAX_PLANNED_ROUNDS = 12;
+/** At most this many Collections can be planned while creating a Trip (S03). */
+export const MAX_PLANNED_COLLECTIONS = 12;
 
 /**
  * Everything the Create trip steps collect. The Money holder is the creator: the only Member yet.
- * `rounds` are Collections planned up front (amount per person, due date), saved as "เก็บเงินรอบที่ N".
+ * `collections` are Collections planned up front (amount per person, due date), saved as "เก็บเงินรอบที่ N".
  */
 export const createTripInput = z.object({
-  rounds: z.array(z.object({ amount: bahtAmount, dueDate })).max(MAX_PLANNED_ROUNDS).default([]),
+  collections: z.array(z.object({ amount: bahtAmount, dueDate })).max(MAX_PLANNED_COLLECTIONS).default([]),
   details: tripDetailsInput,
   look: tripLookInput,
   promptPayId: z.string().transform((value, ctx) => {
@@ -258,7 +258,7 @@ export async function getTripFor(ctx: Ctx, tripId: string, today: string = bangk
  * Any signed-in person can create a Trip, up to MAX_OPEN_TRIPS that are not Closed (refused as the
  * issue `trip` / `too_many_trips`). In one transaction: the Trip, the creator as its first Member,
  * its one Pool wallet with the creator as Money holder, its first Invite link, and the planned
- * Collection rounds. All of them exist, or none do.
+ * Collections. All of them exist, or none do.
  */
 export const createTrip = defineMutation({
   name: "createTrip",
@@ -302,13 +302,13 @@ export const createTrip = defineMutation({
         data: { tripId, token: newInviteToken() },
         transactionId,
       });
-      for (const [index, round] of input.rounds.entries()) {
+      for (const [index, collection] of input.collections.entries()) {
         const collectionId = ID.unique();
         await db.createRow({
           databaseId: DATABASE_ID,
           tableId: TABLES.collections,
           rowId: collectionId,
-          data: { tripId, number: index + 1, name: null, dueDate: round.dueDate, amountSatang: round.amount },
+          data: { tripId, number: index + 1, name: null, dueDate: collection.dueDate, amountSatang: collection.amount },
           transactionId,
         });
         await addChange(
@@ -319,8 +319,8 @@ export const createTrip = defineMutation({
             action: "collection_created",
             targetId: collectionId,
             fields: [
-              { field: "dueDate", after: round.dueDate },
-              { field: "amountSatang", after: round.amount },
+              { field: "dueDate", after: collection.dueDate },
+              { field: "amountSatang", after: collection.amount },
             ],
           },
           transactionId,

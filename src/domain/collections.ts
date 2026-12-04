@@ -65,7 +65,7 @@ export function nextCollectionNumber(numbers: readonly number[]): number {
 
 /**
  * S09 early: paying a Collection while another one of the Trip falls due before it and hasn't passed
- * yet (round 2 paid while round 1 is still to come). Dates are YYYY-MM-DD; `today` is Bangkok's.
+ * yet (collection 2 paid while collection 1 is still to come). Dates are YYYY-MM-DD; `today` is Bangkok's.
  */
 export function isPayingEarly({
   dueDate,

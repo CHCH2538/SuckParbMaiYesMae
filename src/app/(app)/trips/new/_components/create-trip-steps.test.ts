@@ -5,7 +5,7 @@ const draft: CreateTripDraft = {
   details: { name: "โตเกียว 5 วัน", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
   look: { code: "HND", typed: false, theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
   promptPayId: "081-234-5678",
-  rounds: [],
+  collections: [],
 };
 
 describe("checkStep", () => {
@@ -40,18 +40,18 @@ describe("checkStep", () => {
     expect(checkStep("money", { ...draft, promptPayId: "1-1017-00230-70-8" })).toEqual({});
   });
 
-  it("money: each planned round needs an amount above ฿0 and a due date", () => {
-    const rounds = [
+  it("money: each planned collection needs an amount above ฿0 and a due date", () => {
+    const collections = [
       { key: 1, amount: "10,000", dueDate: "2027-01-15" },
       { key: 2, amount: "", dueDate: "" },
       { key: 3, amount: "ten", dueDate: "2027-03-01" },
       { key: 4, amount: "0", dueDate: "2027-03-01" },
     ];
-    expect(checkStep("money", { ...draft, rounds })).toEqual({
-      "rounds.1.amount": "required",
-      "rounds.1.dueDate": "required",
-      "rounds.2.amount": "invalid",
-      "rounds.3.amount": "too_small",
+    expect(checkStep("money", { ...draft, collections })).toEqual({
+      "collections.1.amount": "required",
+      "collections.1.dueDate": "required",
+      "collections.2.amount": "invalid",
+      "collections.3.amount": "too_small",
     });
   });
 });
@@ -72,16 +72,16 @@ describe("errorsFromIssues", () => {
     });
   });
 
-  it("puts round issues under the round's field on the money step, keeping the server's code", () => {
+  it("puts collection issues under the collection's field on the money step, keeping the server's code", () => {
     expect(
       errorsFromIssues([
-        { path: "rounds.1.dueDate", code: "past" },
-        { path: "rounds.0.amount", code: "too_small" },
-        { path: "rounds.0.dueDate", code: "invalid_type" },
+        { path: "collections.1.dueDate", code: "past" },
+        { path: "collections.0.amount", code: "too_small" },
+        { path: "collections.0.dueDate", code: "invalid_type" },
       ]),
     ).toEqual({
       step: "money",
-      errors: { "rounds.1.dueDate": "past", "rounds.0.amount": "too_small", "rounds.0.dueDate": "invalid" },
+      errors: { "collections.1.dueDate": "past", "collections.0.amount": "too_small", "collections.0.dueDate": "invalid" },
       tooManyTrips: false,
     });
   });

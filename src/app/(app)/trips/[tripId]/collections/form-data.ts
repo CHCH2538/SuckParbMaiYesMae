@@ -38,3 +38,8 @@ export function recordPaymentInput(tripId: string, collectionId: string, formDat
     note: text(formData, "note"),
   };
 }
+
+/** S08 edit: name (empty means the default name) and due date. */
+export function editCollectionInput(tripId: string, collectionId: string, formData: FormData) {
+  return { tripId, collectionId, name: text(formData, "name"), dueDate: text(formData, "dueDate") };
+}

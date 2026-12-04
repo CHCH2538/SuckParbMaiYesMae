@@ -45,14 +45,14 @@ export const createTrip = {
     promptPayPlaceholder: "เบอร์มือถือที่ผูกพร้อมเพย์",
     promptPayHelp: "ใช้สร้าง QR ตอนเพื่อนจ่าย ใช้เบอร์มือถือดีกว่าเลขบัตรประชาชน",
     promptPayNationalId: "เลขบัตรประชาชนใช้ได้ แต่ถ้ามีเบอร์มือถือที่ผูกพร้อมเพย์ ใช้เบอร์ดีกว่า",
-    rounds: "เก็บเงินต่อคน",
-    round: "รอบที่ {number}",
-    removeRound: "ลบรอบที่ {number}",
-    roundAmount: "ต่อคน",
-    roundDue: "ภายใน",
-    addRound: "เพิ่มรอบ",
+    collections: "เก็บเงินต่อคน",
+    collection: "รอบที่ {number}",
+    removeCollection: "ลบรอบที่ {number}",
+    collectionAmount: "ต่อคน",
+    collectionDue: "ภายใน",
+    addCollection: "เพิ่มรอบ",
     total: "รวมต่อคน",
-    roundsHelp: "ทุกคนจ่ายเท่ากัน เพื่อนเห็นทุกรอบตอนเข้าร่วม บอทเตือนก่อนครบกำหนดแต่ละรอบ ข้ามไปก่อนแล้วเพิ่มทีหลังในหน้าทริปก็ได้",
+    collectionsHelp: "ทุกคนจ่ายเท่ากัน เพื่อนเห็นทุกรอบตอนเข้าร่วม บอทเตือนก่อนครบกำหนดแต่ละรอบ ข้ามไปก่อนแล้วเพิ่มทีหลังในหน้าทริปก็ได้",
   },
   errors: {
     name: "ใส่ชื่อทริป",
@@ -63,12 +63,12 @@ export const createTrip = {
     code: "ใส่ตัวอักษรอังกฤษ 3 ตัว",
     promptPayRequired: "ใส่เบอร์มือถือหรือเลขบัตรประชาชนที่ผูกพร้อมเพย์",
     promptPayInvalid: "ใช้เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน 13 หลัก ที่ผูกพร้อมเพย์",
-    roundAmount: {
+    collectionAmount: {
       required: "ใส่จำนวนเงินต่อคน",
       invalid: "ใส่เป็นตัวเลข เช่น 1,500",
       too_small: "ใส่จำนวนเงินมากกว่า ฿0",
     },
-    roundDue: {
+    collectionDue: {
       required: "เลือกวันครบกำหนด",
       invalid: "เลือกวันจากปฏิทิน",
       past: "วันครบกำหนดต้องเป็นวันนี้หรือหลังจากนี้",
