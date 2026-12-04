@@ -52,6 +52,10 @@ const home = (overrides: Partial<TripHomeView> = {}): TripHomeView => ({
       isEarly: false,
       paidCount: 1,
       memberCount: 3,
+      collectedSatang: 1_000_000,
+      totalSatang: 3_000_000,
+      sharedAmountSatang: 1_000_000,
+      latestConfirmation: null,
       viewer: { status: "unpaid", owedSatang: 1_000_000, paidSatang: 0, remainingSatang: 1_000_000 },
       members: [
         { memberId: "m1", displayName: "ต้น", status: "unpaid", isViewer: true },

@@ -14,6 +14,7 @@ const UNIQUE: Record<string, string[][]> = {
   claims: [["memberId"]],
   payments: [["slipId"]],
   slips: [["qrKey"]],
+  unlinked_notices: [["groupId"]],
 };
 
 /**

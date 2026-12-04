@@ -18,7 +18,6 @@ import { getTripRecord, rowId } from "./trips";
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
-type Db = Ctx["db"];
 
 const invalid = (mutation: string, path: string, code: string) => new InvalidInputError(mutation, [{ path, code }]);
 
@@ -222,17 +221,4 @@ export async function listSlipsToReviewFor(
         ];
       }),
   };
-}
-
-/** How many Slips wait for the Money holder (the approvals badge; the bot's "N รออนุมัติ"). */
-export async function countPendingApprovals(db: Db, tripId: string): Promise<number> {
-  return (await listSlipRows(db, [Query.equal("tripId", tripId), Query.equal("status", "waiting"), Query.select(["$id"])])).length;
-}
-
-/** The approvals badge, for the Money holder only: 0 for anyone else. */
-export async function countPendingApprovalsFor(ctx: Ctx, tripId: string): Promise<number> {
-  if (!ctx.actor || !rowId.safeParse(tripId).success) return 0;
-  const [me, wallet] = await Promise.all([actorMemberRow(ctx, tripId), getWalletRow(ctx.db, tripId)]);
-  if (!me || !wallet || wallet.moneyHolderMemberId !== me.$id) return 0;
-  return countPendingApprovals(ctx.db, tripId);
 }

@@ -199,9 +199,17 @@ describe("app link", () => {
     expect(json()).toContain(`https://trippuan.example/trips/${tripId}`);
   });
 
-  it("in a group that isn't linked yet, explains how to link it", async () => {
+  it("in a group that isn't linked yet, says so and how to link it", async () => {
     await handleLineEvents(deps(), [text("แอป", { userId: CREATOR.userId, groupId: GROUP_A })]);
-    expect(altText()).toContain("ทริปป่วนเข้ากลุ่มแล้ว");
+    expect(altText()).toContain("กลุ่มนี้ยังไม่ได้ผูกกับทริป");
+    expect(json()).toContain("ตั้งค่าทริป > ผูกกลุ่ม LINE");
+  });
+
+  it("names the Trip to no one in the group who isn't its Member", async () => {
+    const tripId = await newTrip();
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(tripId), groupId: GROUP_A });
+    await handleLineEvents(deps(), [text("แอป", { userId: OUTSIDER.userId, groupId: GROUP_A })]);
+    expect(replies).toHaveLength(0);
   });
 
   it("sends someone who never signed in the sign-in link back to the group's Trip", async () => {
@@ -236,7 +244,7 @@ describe("app link", () => {
 
   it("in a 1:1 chat, answers anything else with the words it knows and a link to the app", async () => {
     await handleLineEvents(deps(), [text("ไปกินอะไรดี", { userId: CREATOR.userId })]);
-    expect(altText()).toContain("บอทตอบได้แค่คำเหล่านี้: แอป");
+    expect(altText()).toBe("บอทตอบได้แค่คำเหล่านี้: กองกลาง, ใครจ่ายแล้ว, ยอดของฉัน, แอป");
     expect(json()).toContain(`${LIFF}/`);
   });
 

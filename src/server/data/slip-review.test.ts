@@ -21,9 +21,9 @@ import {
 } from "@/test/slip-trip";
 import { createCollection, getCollectionFor } from "./collections";
 import { ForbiddenError } from "./mutation";
-import { getPayFor } from "./payments";
+import { countPendingApprovals, getPayFor } from "./payments";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
-import { confirmSlip, countPendingApprovals, countPendingApprovalsFor, listSlipsToReviewFor, rejectSlip } from "./slip-review";
+import { confirmSlip, listSlipsToReviewFor, rejectSlip } from "./slip-review";
 import { getSlipPageFor, myRejectionsFor, receiveSlip, sendUnreadableSlip } from "./slips";
 
 beforeEach(resetSlipTrip);
@@ -50,7 +50,7 @@ describe("confirmSlip (S14 amount)", () => {
       satang: 1_000_000,
       remainingSatang: 0,
     });
-    expect(await countPendingApprovals(fake.db, tripId)).toBe(0);
+    expect((await countPendingApprovals(fake.db, tripId)).count).toBe(0);
   });
 
   it("records less as part paid, and more in full (the excess stays in the Member's Balance)", async () => {
@@ -205,7 +205,7 @@ describe("a Slip with no Collection (the bot, SUC-17)", () => {
     const slipId = slipRow().$id;
     const queue = (await listSlipsToReviewFor(prae(), tripId))!.slips;
     expect(queue).toEqual([expect.objectContaining({ slipId, collection: null, owedSatang: 0, needsBankCheck: true, holderChanged: false })]);
-    expect(await countPendingApprovals(fake.db, tripId)).toBe(1);
+    expect((await countPendingApprovals(fake.db, tripId)).count).toBe(1);
 
     expect(await issuesOf(confirmSlip.execute(prae(), { tripId, slipId, amount: "1,500" }))).toEqual([{ path: "checkedBank", code: "required" }]);
     await confirmSlip.execute(prae(), { tripId, slipId, amount: "1,500", checkedBank: true });
@@ -239,9 +239,7 @@ describe("the queue and the badge", () => {
     expect(JSON.stringify(queue)).not.toMatch(/qrKey|0898765432/);
     expect(await listSlipsToReviewFor(ton(), tripId)).toBeNull();
     expect(await listSlipsToReviewFor(guy(), tripId)).toBeNull();
-    expect(await countPendingApprovalsFor(prae(), tripId)).toBe(2);
-    expect(await countPendingApprovalsFor(ton(), tripId)).toBe(0);
-    expect(await countPendingApprovals(fake.db, tripId)).toBe(2);
+    expect((await countPendingApprovals(fake.db, tripId)).count).toBe(2);
   });
 
   it("marks a Slip sent anyway as 'reuse not checked'", async () => {
