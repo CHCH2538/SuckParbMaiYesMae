@@ -11,6 +11,9 @@ export const createTrip = {
   failedBody: "ลองอีกครั้ง ที่กรอกไว้ยังอยู่ครบ",
   tooManyTrips: "มีทริปที่ยังไม่ปิดครบ {max} ทริปแล้ว",
   tooManyTripsBody: "สร้างทริปใหม่ได้เมื่อมีทริปปิดไป",
+  /** SUC-40: at most 5 new Trips an hour per person. */
+  rateLimited: "สร้างทริปถี่ไปหน่อย",
+  rateLimitedBody: "รอไม่เกิน 1 ชั่วโมงแล้วลองอีกครั้ง ที่กรอกไว้ยังอยู่ครบ",
   details: {
     name: "ชื่อทริป",
     namePlaceholder: "เช่น โตเกียว 5 วัน",

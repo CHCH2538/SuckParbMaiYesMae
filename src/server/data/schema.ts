@@ -37,6 +37,7 @@ export const TABLES = {
   sideExpenseShares: "side_expense_shares",
   deletedTrips: "deleted_trips",
   itineraryItems: "itinerary_items",
+  accountPromptPay: "account_promptpay",
   settlements: "settlements",
   settlementTransfers: "settlement_transfers",
 } as const;
@@ -101,8 +102,12 @@ export const SCHEMA: TableSpec[] = [
       // once; the delete job then removes its rows and Slip files in batches and this row last.
       { key: "deletingAt", type: "datetime", required: false },
     ],
-    // The daily cron finishes any delete that was cut off.
-    indexes: [{ key: "deleting", type: "key", columns: ["deletingAt"] }],
+    indexes: [
+      // The daily cron finishes any delete that was cut off.
+      { key: "deleting", type: "key", columns: ["deletingAt"] },
+      // SUC-40: the Trips a person created in the last hour (at most 5 an hour).
+      { key: "creator", type: "key", columns: ["creatorUserId"] },
+    ],
   },
   {
     id: TABLES.members,
@@ -128,9 +133,10 @@ export const SCHEMA: TableSpec[] = [
     columns: [
       { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
       { key: "moneyHolderMemberId", type: "varchar", size: ID_SIZE, required: true },
-      // Normalized digits: a Thai mobile number or a national ID. Never queried, never logged, masked
-      // in the UI. Not encrypted: Appwrite's free plan has no encrypted columns (accepted risk, SUC-31).
-      { key: "promptPayId", type: "varchar", size: 13, required: true },
+      // Normalized digits: a Thai mobile number, a national ID, or a 15-digit e-Wallet ID read from the
+      // holder's own QR (SUC-48). Never queried, never logged, masked in the UI. Not encrypted:
+      // Appwrite's free plan has no encrypted columns (accepted risk, SUC-31).
+      { key: "promptPayId", type: "varchar", size: 15, required: true },
       // The Member the Trip creator asked to become Money holder (SUC-9). Empty when nobody is asked.
       // Only that Member can accept, with their own PromptPay ID.
       { key: "pendingHolderMemberId", type: "varchar", size: ID_SIZE, required: false },
@@ -635,6 +641,22 @@ export const SCHEMA: TableSpec[] = [
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },
   {
+    // SUC-38: a person's own PromptPay, for Settlement transfers to them. One per account (their LINE
+    // user ID), reused across Trips, so it is not Trip data and the Trip delete job leaves it: the
+    // person removes it themselves (the row is deleted, not blanked). An account delete must remove it.
+    // Only Members who owe this person in a Trip's Settling phase ever get it, inside a QR.
+    id: TABLES.accountPromptPay,
+    name: "Account PromptPay",
+    columns: [
+      { key: "userId", type: "varchar", size: ID_SIZE, required: true },
+      // Normalized digits only, as pool_wallets.promptPayId: a Thai mobile number, a national ID, or a
+      // 15-digit e-Wallet ID read from the person's own QR. No QR image, bank or account name.
+      // Never queried, never logged, masked in the UI. Not encrypted (free plan; accepted risk, SUC-31).
+      { key: "promptPayId", type: "varchar", size: 15, required: true },
+    ],
+    indexes: [{ key: "user", type: "unique", columns: ["userId"] }],
+  },
+  {
     // SUC-27: a Trip's Settlement, once the Trip creator or Money holder starts it in the Settling phase.
     // One per Trip: the row ID is the Trip's ID, so a second start can only collide (409).
     id: TABLES.settlements,
@@ -652,7 +674,8 @@ export const SCHEMA: TableSpec[] = [
   {
     // SUC-27: a Settlement transfer its receiver marked received. Only completed ones are stored: the
     // rest are always worked out again from the records (domain/settlement.ts). The row ID is fixed by
-    // the Trip, the two Members and the Settlement version the receiver saw, so a double tap collides.
+    // the Trip, the two Members and how many transfers between them were received before, so a double tap
+    // collides, while a pair a later record change opens again can be received again.
     id: TABLES.settlementTransfers,
     name: "Settlement transfers",
     columns: [

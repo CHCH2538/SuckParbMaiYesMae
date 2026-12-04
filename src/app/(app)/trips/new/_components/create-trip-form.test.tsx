@@ -263,6 +263,21 @@ describe("CreateTripForm", () => {
     expect(screen.getByText(t.errors.collectionDue.past)).toBeTruthy();
   });
 
+  it("explains the hourly limit on new Trips (SUC-40), keeping what was typed", async () => {
+    render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
+    fillDetails();
+    press(t.next);
+    press(t.next);
+    type(t.money.promptPay, "0812345678");
+
+    createTripAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "trip", code: "rate_limited" }] });
+    await submit();
+    const alert = screen.getByRole("alert").textContent;
+    expect(alert).toContain("สร้างทริปถี่ไปหน่อย");
+    expect(alert).toContain("รอไม่เกิน 1 ชั่วโมงแล้วลองอีกครั้ง");
+    expect(field(t.money.promptPay).value).toContain("5678"); // kept, shown masked
+  });
+
   it("explains the open-Trip cap, and a generic failure", async () => {
     render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
     fillDetails();

@@ -4,10 +4,13 @@ import { Link as LinkIcon } from "lucide-react";
 import { buttonVariants, Icon, TopBar } from "@/components/tp";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
+import { getMyPromptPayFor } from "@/server/data/account-promptpay";
 import { listBalancesFor } from "@/server/data/balance";
 import { listMembersFor } from "@/server/data/members";
 import { getMoneyHolderRequestFor, getReceivingAccountFor } from "@/server/data/pool-wallets";
 import { format, getStrings } from "@/strings";
+import { toastOf } from "../../../account/promptpay/hrefs";
+import { MyPromptPayRow } from "../../_components/my-promptpay";
 import { ReceivingAccountRow } from "../../_components/receiving-account";
 import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { bringBackMemberAction, markMemberLeftAction } from "./actions";
@@ -28,12 +31,14 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
   const base = `${tripPath}/members`;
   await requireActor(base);
   const ctx = await getDataContext();
-  const [page, balances, holderRequest, account] = await Promise.all([
+  const [page, balances, holderRequest, account, myPromptPay] = await Promise.all([
     listMembersFor(ctx, tripId),
     listBalancesFor(ctx, tripId),
     getMoneyHolderRequestFor(ctx, tripId),
     // The current Money holder's way in to change where money goes (SUC-48). Null for anyone else.
     getReceivingAccountFor(ctx, tripId),
+    // The viewer's own PromptPay for the Settlement (SUC-38), masked: only ever their own.
+    getMyPromptPayFor(ctx),
   ]);
   if (!page || !balances) notFound();
 
@@ -42,6 +47,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
   const selected = canManage ? page.members.find((m) => m.id === query.member) : undefined;
   const step: SheetStep = query.step === "remove" || query.step === "holder" || query.step === "leave" ? query.step : "actions";
   const holder = page.members.find((m) => m.isMoneyHolder);
+  const promptPayToast = toastOf(query.promptPay);
   const rows = page.members.map(
     (member): BalanceSummaryRow => ({
       memberId: member.id,
@@ -76,6 +82,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
           </Link>
         </div>
       ) : null}
+      <MyPromptPayRow current={myPromptPay} href={`/account/promptpay?from=${encodeURIComponent(tripId)}`} className="mb-space-4" />
       <BalanceSummary
         rows={rows}
         poolSatang={balances.poolSatang}
@@ -95,6 +102,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
         />
       ) : null}
       {query.accountChanged === "1" ? <SavedToast message={getStrings().receivingAccount.change.toast} clearHref={base} /> : null}
+      {promptPayToast ? <SavedToast message={getStrings().myPromptPay.toast[promptPayToast]} clearHref={base} /> : null}
     </main>
   );
 }
