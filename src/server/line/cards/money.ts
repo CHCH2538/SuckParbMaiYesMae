@@ -15,6 +15,7 @@ import type { LineMessage } from "../client";
  * paid. The group inputs are their own types, so the amounts can't be passed in:
  * - balanceReply group input has no amount field at all.
  * - statusReply group input has no pendingApprovals (the Money holder's count is 1:1 only).
+ * - statusReply shows "สลิปไม่ผ่าน" only to the Money holder in 1:1; elsewhere those names sit under ยังไม่จ่าย.
  * - poolCard group Pool log rows have no amount (a Payment row would pair a name with what they paid).
  */
 
@@ -454,6 +455,18 @@ const STATUS_ORDER: Array<{ state: StatusMemberState; chip: ChipKind }> = [
   { state: "paid", chip: "paid" },
 ];
 
+/**
+ * Members grouped by state, in the fixed order. "สลิปไม่ผ่าน ส่งใหม่ได้" is its own group only for the
+ * Money holder in 1:1 (ownQueue): anywhere else it would tell the chat whose Slip was rejected, so it
+ * folds into ยังไม่จ่าย, in the Members' own order.
+ */
+function statusGroups(c: StatusCollection, ownQueue: boolean) {
+  const shown = (state: StatusMemberState): StatusMemberState => (state === "rejected" && !ownQueue ? "unpaid" : state);
+  return STATUS_ORDER.map((g) => ({ ...g, names: c.members.filter((m) => shown(m.state) === g.state).map((m) => m.name) })).filter(
+    (g) => g.names.length,
+  );
+}
+
 function statusLabel(state: StatusMemberState, holderName: string, ownQueue: boolean): string {
   const s = t().status;
   if (state === "waiting") return ownQueue ? s.waitingMine : format(s.waiting, { name: holderName });
@@ -471,9 +484,7 @@ function statusBubble(
   const paid = c.members.filter((m) => m.state === "paid").length;
   const allPaid = count > 0 && paid === count;
   const per = c.perPersonSatang === null ? s.perPersonVaries : format(s.perPerson, { amount: formatBaht(c.perPersonSatang) });
-  const groups = STATUS_ORDER.map((g) => ({ ...g, names: c.members.filter((m) => m.state === g.state).map((m) => m.name) })).filter(
-    (g) => g.names.length,
-  );
+  const groups = statusGroups(c, ownQueue);
   const showBox = approvals !== undefined && approvals.count > 0;
 
   return bubble("mega", {
@@ -550,17 +561,15 @@ function statusAlt(c: StatusCollection, input: StatusReplyInput, ownQueue: boole
       }),
     );
   }
-  for (const g of STATUS_ORDER) {
-    const names = c.members.filter((m) => m.state === g.state).map((m) => m.name);
-    if (names.length) parts.push(`${statusLabel(g.state, input.moneyHolderName, ownQueue)} ${names.join(", ")}`);
-  }
+  for (const g of statusGroups(c, ownQueue)) parts.push(`${statusLabel(g.state, input.moneyHolderName, ownQueue)} ${g.names.join(", ")}`);
   return parts.join(" · ");
 }
 
 /**
  * B: status ("ใครจ่ายแล้ว" / "สถานะ"). One bubble per open Collection (a carousel when more than one),
- * members grouped ยังไม่จ่าย / สลิปไม่ผ่าน ส่งใหม่ได้ / รอ…ตรวจ / จ่ายแล้ว with counts. No Balance anywhere.
- * The Money holder's "N รออนุมัติ" box shows only in the 1:1 reply.
+ * members grouped ยังไม่จ่าย / รอ…ตรวจ / จ่ายแล้ว with counts. No Balance anywhere. Only the Money holder
+ * in 1:1 (pendingApprovals set) also sees "สลิปไม่ผ่าน ส่งใหม่ได้" and the "N รออนุมัติ" box; for everyone
+ * else a rejected Slip counts as ยังไม่จ่าย, so no chat learns whose Slip was rejected.
  */
 export function statusReply(input: StatusReplyInput): LineMessage {
   const s = t().status;

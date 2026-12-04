@@ -216,11 +216,41 @@ describe.each(every)("%s", (_name, message) => {
 describe("statusReply", () => {
   it("groups Members in words with counts, in a fixed order", () => {
     const text = visibleText(statusReply(statusGroup));
-    const order = ["ยังไม่จ่าย · 1 คน", "สลิปไม่ผ่าน ส่งใหม่ได้ · 1 คน", "รอแพรตรวจ · 1 คน", "จ่ายแล้ว · 3 คน"].map((label) => text.indexOf(label));
+    const order = ["ยังไม่จ่าย · 2 คน", "รอแพรตรวจ · 1 คน", "จ่ายแล้ว · 3 คน"].map((label) => text.indexOf(label));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(text).toContain("จ่ายแล้ว 3 จาก 6 คน");
     expect(text).toContain("ล่าสุด: แพรยืนยันของบอม 14:32 น.");
+  });
+
+  /** The names line right after a group's pill. */
+  const namesUnder = (message: LineMessage, pill: string) => {
+    const texts = all(message, (n) => n.type === "text").map((n) => n.text as string);
+    return texts[texts.indexOf(pill) + 1];
+  };
+
+  it("group: a rejected Slip never shows; that name sits under ยังไม่จ่าย", () => {
+    const message = statusReply(statusGroup);
+    expect(visibleText(message)).not.toContain("สลิปไม่ผ่าน");
+    expect(namesUnder(message, "ยังไม่จ่าย · 2 คน")).toBe("นุ่น, กาย");
+  });
+
+  it("1:1 with a Member who is not the Money holder: the same as the group", () => {
+    const message = statusReply({ ...statusBase, audience: "user" });
+    expect(visibleText(message)).not.toContain("สลิปไม่ผ่าน");
+    expect(namesUnder(message, "ยังไม่จ่าย · 2 คน")).toBe("นุ่น, กาย");
+  });
+
+  it("1:1 with the Money holder: the rejected group shows on its own", () => {
+    const message = statusReply(statusHolder);
+    expect(namesUnder(message, "สลิปไม่ผ่าน ส่งใหม่ได้ · 1 คน")).toBe("นุ่น");
+    expect(namesUnder(message, "ยังไม่จ่าย · 1 คน")).toBe("กาย");
+    expect(message.altText).toContain("สลิปไม่ผ่าน ส่งใหม่ได้ นุ่น");
+  });
+
+  it("1:1 with the Money holder and nothing waiting: still sees the rejected group", () => {
+    const message = statusReply({ ...statusHolder, pendingApprovals: { ...statusHolder.pendingApprovals!, count: 0 } });
+    expect(visibleText(message)).toContain("สลิปไม่ผ่าน ส่งใหม่ได้ · 1 คน");
   });
 
   it("shows the amount per person only as the shared amount, else says amounts differ", () => {
@@ -297,7 +327,8 @@ describe("statusReply", () => {
     const message = statusReply({ ...statusGroup, collections: [{ ...collectionOne, members }] });
     expect((message.altText as string).length).toBeLessThanOrEqual(400);
     const nameLines = all(message, (n) => n.type === "text" && typeof n.text === "string" && (n.text as string).startsWith("สมาชิกชื่อยาว"));
-    expect(nameLines).toHaveLength(4);
+    // Group: rejected folds into unpaid, so three groups of names.
+    expect(nameLines).toHaveLength(3);
     for (const line of nameLines) expect(line.wrap).toBe(true);
     expect(visibleText(message)).toContain("จ่ายแล้ว 5 จาก 20 คน");
   });

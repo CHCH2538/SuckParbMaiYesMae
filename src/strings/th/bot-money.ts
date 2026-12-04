@@ -51,7 +51,7 @@ export const botMoney = {
     collected: "เก็บได้ {amount}",
     latest: "ล่าสุด: {by}ยืนยันของ{name} {time}",
     unpaid: "ยังไม่จ่าย",
-    /** Counts as unpaid. The reason never shows here, only in the app. */
+    /** Money holder in 1:1 only; everyone else sees these names under ยังไม่จ่าย. The reason stays in the app. */
     rejected: "สลิปไม่ผ่าน ส่งใหม่ได้",
     waiting: "รอ{name}ตรวจ",
     /** The Money holder reading about their own queue. */
