@@ -31,9 +31,9 @@ export class AlreadyClaimedError extends Error {
 
 /**
  * A `binding` claim older than this was left by a request that stopped before it bound the Member.
- * Long enough that a live request has long finished; short enough that the name is not stuck.
+ * Twice Vercel's 300 s function limit, so no request that wrote it can still be running.
  */
-export const STALE_BINDING_MS = 5 * 60 * 1000;
+export const STALE_BINDING_MS = 10 * 60 * 1000;
 
 /**
  * Creates the claims row. Throws AlreadyClaimedError when another claim holds the Member.
