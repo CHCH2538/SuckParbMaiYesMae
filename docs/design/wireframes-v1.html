@@ -719,13 +719,13 @@ def('S10', {name:'Slip check', group:'money', surface:'both', flows:[5], as:'น
   {k:'uploading', label:'Uploading', n:'Shows the chosen Slip and upload progress.',
    r:() => scr(`<div class="res">${ph('slip', '120px', '200px')}<h3>กำลังอัปโหลดสลิป</h3><div style="width:200px" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" aria-label="อัปโหลดสลิป">${bar(60)}</div><p>60%</p></div>${annos(auto('S10/checking', 'auto → checking'))}`)},
   {k:'checking', label:'Checking', n:'Says what is being checked. Outcome links below let you walk each branch.',
-   r:() => scr(`${result({spin:true, title:'กำลังตรวจสลิป', body:'เช็กยอดเงินและบัญชีคนรับ ใช้เวลาไม่กี่วินาที'})}${annos(auto('S10/verified', 'match → verified'), auto('S10/sent', 'no match → sent to Money holder'), auto('S10/unreadable', 'unreadable'), auto('S10/used', 'already used'))}`)},
+   r:() => scr(`${result({spin:true, title:'กำลังตรวจสลิป', body:'อ่าน QR ในสลิปและเช็กว่าไม่เคยใช้มาก่อน ใช้เวลาไม่กี่วินาที'})}${annos(auto('S10/sent', 'readable, not used → sent to Money holder'), auto('S10/verified', 'Money holder confirms → verified'), auto('S10/unreadable', 'unreadable'), auto('S10/used', 'already used'))}`)},
   {k:'verified', label:'Verified (celebration)', n:'Celebration plays once. Amount, time and where the money went are restated.',
    r:() => scr(`${confetti()}${result({ring:'solid', icon:'check', title:'ตรวจสลิปแล้ว', body:`${B(10000)} เข้ากองกลาง 14:32 น.`})}
      <div class="card">${['โอนเข้า|แพร (คนถือเงิน)', 'รอบ|เก็บเงินรอบที่ 1', 'สถานะ|จ่ายแล้ว'].map(x => { const [k,v] = x.split('|'); return `<div class="kv"><span>${k}</span><span>${v}</span></div>`; }).join('')}</div>
      ${annos(auto('C4/card', 'bot posts → C4 Slip confirmed'))}`, btn('กลับหน้าทริป', 'S06a/paid'))},
   {k:'sent', label:'Sent to Money holder', n:'Not a failure from the Member\'s side: it is waiting for a person. Says who and how they will hear back.',
-   r:() => scr(`${result({ring:'dash', icon:'clock', title:'ส่งให้คนถือเงินตรวจแล้ว', body:'ยอดหรือบัญชีในสลิปไม่ตรงกับ QR แพรจะตรวจเองแล้วแจ้งผลในแชท', extra:`<div style="margin-top:8px">${WAIT('รอคนถือเงินตรวจ')}</div>`})}${annos(auto('C5/card', 'Money holder gets → C5'))}`, btn('กลับหน้าทริป', 'S06a/owe'))},
+   r:() => scr(`${result({ring:'dash', icon:'clock', title:'ส่งให้คนถือเงินตรวจแล้ว', body:'แพรจะเช็กยอดในแอปธนาคารแล้วกดยืนยัน ผลจะขึ้นในหน้าทริปและแจ้งในแชท LINE', extra:`<div style="margin-top:8px">${WAIT('รอคนถือเงินตรวจ')}</div>`})}${annos(auto('C5/card', 'Money holder gets → C5'))}`, btn('กลับหน้าทริป', 'S06a/owe'))},
   {k:'unreadable', label:'Unreadable', n:'Offers a retake first, and a manual check as the fallback.',
    r:() => scr(result({icon:'alert', title:'อ่านสลิปไม่ได้', body:'รูปอาจเบลอ หรือ QR ในสลิปถูกตัด ลองเลือกรูปสลิปตัวเต็มอีกครั้ง'}), `${btn('เลือกรูปใหม่', 'S09/upload')}${btn('ส่งให้คนถือเงินตรวจ', 'S10/sent', 's')}`)},
   {k:'used', label:'Already used', n:'The same Slip cannot pay twice. Says when it was used.',
@@ -801,7 +801,7 @@ def('S14', {name:'Approvals', group:'money', surface:'both', flows:[5,6,7], as:'
   states:[
   {k:'slips', label:'Slips to review', n:'Shows the Slip image next to the expected amount so the holder can compare with their bank app.',
    r:() => scr(`${topbar('รออนุมัติ', 'S06b/approval')}<div class="h2"><span>สลิปที่ต้องตรวจ (1)</span></div>
-     <div class="card" style="margin-top:0"><div style="display:flex;gap:12px">${ph('slip', '84px', '140px')}<div style="flex:1;min-width:0"><p style="margin:0"><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p class="mid num" style="margin:2px 0">${B(10000)}</p><p class="small muted" style="margin:0">${I('alert','i-sm')} ยอดหรือบัญชีในสลิปไม่ตรงกับ QR</p><p class="small muted" style="margin:4px 0 0">เช็กยอดในแอปธนาคารก่อนยืนยัน</p></div></div>
+     <div class="card" style="margin-top:0"><div style="display:flex;gap:12px">${ph('slip', '84px', '140px')}<div style="flex:1;min-width:0"><p style="margin:0"><b>นุ่น</b> · เก็บเงินรอบที่ 1</p><p class="mid num" style="margin:2px 0">${B(10000)}</p><p class="small muted" style="margin:0">${I('check','i-sm')} QR นี้ยังไม่เคยใช้</p><p class="small muted" style="margin:4px 0 0">เช็กยอดและชื่อคนโอนในแอปธนาคารก่อนยืนยัน</p></div></div>
      <div class="btnrow" style="margin-top:12px">${btn('ไม่ผ่าน', 'S14/items', 's', {sm:true})}${btn('ได้รับเงินแล้ว', 'S14/items', 'p', {sm:true})}</div></div>
      <div class="h2"><span>รายจ่ายและสำรองจ่าย (2)</span><a href="#S14/items">ดู</a></div>`)},
   {k:'items', label:'Expenses and Advances to approve', n:'Each row opens Expense detail with approve / reject.',
