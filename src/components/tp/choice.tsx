@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Checkbox, RadioGroup } from "radix-ui";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -72,7 +72,33 @@ export type RadioChoicesProps = GroupLabel &
     onValueChange?: (value: string) => void;
     name?: string;
     required?: boolean;
+    /** The ID of the help or error text; `invalid` marks the group for an error (as CheckChoices). */
+    describedBy?: string;
+    invalid?: boolean;
   };
+
+/**
+ * React resets a form after every action, even one that returned errors, and a Radix radio group
+ * answers the reset event by setting its first value again. A controlled group ignores that one
+ * change, so the person's choice stays after an error. True only for the moment of a reset.
+ */
+function useFormResetGuard(root: RefObject<HTMLDivElement | null>) {
+  const resetting = useRef(false);
+  useEffect(() => {
+    const form = root.current?.closest("form");
+    if (!form) return;
+    // The document's capture phase runs before Radix's listener on the form itself.
+    const onReset = (event: Event) => {
+      if (event.target !== form) return;
+      resetting.current = true;
+      queueMicrotask(() => (resetting.current = false));
+    };
+    const doc = form.ownerDocument;
+    doc.addEventListener("reset", onReset, { capture: true });
+    return () => doc.removeEventListener("reset", onReset, { capture: true });
+  }, [root]);
+  return resetting;
+}
 
 /** Pick one. The chosen option fills with ink. Arrow keys move between options. */
 export function RadioChoices({
@@ -81,19 +107,37 @@ export function RadioChoices({
   label,
   labelledBy,
   className,
+  describedBy,
+  invalid,
+  onValueChange,
   ...root
 }: RadioChoicesProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const resetting = useFormResetGuard(rootRef);
+  const isControlled = root.value !== undefined;
+  const group = {
+    ref: rootRef,
+    "aria-label": label,
+    "aria-labelledby": labelledBy,
+    "aria-describedby": describedBy,
+    "aria-invalid": invalid || undefined,
+    onValueChange: (value: string) => {
+      if (isControlled && resetting.current) return;
+      onValueChange?.(value);
+    },
+    ...root,
+  };
   if (layout === "segmented") {
     return (
-      <RadioGroup.Root
-        aria-label={label}
-        aria-labelledby={labelledBy}
-        orientation="horizontal"
-        className={cn("flex gap-1.5", className)}
-        {...root}
-      >
+      <RadioGroup.Root {...group} orientation="horizontal" className={cn("flex gap-1.5", className)}>
         {options.map((option) => (
-          <RadioGroup.Item key={option.value} value={option.value} disabled={option.disabled} className={segmentClass}>
+          <RadioGroup.Item
+            key={option.value}
+            value={option.value}
+            disabled={option.disabled}
+            aria-describedby={describedBy}
+            className={segmentClass}
+          >
             {option.label}
           </RadioGroup.Item>
         ))}
@@ -101,17 +145,14 @@ export function RadioChoices({
     );
   }
   return (
-    <RadioGroup.Root
-      aria-label={label}
-      aria-labelledby={labelledBy}
-      className={cn(groupClass(layout), className)}
-      {...root}
-    >
+    <RadioGroup.Root {...group} className={cn(groupClass(layout), className)}>
       {options.map((option) => (
         <RadioGroup.Item
           key={option.value}
           value={option.value}
           disabled={option.disabled}
+          // On each radio too: focus lands on a radio, and the group's description is not always read.
+          aria-describedby={describedBy}
           className={cn(choiceClass, "data-[state=checked]:bg-ink data-[state=checked]:text-surface")}
         >
           {layout === "list" ? option.lead : <CheckSquare />}

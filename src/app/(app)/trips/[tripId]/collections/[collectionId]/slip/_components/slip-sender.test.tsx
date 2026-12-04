@@ -138,7 +138,32 @@ describe("SlipSender outcomes", () => {
     expect(screen.queryByText(/อ่าน QR ในสลิปไม่ได้/)).toBeNull();
   });
 
-  it("unreadable → retake or send anyway with the slipId", async () => {
+  it("unreadable → back to the picker, with the camera as well as the gallery", async () => {
+    const { gallery } = setup(returns({ ok: true, data: { outcome: "unreadable", slipId: "s9" } }));
+    await pick(gallery);
+    fireEvent.click(screen.getByRole("button", { name: "เลือกรูปใหม่" }));
+    const heading = screen.getByRole("heading", { level: 2, name: "ส่งสลิปที่โอนแล้ว" });
+    await settle();
+    expect(document.activeElement).toBe(heading);
+    expect(screen.getByRole("button", { name: "เลือกรูปจากคลังรูปภาพ" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ถ่ายรูปสลิป" })).toBeTruthy();
+  });
+
+  it("used → back to the picker for another Slip", async () => {
+    const { gallery } = setup(returns({ ok: true, data: { outcome: "used" } }));
+    await pick(gallery);
+    fireEvent.click(screen.getByRole("button", { name: "เลือกสลิปอื่น" }));
+    expect(screen.getByRole("button", { name: "ถ่ายรูปสลิป" })).toBeTruthy();
+  });
+
+  it("sent drops ?new=1 from the URL, so coming back later shows the Slip's state", async () => {
+    window.history.replaceState(null, "", "/trips/t1/collections/c1/slip?new=1");
+    const { gallery } = setup(sent);
+    await pick(gallery);
+    expect(window.location.pathname + window.location.search).toBe("/trips/t1/collections/c1/slip");
+  });
+
+  it("unreadable → send anyway with the slipId", async () => {
     const action = vi
       .fn<SlipAction>()
       .mockResolvedValueOnce({ ok: true, data: { outcome: "unreadable", slipId: "s9" } })
@@ -146,10 +171,6 @@ describe("SlipSender outcomes", () => {
     const { gallery } = setup(action);
     await pick(gallery);
     expect(screen.getByRole("heading", { level: 2, name: "อ่าน QR ในสลิปไม่ได้" })).toBeTruthy();
-
-    const open = vi.spyOn(gallery, "click");
-    fireEvent.click(screen.getByRole("button", { name: "เลือกรูปใหม่" }));
-    expect(open).toHaveBeenCalledOnce();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "ส่งให้แพรดูเอง" }));

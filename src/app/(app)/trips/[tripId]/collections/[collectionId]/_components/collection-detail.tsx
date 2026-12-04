@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Check, Lock, Pencil, Trash2 } from "lucide-react";
-import { Avatar, Banner, Icon, List, ListRow, Pill, PoolHero, RowIcon, Section, buttonVariants } from "@/components/tp";
+import { Avatar, Banner, Icon, List, ListRow, Pill, PoolHero, RowIcon, Section, buttonVariants, type TripThemeProp } from "@/components/tp";
 import { formatBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
@@ -13,6 +13,11 @@ import type { CollectionMemberRow, CollectionSummary, PaymentStatus } from "./ty
 
 export type CollectionDetailProps = {
   summary: CollectionSummary;
+  /**
+   * The Trip's stored colour key, for the Pool hero. The real page has no Trip-colour wrapper, so
+   * it must pass this; leave it out only inside a wrapper that already set tripStyle().
+   */
+  theme?: TripThemeProp;
   /** In Trip order. Shown grouped: unpaid, partial, waiting, paid, then exempt. */
   members: CollectionMemberRow[];
   /** Trip creator or Money holder: shows "บันทึกเอง" on unpaid and partial rows. */
@@ -33,6 +38,15 @@ export type CollectionDetailProps = {
    * just recorded and what they still owe. Shows the "saved" toast once, then clears the query.
    */
   recordedToast?: { displayName: string; amountSatang: Satang; remainingSatang: Satang };
+  /** The page pins the viewer's PayBar to the bottom: the toast then sits above it, not over it. */
+  hasPayBar?: boolean;
+};
+
+/** Element IDs of the links that open S08's sheets, so closing a sheet can hand focus back. */
+export const openerId = {
+  record: (memberId: string) => `record-${memberId}`,
+  edit: "collection-edit",
+  delete: "collection-delete",
 };
 
 /** Unpaid Members first: that is what people open this screen to check. */
@@ -78,6 +92,7 @@ function MemberRow({
   // "บันทึกเอง": only on rows that still owe and have no Slip waiting (unpaid, partial).
   const record = recordHref ? (
     <Link
+      id={openerId.record(member.memberId)}
       href={recordHref(member.memberId)}
       aria-label={format(t.recordFor, { name: member.displayName })}
       className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
@@ -112,7 +127,7 @@ function MemberRow({
       break;
     case "paid": {
       const over = member.paidSatang - member.owedSatang;
-      sub = join(confirmedLine(member, t), over > 0 && format(t.sub.over, { amount: formatBaht(over) }));
+      sub = join(confirmedLine(member, t), over > 0 && format(t.sub.over, { amount: formatBaht(over), name: member.displayName }));
       end = <Pill variant="paid">{t.pill.paid}</Pill>;
       break;
     }
@@ -150,9 +165,9 @@ function ManageSection({ manage, t }: { manage: NonNullable<CollectionDetailProp
   return (
     <Section title={t.title}>
       <List>
-        <ListRow lead={<RowIcon icon={Pencil} />} title={t.edit} href={manage.editHref} chevron />
+        <ListRow id={openerId.edit} lead={<RowIcon icon={Pencil} />} title={t.edit} href={manage.editHref} chevron />
         {manage.deleteHref ? (
-          <ListRow lead={<DangerIcon />} title={t.delete} sub={t.deleteOk} href={manage.deleteHref} chevron />
+          <ListRow id={openerId.delete} lead={<DangerIcon />} title={t.delete} sub={t.deleteOk} href={manage.deleteHref} chevron />
         ) : (
           // Not a link: says why, with a lock (as S16 does for a Member who can't be removed).
           <ListRow
@@ -169,6 +184,7 @@ function ManageSection({ manage, t }: { manage: NonNullable<CollectionDetailProp
 /** S08: one Collection. Who has paid, who has not, and (for the Trip creator or Money holder) recording by hand. */
 export function CollectionDetail({
   summary,
+  theme,
   members,
   canRecord,
   justCreated,
@@ -176,6 +192,7 @@ export function CollectionDetail({
   recordHref,
   manage,
   recordedToast,
+  hasPayBar,
 }: CollectionDetailProps) {
   const t = getStrings().collections.detail;
   const recordT = getStrings().collections.record;
@@ -186,19 +203,24 @@ export function CollectionDetail({
   const owing = members.filter((m) => m.status !== "exempt").map((m) => m.owedSatang);
   const same = owing.length > 0 && owing.every((satang) => satang === owing[0]) ? owing[0] : undefined;
   const label = join(same !== undefined && format(t.perMember, { amount: formatBaht(same) }), format(t.due, { date: due }));
-  const progressText = format(t.progress, { paid: summary.paidCount, count: summary.memberCount });
+  const progressText = format(t.progress, {
+    amount: formatBaht(summary.collectedSatang),
+    total: formatBaht(summary.totalSatang),
+  });
+  const overdueDays = summary.overdueDays ?? 0;
 
   return (
     <div>
       {summary.isOverdue && unpaidCount > 0 ? (
         <Banner
-          title={t.overdueTitle}
+          title={overdueDays > 0 ? format(t.overdueTitle, { days: overdueDays }) : t.overdueTitleToday}
           body={format(t.overdueBody, { date: due, count: unpaidCount })}
           className="mb-4"
         />
       ) : null}
 
       <PoolHero
+        theme={theme}
         label={label}
         satang={summary.collectedSatang}
         progress={{
@@ -248,6 +270,7 @@ export function CollectionDetail({
 
       {recordedToast ? (
         <SavedToast
+          abovePayBar={hasPayBar}
           message={format(recordedToast.remainingSatang > 0 ? recordT.doneLeft : recordT.done, {
             name: recordedToast.displayName,
             amount: formatBaht(recordedToast.amountSatang),

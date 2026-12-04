@@ -107,7 +107,14 @@ export function PaySheet({
         <p className="m-0 mt-3 max-w-full">
           <b className="block text-[16px] leading-[1.4] font-bold">{format(t.payTo, { name: holder.displayName })}</b>
           <span className="text-small text-ink-muted">
-            <span className="whitespace-nowrap tabular-nums">{holder.maskedPromptPayId}</span> · {t.amountInQr}
+            {/* Read as "พร้อมเพย์ลงท้าย 4821", not letter by letter (B-13). */}
+            <span aria-hidden="true" className="whitespace-nowrap tabular-nums">
+              {holder.maskedPromptPayId}
+            </span>
+            <span className="sr-only">
+              {format(t.promptPayEnds, { digits: holder.maskedPromptPayId.replace(/\D/g, "").slice(-4) })}
+            </span>{" "}
+            · {t.amountInQr}
           </span>
         </p>
         <ol

@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { TriangleAlert, Users } from "lucide-react";
 import { Amount, Avatar, Banner, Button, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
+import { thaiDateLabel } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
 import { formErrors } from "../../_components/issues";
+import { useReturnFocus } from "../../_components/return-focus";
 import type { FormAction } from "../../_components/types";
 
 export type RecordPaymentSheetProps = {
@@ -25,6 +27,8 @@ export type RecordPaymentSheetProps = {
   action: FormAction;
   /** Where closing the sheet goes (the Collection). */
   closeHref: string;
+  /** The ID of the link that opens this sheet: focus goes back to it after closing. */
+  openerId?: string;
   /** The Money holder's name: the transfer choice reads "โอนเข้าบัญชี<name>". Without it, "โอนเข้าบัญชี". */
   holderName?: string;
 };
@@ -32,9 +36,10 @@ export type RecordPaymentSheetProps = {
 const NOTE_MAX = 200;
 
 /** S08 record: the Trip creator or Money holder records a payment by hand (cash, a lost Slip, a part payment). */
-export function RecordPaymentSheet({ member, owedSatang, today, action, closeHref, holderName }: RecordPaymentSheetProps) {
+export function RecordPaymentSheet({ member, owedSatang, today, action, closeHref, openerId, holderName }: RecordPaymentSheetProps) {
   const t = getStrings().collections;
   const router = useRouter();
+  useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
   const [amount, setAmount] = useState(owedSatang > 0 ? bahtParts(owedSatang).digits : "");
   const [receivedDate, setReceivedDate] = useState(today);
@@ -46,11 +51,18 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
   const touched = useRef(false);
   useEffect(() => {
     if (!state || state.ok || !touched.current) return;
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid] [role="radio"]')?.focus();
+    // The first field to fix; for the method group, the radio that takes focus (the chosen or the first).
+    const invalid = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const target =
+      invalid?.getAttribute("role") === "radiogroup"
+        ? (invalid.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? invalid.querySelector<HTMLElement>('[role="radio"]'))
+        : invalid;
+    target?.focus();
   }, [state]);
 
   const formId = useId();
   const methodLabelId = useId();
+  const methodErrorId = useId();
   const name = member.displayName;
 
   // The line under the amount says what the status will be.
@@ -70,7 +82,8 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open) router.push(closeHref);
+        // Replace, so Back does not reopen the sheet; keep the scroll, so the opener is still in view.
+        if (!open) router.replace(closeHref, { scroll: false });
       }}
       title={t.record.title}
       footer={
@@ -120,7 +133,7 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
           help={status}
         />
 
-        <div className="mt-4 grid gap-1.5" data-invalid={methodError ? "" : undefined}>
+        <div className="mt-4 grid gap-1.5">
           <p id={methodLabelId} className="m-0 text-label">
             {t.record.methodLabel}
           </p>
@@ -129,6 +142,8 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
             name="method"
             value={method}
             onValueChange={setMethod}
+            describedBy={methodError ? methodErrorId : undefined}
+            invalid={Boolean(methodError)}
             options={[
               {
                 value: "transfer",
@@ -138,7 +153,9 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
             ]}
           />
           {methodError ? (
-            <p className="m-0 flex items-center gap-1.5 bg-tomato px-2.5 py-1.5 text-[13px] leading-[1.4] font-semibold text-on-tomato"
+            <p
+              id={methodErrorId}
+              className="m-0 flex items-center gap-1.5 bg-tomato px-2.5 py-1.5 text-[13px] leading-[1.4] font-semibold text-on-tomato"
             >
               <Icon icon={TriangleAlert} size={16} />
               {methodError}
@@ -154,6 +171,7 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
           value={receivedDate}
           onChange={(event) => setReceivedDate(event.target.value)}
           error={errors.fields.get("receivedDate")}
+          help={thaiDateLabel(receivedDate)}
         />
 
         <TextAreaField

@@ -8,6 +8,7 @@ import { bahtParts, formatBaht, parseBaht } from "@/domain/money";
 import type { SlipToReview } from "@/server/data/slip-review";
 import { format, getStrings } from "@/strings";
 import { formErrors } from "../../collections/_components/issues";
+import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
 import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
@@ -18,6 +19,8 @@ export type ConfirmSlipSheetProps = {
   action: FormAction;
   /** Where closing the sheet goes (the queue). */
   closeHref: string;
+  /** The ID of the card button that opens this sheet: focus goes back to it after closing. */
+  openerId?: string;
   sentTime: string;
 };
 
@@ -26,10 +29,11 @@ export type ConfirmSlipSheetProps = {
  * (the QR has no amount); the line under it says what the Member's status will be. A flagged Slip, or
  * one with no Collection, needs the "found it in my bank app" tick; the server refuses it without.
  */
-export function ConfirmSlipSheet({ slip, action, closeHref, sentTime }: ConfirmSlipSheetProps) {
+export function ConfirmSlipSheet({ slip, action, closeHref, openerId, sentTime }: ConfirmSlipSheetProps) {
   const t = getStrings().approvals;
   const c = t.confirm;
   const router = useRouter();
+  useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
   const owed = slip.owedSatang;
   const [amount, setAmount] = useState(owed > 0 ? bahtParts(owed).digits : "");
@@ -66,7 +70,8 @@ export function ConfirmSlipSheet({ slip, action, closeHref, sentTime }: ConfirmS
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open) router.push(closeHref);
+        // Replace, so Back does not reopen the sheet; keep the scroll, so the card is still in view.
+        if (!open) router.replace(closeHref, { scroll: false });
       }}
       title={c.title}
       footer={

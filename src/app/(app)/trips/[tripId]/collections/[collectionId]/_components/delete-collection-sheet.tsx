@@ -7,6 +7,7 @@ import { Trash2 } from "lucide-react";
 import { Banner, Button, Sheet, buttonVariants } from "@/components/tp";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
+import { useReturnFocus } from "../../_components/return-focus";
 import type { FormAction } from "../../_components/types";
 
 export type DeleteCollectionSheetProps = {
@@ -18,12 +19,15 @@ export type DeleteCollectionSheetProps = {
   action: FormAction;
   /** Where closing or cancelling goes (the Collection). */
   closeHref: string;
+  /** The ID of the link that opens this sheet: focus goes back to it after closing. */
+  openerId?: string;
 };
 
 /** S08 delete: the confirm step. Says what happens, and that Change history keeps it. */
-export function DeleteCollectionSheet({ collection, action, closeHref }: DeleteCollectionSheetProps) {
+export function DeleteCollectionSheet({ collection, action, closeHref, openerId }: DeleteCollectionSheetProps) {
   const t = getStrings().collections;
   const router = useRouter();
+  useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
   const formId = useId();
 
@@ -41,17 +45,18 @@ export function DeleteCollectionSheet({ collection, action, closeHref }: DeleteC
     <Sheet
       open
       onOpenChange={(open) => {
-        if (!open) router.push(closeHref);
+        // Replace, so Back does not reopen the sheet; keep the scroll, so the opener is still in view.
+        if (!open) router.replace(closeHref, { scroll: false });
       }}
       title={format(t.delete.title, { number })}
       footer={
         forbidden ? (
-          <Link ref={closeRef} href={closeHref} className={cn(buttonVariants({ variant: "secondary", block: true }))}>
+          <Link ref={closeRef} href={closeHref} replace scroll={false} className={cn(buttonVariants({ variant: "secondary", block: true }))}>
             {t.delete.close}
           </Link>
         ) : (
           <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-            <Link href={closeHref} className={cn(buttonVariants({ variant: "secondary" }), "px-4")}>
+            <Link href={closeHref} replace scroll={false} className={cn(buttonVariants({ variant: "secondary" }), "px-4")}>
               {t.delete.cancel}
             </Link>
             <Button type="submit" form={formId} icon={Trash2} busy={isPending} busyLabel={t.delete.deleting} className="px-4">
