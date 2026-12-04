@@ -6,6 +6,7 @@ import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutat
 import { recordPayment } from "./payments";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import {
+  MAX_SPLIT_MEMBERS,
   addExpenseCategory,
   deletePoolExpense,
   getNewPoolExpenseFor,
@@ -18,6 +19,7 @@ import {
 import { getChangeHistoryFor, getPoolLogFor } from "./pool-log";
 import { getTripHomeFor } from "./trip-home";
 import { createTrip } from "./trips";
+import { getStrings } from "@/strings";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
 const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
@@ -331,6 +333,30 @@ describe("deletePoolExpense", () => {
     expect(fake.tables("pool_expenses")).toHaveLength(1);
     expect(await isClosedTripFor(prae(), tripId)).toBe(true);
     expect(await isClosedTripFor(stranger(), tripId)).toBe(false);
+  });
+});
+
+describe("a split too big for one transaction", () => {
+  it("is refused before anything is written, never saved in parts", async () => {
+    const { tripId } = await newTrip();
+    // 4 Members already; 95 more makes 99, one past what one save can hold.
+    for (let i = 0; i < 95; i++) await addNameOnlyMember.execute(ton(), { tripId, name: `เพื่อน ${i}` });
+    const before = { expenses: fake.tables("pool_expenses").length, shares: fake.tables("pool_expense_shares").length };
+
+    expect(await issuesOf(recordPoolExpense.execute(prae(), expense(tripId)))).toEqual([{ path: "member", code: "too_big" }]);
+    expect(fake.tables("pool_expenses")).toHaveLength(before.expenses);
+    expect(fake.tables("pool_expense_shares")).toHaveLength(before.shares);
+
+    const most = fake.tables("members").slice(0, MAX_SPLIT_MEMBERS).map((m) => m.$id);
+    const { expenseId } = await recordPoolExpense.execute(prae(), expense(tripId, { chargedTo: "some", member: most }));
+    expect(fake.tables("pool_expense_shares").filter((r) => r.expenseId === expenseId)).toHaveLength(MAX_SPLIT_MEMBERS);
+    // Changing it to everyone would stage 99 share writes: refused the same way.
+    expect(await issuesOf(updatePoolExpense.execute(prae(), { ...expense(tripId), expenseId }))).toEqual([{ path: "member", code: "too_big" }]);
+    await expect(deletePoolExpense.execute(prae(), { tripId, expenseId })).resolves.toBeUndefined();
+  });
+
+  it("tells the person the same limit the server uses", () => {
+    expect(getStrings().expenses.form.issues.member.too_big).toContain(String(MAX_SPLIT_MEMBERS));
   });
 });
 
