@@ -7,6 +7,7 @@ import {
   itineraryOpenerId,
   mapHref,
   moveItem,
+  nextItinerary,
   readItineraryTarget,
   slotPosition,
   sortDay,
@@ -102,5 +103,36 @@ describe("labels and links", () => {
     expect(itineraryOpenerId({ sheet: "new" })).toBe("itinerary-add");
     expect(itineraryOpenerId({ sheet: "new", date: "2028-01-16" })).toBe("itinerary-add-2028-01-16");
     expect(itineraryOpenerId({ sheet: "delete", itemId: "i1" })).toBe("itinerary-edit-i1");
+  });
+});
+
+describe("nextItinerary (Trip home)", () => {
+  // A 3-day Trip, 15 to 17 Jan 2028.
+  const items = [
+    item("u1", "2028-01-15"),
+    item("t1", "2028-01-15", "14:00"),
+    item("t2", "2028-01-16", "09:00"),
+    item("u2", "2028-01-17"),
+    item("off", "2028-01-20"),
+  ];
+  const next = (today: string) => nextItinerary(items, "2028-01-15", "2028-01-17", today);
+
+  it("before the Trip: the first three from day 1, in the order the screen shows", () => {
+    expect(next("2027-12-01").map((i) => [i.itemId, i.isToday])).toEqual([
+      ["t1", false],
+      ["u1", false],
+      ["t2", false],
+    ]);
+  });
+
+  it("during the Trip: from today on, today's marked", () => {
+    expect(next("2028-01-16").map((i) => [i.itemId, i.isToday])).toEqual([
+      ["t2", true],
+      ["u2", false],
+    ]);
+  });
+
+  it("leaves out dates outside the Trip, so nothing is left after its last planned day", () => {
+    expect(next("2028-01-18")).toEqual([]);
   });
 });
