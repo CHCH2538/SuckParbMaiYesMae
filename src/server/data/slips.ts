@@ -5,6 +5,7 @@ import type { Satang } from "@/domain/money";
 import { isHolderChangeFlagged } from "@/domain/slips";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
+import { format, getStrings } from "@/strings";
 import type { SlipCheck, SlipChecker } from "../slip-check";
 import { cleanSlipImage } from "../slip-image";
 import { actorMemberRow, getCollectionRow, listMemberRows, owedSatangOf, standingOf } from "./collections";
@@ -41,6 +42,8 @@ export type SlipRow = Models.Row & {
   sentAt: string | null;
   paymentId: string | null;
   decidedByMemberId: string | null;
+  /** Their name when they decided (older rows: null). */
+  decidedByName?: string | null;
   decidedAt: string | null;
   rejectReason: string | null;
 };
@@ -216,18 +219,22 @@ async function sendForChecking(
   return sentAt;
 }
 
-/** "YYYY-MM-DD" of the earlier use, only when it was in this Trip (another Trip names nothing). */
+/**
+ * "YYYY-MM-DD" of the earlier use and the Collection it was for (the bot names it), only when it was in
+ * this Trip (another Trip names nothing).
+ */
 async function usedOutcome(db: Db, tripId: string, qrKey: string): Promise<SlipOutcome> {
   const [earlier] = await listSlipRows(db, [Query.equal("qrKey", qrKey)]);
   if (!earlier || earlier.tripId !== tripId) return { outcome: "used" };
-  return { outcome: "used", usedOn: bangkokDay(earlier.sentAt ?? earlier.$createdAt) };
+  return { outcome: "used", usedOn: bangkokDay(earlier.sentAt ?? earlier.$createdAt), usedForCollectionId: earlier.collectionId };
 }
 
 /** What intake reports. Unreadable and used are results for the Member, not input errors. */
 export type SlipOutcome =
   | { outcome: "sent"; sentAt: string }
   | { outcome: "unreadable"; slipId: string }
-  | { outcome: "used"; usedOn?: string };
+  /** usedForCollectionId: with usedOn only; null when the earlier Slip had no Collection. */
+  | { outcome: "used"; usedOn?: string; usedForCollectionId?: string | null };
 
 export type SlipDeps = { images: SlipImages; check: SlipChecker };
 
@@ -288,13 +295,14 @@ export async function receiveSlip(db: Db, rawInput: z.input<typeof receiveInput>
   }
 }
 
-const memberOfOpenTripCollection = async (ctx: MutationContext, input: { tripId: string; collectionId: string }) => {
+/** A Member of an open Trip, and the Collection is the Trip's (null: no Collection, the bot's Slip). */
+const memberOfOpenTripCollection = async (ctx: MutationContext, input: { tripId: string; collectionId: string | null }) => {
   const [trip, me, collection] = await Promise.all([
     getTripRecord(ctx.db, input.tripId),
     actorMemberRow(ctx, input.tripId),
-    getCollectionRow(ctx.db, input.tripId, input.collectionId),
+    input.collectionId === null ? null : getCollectionRow(ctx.db, input.tripId, input.collectionId),
   ]);
-  return trip !== null && trip.closedAt === null && me !== null && collection !== null;
+  return trip !== null && trip.closedAt === null && me !== null && (input.collectionId === null || collection !== null);
 };
 
 /** The app's send (S09): the signed-in Member's Slip for a Collection, through `receiveSlip`. */
@@ -315,10 +323,11 @@ export function sendSlip(deps: SlipDeps) {
 /**
  * S10 unreadable → "send anyway": the draft from sendSlip goes to the Money holder, flagged "reuse not
  * checked". Only the sender's own draft for this Collection, within 24 hours (`slipId: invalid` otherwise).
+ * The bot's "send anyway" (SUC-17) also sends a draft with no Collection (`collectionId: null`).
  */
 export const sendUnreadableSlip = defineMutation({
   name: "sendUnreadableSlip",
-  input: z.object({ tripId: rowId, collectionId: rowId, slipId: rowId }),
+  input: z.object({ tripId: rowId, collectionId: rowId.nullable(), slipId: rowId }),
   authorize: memberOfOpenTripCollection,
   run: async (ctx, input): Promise<SlipOutcome> => {
     const me = await actorMemberRow(ctx, input.tripId);
@@ -349,7 +358,8 @@ export type MemberSlipState =
   | { status: "none" }
   | { status: "waiting"; sentAt: string; isUnchecked: boolean; imageSrc: string }
   | { status: "confirmed"; slipId: string; confirmedAt: string; satang: Satang; remainingSatang: Satang }
-  | { status: "rejected"; rejectedAt: string; reason: string };
+  /** byName: who rejected it, "{name} (ออกจากทริปแล้ว)" after they left, "" when no name is known. */
+  | { status: "rejected"; rejectedAt: string; reason: string; byName: string };
 
 export type SlipPageView = {
   collection: { number: number; name: string | null };
@@ -387,7 +397,8 @@ export async function getSlipPageFor(ctx: Ctx, tripId: string, collectionId: str
     const paid = payments.find((p) => p.$id === last.paymentId);
     slip = { status: "confirmed", slipId: last.$id, confirmedAt: last.decidedAt!, satang: paid?.amountSatang ?? 0, remainingSatang };
   } else if (last?.status === "rejected") {
-    slip = { status: "rejected", rejectedAt: last.decidedAt!, reason: last.rejectReason ?? "" };
+    const byName = deciderName(last, members);
+    slip = { status: "rejected", rejectedAt: last.decidedAt!, reason: last.rejectReason ?? "", byName };
   }
   return {
     collection: { number: collection.number, name: collection.name },
@@ -396,6 +407,17 @@ export async function getSlipPageFor(ctx: Ctx, tripId: string, collectionId: str
     isHolderChanging: Boolean(wallet.pendingHolderMemberId),
     slip,
   };
+}
+
+/**
+ * Who decided a Slip: their name now, or, after they left the Trip, the name they had then, marked
+ * as left (PM decision 9, as the Change history shows it). "" only when neither is known: the screen
+ * then names nobody, never the current Money holder.
+ */
+function deciderName(slip: SlipRow, members: ReadonlyArray<{ $id: string; name: string }>): string {
+  const now = members.find((m) => m.$id === slip.decidedByMemberId)?.name;
+  if (now) return now;
+  return slip.decidedByName ? format(getStrings().poolLog.history.removedMember, { name: slip.decidedByName }) : "";
 }
 
 /** A rejection the viewer should see on the Trip home: who rejected it, why and when. */
@@ -418,7 +440,7 @@ export async function myRejectionsFor(ctx: Ctx, tripId: string): Promise<Map<str
   for (const [collectionId, mine] of byCollection) {
     const last = latest(mine);
     if (!collectionId || last?.status !== "rejected") continue;
-    const byName = members.find((m) => m.$id === last.decidedByMemberId)?.name ?? "";
+    const byName = deciderName(last, members);
     rejections.set(collectionId, { byName, reason: last.rejectReason ?? "", rejectedAt: last.decidedAt! });
   }
   return rejections;

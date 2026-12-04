@@ -1,0 +1,424 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  at,
+  bucket,
+  fake,
+  GUY,
+  guy,
+  MINT,
+  memberIdOf,
+  PRAE,
+  prae,
+  resetSlipTrip,
+  setup,
+  slipDeps,
+  slipImage,
+  STRANGER,
+  TON,
+  ton,
+} from "@/test/slip-trip";
+import { createCollection } from "../data/collections";
+import { createGroupLinkCode, linkGroup } from "../data/group-links";
+import { joinTrip } from "../data/members";
+import type { Actor } from "../data/mutation";
+import { recordPayment } from "../data/payments";
+import { proposeMoneyHolder } from "../data/pool-wallets";
+import { deleteExpiredSlipPicks } from "../data/slip-picks";
+import { rejectSlip } from "../data/slip-review";
+import { createTrip } from "../data/trips";
+import type { LineMessage } from "./client";
+import { appLinks } from "./links";
+import { handleLineEvents, type BotDeps } from "./webhook";
+
+// SUC-17: Slips sent to the bot, in 1:1 and in a linked group. Obviously fake LINE IDs.
+// ต้น's Trip "ญี่ปุ่น": แพร is the Money holder, กาย and มิ้นท์ Members, one ฿10,000 Collection.
+const GROUP = "C00000000000000000000000000000000";
+const OTHER_GROUP = "C11111111111111111111111111111111";
+const OUTSIDER = "U44444444444444444444444444444444";
+const LIFF = "https://liff.line.me/1234567890-AbCdEfGh";
+const accounts = new Map<string, Actor>([
+  [TON, { userId: TON, name: "ต้น" }],
+  [PRAE, { userId: PRAE, name: "แพร" }],
+  [GUY, { userId: GUY, name: "กาย" }],
+  [MINT, { userId: MINT, name: "มิ้นท์" }],
+  [OUTSIDER, { userId: OUTSIDER, name: "นอก" }],
+]);
+
+let replies: Array<{ replyToken: string; messages: LineMessage[] }> = [];
+/** What LINE holds for each image message, and which ones the bot downloaded. */
+let content = new Map<string, Uint8Array | "too_big">();
+let downloaded: string[] = [];
+
+const deps = (): BotDeps => ({
+  db: fake.db,
+  line: {
+    reply: async (replyToken, messages) => void replies.push({ replyToken, messages }),
+    content: async (messageId) => {
+      downloaded.push(messageId);
+      return content.get(messageId)!;
+    },
+  },
+  findActor: async (lineUserId) => accounts.get(lineUserId) ?? null,
+  links: appLinks({ liffId: "1234567890-AbCdEfGh", origin: "https://trippuan.example" }),
+  slips: slipDeps(),
+});
+
+type Source = { userId: string; groupId?: string };
+const sourceOf = (s: Source) => (s.groupId ? { type: "group", ...s } : { type: "user", ...s });
+let nextMessage = 1;
+
+/** Sends `image` (a Slip photo, or "too_big") as an image message from `source`. */
+async function sendImage(image: Uint8Array | "too_big", source: Source) {
+  const id = String(100000 + nextMessage++);
+  content.set(id, image);
+  await handleLineEvents(deps(), [
+    { type: "message", replyToken: `reply-${id}`, source: sourceOf(source), message: { type: "image", id, contentProvider: { type: "line" } } },
+  ]);
+  return id;
+}
+const tap = (data: string, source: Source) =>
+  handleLineEvents(deps(), [{ type: "postback", replyToken: `tap-${nextMessage++}`, source: sourceOf(source), postback: { data } }]);
+
+const last = () => replies.at(-1)!;
+const json = () => JSON.stringify(last().messages);
+const altText = (i = 0) => last().messages[i]!.altText as string;
+/** The postback data of the last reply's quick reply for `collectionId` (or the "send anyway" one). */
+function postbackFor(match: string): string {
+  const items = (last().messages.at(-1)!.quickReply as { items: Array<{ action: { type: string; data?: string } }> }).items;
+  return items.find((i) => i.action.type === "postback" && i.action.data!.includes(match))!.action.data!;
+}
+const slips = () => fake.tables("slips");
+const picks = () => fake.tables("slip_picks");
+
+async function linkTo(tripId: string, groupId = GROUP) {
+  const { code } = await createGroupLinkCode.execute(ton(), { tripId });
+  await linkGroup.execute(ton(), { code, groupId });
+}
+/** A second open Collection: ค่าที่พัก, ฿3,000 each, due 1 Feb. */
+const secondCollection = async (tripId: string) =>
+  (await createCollection.execute(ton(), { tripId, name: "ค่าที่พัก", amount: "3,000", dueDate: "2027-02-01" })).collectionId;
+const paidInFull = (tripId: string, collectionId: string, name: string) =>
+  recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf(name), amount: "10,000", receivedDate: "2026-12-02", method: "cash" });
+
+beforeEach(() => {
+  resetSlipTrip();
+  replies = [];
+  content = new Map();
+  downloaded = [];
+});
+
+describe("in a 1:1 chat", () => {
+  it("sends a Slip for the one open Collection the sender owes, as the sender the signature names", async () => {
+    const { tripId, collectionId } = await setup();
+    await sendImage(await slipImage("REF1001"), { userId: GUY });
+
+    expect(last().messages).toHaveLength(1);
+    expect(altText()).toContain("ส่งสลิปให้แพรแล้ว");
+    expect(altText()).toContain("฿10,000");
+    expect(json()).toContain(`${LIFF}/trips/${tripId}/collections/${collectionId}/slip`);
+    expect(slips()).toEqual([expect.objectContaining({ status: "waiting", collectionId, memberId: memberIdOf("กาย") })]);
+    expect(fake.tables("payments")).toEqual([expect.objectContaining({ memberId: memberIdOf("กาย"), amountSatang: 1_000_000, status: "waiting" })]);
+  });
+
+  it("with several open Collections, asks which one and keeps the image until the sender taps", async () => {
+    const { tripId } = await setup();
+    const second = await secondCollection(tripId);
+    await sendImage(await slipImage("REF1002"), { userId: GUY });
+
+    expect(altText()).toContain("สลิปนี้จ่ายรอบไหน");
+    expect(json()).toContain("฿3,000");
+    expect(slips()).toHaveLength(0);
+    expect(picks()).toEqual([expect.objectContaining({ tripId, memberId: memberIdOf("กาย") })]);
+    // The button carries only the pick's own ID and the Collection: never the image, never who sent it.
+    const data = postbackFor(second);
+    expect(data).toBe(`a=slip_collection&slip=${picks()[0]!.$id}&c=${second}`);
+
+    await tap(data, { userId: GUY });
+    expect(altText()).toContain("ส่งสลิปให้แพรแล้ว");
+    expect(altText()).toContain("ค่าที่พัก");
+    expect(slips()).toEqual([expect.objectContaining({ status: "waiting", collectionId: second, memberId: memberIdOf("กาย") })]);
+    expect(fake.tables("payments")).toEqual([expect.objectContaining({ collectionId: second, amountSatang: 300_000 })]);
+    expect(picks()).toHaveLength(0);
+    expect([...bucket.files.keys()]).toEqual([slips()[0]!.$id]);
+
+    // A second tap on the same card does nothing.
+    const before = replies.length;
+    await tap(data, { userId: GUY });
+    expect(replies).toHaveLength(before + 1);
+    expect(slips()).toHaveLength(1);
+  });
+
+  it("re-asks when the sender sends again while a pick waits, and makes no second Slip", async () => {
+    const { tripId } = await setup();
+    await secondCollection(tripId);
+    await sendImage(await slipImage("REF1003"), { userId: GUY });
+    const pickId = picks()[0]!.$id;
+    const id = await sendImage(await slipImage("REF1004"), { userId: GUY });
+
+    expect(altText()).toContain("สลิปนี้จ่ายรอบไหน");
+    expect(json()).toContain(`slip=${pickId}`);
+    expect(picks()).toHaveLength(1);
+    expect(slips()).toHaveLength(0);
+    expect(downloaded).not.toContain(id);
+  });
+
+  it("a pick lives 24 hours: a later tap is turned away, a new image asks afresh, the daily cleanup deletes it", async () => {
+    const { tripId } = await setup();
+    const second = await secondCollection(tripId);
+    await sendImage(await slipImage("REF1014"), { userId: GUY });
+    const data = postbackFor(second);
+    at("2026-12-04T03:00:00.001Z");
+    await tap(data, { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: "รูปนี้หมดเวลาแล้ว เลือกรูปสลิปใหม่อีกครั้ง" }]);
+    expect(slips()).toHaveLength(0);
+
+    await sendImage(await slipImage("REF1015"), { userId: GUY });
+    expect(picks()).toHaveLength(1);
+    expect(postbackFor(second)).not.toBe(data);
+    expect(bucket.files.size).toBe(1);
+
+    expect(await deleteExpiredSlipPicks(fake.db, bucket.images, new Date("2026-12-05T03:00:00.002Z"))).toBe(1);
+    expect(picks()).toHaveLength(0);
+    expect(bucket.files.size).toBe(0);
+  });
+
+  it("with no open Collection owed, still sends it to the Money holder with no Collection", async () => {
+    const { tripId, collectionId } = await setup();
+    await paidInFull(tripId, collectionId, "กาย");
+    await sendImage(await slipImage("REF1005"), { userId: GUY });
+
+    expect(altText()).toContain("ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้แพรดูแล้ว");
+    expect(json()).toContain(`${LIFF}/trips/${tripId}"`);
+    expect(slips()).toEqual([expect.objectContaining({ status: "waiting", collectionId: null, memberId: memberIdOf("กาย") })]);
+  });
+
+  it("an unreadable QR offers 'send anyway', which only the sender's tap does", async () => {
+    const { collectionId } = await setup();
+    await sendImage(await slipImage(null), { userId: GUY });
+    expect(altText()).toContain("อ่าน QR ในสลิปไม่ได้");
+    expect(slips()).toEqual([expect.objectContaining({ status: "draft", collectionId })]);
+    const data = postbackFor("slip_send_unchecked");
+    expect(data).toBe(`a=slip_send_unchecked&slip=${slips()[0]!.$id}`);
+
+    await tap(data, { userId: MINT });
+    expect(slips()[0]!.status).toBe("draft");
+
+    await tap(data, { userId: GUY });
+    expect(altText()).toContain("ส่งสลิปให้แพรแล้ว");
+    expect(json()).toContain("ยังเช็กไม่ได้ว่าเคยใช้หรือยัง");
+    expect(slips()[0]).toMatchObject({ status: "waiting", qrStatus: "unreadable" });
+  });
+
+  it("a Slip used before says when and for what", async () => {
+    const { tripId } = await setup();
+    const image = await slipImage("REF1006");
+    await sendImage(image, { userId: GUY });
+    await sendImage(image, { userId: MINT });
+    expect(altText()).toBe("สลิปนี้ใช้ไปแล้วเมื่อ 3 ธ.ค. (เก็บเงินรอบที่ 1) ใช้ซ้ำไม่ได้");
+    expect(json()).not.toContain(tripId);
+    expect(slips()).toHaveLength(1);
+  });
+
+  it("refusals say why: too big, not a picture, one already waiting, the Money holder changing", async () => {
+    const { tripId } = await setup();
+    await sendImage("too_big", { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: "รูปใหญ่เกินไป ลองแคปหน้าจอสลิปแทน" }]);
+    await sendImage(new TextEncoder().encode("not a picture"), { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: "เปิดไฟล์นี้เป็นรูปไม่ได้ ส่งรูปสลิปมาใหม่อีกครั้ง" }]);
+
+    await sendImage(await slipImage("REF1007"), { userId: GUY });
+    // Collection 1 now waits, so the next Slip goes with no Collection, and a third one has to wait.
+    await sendImage(await slipImage("REF1008"), { userId: GUY });
+    await sendImage(await slipImage("REF1009"), { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: "มีสลิปรอคนถือเงินตรวจอยู่แล้ว" }]);
+
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
+    await sendImage(await slipImage("REF1010"), { userId: MINT });
+    expect(last().messages).toEqual([{ type: "text", text: "กำลังเปลี่ยนคนถือเงิน รอคนถือเงินคนใหม่ตอบรับก่อน แล้วค่อยส่งสลิปมาอีกครั้ง" }]);
+    expect(slips()).toHaveLength(2);
+  });
+
+  it("someone never signed in is asked to sign in, and someone in no Trip told so; nothing is downloaded", async () => {
+    await setup();
+    await sendImage(await slipImage("REF1011"), { userId: STRANGER });
+    expect(altText()).toContain("เข้าสู่ระบบครั้งเดียว");
+    await sendImage(await slipImage("REF1012"), { userId: OUTSIDER });
+    expect(altText()).toContain("ยังไม่ได้อยู่ในทริปไหน");
+    expect(downloaded).toHaveLength(0);
+    expect(slips()).toHaveLength(0);
+  });
+
+  it("with several open Trips, sends to the one nearest today and says which", async () => {
+    await setup();
+    const { tripId: later } = await createTrip.execute(ton(), {
+      details: { name: "เขาใหญ่", destination: "Khao Yai", startDate: "2027-06-01", endDate: "2027-06-02" },
+      look: { code: "KYI", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+      promptPayId: "0812345678",
+    });
+    const token = fake.tables("invites").find((row) => row.tripId === later)!.token as string;
+    await joinTrip.execute(guy(), { token });
+    await sendImage(await slipImage("REF1013"), { userId: GUY });
+    expect(last().messages).toHaveLength(2);
+    expect(last().messages[0]).toEqual({ type: "text", text: expect.stringContaining("ญี่ปุ่น") });
+    expect(altText(1)).toContain("ส่งสลิปให้แพรแล้ว");
+  });
+});
+
+describe("in a linked group", () => {
+  it("sends a Member's Slip and says so with no amount", async () => {
+    const { tripId, collectionId } = await setup();
+    await linkTo(tripId);
+    await sendImage(await slipImage("REF2001"), { userId: GUY, groupId: GROUP });
+
+    expect(altText()).toContain("ส่งสลิปของกายให้แพรแล้ว");
+    expect(json()).not.toMatch(/฿|บาท|\d,\d{3}/);
+    expect(slips()).toEqual([expect.objectContaining({ status: "waiting", collectionId, memberId: memberIdOf("กาย") })]);
+  });
+
+  it("asks which Collection with no amounts, and acts only on the sender's own tap", async () => {
+    const { tripId } = await setup();
+    await linkTo(tripId);
+    const second = await secondCollection(tripId);
+    await sendImage(await slipImage("REF2002"), { userId: GUY, groupId: GROUP });
+
+    expect(altText()).toContain("กายส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
+    expect(json()).not.toMatch(/฿|บาท|\d,\d{3}/);
+    const data = postbackFor(second);
+
+    // Anyone in the group sees the buttons; another Member's tap is ignored, and so is a stranger's.
+    const before = replies.length;
+    await tap(data, { userId: MINT, groupId: GROUP });
+    await tap(data, { userId: STRANGER, groupId: GROUP });
+    await tap(data, { userId: MINT });
+    expect(replies).toHaveLength(before);
+    expect(picks()).toHaveLength(1);
+    expect(slips()).toHaveLength(0);
+
+    await tap(data, { userId: GUY, groupId: GROUP });
+    expect(altText()).toContain("ส่งสลิปของกายให้แพรแล้ว");
+    expect(json()).toContain("ค่าที่พัก");
+    expect(json()).not.toMatch(/฿|บาท|\d,\d{3}/);
+    expect(slips()).toEqual([expect.objectContaining({ collectionId: second, memberId: memberIdOf("กาย") })]);
+  });
+
+  it("re-asks in the group when the sender sends again while a pick waits", async () => {
+    const { tripId } = await setup();
+    await linkTo(tripId);
+    await secondCollection(tripId);
+    await sendImage(await slipImage("REF2003"), { userId: GUY, groupId: GROUP });
+    await sendImage(await slipImage("REF2004"), { userId: GUY, groupId: GROUP });
+    expect(altText()).toContain("กายส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
+    expect(picks()).toHaveLength(1);
+    expect(slips()).toHaveLength(0);
+  });
+
+  it("with nothing owed, the Slip still goes to the Money holder, with no amount in the group", async () => {
+    const { tripId, collectionId } = await setup();
+    await linkTo(tripId);
+    await paidInFull(tripId, collectionId, "กาย");
+    await sendImage(await slipImage("REF2005"), { userId: GUY, groupId: GROUP });
+    expect(altText()).toContain("ส่งสลิปของกายให้แพรแล้ว");
+    expect(altText()).toContain("ตอนนี้ไม่มีรอบที่ต้องจ่าย");
+    expect(json()).not.toMatch(/฿|บาท|\d,\d{3}/);
+  });
+
+  it("ignores photos with no Slip QR: no reply, nothing kept", async () => {
+    const { tripId } = await setup();
+    await linkTo(tripId);
+    await sendImage(await slipImage(null), { userId: GUY, groupId: GROUP });
+    await sendImage("too_big", { userId: GUY, groupId: GROUP });
+    expect(replies).toHaveLength(0);
+    expect(slips()).toHaveLength(0);
+    expect(bucket.files.size).toBe(0);
+  });
+
+  it("a used Slip says it was sent already, with no sender name and no amount", async () => {
+    const { tripId } = await setup();
+    await linkTo(tripId);
+    const image = await slipImage("REF2006");
+    await sendImage(image, { userId: GUY });
+    await sendImage(image, { userId: MINT, groupId: GROUP });
+    expect(altText()).toBe("สลิปนี้ส่งไปแล้วเมื่อ 3 ธ.ค. (เก็บเงินรอบที่ 1) ไม่ต้องส่งซ้ำ");
+    expect(json()).not.toContain("กาย");
+    expect(json()).not.toMatch(/฿|บาท|\d,\d{3}/);
+  });
+
+  it("stays silent to a signed-in person who isn't a Member, without downloading the image", async () => {
+    const { tripId } = await setup();
+    await linkTo(tripId);
+    await sendImage(await slipImage("REF2007"), { userId: OUTSIDER, groupId: GROUP });
+    expect(replies).toHaveLength(0);
+    expect(downloaded).toHaveLength(0);
+    expect(slips()).toHaveLength(0);
+  });
+
+  it("asks someone never signed in to sign in, naming no Trip, only for a real Slip", async () => {
+    const { tripId } = await setup();
+    await linkTo(tripId);
+    await sendImage(await slipImage(null), { userId: STRANGER, groupId: GROUP });
+    expect(replies).toHaveLength(0);
+    await sendImage(await slipImage("REF2008"), { userId: STRANGER, groupId: GROUP });
+    expect(altText()).toContain("เข้าสู่ระบบ");
+    expect(json()).not.toContain("ญี่ปุ่น");
+    expect(json()).not.toContain(tripId);
+    expect(slips()).toHaveLength(0);
+    expect(bucket.files.size).toBe(0);
+  });
+});
+
+describe("in a group with no linked Trip", () => {
+  it("stays silent and never downloads a photo, even a Slip (anyone can add the bot to a group)", async () => {
+    await setup();
+    await sendImage(await slipImage("REF3001"), { userId: GUY, groupId: OTHER_GROUP });
+    await sendImage(await slipImage("REF3002"), { userId: STRANGER, groupId: OTHER_GROUP });
+    expect(replies).toHaveLength(0);
+    expect(downloaded).toHaveLength(0);
+    expect(slips()).toHaveLength(0);
+    expect(bucket.files.size).toBe(0);
+  });
+});
+
+describe("a rejected Slip in the money replies (SUC-13 follow-up)", () => {
+  async function rejectedForGuy() {
+    const { tripId, collectionId } = await setup();
+    await linkTo(tripId);
+    await sendImage(await slipImage("REF4001"), { userId: GUY });
+    await rejectSlip.execute(prae(), { tripId, slipId: slips()[0]!.$id, reason: "ยอดไม่เข้าบัญชี" });
+    return { tripId, collectionId };
+  }
+  const say = (text: string, source: Source) =>
+    handleLineEvents(deps(), [{ type: "message", replyToken: `say-${nextMessage++}`, source: sourceOf(source), message: { type: "text", id: "1", text } }]);
+
+  it("shows the asker their own rejected Slip in 1:1, with a link to it", async () => {
+    const { tripId, collectionId } = await rejectedForGuy();
+    await say("ยอดของฉัน", { userId: GUY });
+    expect(altText()).toContain("สลิปไม่ผ่าน ส่งใหม่ได้");
+    expect(json()).toContain(`${LIFF}/trips/${tripId}/collections/${collectionId}/slip`);
+    await say("สถานะ", { userId: GUY });
+    expect(json()).toContain("สลิปไม่ผ่าน ส่งใหม่ได้");
+  });
+
+  it("shows nobody else's rejection, and a group sees unpaid", async () => {
+    await rejectedForGuy();
+    await say("สถานะ", { userId: MINT });
+    expect(json()).not.toContain("สลิปไม่ผ่าน");
+    await say("สถานะ", { userId: GUY, groupId: GROUP });
+    expect(json()).not.toContain("สลิปไม่ผ่าน");
+    expect(altText()).toContain("ยังไม่จ่าย");
+  });
+});
+
+it("never logs an image, a QR or an amount (errors by name only)", async () => {
+  await setup();
+  const logged: unknown[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void logged.push(...args);
+  try {
+    await handleLineEvents({ ...deps(), line: { ...deps().line, content: async () => Promise.reject(new Error("REF9999 ฿10,000")) } }, [
+      { type: "message", replyToken: "r", source: { type: "user", userId: GUY }, message: { type: "image", id: "100", contentProvider: { type: "line" } } },
+    ]);
+  } finally {
+    console.error = original;
+  }
+  expect(JSON.stringify(logged)).not.toMatch(/REF9999|฿/);
+});

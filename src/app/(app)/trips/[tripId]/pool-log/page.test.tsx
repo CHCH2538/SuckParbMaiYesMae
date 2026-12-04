@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { PoolExpenseForm } from "@/server/data/pool-expenses";
 import type { PoolLogQuery, PoolLogView } from "@/server/data/pool-log";
 
 class NotFound extends Error {}
@@ -19,6 +20,13 @@ const getPoolLogFor = vi.fn<(ctx: unknown, tripId: string, query: PoolLogQuery) 
 vi.mock("@/server/data/pool-log", () => ({
   getPoolLogFor: (ctx: unknown, tripId: string, query: PoolLogQuery) => getPoolLogFor(ctx, tripId, query),
 }));
+const canRecord = vi.fn(async () => false);
+const getNewPoolExpenseFor = vi.fn<() => Promise<PoolExpenseForm | null>>(async () => null);
+vi.mock("@/server/data/pool-expenses", () => ({
+  canRecordPoolExpenseFor: () => canRecord(),
+  getNewPoolExpenseFor: () => getNewPoolExpenseFor(),
+}));
+vi.mock("../expenses/actions", () => ({ recordPoolExpenseAction: async () => null, addExpenseCategoryAction: async () => null }));
 
 const { default: PoolLogPage } = await import("./page");
 
@@ -38,7 +46,7 @@ const view = (overrides: Partial<PoolLogView> = {}): PoolLogView => ({
   totals: { inSatang: 300_000, outSatang: 0, poolSatang: 300_000, shortfallSatang: 0 },
   entries: [entry(1), entry(2)],
   filters: {},
-  filterOptions: { members: [], collections: [], days: ["2027-01-03"] },
+  filterOptions: { members: [], collections: [], days: ["2027-01-03"], directions: ["in"], categories: [] },
   hasMore: false,
   ...overrides,
 });
@@ -47,6 +55,25 @@ const props = (query: Record<string, string> = {}) =>
   ({ params: Promise.resolve({ tripId: "t1" }), searchParams: Promise.resolve(query) }) as PageProps<"/trips/[tripId]/pool-log">;
 
 afterEach(cleanup);
+
+beforeAll(() => {
+  // The S11 sheet (vaul) asks for these; jsdom has neither.
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
 
 describe("Pool log page (S12)", () => {
   it("asks for sign-in back to the Pool log, and is not found for anyone who isn't a Member", async () => {
@@ -77,5 +104,52 @@ describe("Pool log page (S12)", () => {
     getPoolLogFor.mockResolvedValueOnce(view({ hasMore: true, filters: { limit: 300 } }));
     render(await PoolLogPage(props({ limit: "300" })));
     expect(screen.queryByRole("link", { name: "ดูเพิ่ม" })).toBeNull();
+  });
+
+  it("opens a Pool expense's detail (S13)", async () => {
+    const expense: PoolLogView["entries"][number] = {
+      kind: "poolExpense",
+      entryId: "x1",
+      at: "2027-01-03T05:00:00.000Z",
+      satang: 594_000,
+      expenseId: "x1",
+      title: "ราเมน",
+      category: { categoryId: "food", name: "อาหาร" },
+      shareCount: 6,
+      isAdvance: false,
+      isEdited: false,
+    };
+    getPoolLogFor.mockResolvedValueOnce(view({ entries: [expense] }));
+    render(await PoolLogPage(props()));
+    expect(screen.getByRole("link", { name: /ราเมน/ }).getAttribute("href")).toBe("/trips/t1/expenses/x1");
+  });
+
+  it("offers เพิ่มรายจ่าย only to whoever may record, and opens S11 only when the server gives its form", async () => {
+    getPoolLogFor.mockResolvedValue(view());
+    render(await PoolLogPage(props({ expense: "new" })));
+    expect(screen.queryByRole("link", { name: "เพิ่มรายจ่าย" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+
+    canRecord.mockResolvedValue(true);
+    getNewPoolExpenseFor.mockClear();
+    render(await PoolLogPage(props()));
+    expect(screen.getByRole("link", { name: "เพิ่มรายจ่าย" }).getAttribute("href")).toBe("/trips/t1/pool-log?expense=new");
+    expect(getNewPoolExpenseFor).not.toHaveBeenCalled();
+    cleanup();
+
+    getNewPoolExpenseFor.mockResolvedValueOnce({
+      members: [{ memberId: "m1", displayName: "ต้น" }],
+      categories: [{ categoryId: "food", name: "อาหาร", defaultKey: "food" }],
+      defaultCategoryId: "food",
+      today: "2027-01-03",
+      poolSatang: 300_000,
+      moneyHolderName: "แพร",
+      canAddCategory: false,
+    });
+    render(await PoolLogPage(props({ expense: "new" })));
+    expect(screen.getByRole("dialog", { name: "เพิ่มรายจ่าย" })).toBeTruthy();
+    canRecord.mockResolvedValue(false);
+    getPoolLogFor.mockReset();
   });
 });

@@ -104,7 +104,7 @@ export const confirmSlip = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.slips,
         rowId: slip.$id,
-        data: { status: "confirmed", paymentId, decidedByMemberId: me.$id, decidedAt },
+        data: { status: "confirmed", paymentId, decidedByMemberId: me.$id, decidedByName: me.name.slice(0, 80), decidedAt },
         transactionId,
       });
       await db.updateTransaction({ transactionId, commit: true });
@@ -148,7 +148,14 @@ export const rejectSlip = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.slips,
         rowId: slip.$id,
-        data: { status: "rejected", paymentId: null, decidedByMemberId: me.$id, decidedAt: new Date().toISOString(), rejectReason: input.reason },
+        data: {
+          status: "rejected",
+          paymentId: null,
+          decidedByMemberId: me.$id,
+          decidedByName: me.name.slice(0, 80),
+          decidedAt: new Date().toISOString(),
+          rejectReason: input.reason,
+        },
         transactionId,
       });
       await db.updateTransaction({ transactionId, commit: true });

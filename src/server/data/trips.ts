@@ -207,6 +207,8 @@ export type TripCard = TripView & {
    * nothing is asked of them: no Collections, exempt from all, or the Trip is Closed. Theirs only.
    */
   viewerRemainingSatang: Satang | null;
+  /** The part of viewerRemainingSatang that waiting Slips would cover once confirmed (0: none). */
+  viewerWaitingSatang: Satang;
 };
 
 function toView(trip: TripRecord, viewerUserId: string, today: string): TripView {
@@ -278,12 +280,17 @@ export async function listTripsFor(ctx: Ctx, today: string = bangkokToday()): Pr
   const owedIn = collections.filter((c) => open.has(c.tripId));
   const myAmounts = await listOwnAmounts(db, owedIn.map((c) => c.$id), myMemberIds);
   const remaining = new Map<string, Satang>();
+  const waiting = new Map<string, Satang>();
   for (const collection of owedIn) {
     // As owedSatangOf in collections.ts: the viewer's own amount, or the Collection's. 0 = exempt.
     const owedSatang = myAmounts.get(collection.$id) ?? collection.amountSatang;
     if (owedSatang === 0) continue;
-    const { remainingSatang } = standingOf(owedSatang, myPayments.filter((p) => p.collectionId === collection.$id));
+    const payments = myPayments.filter((p) => p.collectionId === collection.$id);
+    const { remainingSatang } = standingOf(owedSatang, payments);
+    const waitingSatang = payments.filter((p) => p.status === "waiting").reduce((sum, p) => sum + p.amountSatang, 0);
     remaining.set(collection.tripId, (remaining.get(collection.tripId) ?? 0) + remainingSatang);
+    // A waiting Slip covers at most what this Collection still asks: never another Collection's part.
+    waiting.set(collection.tripId, (waiting.get(collection.tripId) ?? 0) + Math.min(waitingSatang, remainingSatang));
   }
 
   const userId = ctx.actor.userId;
@@ -292,6 +299,7 @@ export async function listTripsFor(ctx: Ctx, today: string = bangkokToday()): Pr
       ...toView(toRecord(row), userId, today),
       memberCount: counts.get(row.$id) ?? 0,
       viewerRemainingSatang: remaining.get(row.$id) ?? null,
+      viewerWaitingSatang: waiting.get(row.$id) ?? 0,
     }))
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name, "th"));
 }

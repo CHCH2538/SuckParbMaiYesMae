@@ -130,4 +130,10 @@ export const botSlip = {
     body: "บอทเลยยังไม่รู้ว่าจะส่งสลิปนี้ให้ใคร",
     next: "ขอลิงก์เชิญจากคนสร้างทริป เข้าร่วมทริปแล้วส่งสลิปนี้อีกครั้ง",
   },
+  // Refusals, as plain text. too_big and already_waiting reuse the app's slip.issues wording; these two
+  // read wrong in a chat (designer, #77).
+  refusal: {
+    notImage: "เปิดไฟล์นี้เป็นรูปไม่ได้ ส่งรูปสลิปมาใหม่อีกครั้ง",
+    holderChanging: "กำลังเปลี่ยนคนถือเงิน รอคนถือเงินคนใหม่ตอบรับก่อน แล้วค่อยส่งสลิปมาอีกครั้ง",
+  },
 };

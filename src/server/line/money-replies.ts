@@ -6,7 +6,8 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { format, getStrings } from "@/strings";
 import type { Actor } from "../data/mutation";
 import { countPendingApprovals } from "../data/payments";
-import { getPoolLogFor, type PoolLogEntry } from "../data/pool-log";
+import { getPoolLogFor, type PoolPaymentEntry } from "../data/pool-log";
+import { myRejectionsFor } from "../data/slips";
 import { getTripHomeFor, type HomeCollectionView, type TripHomeView } from "../data/trip-home";
 import type { TripView } from "../data/trips";
 import type { BotDeps } from "./webhook";
@@ -47,17 +48,24 @@ export async function moneyReply(
   const today = bangkokToday();
   const home = await getTripHomeFor(ctx, input.tripId, today);
   if (!home) return null;
-  if (input.command === "balance") return balance(deps, home, input.audience);
-  if (input.command === "status") return status(deps, home, input.audience, today);
-  const log = await getPoolLogFor(ctx, input.tripId, { limit: POOL_LOG_ROWS });
-  return log && pool(deps, home, log.entries, input.audience, today);
+  // The asker's own rejected Slips, by Collection: 1:1 only. A group sees them as unpaid.
+  const rejected = new Set(input.audience === "user" && input.command !== "pool" ? (await myRejectionsFor(ctx, input.tripId)).keys() : []);
+  const isRejected = (c: HomeCollectionView) => rejected.has(c.collectionId);
+  if (input.command === "balance") return balance(deps, home, input.audience, isRejected);
+  if (input.command === "status") return status(deps, home, input.audience, today, isRejected);
+  // Money in only, as before Pool expenses: the card's expense rows are SUC-25's.
+  const log = await getPoolLogFor(ctx, input.tripId, { dir: "in", limit: POOL_LOG_ROWS });
+  return log && pool(deps, home, log.entries.filter((e) => e.kind === "collectionPayment"), input.audience, today);
 }
 
-/** "unpaid" for unpaid and part-paid: a group never learns who paid part. (The home leaves exempt Members out.) */
-function stateOf(status: PaymentStatus): StatusMemberState {
-  // TODO(SUC-13): "rejected" when the Member's latest Slip for this Collection was rejected. Slips have
-  // no rejection record until the Slip PR lands, so nobody is "rejected" yet.
-  return status === "paid" ? "paid" : status === "waiting" ? "waiting" : "unpaid";
+/**
+ * "unpaid" for unpaid and part-paid: a group never learns who paid part. (The home leaves exempt Members
+ * out.) "rejected" only for the asker's own row in 1:1, when their latest Slip for it was rejected.
+ */
+function stateOf(status: PaymentStatus, isOwnRejection: boolean): StatusMemberState {
+  if (status === "paid") return "paid";
+  if (status === "waiting") return "waiting";
+  return isOwnRejection ? "rejected" : "unpaid";
 }
 
 /** A Collection is open while someone who owes on it hasn't paid it in full. */
@@ -74,7 +82,13 @@ function groupCollected(c: { sharedAmountSatang: Satang | null; paidCount: numbe
   return c.sharedAmountSatang === null ? null : c.paidCount * c.sharedAmountSatang;
 }
 
-async function status(deps: Deps, home: TripHomeView, audience: Audience, today: string): Promise<LineMessage> {
+async function status(
+  deps: Deps,
+  home: TripHomeView,
+  audience: Audience,
+  today: string,
+  isRejected: (c: HomeCollectionView) => boolean,
+): Promise<LineMessage> {
   const tripId = home.trip.tripId;
   const collections = home.collections.filter(isOpen).map(
     (c): StatusCollection => ({
@@ -84,7 +98,7 @@ async function status(deps: Deps, home: TripHomeView, audience: Audience, today:
       dueDate: c.dueDate,
       members: c.members.map((m) => ({
         name: m.displayName,
-        state: stateOf(m.status),
+        state: stateOf(m.status, audience === "user" && m.isViewer && isRejected(c)),
         // Only in 1:1: the asker's own row, so they alone see their own rejected Slip.
         ...(audience === "user" && m.isViewer ? { isViewer: true } : {}),
       })),
@@ -121,22 +135,23 @@ async function status(deps: Deps, home: TripHomeView, audience: Audience, today:
   });
 }
 
-function balance(deps: Deps, home: TripHomeView, audience: Audience): LineMessage {
+function balance(deps: Deps, home: TripHomeView, audience: Audience, isRejected: (c: HomeCollectionView) => boolean): LineMessage {
   const tripId = home.trip.tripId;
   // "me": the Trip home shows the Member's own standing until S16 (their Balance) exists.
   if (audience === "group") return balanceReply({ audience: "group", links: { me: deps.links.trip(tripId) } });
 
   const mine = home.collections.filter((c) => c.viewer.status !== "exempt");
+  const owes = (c: HomeCollectionView) => c.viewer.status === "unpaid" || c.viewer.status === "partial";
   // Earliest due first (the home's order): the next one to pay. A Slip waiting doesn't need paying again.
-  const next = mine.find((c) => c.viewer.status === "unpaid" || c.viewer.status === "partial");
+  const next = mine.find(owes);
+  // Their own latest Slip was rejected: the card's button goes to it (S10, where the reason is).
+  const firstRejected = mine.find((c) => owes(c) && isRejected(c));
   return balanceReply({
     audience: "user",
     trip: tripOf(home),
     memberName: home.viewer.displayName,
     balance: home.balance,
     paidInSatang: mine.reduce((sum, c) => sum + c.viewer.paidSatang, 0),
-    // TODO(SUC-13): "rejected" (and links.slip = deps.links.slip(tripId, c.collectionId)) when the
-    // Member's latest Slip for the Collection was rejected; there is no rejection record yet.
     collections: mine.map((c) =>
       c.viewer.status === "paid"
         ? { label: c.name, dueDate: c.dueDate, state: "paid", satang: c.viewer.owedSatang }
@@ -144,11 +159,15 @@ function balance(deps: Deps, home: TripHomeView, audience: Audience): LineMessag
             label: c.name,
             dueDate: c.dueDate,
             // A Slip sent and not yet confirmed: not asked to pay again.
-            state: c.viewer.status === "waiting" ? "waiting" : "unpaid",
+            state: c.viewer.status === "waiting" ? "waiting" : isRejected(c) ? "rejected" : "unpaid",
             satang: c.viewer.remainingSatang,
           },
     ),
-    links: { member: deps.links.trip(tripId), ...(next && { pay: deps.links.pay(tripId, next.collectionId) }) },
+    links: {
+      member: deps.links.trip(tripId),
+      ...(next && { pay: deps.links.pay(tripId, next.collectionId) }),
+      ...(firstRejected && { slip: deps.links.slip(tripId, firstRejected.collectionId) }),
+    },
   });
 }
 
@@ -181,7 +200,7 @@ function collectBlock(home: TripHomeView, audience: Audience): PoolCollect {
 function pool(
   deps: Deps,
   home: TripHomeView,
-  entries: readonly PoolLogEntry[],
+  entries: readonly PoolPaymentEntry[],
   audience: Audience,
   today: string,
 ): LineMessage {

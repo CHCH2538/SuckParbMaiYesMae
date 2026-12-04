@@ -107,13 +107,14 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
     );
   }
 
-  // The Member who rejected it, who may no longer be the Money holder.
-  const decider = slip.byName?.trim() || holder;
+  // The Member who rejected it, who may no longer be the Money holder or in the Trip. With no name
+  // known, nobody is named: never the current Money holder, who may not have rejected it.
+  const decider = slip.byName?.trim() ?? holder;
   return (
     <SlipResult
       visual={<SlipGlyph tone="err" icon={X} />}
       title={t.rejectedTitle}
-      body={format(t.rejectedBody, { name: decider })}
+      body={decider ? format(t.rejectedBody, { name: decider }) : t.rejectedBodyNoName}
       actions={
         <>
           <Link href={newSlipHref} className={buttonVariants({ block: true })}>
@@ -126,7 +127,7 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
       <Reason
         name={decider}
         text={slip.reason}
-        heading={decider === holder ? undefined : format(t.reasonFromEarlier, { name: decider })}
+        heading={!decider ? t.reasonNoName : decider === holder ? undefined : format(t.reasonFromEarlier, { name: decider })}
       />
       <p className="m-0 mt-2 text-small text-ink-muted">
         {format(t.rejectedAt, { time: formatThaiTime(slip.rejectedAt, context.today) })}

@@ -2,7 +2,9 @@ import "server-only";
 import { z } from "zod";
 import { findBotActor } from "../auth/session";
 import { tablesDb } from "../data/db";
+import { appwriteSlipImages } from "../data/slip-images";
 import { readAppOriginEnv, readLineBotEnv, type LineBotEnv } from "../env";
+import { inAppSlipCheck } from "../slip-check";
 import { createLineClient } from "./client";
 import { appLinks } from "./links";
 import { isValidLineSignature } from "./signature";
@@ -62,6 +64,7 @@ export async function receiveLineWebhook(
           line: createLineClient({ channelAccessToken: env.channelAccessToken }),
           findActor: findBotActor,
           links: appLinks({ liffId: env.liffId, origin: options.origin ?? readAppOriginEnv().APP_ORIGIN }),
+          slips: { images: appwriteSlipImages(), check: inAppSlipCheck },
         },
         events,
       ),
