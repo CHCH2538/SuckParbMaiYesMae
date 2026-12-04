@@ -16,6 +16,8 @@ const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session" | "cr
   "/api/cron/slip-drafts": "cron-secret",
   "/api/health": "none",
   "/api/line/webhook": "line-signature",
+  // The QR reader's WebAssembly for the browser (SUC-48): public library code, nothing about anyone.
+  "/api/qr-reader": "none",
   // getSlipImageFor: the Slip's sender, the Money holder or the Trip creator; 404 for everyone else.
   "/api/trips/[tripId]/slips/[slipId]/image": "session",
 };

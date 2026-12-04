@@ -67,6 +67,11 @@ describe("PromptPayField", () => {
     expect((document.querySelector('input[name="promptPayQr"]') as HTMLInputElement).value).toBe(OK.ok && OK.payload);
     expect(document.querySelector('input[name="promptPayId"]')).toBeNull();
     expect(screen.getByText(/จาก QR ของคุณ/)).toBeTruthy();
+    // The confirm box is gone: focus lands on the set account's เปลี่ยน, not the page.
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "เปลี่ยน" }));
   });
 
   it("says the amount in the QR is not used", async () => {

@@ -3,7 +3,7 @@ import { Query, type Models } from "node-appwrite";
 import { actorMemberRow } from "./collections";
 import type { MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
-import { getTripRecord, rowId } from "./trips";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
  * Markers for the celebration cards (SUC-45): one row per card, written before the push. Bot
@@ -70,7 +70,7 @@ export type CelebrationToShare = { kind: "collection"; collectionId: string } | 
 export async function findCelebrationToShareFor(ctx: Ctx, tripId: string, paymentId: string): Promise<CelebrationToShare | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(paymentId).success) return null;
   const [trip, me, payment] = await Promise.all([getTripRecord(ctx.db, tripId), actorMemberRow(ctx, tripId), getPaymentRow(ctx.db, paymentId)]);
-  if (!trip || trip.closedAt !== null || !me || !payment || payment.tripId !== tripId || payment.recordedByMemberId !== me.$id) return null;
+  if (!trip || !acceptsChanges(trip) || !me || !payment || payment.tripId !== tripId || payment.recordedByMemberId !== me.$id) return null;
   const { rows } = await ctx.db.listRows<CelebrationRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.celebrationsSent,
