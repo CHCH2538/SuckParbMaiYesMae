@@ -209,6 +209,39 @@ describe("in a linked group", () => {
     expect(json()).toContain(`${LIFF}/trips/${tripId}/pool-log`);
   });
 
+  it("pool with one payer shows the count only: no Pool total, Shortfall or collected amount, whoever asks", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(json()).toContain("ยังไม่มีใครจ่าย");
+
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    // Two payments from the same Member are still one payer.
+    const { collectionId: second } = await createCollection.execute(as(TON), { tripId, name: "ค่ารถ", amount: "500", dueDate: "2027-01-20" });
+    await pay(tripId, second, "มิ้นท์", "500");
+    for (const asker of [MINT, TON]) {
+      await say("กองกลาง", { userId: asker.userId, groupId: GROUP });
+      expect(json()).toContain("จ่ายแล้ว 1 คน");
+      expect(json()).not.toMatch(/฿1,500|฿1,000|฿500/);
+      expect(altText()).not.toContain("฿");
+    }
+
+    // A second payer: the total is no longer anyone's own payment.
+    await pay(tripId, collectionId, "กาย", "234");
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(json()).toContain("฿1,734");
+    expect(json()).not.toContain("จ่ายแล้ว 2 คน");
+  });
+
+  it("pool in 1:1 is unchanged with one payer: the Member sees the total and the amounts", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "กาย", "2,345");
+    await say("กองกลาง", { userId: MINT.userId });
+    expect(json()).toContain("฿2,345");
+    expect(json()).not.toContain("จ่ายแล้ว 1 คน");
+  });
+
   it("pool shows the open Collection's progress by count only when Members owe different amounts", async () => {
     const { tripId, collectionId } = await newTrip();
     await linkTo(tripId);
@@ -216,9 +249,13 @@ describe("in a linked group", () => {
 
     await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
     expect(altText()).toContain("จ่ายแล้ว 1 จาก 3 คน");
-    // No "collected of target": with one payer, it would be กาย's own amount.
+    // No "collected of target" and no Pool total: with one payer, either is กาย's own amount.
     expect(json()).not.toContain("จาก ฿");
     expect(json()).not.toContain("฿4,345");
+    expect(json()).not.toContain("2,345");
+    expect(json()).toContain("จ่ายแล้ว 1 คน");
+    // The row may name who paid, never with an amount.
+    expect(json()).toContain("กาย จ่ายรอบที่\u00a01");
 
     // In 1:1 the asker sees the amounts.
     await say("กองกลาง", { userId: MINT.userId });
@@ -236,10 +273,11 @@ describe("in a linked group", () => {
       dueDate: "2027-01-12",
     });
     await pay(tripId, collectionId, "มิ้นท์", "3,500");
+    await pay(tripId, collectionId, "กาย", "3,000");
 
     await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
-    // The paid count times the shared amount: มิ้นท์'s overpayment stays out of the group.
-    expect(json()).toContain("฿3,000");
+    // The paid count times the shared amount: มิ้นท์'s overpayment stays out of the collected line.
+    expect(json()).toContain("฿6,000");
     expect(json()).toContain("จาก ฿9,000");
     expect(json()).not.toContain("฿3,500\"");
   });
