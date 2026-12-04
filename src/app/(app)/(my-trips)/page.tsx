@@ -9,7 +9,7 @@ import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { listTripsFor, type TripCard } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
-import { isInsideLine } from "../../(public)/sign-in/inside-line";
+import { isInsideLine } from "@/lib/inside-line";
 import { themeKey } from "../trips/_components/look-draft";
 import { signOut } from "../actions";
 

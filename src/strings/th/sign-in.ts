@@ -1,15 +1,16 @@
-// Sign in with LINE (SUC-7). Look: ui-v1 S01.
+// Sign in with LINE (SUC-7). Look: S01 direction C "the gang", copy set C2 (owner pick, 5 Dec 2026).
+// No place names or airport codes on this screen: it is not about any one Trip.
 export const signIn = {
   heading: "เข้าสู่ระบบ",
-  tagline: "ไปไหนก็ได้ เรื่องเงินเคลียร์จบ",
-  boardLabel: "ขาออก · ทริปของแก๊ง",
-  boardFrom: "BKK",
-  boardCode: "HND",
-  boardTo: "โตเกียว",
+  tagline: "เรื่องเงินในทริป เราช่วยจดให้",
+  /** The boarding pass (decorative). */
+  passLabel: "ทริปถัดไป",
+  passengerLabel: "ผู้โดยสาร",
+  passengerValue: "คุณกับเพื่อน",
   lineButton: "เข้าสู่ระบบด้วย LINE",
   retryButton: "ลองอีกครั้ง",
   signingIn: "กำลังเข้าสู่ระบบ…",
-  privacy: "เราใช้แค่ชื่อและรูปโปรไฟล์ LINE ของคุณ",
+  privacy: "เราเห็นแค่ชื่อและรูปโปรไฟล์ LINE ของคุณ",
   cancelled: "ยังไม่ได้เข้าสู่ระบบ",
   cancelledHelp: "กดปุ่มด้านล่างเพื่อลองอีกครั้ง",
   failed: "เข้าสู่ระบบไม่สำเร็จ",
