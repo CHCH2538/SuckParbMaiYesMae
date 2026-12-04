@@ -698,7 +698,7 @@ def('S08', {name:'Collection detail', group:'money', surface:'both', flows:[4,5]
 /* ---------- S09 Pay (sheet) ---------- */
 const s09 = (toast) => `${toast ? `<div class="toast" role="status">${I('check')}บันทึกรูป QR แล้ว เปิดแอปธนาคาร แล้วเลือกสแกนจากรูป</div>` : ''}
   <p class="small muted center" style="margin:0">เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.</p><p class="big num center">${B(10000)}</p>${qr()}
-  <p class="center" style="margin:0"><b>พร้อมเพย์ แพร (คนถือเงิน)</b></p><p class="small muted center" style="margin:0">08x-xxx-4821 · ยอดเงินอยู่ใน QR แล้ว</p>
+  <p class="center" style="margin:0"><b>พร้อมเพย์ แพร (คนถือเงิน)</b></p><p class="small muted center" style="margin:0">xxx-xxx-4821 · ยอดเงินอยู่ใน QR แล้ว</p>
   <p class="small center" style="margin:12px 0 0">สแกน → โอน → ส่งสลิป</p>`;
 def('S09', {name:'Pay', group:'money', surface:'both', sheet:true, flows:[5], as:'นุ่น (Member)', base:'S06a/owe', title:'จ่ายเข้ากองกลาง',
   notes:'Sheet over the Trip home. QR carries the Money holder\'s PromptPay ID and the exact amount. Inside LINE, paying from the same phone means saving the QR and scanning it from the bank app.',
