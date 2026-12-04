@@ -35,7 +35,12 @@ type PaymentRow = Models.Row & {
   amountSatang: number;
   status: "waiting" | "confirmed";
 };
-type PoolWalletRow = Models.Row & { tripId: string; moneyHolderMemberId: string; promptPayId: string };
+type PoolWalletRow = Models.Row & {
+  tripId: string;
+  moneyHolderMemberId: string;
+  promptPayId: string;
+  pendingHolderMemberId?: string | null;
+};
 
 async function anyPayment(db: Ctx["db"], queries: string[]): Promise<boolean> {
   const { rows } = await db.listRows<PaymentRow>({
@@ -71,7 +76,9 @@ export type PayView =
       isEarly: boolean;
     }
   /** Paid, exempt, or nothing left to pay. */
-  | { state: "nothing" };
+  | { state: "nothing" }
+  /** A new Money holder is asked and hasn't answered: whose account the QR should pay is unknown, so no QR. */
+  | { state: "holder_changing" };
 
 /**
  * S09: the viewer's own amount still owed for a Collection, and the QR to pay it. Members only (null
@@ -114,6 +121,7 @@ export async function getPayFor(ctx: Ctx, tripId: string, collectionId: string, 
     }),
   ]);
   const wallet = wallets[0];
+  if (wallet?.pendingHolderMemberId) return { state: "holder_changing" };
   const promptPayId = wallet ? parsePromptPayId(wallet.promptPayId) : null;
   const holder = wallet ? members.find((m) => m.$id === wallet.moneyHolderMemberId) : undefined;
   if (!promptPayId || !holder) throw new Error("Pool wallet has no usable PromptPay ID");
@@ -165,9 +173,14 @@ export const recordPayment = defineMutation({
   },
   run: async (ctx, input): Promise<{ paymentId: string }> => {
     const { db } = ctx;
-    // Re-read just before writing: the Trip creator may have asked a new Money holder since.
-    const [me, { pendingHolderId }] = await Promise.all([actorMemberRow(ctx, input.tripId), poolWalletRoles(db, input.tripId)]);
-    if (!me || pendingHolderId !== null) throw new ForbiddenError("recordPayment");
+    // Re-read just before writing: since authorize, the Trip creator may have asked a new Money holder,
+    // the actor may have stopped being Money holder, or the Trip may have closed.
+    const [me, managerId, { pendingHolderId }] = await Promise.all([
+      actorMemberRow(ctx, input.tripId),
+      creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId),
+      poolWalletRoles(db, input.tripId),
+    ]);
+    if (!me || managerId === null || pendingHolderId !== null) throw new ForbiddenError("recordPayment");
     const paymentId = ID.unique();
     const { $id: transactionId } = await db.createTransaction();
     try {
