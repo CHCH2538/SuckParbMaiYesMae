@@ -141,7 +141,7 @@ const payBackAction: AdvanceFormAction = async (_s, formData) => {
 
 type SheetState =
   | "new"
-  | "new-self"
+  | "new-no-approver"
   | "new-switch"
   | "errors"
   | "edit-pending"
@@ -158,8 +158,8 @@ type SheetState =
 
 const LABELS: Record<SheetState, string> = {
   new: "New Advance, a Member: payer fixed to the viewer, approval line names ต้นหรือแพร",
-  "new-self": "New Advance by the Money holder (countsOnSave): saves straight away (PM call)",
-  "new-switch": "New Advance by the Trip creator: the ใครจ่าย switch first, linking back to S11",
+  "new-no-approver": "New Advance by someone who is both Trip creator and Money holder: nobody else can approve it yet (open for PM)",
+  "new-switch": "New Advance by the Trip creator: the ใครจ่าย switch first; it waits for the Money holder, never self-approved",
   errors: "Errors: summary and messages under the fields (submits on open)",
   "edit-pending": "Edit by the payer while pending",
   "edit-rejected": "Edit after a reject: the reason on top, saving sends it back",
@@ -222,11 +222,13 @@ function SheetFromQuery() {
   switch (state) {
     case "new":
       return <AdvanceForm key={state} {...formBase} action={okAction} />;
-    case "new-self":
-      return <AdvanceForm key={state} {...formBase} payer={{ ...M.prae, isViewer: true }} countsOnSave action={okAction} />;
+    case "new-no-approver":
+      return (
+        <AdvanceForm key={state} {...formBase} payer={{ ...M.ton, isViewer: true }} approverNames={[]} poolExpenseHref={`${HERE}?expense-sheet=pool#expenses`} action={okAction} />
+      );
     case "new-switch":
       return (
-        <AdvanceForm key={state} {...formBase} payer={{ ...M.ton, isViewer: true }} countsOnSave poolExpenseHref={`${HERE}?expense-sheet=pool#expenses`} action={okAction} />
+        <AdvanceForm key={state} {...formBase} payer={{ ...M.ton, isViewer: true }} approverNames={["แพร"]} poolExpenseHref={`${HERE}?expense-sheet=pool#expenses`} action={okAction} />
       );
     case "errors":
       return <AdvanceForm key={state} {...formBase} action={errorAction} />;
@@ -332,7 +334,7 @@ const BOAT: Advance = {
 const QUEUE: AdvanceToReview[] = [
   toReview(ICE),
   toReview(BOAT, { hasReceipt: false }),
-  toReview({ ...ICE, advanceId: "q3", title: "ค่าเช่าห่วงยาง", satang: 60_000, category: CATEGORIES[4]!, paidBy: M.fah }),
+  toReview({ ...ICE, advanceId: "q3", title: "ค่าเช่าห่วงยาง", satang: 60_000, category: CATEGORIES[4]!, paidBy: M.fah }, { hasReceipt: false, receiptWaived: true }),
 ];
 
 const reviewHref = (advanceId: string) => `${HERE}?advance-sheet=reject&advance=${advanceId}#advances`;
@@ -402,6 +404,10 @@ export function AdvancesDemos() {
     show(TOASTS[1]![1]);
     return { ok: true, data: undefined };
   };
+  const approveNeedsReceipt: AdvanceFormAction = async () => {
+    await wait(700);
+    return { ok: false, error: "invalid", issues: [{ path: "receipt", code: "receipt-required" }] };
+  };
   const approveFails: AdvanceFormAction = async () => {
     await wait(700);
     return { ok: false, error: "forbidden" };
@@ -461,7 +467,8 @@ export function AdvancesDemos() {
             rejectHrefFor={reviewHref}
           />
           <p className="m-0 mt-2 text-small text-ink-muted" lang="en">
-            The third card&apos;s approve returns forbidden (decided by the other approver meanwhile).
+            The second card has no Receipt and no waiver: approve gives way to what it needs, reject still works. The third has a waiver;
+            its approve returns forbidden (decided by the other approver meanwhile).
           </p>
         </Screen>
       </State>
@@ -484,7 +491,7 @@ export function AdvancesDemos() {
                 tripId="t1"
                 advance={isPending || isRejected ? { ...a, paidBy: { ...a.paidBy, isViewer: label === "rejected" } } : a}
                 approverNames={APPROVERS}
-                decide={isPending ? { approveAction: approve, rejectHref: sheetHref("reject") } : undefined}
+                decide={isPending ? { approveAction: approve, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: true } : undefined}
                 payBackHref={owed ? sheetHref(label === "approved" ? "pay-back" : "pay-back-part") : undefined}
                 manage={
                   label === "paid back"
@@ -505,6 +512,45 @@ export function AdvancesDemos() {
           </State>
         );
       })}
+
+      <State label="Detail, pending with no Receipt and no waiver, Money holder view: approve waits for the Receipt; the server's receipt-required answer is read out the same way">
+        <Screen>
+          <AdvanceDetail
+            tripId="t1"
+            advance={{ ...ICE, decision: { status: "pending" } }}
+            approverNames={APPROVERS}
+            decide={{ approveAction: approve, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: false }}
+            historyHref={`${HERE}/pool-log/history`}
+            backHref={CLOSE}
+          />
+        </Screen>
+      </State>
+
+      <State label="Detail, approve refused by the server: the Receipt was removed meanwhile (receipt-required)">
+        <Screen>
+          <AdvanceDetail
+            tripId="t1"
+            advance={{ ...ICE, decision: { status: "pending" } }}
+            approverNames={APPROVERS}
+            decide={{ approveAction: approveNeedsReceipt, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: true }}
+            historyHref={`${HERE}/pool-log/history`}
+            backHref={CLOSE}
+          />
+        </Screen>
+      </State>
+
+      <State label="Detail, the payer's own pending one when they are both Trip creator and Money holder: nobody else can approve it yet">
+        <Screen>
+          <AdvanceDetail
+            tripId="t1"
+            advance={{ ...ICE, paidBy: { ...M.ton, isViewer: true }, decision: { status: "pending" } }}
+            approverNames={[]}
+            manage={{ editHref: sheetHref("edit-pending"), deleteHref: sheetHref("delete-pending") }}
+            historyHref={`${HERE}/pool-log/history`}
+            backHref={CLOSE}
+          />
+        </Screen>
+      </State>
 
       <State label="Detail, plain Member view of a pending one: no decide, no manage">
         <Screen>

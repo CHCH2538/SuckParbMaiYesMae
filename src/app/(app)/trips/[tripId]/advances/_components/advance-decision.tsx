@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { Check, TriangleAlert } from "lucide-react";
+import { Check, ReceiptText, TriangleAlert } from "lucide-react";
 import { Button, Icon, buttonVariants } from "@/components/tp";
 import { cn } from "@/lib/utils";
 import { getStrings } from "@/strings";
@@ -14,9 +14,15 @@ export type AdvanceDecisionProps = {
   /**
    * The approve Server Action. FormData: `tripId`, `advanceId`. On success it redirects with the
    * toast (`?approved=<advanceId>`). `forbidden` when it is no longer pending or the viewer can't
-   * approve, `closed` when the Trip was Closed.
+   * approve (their own Advance included), `closed` when the Trip was Closed, `invalid` with
+   * `receipt` / `receipt-required` when the Receipt went and no waiver stands.
    */
   approveAction: AdvanceFormAction;
+  /**
+   * A Receipt photo is attached, or the Trip creator or Money holder waived it. False: the approve
+   * button gives way to a line saying what it needs; reject still works.
+   */
+  hasReceiptOrWaiver: boolean;
   /** Opens the reject sheet (`?reject=<advanceId>`). */
   rejectHref: string;
   /** The reject link's ID, so the closed sheet hands focus back to it. */
@@ -29,11 +35,10 @@ export type AdvanceDecisionProps = {
  * (outline) first and the counted choice (solid) last. Approving can't hurt anyone that an edit
  * can't undo, so it has no confirm step; rejecting needs words for the payer.
  */
-export function AdvanceDecision({ tripId, advanceId, approveAction, rejectHref, rejectId, size = "sm" }: AdvanceDecisionProps) {
+export function AdvanceDecision({ tripId, advanceId, approveAction, hasReceiptOrWaiver, rejectHref, rejectId, size = "sm" }: AdvanceDecisionProps) {
   const t = getStrings().advances;
   const [state, formAction, isPending] = useActionState(approveAction, null);
-  const error =
-    state && !state.ok ? (state.error === "closed" ? t.closed : state.error === "forbidden" ? t.forbidden : t.failed) : null;
+  const error = state && !state.ok ? errorText(state) : null;
 
   return (
     <div className="mt-3.5">
@@ -43,9 +48,18 @@ export function AdvanceDecision({ tripId, advanceId, approveAction, rejectHref, 
         <Link id={rejectId} href={rejectHref} scroll={false} className={cn(buttonVariants({ variant: "secondary", size }))}>
           {t.detail.decide.reject}
         </Link>
-        <Button type="submit" size={size} icon={Check} busy={isPending} busyLabel={t.approve.saving}>
-          {t.approve.submit}
-        </Button>
+        {hasReceiptOrWaiver ? (
+          <Button type="submit" size={size} icon={Check} busy={isPending} busyLabel={t.approve.saving}>
+            {t.approve.submit}
+          </Button>
+        ) : (
+          // Where approve would be: what it waits for, in words. Not a disabled button, which a
+          // screen reader may skip and which never says why.
+          <p className="m-0 flex items-start gap-1.5 self-center text-[13px] leading-[1.4] font-semibold">
+            <Icon icon={ReceiptText} size={16} className="mt-px shrink-0" />
+            {t.approve.needsReceipt}
+          </p>
+        )}
       </form>
       {/* role=alert: the button the person pressed is still there, and they need to hear why nothing happened. */}
       {error ? (
@@ -56,4 +70,12 @@ export function AdvanceDecision({ tripId, advanceId, approveAction, rejectHref, 
       ) : null}
     </div>
   );
+}
+
+function errorText(state: Exclude<Awaited<ReturnType<AdvanceFormAction>>, { ok: true }>): string {
+  const t = getStrings().advances;
+  if (state.error === "closed") return t.closed;
+  if (state.error === "forbidden") return t.forbidden;
+  if (state.error === "invalid" && state.issues.some((i) => i.path === "receipt")) return t.approve.receiptRequired;
+  return t.failed;
 }

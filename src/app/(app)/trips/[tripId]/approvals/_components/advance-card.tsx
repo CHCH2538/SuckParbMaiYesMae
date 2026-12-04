@@ -25,6 +25,8 @@ export type AdvanceToReview = {
   splitText: string;
   /** False when no Receipt is attached (SUC-21): the card says so in words. */
   hasReceipt: boolean;
+  /** No photo, but the Trip creator or Money holder waived it: it can be approved. */
+  receiptWaived?: boolean;
 };
 
 export type AdvanceCardProps = {
@@ -69,7 +71,11 @@ export function AdvanceCard({ tripId, advance, today, href, approveAction, rejec
           </p>
           <p className="m-0 text-small text-ink-muted">{advance.splitText}</p>
           <p className="m-0 text-small text-ink-muted">{format(t.queue.recorded, { time: formatThaiTime(advance.recordedAt, today) })}</p>
-          {advance.hasReceipt ? null : (
+          {advance.hasReceipt ? null : advance.receiptWaived ? (
+            <Pill icon={ReceiptText} className="mt-2">
+              {t.queue.waived}
+            </Pill>
+          ) : (
             <>
               <Pill variant="unpaid" icon={ReceiptText} className="mt-2">
                 {t.queue.noReceipt}
@@ -84,6 +90,7 @@ export function AdvanceCard({ tripId, advance, today, href, approveAction, rejec
           tripId={tripId}
           advanceId={advance.advanceId}
           approveAction={approveAction}
+          hasReceiptOrWaiver={advance.hasReceipt || advance.receiptWaived === true}
           rejectHref={rejectHref}
           rejectId={advanceOpenerId.reject(advance.advanceId)}
         />

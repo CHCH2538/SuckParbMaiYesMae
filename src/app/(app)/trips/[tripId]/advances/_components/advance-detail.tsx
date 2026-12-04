@@ -17,10 +17,16 @@ import type { Advance, AdvanceFormAction } from "./types";
 export type AdvanceDetailProps = {
   tripId: string;
   advance: Advance;
-  /** The Trip creator's and the Money holder's names, for "รอต้นหรือแพรอนุมัติ". */
+  /**
+   * Who may approve it, for "รอต้นหรือแพรอนุมัติ": the Trip creator and the Money holder, never the
+   * payer. Empty only when the payer is both.
+   */
   approverNames: string[];
-  /** Trip creator or Money holder, while it is pending and the Trip isn't Closed. */
-  decide?: { approveAction: AdvanceFormAction; rejectHref: string };
+  /**
+   * Trip creator or Money holder, while it is pending and the Trip isn't Closed, and never on their
+   * own Advance. `hasReceiptOrWaiver` false: approve gives way to what it needs; reject still works.
+   */
+  decide?: { approveAction: AdvanceFormAction; rejectHref: string; hasReceiptOrWaiver: boolean };
   /** Money holder only, while approved and something is still owed: opens the pay-back sheet. */
   payBackHref?: string;
   /**
@@ -74,7 +80,10 @@ export function AdvanceDetail({ tripId, advance, approverNames, decide, payBackH
   const approvers = approversText(approverNames);
 
   const explain = {
-    pending: format(payer.isViewer ? d.explain.pendingMine : d.explain.pending, { approvers }),
+    pending:
+      approverNames.length === 0
+        ? d.explain.pendingNoApprover
+        : format(payer.isViewer ? d.explain.pendingMine : d.explain.pending, { approvers }),
     approved: format(d.explain.approved, { name: payer.displayName, amount: formatBaht(advance.satang) }),
     partlyPaidBack: format(d.explain.partlyPaidBack, { name: payer.displayName, paid: formatBaht(paidSatang), left: formatBaht(owedSatang) }),
     paidBack: format(d.explain.paidBack, { name: payer.displayName }),
@@ -127,6 +136,7 @@ export function AdvanceDetail({ tripId, advance, approverNames, decide, payBackH
             tripId={tripId}
             advanceId={advance.advanceId}
             approveAction={decide.approveAction}
+            hasReceiptOrWaiver={decide.hasReceiptOrWaiver}
             rejectHref={decide.rejectHref}
             rejectId={advanceOpenerId.reject(advance.advanceId)}
             size="md"
