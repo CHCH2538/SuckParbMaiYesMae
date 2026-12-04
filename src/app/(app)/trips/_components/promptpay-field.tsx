@@ -25,6 +25,8 @@ export type PromptPayFieldProps = {
    * `qr`. Leave out when the form sends its own state.
    */
   names?: { typed: string; qr: string };
+  /** When the QR had an amount in it: what the amount will be instead. Defaults to the Collection wording. */
+  hadAmountText?: string;
   className?: string;
 };
 
@@ -53,7 +55,7 @@ export function PromptPayTo({ id, template = "to" }: { id: PromptPayId; template
  * picture is read in the browser and confirmed before it counts: the kind of ID and its masked value.
  * Each refusal says why, and that typing still works.
  */
-export function PromptPayField({ value, onChange, readQr, label, help, placeholder, error, names, className }: PromptPayFieldProps) {
+export function PromptPayField({ value, onChange, readQr, label, help, placeholder, error, names, hadAmountText, className }: PromptPayFieldProps) {
   const t = getStrings().receivingAccount;
   const [editing, setEditing] = useState(false);
   const [read, setRead] = useState<Read>({ state: "idle" });
@@ -176,7 +178,7 @@ export function PromptPayField({ value, onChange, readQr, label, help, placehold
             <PromptPayTo id={read.result.id} />
           </p>
           <p className="m-0 text-small text-ink-muted">{t.kind[read.result.id.kind]}</p>
-          {read.result.hadAmount ? <p className="m-0 mt-2 text-small">{t.confirm.hadAmount}</p> : null}
+          {read.result.hadAmount ? <p className="m-0 mt-2 text-small">{hadAmountText ?? t.confirm.hadAmount}</p> : null}
           <p className="m-0 mt-2 flex items-start gap-1.5 text-small text-ink-muted">
             <Icon icon={ShieldCheck} size={16} className="mt-0.5 shrink-0" />
             <span>{t.confirm.privacy}</span>
