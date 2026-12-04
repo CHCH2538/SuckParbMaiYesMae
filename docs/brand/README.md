@@ -18,6 +18,8 @@ All in `docs/brand/assets/`.
 | `trip-puan-lockup.svg`, `-on-dark.svg` | Mark and wordmark together |
 | `line-profile-640.png` | LINE Official Account profile picture (640 × 640) |
 | `line-profile.svg` | Source of the profile picture |
+| `line-cover-1080x878.png`, `line-cover-1500x952.png` | LINE Official Account cover image, in the two shapes LINE's pages mention |
+| `line-cover.svg`, `line-cover-wide.svg` | Sources of the cover image |
 | `app-icon.svg`, `app-icon-512.png`, `app-icon-192.png`, `apple-touch-icon.png` | App icon and favicon, ready but not wired into the app yet |
 
 ## The mark
@@ -90,6 +92,21 @@ To upload (the account owner does this; nobody else changes LINE settings):
 4. Save. Check the picture in a LINE chat with the bot.
 
 If step 2 shows no picture field, look under the profile (Home) menu instead: LINE moved the setting there in Japan in August 2025. In the LINE Official Account app the path is ตั้งค่า > บัญชี.
+
+## LINE cover image and status
+
+Cover image (รูปพื้นหลัง): the gang peeks up from the bottom edge on a sun field, with the wordmark and the line "เรื่องเงินในทริป เราช่วยจดให้". The middle of the bottom edge is left empty, because LINE lays the profile picture over the cover there.
+
+- LINE's pages disagree on the size (checked 5 Dec 2026), so there are two files. The setup manual says 1080 × 878 px: https://lineforbusiness.com/th/helpcenter/line-oa/manual/setup. The media specification says 375 × 238 px for the profile page cover: https://lineforbusiness.com/th/helpcenter/line-oa/manual/mediaspecification. `line-cover-1500x952.png` is that second shape at four times the size.
+- Start with `line-cover-1080x878.png`. If the upload dialog crops the friends or the wordmark, use `line-cover-1500x952.png`.
+- The upload box in LINE Official Account Manager accepts up to 10 MB. Both files are under 0.1 MB. The cover can be changed once per hour.
+
+Status (สถานะ, up to 60 characters in the Manager, one change per hour):
+
+- Use `เรื่องเงินในทริป เราช่วยจดให้` (29 characters). It is the line the owner chose for sign-in.
+- A longer option, the app's own description: `เก็บเงินก่อนเที่ยว จดรายจ่ายระหว่างทาง เคลียร์เงินตอนจบ` (55 characters).
+
+Account name: `TRIP PUAN (ทริปป่วน)`. LINE locks the name for 7 days after each change.
 
 ## How the files were made
 
