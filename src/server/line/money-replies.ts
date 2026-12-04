@@ -240,7 +240,7 @@ export function nearestOpenTrip(trips: readonly TripView[], today: string = bang
   const days = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
   const distance = (t: TripView) =>
     today < t.startDate ? days(t.startDate) - days(today) : today > t.endDate ? days(today) - days(t.endDate) : 0;
-  const open = trips.filter((t) => !t.closed);
+  const open = trips.filter((t) => !t.closed && !t.archived);
   return open.reduce<TripView | null>((best, t) => (!best || distance(t) < distance(best) ? t : best), null);
 }
 

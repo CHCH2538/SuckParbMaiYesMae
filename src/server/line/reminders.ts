@@ -7,7 +7,7 @@ import { tablesDb } from "../data/db";
 import { findGroupIdForTrip } from "../data/group-links";
 import { listPaymentRowsOfTrip } from "../data/pool-log";
 import { claimReminder, markReminder, type ReminderKind } from "../data/reminders-sent";
-import { getTripRecord } from "../data/trips";
+import { acceptsChanges, getTripRecord } from "../data/trips";
 import { isCronRequest } from "../cron-auth";
 import { readAppOriginEnv, readCronEnv, readLineBotEnv } from "../env";
 import { collectionReminderCard } from "./cards/reminder";
@@ -48,7 +48,7 @@ export async function sendCollectionReminders(deps: Deps, now: Date = new Date()
   for (const collection of due) {
     const { kind, daysLeft } = kindOf.get(collection.dueDate)!;
     const trip = await getTripRecord(db, collection.tripId);
-    if (!trip || trip.closedAt !== null) continue;
+    if (!trip || !acceptsChanges(trip)) continue;
     if (!(await findGroupIdForTrip(db, trip.id))) continue;
 
     const [members, amounts, payments] = await Promise.all([

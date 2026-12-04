@@ -8,6 +8,8 @@ import { followDestination } from "@/domain/trip-code";
 import { format, getStrings } from "@/strings";
 import { LookPicker } from "../../_components/look-picker";
 import { toTripLook } from "../../_components/look-draft";
+import { emptyPromptPayEntry, type ReadQr } from "../../_components/promptpay-entry";
+import { readQrInBrowser } from "../../_components/read-qr";
 import { createTripAction } from "../../actions";
 import {
   checkStep,
@@ -26,15 +28,26 @@ import { stepsBack, useStepHistory } from "./step-history";
 const EMPTY: CreateTripDraft = {
   details: { name: "", destination: "", startDate: "", endDate: "" },
   look: { code: "", typed: false, theme: { kind: "preset", id: "tomato" }, sticker: "airplane" },
-  promptPayId: "",
+  promptPay: emptyPromptPayEntry,
   collections: [],
 };
 
 /** "fields" counts the field errors still showing, so the Banner keeps up as they are fixed. */
 type Problem = { kind: "fields" } | { kind: "failed" } | { kind: "tooManyTrips" };
 
-/** S03 Create trip: details, look, money. Saves once, at the end, through createTripAction. */
-export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: string; maxOpenTrips: number }) {
+/**
+ * S03 Create trip: details, look, money. Saves once, at the end, through createTripAction. `readQr`
+ * reads a QR picture on the device; only the design preview swaps it for a stand-in.
+ */
+export function CreateTripForm({
+  creatorName,
+  maxOpenTrips,
+  readQr = readQrInBrowser,
+}: {
+  creatorName: string;
+  maxOpenTrips: number;
+  readQr?: ReadQr;
+}) {
   const t = getStrings().createTrip;
   const [draft, setDraft] = useState(EMPTY);
   const [stepIndex, setStepIndex] = useState(0);
@@ -113,13 +126,16 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
       const result = await createTripAction({
         details: draft.details,
         look: toTripLook(draft.look),
-        promptPayId: draft.promptPayId,
+        // One or the other, never both: the server reads the QR's text itself.
+        ...(draft.promptPay.kind === "qr" ? { promptPayQr: draft.promptPay.payload } : { promptPayId: draft.promptPay.text }),
         collections: draft.collections.map(({ amount, dueDate }) => ({ amount, dueDate })),
       });
       if (result.ok) return; // createTripAction redirects to the new Trip.
       if (result.error !== "invalid") return setProblem({ kind: "failed" });
       const found = errorsFromIssues(result.issues);
       showErrors(found.errors);
+      // The server would not read the QR: the picture is gone, so the typed field comes back with the message.
+      if (found.errors.promptPayId === "qr") setDraft((d) => ({ ...d, promptPay: emptyPromptPayEntry }));
       if (found.tooManyTrips) setProblem({ kind: "tooManyTrips" });
       else if (Object.keys(found.errors).length === 0) setProblem({ kind: "failed" });
       stepHistory.back(stepIndex - STEPS.indexOf(found.step));
@@ -181,8 +197,9 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
         ) : (
           <MoneyStep
             creatorName={creatorName}
-            promptPayId={draft.promptPayId}
-            onPromptPayIdChange={(value) => update("promptPayId", (d) => ({ ...d, promptPayId: value }))}
+            promptPay={draft.promptPay}
+            onPromptPayChange={(value) => update("promptPayId", (d) => ({ ...d, promptPay: value }))}
+            readQr={readQr}
             error={errorFor("promptPayId")}
             collections={draft.collections}
             onCollectionsChange={setCollections}

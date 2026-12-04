@@ -4,7 +4,7 @@ import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { defineMutation, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
-import { creatorOfOpenTrip, getTripRecord, rowId, type TripRecord } from "./trips";
+import { acceptsChanges, creatorOfOpenTrip, getTripRecord, rowId, type TripRecord } from "./trips";
 
 /**
  * Group links (SUC-16): the LINE group chat a Trip is linked to. The Trip creator gets a one-time
@@ -66,7 +66,7 @@ export async function findTripByLinkCode(db: Ctx["db"], code: string): Promise<{
   const row = await findRow(db, "code", code);
   if (!row || !isLive(row)) return null;
   const trip = await getTripRecord(db, row.tripId);
-  return trip && trip.closedAt === null ? { trip, expiresAt: new Date(row.codeExpiresAt!) } : null;
+  return trip && acceptsChanges(trip) ? { trip, expiresAt: new Date(row.codeExpiresAt!) } : null;
 }
 
 /** The Trip a LINE group chat is linked to, or null. */

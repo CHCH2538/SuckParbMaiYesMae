@@ -20,6 +20,8 @@ export type HomeTrip = {
   look: { code: string; theme: TripThemeProp; sticker: StickerId };
   /** Every Member, Name-only Members included. */
   memberCount: number;
+  /** SUC-46: an Archived Trip (read-only). Absent: not archived. */
+  archived?: boolean;
 };
 
 /** Numbers for the phase chip, all from the server: "ก่อนเดินทาง · อีก 120 วัน", "ระหว่างทริป · วันที่ 2 จาก 5". */
@@ -165,6 +167,11 @@ export type TripHomeProps = {
   spendingSlot?: ReactNode;
   /** Stage 3 (SUC-27): Settlement transfers. Settling phase only. */
   settlementSlot?: ReactNode;
+  /**
+   * SUC-23: the "จ่ายแยก" section (SideExpensesSection), with its own heading. Every phase, right
+   * after the Pool log: Side expenses are never part of it. Closed: read-only (no add link).
+   */
+  sideExpensesSlot?: ReactNode;
   /**
    * The Trip creator asked the viewer to become Money holder: a sun Banner under the hero that links to
    * the request (Members screen). It takes the place of the waiting-Slip Banner; a Shortfall still wins.

@@ -283,4 +283,12 @@ describe("changeReceivingAccount (SUC-48)", () => {
     expect(await getReceivingAccountFor(ton(), tripId)).toEqual({ kind: "ewallet", masked: "xxx-xxxx-xxxx-5432", last4: "5432" });
     expect(JSON.stringify(changes())).not.toContain("140000898765432");
   });
+
+  it("refuses an archived Trip, and shows the change screen to nobody there (SUC-46)", async () => {
+    const { tripId } = await trip();
+    fake.tables("trips")[0]!.archivedAt = "2027-05-01T00:00:00.000Z";
+    await expect(changeReceivingAccount.execute(ton(), { tripId, promptPayId: "0898765432" })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await getReceivingAccountFor(ton(), tripId)).toBeNull();
+    expect(wallet().promptPayId).toBe("0812345678");
+  });
 });

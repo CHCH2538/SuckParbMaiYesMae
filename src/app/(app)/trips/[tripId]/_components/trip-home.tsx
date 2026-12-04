@@ -160,6 +160,7 @@ export function TripHome(props: TripHomeProps) {
           {dues(collections)}
           {balanceRow}
           {poolLog}
+          {props.sideExpensesSlot}
           {itineraryNext}
         </>
       );
@@ -171,6 +172,7 @@ export function TripHome(props: TripHomeProps) {
           {owedOrNew(stillOwed)}
           {props.spendingSlot}
           {poolLog}
+          {props.sideExpensesSlot}
           {itineraryNext}
         </>
       );
@@ -181,11 +183,17 @@ export function TripHome(props: TripHomeProps) {
           {props.settlementSlot}
           {viewer.canCreateCollection ? owedOrNew(stillOwed) : null}
           {poolLog}
+          {props.sideExpensesSlot}
         </>
       );
       break;
     case "closed":
-      body = <ClosedBody props={props} t={t} />;
+      body = (
+        <>
+          <ClosedBody props={props} t={t} />
+          {props.sideExpensesSlot}
+        </>
+      );
       break;
   }
 
@@ -200,7 +208,8 @@ export function TripHome(props: TripHomeProps) {
         isMoneyHolder={viewer.isMoneyHolder}
         tripsHref={hrefs.trips}
         settingsHref={hrefs.settings}
-        addExpenseHref={(viewer.isCreator || viewer.isMoneyHolder) && phase !== "closed" ? hrefs.newExpense : undefined}
+        archived={trip.archived ?? false}
+        addExpenseHref={(viewer.isCreator || viewer.isMoneyHolder) && phase !== "closed" && !trip.archived ? hrefs.newExpense : undefined}
       />
       {open ? props.approvalsSlot : null}
       {banner}
