@@ -74,7 +74,7 @@ export const collections = {
       cash: "เงินสด",
     },
     pill: {
-      owes: "ต้องจ่าย",
+      owes: "ต้องจ่าย {amount}",
       left: "เหลือ {amount}",
       waiting: "รอตรวจ",
       paid: "จ่ายแล้ว",
