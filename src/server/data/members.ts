@@ -5,6 +5,7 @@ import { AlreadyClaimedError, bindClaim, createClaim, deleteClaimsOn, listPendin
 import { findInviteTripId, inviteToken } from "./invites";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasMoneyRecorded as hasPaymentRecorded } from "./payments";
+import { hasExpenseShare } from "./pool-expenses";
 import { clearPendingHolderIf, getMoneyHolderMemberId, getPendingHolderMemberId, moneyHolderLock } from "./pool-wallets";
 import { DATABASE_ID, TABLES } from "./schema";
 import { countOpenTrips, creatorOfOpenTrip, getTripRecord, isMember, MAX_OPEN_TRIPS, rowId, type TripLook } from "./trips";
@@ -52,12 +53,14 @@ export async function countMembers(db: Ctx["db"], tripId: string): Promise<numbe
 export const moneyRecords: {
   /**
    * True when anything is recorded for the Member: a payment, an expense share or an Advance. Such a
-   * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments (SUC-10).
-   * TODO: Pool expenses and Advances must extend this when they add their tables (money-stubs.test.ts).
+   * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments (SUC-10)
+   * and Pool expense shares (SUC-20).
+   * TODO: Advances must extend this when they add their table (money-stubs.test.ts).
    */
   hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean>;
 } = {
-  hasMoneyRecorded: (db, tripId, memberId) => hasPaymentRecorded(db, tripId, memberId),
+  hasMoneyRecorded: async (db, tripId, memberId) =>
+    (await hasPaymentRecorded(db, tripId, memberId)) || (await hasExpenseShare(db, tripId, memberId)),
 };
 
 // ---------------------------------------------------------------- reads

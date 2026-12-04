@@ -36,7 +36,10 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const strings = getStrings();
   const collectionPath = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
   const deletedNumber = typeof deleted === "string" && DELETED.test(deleted) ? Number(deleted) : null;
-  const recent = home.recentPoolLog.map((entry) => ({ ...entry, href: collectionPath(entry.collection.collectionId) }));
+  const recent = home.recentPoolLog.map((entry) => ({
+    ...entry,
+    href: entry.kind === "poolExpense" ? `${tripPath}/expenses/${encodeURIComponent(entry.expenseId)}` : collectionPath(entry.collection.collectionId),
+  }));
   const waiting = queue?.slips ?? [];
 
   return (

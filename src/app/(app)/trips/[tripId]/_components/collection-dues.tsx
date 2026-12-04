@@ -65,7 +65,12 @@ function Due({ c, primary, holder, t }: { c: HomeCollection; primary: boolean; h
             {s.pill.rejected}
           </Pill>
         );
-        after = <Reason name={v.rejection.byName} text={v.rejection.reason} className="mt-3" />;
+        // As S10: someone other than the Money holder now (or who has left) is named as such; with no
+        // name known, nobody is named.
+        const by = v.rejection.byName.trim();
+        const slipT = getStrings().slip;
+        const heading = !by ? slipT.reasonNoName : by === holder ? undefined : format(slipT.reasonFromEarlier, { name: by });
+        after = <Reason name={by} heading={heading} text={v.rejection.reason} className="mt-3" />;
         action = { label: s.resend, href: c.slipHref ?? c.payHref };
       } else {
         status = c.isOverdue ? (

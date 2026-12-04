@@ -1,31 +1,54 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TopBar } from "@/components/tp";
+import { Plus } from "lucide-react";
+import { buttonVariants, Icon, TopBar } from "@/components/tp";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
+import { canRecordPoolExpenseFor, getNewPoolExpenseFor } from "@/server/data/pool-expenses";
 import { getPoolLogFor } from "@/server/data/pool-log";
 import { getStrings } from "@/strings";
+import { addExpenseCategoryAction, recordPoolExpenseAction } from "../expenses/actions";
+import { PoolExpenseForm } from "../expenses/_components/pool-expense-form";
 import { POOL_LOG_LIMIT, poolLogMoreHref, readPoolLogFilters } from "./_components/pool-log-href";
 import { PoolLogScreen } from "./_components/pool-log-screen";
 
 // S12 Pool log: every Member of the Trip sees the same list; anyone else gets "not found". Search,
-// filters and paging come in the URL; the data layer drops a Member or Collection not in the Trip.
+// filters and paging come in the URL; the data layer drops a Member, Collection or category not in the
+// Trip. For the Trip creator or Money holder of an open Trip, "เพิ่มรายจ่าย" opens S11 (`?expense=new`).
 export default async function PoolLogPage({ params, searchParams }: PageProps<"/trips/[tripId]/pool-log">) {
   const { tripId } = await params;
+  const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
   const basePath = `${tripPath}/pool-log`;
   await requireActor(basePath);
-  const view = await getPoolLogFor(await getDataContext(), tripId, readPoolLogFilters(await searchParams));
+  const ctx = await getDataContext();
+  const isAdding = query.expense === "new";
+  const [view, canRecord, form] = await Promise.all([
+    getPoolLogFor(ctx, tripId, readPoolLogFilters(query)),
+    canRecordPoolExpenseFor(ctx, tripId),
+    isAdding ? getNewPoolExpenseFor(ctx, tripId) : null,
+  ]);
   if (!view) notFound();
 
   const entries = view.entries.map((entry) => ({
     ...entry,
-    href: `${tripPath}/collections/${encodeURIComponent(entry.collection.collectionId)}`,
+    href:
+      entry.kind === "poolExpense"
+        ? `${tripPath}/expenses/${encodeURIComponent(entry.expenseId)}`
+        : `${tripPath}/collections/${encodeURIComponent(entry.collection.collectionId)}`,
   }));
   const canShowMore = view.hasMore && (view.filters.limit ?? POOL_LOG_LIMIT.start) < POOL_LOG_LIMIT.max;
+  const t = getStrings();
 
   return (
     <main className="flex flex-1 flex-col pb-8">
-      <TopBar title={getStrings().poolLog.title} backHref={tripPath} />
+      <TopBar title={t.poolLog.title} backHref={tripPath} />
+      {canRecord ? (
+        <Link href={`${basePath}?expense=new`} scroll={false} className={buttonVariants({ block: true })}>
+          <Icon icon={Plus} />
+          <span>{t.expenses.form.titleNew}</span>
+        </Link>
+      ) : null}
       <PoolLogScreen
         totals={view.totals}
         entries={entries}
@@ -36,6 +59,19 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
         historyHref={`${basePath}/history`}
         moreHref={canShowMore ? poolLogMoreHref(basePath, view.filters) : undefined}
       />
+      {form ? (
+        <PoolExpenseForm
+          members={form.members}
+          categories={form.categories}
+          defaultCategoryId={form.defaultCategoryId}
+          today={form.today}
+          addCategory={form.canAddCategory ? addExpenseCategoryAction.bind(null, tripId) : undefined}
+          poolSatang={form.poolSatang}
+          moneyHolderName={form.moneyHolderName}
+          action={recordPoolExpenseAction.bind(null, tripId)}
+          closeHref={basePath}
+        />
+      ) : null}
     </main>
   );
 }

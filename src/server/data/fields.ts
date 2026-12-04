@@ -45,6 +45,23 @@ export const receivedDate = z.string().transform((text, ctx) => {
   return text;
 });
 
+/** The day a Pool expense was spent: required, a calendar day, today or earlier on the Bangkok calendar. */
+export const spentOn = z.string().transform((text, ctx) => {
+  if (!text) return fail(ctx, "required");
+  if (!isCalendarDate(text)) return fail(ctx, "invalid");
+  if (text > bangkokToday()) return fail(ctx, "future");
+  return text;
+});
+
+/** Required text: NFC, trimmed, 1 to `max` characters (code points, as the database counts them). */
+export const requiredText = (max: number) =>
+  z.string().transform((text, ctx) => {
+    const value = text.normalize("NFC").trim();
+    if (!value) return fail(ctx, "required");
+    if (Array.from(value).length > max) return fail(ctx, "too_long");
+    return value;
+  });
+
 /** An optional name: trimmed, empty means none (null). */
 export const optionalName = (max: number) =>
   z

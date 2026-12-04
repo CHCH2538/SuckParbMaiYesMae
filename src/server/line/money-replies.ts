@@ -6,7 +6,7 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { format, getStrings } from "@/strings";
 import type { Actor } from "../data/mutation";
 import { countPendingApprovals } from "../data/payments";
-import { getPoolLogFor, type PoolLogEntry } from "../data/pool-log";
+import { getPoolLogFor, type PoolPaymentEntry } from "../data/pool-log";
 import { myRejectionsFor } from "../data/slips";
 import { getTripHomeFor, type HomeCollectionView, type TripHomeView } from "../data/trip-home";
 import type { TripView } from "../data/trips";
@@ -53,8 +53,9 @@ export async function moneyReply(
   const isRejected = (c: HomeCollectionView) => rejected.has(c.collectionId);
   if (input.command === "balance") return balance(deps, home, input.audience, isRejected);
   if (input.command === "status") return status(deps, home, input.audience, today, isRejected);
-  const log = await getPoolLogFor(ctx, input.tripId, { limit: POOL_LOG_ROWS });
-  return log && pool(deps, home, log.entries, input.audience, today);
+  // Money in only, as before Pool expenses: the card's expense rows are SUC-25's.
+  const log = await getPoolLogFor(ctx, input.tripId, { dir: "in", limit: POOL_LOG_ROWS });
+  return log && pool(deps, home, log.entries.filter((e) => e.kind === "collectionPayment"), input.audience, today);
 }
 
 /**
@@ -199,7 +200,7 @@ function collectBlock(home: TripHomeView, audience: Audience): PoolCollect {
 function pool(
   deps: Deps,
   home: TripHomeView,
-  entries: readonly PoolLogEntry[],
+  entries: readonly PoolPaymentEntry[],
   audience: Audience,
   today: string,
 ): LineMessage {

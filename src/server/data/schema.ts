@@ -28,6 +28,9 @@ export const TABLES = {
   slipPicks: "slip_picks",
   loginRequests: "login_requests",
   pendingSignIns: "pending_sign_ins",
+  poolExpenses: "pool_expenses",
+  poolExpenseShares: "pool_expense_shares",
+  expenseCategories: "expense_categories",
 } as const;
 
 /**
@@ -208,9 +211,18 @@ export const SCHEMA: TableSpec[] = [
         key: "action",
         type: "enum",
         required: true,
-        elements: ["collection_created", "collection_updated", "collection_deleted", "payment_recorded", "payment_confirmed"],
+        elements: [
+          "collection_created",
+          "collection_updated",
+          "collection_deleted",
+          "payment_recorded",
+          "payment_confirmed",
+          "pool_expense_created",
+          "pool_expense_updated",
+          "pool_expense_deleted",
+        ],
       },
-      // The Collection or payment that changed.
+      // The Collection, payment or Pool expense that changed.
       { key: "targetId", type: "varchar", size: ID_SIZE, required: true },
       // JSON per-field changes: [{ field, before?, after?, memberId? }]. Money in satang, dates YYYY-MM-DD.
       { key: "fields", type: "varchar", size: 4000, required: false },
@@ -301,6 +313,8 @@ export const SCHEMA: TableSpec[] = [
       { key: "paymentId", type: "varchar", size: ID_SIZE, required: false },
       // Who confirmed or rejected it, when, and why (rejected: 1–200 characters, shown to the Member).
       { key: "decidedByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      // Their name then, so a Slip still names who decided it after they leave the Trip.
+      { key: "decidedByName", type: "varchar", size: 80, required: false },
       { key: "decidedAt", type: "datetime", required: false },
       { key: "rejectReason", type: "varchar", size: 200, required: false },
     ],
@@ -381,5 +395,55 @@ export const SCHEMA: TableSpec[] = [
       { key: "returnTo", type: "varchar", size: 1024, required: true },
     ],
     indexes: [],
+  },
+  {
+    // SUC-20: a cost paid from the Pool wallet. Who shares it is in pool_expense_shares, one row per
+    // Member, computed on the server with splitEqually when it is saved. A deleted expense's row is
+    // gone; the Change history keeps what it was.
+    id: TABLES.poolExpenses,
+    name: "Pool expenses",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "title", type: "varchar", size: 80, required: true },
+      { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
+      // The Bangkok calendar day it was spent, YYYY-MM-DD.
+      { key: "spentOn", type: "varchar", size: 10, required: true },
+      // One of the six default keys (food, drinks, stay, transport, activities, other) or the ID of an
+      // expense_categories row of the same Trip.
+      { key: "categoryId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "note", type: "varchar", size: 200, required: false },
+      // The Trip creator or Money holder who recorded it. Every Member of the Trip sees who.
+      { key: "recordedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+    ],
+    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
+  },
+  {
+    // SUC-20: one Member's share of a Pool expense. "Everyone" means the Members when it is saved:
+    // their IDs are stored, so a Member who joins later never owes for it.
+    id: TABLES.poolExpenseShares,
+    name: "Pool expense shares",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "expenseId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      // 0 when the total is smaller than the number of Members (1 satang across 3).
+      { key: "amountSatang", type: "integer", required: true, min: 0, max: MAX_SATANG },
+    ],
+    indexes: [
+      { key: "expense_member", type: "unique", columns: ["expenseId", "memberId"] },
+      { key: "trip_member", type: "key", columns: ["tripId", "memberId"] },
+    ],
+  },
+  {
+    // SUC-20: a category the Trip creator added. The six defaults are not rows: their IDs are their keys
+    // and their names come from strings. `nameKey` (NFC, trimmed, lower case) makes a name unique per Trip.
+    id: TABLES.expenseCategories,
+    name: "Expense categories",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "name", type: "varchar", size: 40, required: true },
+      { key: "nameKey", type: "varchar", size: 80, required: true },
+    ],
+    indexes: [{ key: "trip_name", type: "unique", columns: ["tripId", "nameKey"] }],
   },
 ];
