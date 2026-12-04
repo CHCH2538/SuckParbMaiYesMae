@@ -8,6 +8,7 @@ import { hasMoneyRecorded as hasPaymentRecorded } from "./payments";
 import { hasExpenseShare } from "./pool-expenses";
 import { clearPendingHolderIf, getMoneyHolderMemberId, getPendingHolderMemberId, moneyHolderLock } from "./pool-wallets";
 import { DATABASE_ID, TABLES } from "./schema";
+import { hasSideExpenseRecord } from "./side-expenses";
 import { countOpenTrips, creatorOfOpenTrip, getTripRecord, isMember, MAX_OPEN_TRIPS, rowId, type TripLook } from "./trips";
 
 /**
@@ -53,14 +54,16 @@ export async function countMembers(db: Ctx["db"], tripId: string): Promise<numbe
 export const moneyRecords: {
   /**
    * True when anything is recorded for the Member: a payment, an expense share or an Advance. Such a
-   * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments (SUC-10)
-   * and Pool expense shares (SUC-20).
+   * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments (SUC-10),
+   * Pool expense shares (SUC-20) and Side expenses paid or shared (SUC-23).
    * TODO: Advances must extend this when they add their table (money-stubs.test.ts).
    */
   hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean>;
 } = {
   hasMoneyRecorded: async (db, tripId, memberId) =>
-    (await hasPaymentRecorded(db, tripId, memberId)) || (await hasExpenseShare(db, tripId, memberId)),
+    (await hasPaymentRecorded(db, tripId, memberId)) ||
+    (await hasExpenseShare(db, tripId, memberId)) ||
+    (await hasSideExpenseRecord(db, tripId, memberId)),
 };
 
 // ---------------------------------------------------------------- reads
