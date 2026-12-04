@@ -832,7 +832,6 @@ exports[`slipReply: every reply > matches the snapshots 1`] = `
         {
           "action": {
             "data": "a=slip_collection&slip=slip1&c=col1",
-            "displayText": "สลิปนี้จ่ายรอบที่ 1",
             "label": "รอบที่ 1",
             "type": "postback",
           },
@@ -841,7 +840,6 @@ exports[`slipReply: every reply > matches the snapshots 1`] = `
         {
           "action": {
             "data": "a=slip_collection&slip=slip1&c=col2",
-            "displayText": "สลิปนี้จ่ายรอบที่ 2",
             "label": "รอบที่ 2",
             "type": "postback",
           },

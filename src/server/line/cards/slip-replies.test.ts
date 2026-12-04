@@ -222,6 +222,20 @@ describe("slipReply: which Collection (group)", () => {
     expect(m.altText).toContain("นุ่น ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
   });
 
+  it("posts nothing into the group on a tap: no displayText or inputOption on any group postback", () => {
+    for (const [, input] of GROUP) {
+      for (const a of [...actions(slipReply(input)), ...quick(slipReply(input))].filter((x) => x.type === "postback")) {
+        expect(a).not.toHaveProperty("displayText");
+        expect(a).not.toHaveProperty("inputOption");
+      }
+    }
+    expect(quick(slipReply(examples.pickGroup!)).every((a) => a.type === "postback")).toBe(true);
+  });
+
+  it("keeps displayText on the 1:1 postbacks", () => {
+    for (const a of quick(slipReply(examples.pickDm!))) expect(a.displayText).toBe(`สลิปนี้จ่ายรอบที่ ${a.label === "รอบที่ 1 · ฿10,000" ? 1 : 2}`);
+  });
+
   it("uses a custom name cut to 20 characters, and adds the due date when two labels clash", () => {
     const choices = [
       groupChoice(1, "ค่าที่พักเกียวโต 3 คืน และรถไฟชินคันเซ็น", "2027-01-15"),

@@ -402,8 +402,9 @@ function pickGroup(input: Of<"pickCollection", "group">): LineMessage {
       action: {
         type: "postback",
         label: labels[i]!,
+        // No displayText: a tap by anyone but the sender then posts nothing in the group, and the
+        // bot's reply to the sender's tap confirms the choice.
         data: slipPostbackData({ a: "slip_collection", slipId: input.slipId, collectionId: c.collectionId }),
-        displayText: format(t().pick.picked, { number: c.number }),
       },
     }),
   );
