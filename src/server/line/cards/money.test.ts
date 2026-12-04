@@ -292,13 +292,13 @@ describe("statusReply", () => {
   it("shows the amount per person only as the shared amount, else says amounts differ", () => {
     expect(visibleText(statusReply(statusGroup))).toContain("คนละ ฿10,000");
     const varies = visibleText(statusReply({ ...statusGroup, collections: [{ ...collectionOne, perPersonSatang: null }] }));
-    expect(varies).toContain("ยอดต่อคนไม่เท่ากัน");
+    expect(varies).toContain("แต่ละคนจ่ายไม่เท่ากัน");
     expect(varies).not.toContain("คนละ");
   });
 
   it("says ครบกำหนด once the due date has passed, never overdue words", () => {
     const text = visibleText(statusReply({ ...statusGroup, today: "2027-01-20" }));
-    expect(text).toContain("ครบกำหนด 15 ม.ค.");
+    expect(text).toContain("ครบกำหนดเมื่อ 15 ม.ค.");
     expect(text).not.toMatch(/เลยกำหนด|ค้าง|สาย/);
   });
 
@@ -322,7 +322,7 @@ describe("statusReply", () => {
   it("1:1 with the Money holder: N รออนุมัติ with a button into S14, footer steps down to a link", () => {
     const message = statusReply(statusHolder);
     const text = visibleText(message);
-    expect(text).toContain("2 รออนุมัติ");
+    expect(text).toContain("2 รายการรออนุมัติ");
     expect(text).toContain("สลิปของนุ่น, กาย");
     expect(text).toContain("รอตรวจ · 1 คน");
     expect(text).not.toContain("รอแพรตรวจ");
@@ -448,7 +448,7 @@ describe("balanceReply", () => {
     expect(visibleText(balanceReply(balanceOwed))).toContain("ได้คืน");
     expect(visibleText(balanceReply(balanceOwed))).toContain("+฿1,080");
     const clear = visibleText(balanceReply(balanceClear));
-    expect(clear).toContain("เคลียร์แล้ว");
+    expect(clear).toContain("ลงตัวแล้ว");
     expect(clear).toContain("เคลียร์เงินครบเมื่อ 9 เม.ย.");
     expect(clear).toContain("โอนตอนเคลียร์เงิน");
   });

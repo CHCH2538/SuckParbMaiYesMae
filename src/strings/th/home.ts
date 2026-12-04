@@ -11,5 +11,5 @@ export const home = {
   owes: "ต้องจ่าย {amount}",
   paid: "จ่ายแล้ว",
   signOut: "ออกจากระบบ",
-  loading: "กำลังโหลดทริป",
+  loading: "กำลังโหลดทริป…",
 };

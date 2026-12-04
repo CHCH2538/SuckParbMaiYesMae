@@ -18,7 +18,7 @@ describe("ItineraryNext", () => {
         ]}
       />,
     );
-    expect(screen.getByRole("heading", { name: "แผนเที่ยว" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "กำหนดการ" })).toBeTruthy();
     const rows = screen.getAllByRole("listitem").map((li) => li.textContent);
     expect(rows).toEqual(["วันนี้09:00teamLab Planetsจองไว้แล้ว", "วันนี้13:30ราเมนอิจิรัน", "5 เม.ย.ตลาดสึกิจิ"]);
     expect(screen.getByRole("link", { name: "ดูทั้งหมด" }).getAttribute("href")).toBe("/trips/t1/itinerary");
@@ -26,7 +26,7 @@ describe("ItineraryNext", () => {
 
   it("says when there is nothing planned", () => {
     render(<ItineraryNext items={[]} />);
-    expect(screen.getByText("ยังไม่มีแผนเที่ยว")).toBeTruthy();
+    expect(screen.getByText("ยังไม่มีกำหนดการ")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
   });
 });

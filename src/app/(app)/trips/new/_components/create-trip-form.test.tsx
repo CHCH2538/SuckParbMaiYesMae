@@ -64,7 +64,7 @@ describe("CreateTripForm", () => {
   it("won't leave the details step until every field is right", () => {
     render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
     press(t.next);
-    expect(screen.getByRole("alert").textContent).toContain("แก้อีก 4 ช่อง");
+    expect(screen.getByRole("alert").textContent).toContain("แก้ 4 ช่องก่อนสร้างทริป");
     expect(screen.getByText(t.errors.name)).toBeTruthy();
 
     fillDetails();
@@ -168,8 +168,8 @@ describe("CreateTripForm", () => {
     render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
     fillDetails();
     press(t.next);
-    fireEvent.click(screen.getByRole("radio", { name: "มิ้นท์" }));
-    expect(screen.getByRole("radio", { name: "มิ้นท์" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "มินต์" }));
+    expect(screen.getByRole("radio", { name: "มินต์" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("tab", { name: /ของกิน/ }));
     fireEvent.click(screen.getByRole("radio", { name: "ซูชิ" }));
     expect(screen.getByRole("radio", { name: "ซูชิ" }).getAttribute("aria-checked")).toBe("true");
@@ -292,10 +292,10 @@ describe("CreateTripForm", () => {
     render(<CreateTripForm creatorName="ต้น" maxOpenTrips={20} />);
     press(t.next);
     expect(document.activeElement).toBe(field(t.details.name));
-    expect(screen.getByRole("alert").textContent).toContain("แก้อีก 4 ช่อง");
+    expect(screen.getByRole("alert").textContent).toContain("แก้ 4 ช่องก่อนสร้างทริป");
     type(t.details.name, "โตเกียว 5 วัน");
     type(t.details.destination, "Tokyo");
-    expect(screen.getByRole("alert").textContent).toContain("แก้อีก 2 ช่อง");
+    expect(screen.getByRole("alert").textContent).toContain("แก้ 2 ช่องก่อนสร้างทริป");
     type(t.details.startDate, "2027-04-03");
     type(t.details.endDate, "2027-04-07");
     expect(screen.queryByRole("alert")).toBeNull();

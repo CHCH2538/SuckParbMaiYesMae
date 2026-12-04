@@ -28,7 +28,7 @@ export const expenses = {
     titleNew: "เพิ่มรายจ่าย",
     titleEdit: "แก้ไขรายจ่าย",
     amountLabel: "จำนวนเงิน",
-    amountHelp: "ใส่ยอดรวมของรายการนี้ แล้วจะหารให้เอง",
+    amountHelp: "ใส่จำนวนเงินทั้งหมดของรายการนี้ แล้วจะหารให้เอง",
     /** Over the Pool wallet: allowed, not an error. */
     overPool: "เกินเงินกองกลาง {amount} {holder}จะออกเงินตัวเองไปก่อน",
     titleLabel: "รายการ",
