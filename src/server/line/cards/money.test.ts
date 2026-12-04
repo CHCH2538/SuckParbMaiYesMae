@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getStrings } from "@/strings";
 import type { LineMessage } from "../client";
 import {
   balanceReply,
@@ -400,6 +401,18 @@ describe("poolCard", () => {
     expect(text).toContain("นุ่น จ่ายรอบที่ 1");
     expect(text).not.toContain("10,123");
     expect(text).not.toMatch(/\+฿/);
+  });
+
+  it("group with 0 or 1 payer: not even that there is a Shortfall (it would tell on the one payer)", () => {
+    const strings = getStrings().botMoney.pool;
+    const shortTitle = strings.shortfallTitle.split("{")[0]!;
+    for (const payerCount of [0, 1]) {
+      const message = poolCard({ ...poolGroup, payerCount, poolSatang: baht(-3_240) });
+      expect(visibleText(message)).not.toContain(shortTitle);
+      expect(visibleText(message)).not.toContain(strings.shortfallBody);
+      expect(message.altText).not.toContain(shortTitle);
+    }
+    expect(visibleText(poolCard({ ...poolGroup, payerCount: 2, poolSatang: baht(-3_240) }))).toContain("3,240");
   });
 
   it("group with 0 or 1 payer: the count instead of any Pool amount, even in a Shortfall (the group rule)", () => {

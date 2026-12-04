@@ -1,0 +1,43 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const redirect = vi.fn((url: string) => {
+  throw new Error(`redirect ${url}`);
+});
+vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
+const runAction = vi.fn();
+vi.mock("@/server/data", () => ({ runAction: (...args: unknown[]) => runAction(...args) }));
+vi.mock("@/server/data/pool-wallets", () => ({ changeReceivingAccount: { name: "changeReceivingAccount" } }));
+
+const { changeReceivingAccountAction } = await import("./actions");
+
+const form = (entries: Record<string, string>) => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries(entries)) data.append(k, v);
+  return data;
+};
+
+beforeEach(() => runAction.mockReset());
+
+describe("changeReceivingAccountAction (SUC-48)", () => {
+  it("sends the typed ID or the QR text, leaving out blanks, then goes back with the toast", async () => {
+    runAction.mockResolvedValueOnce({ ok: true, data: undefined });
+    await expect(changeReceivingAccountAction("t1", undefined, null, form({ promptPayId: "", promptPayQr: "000201..." }))).rejects.toThrow(
+      "redirect /trips/t1/members?accountChanged=1",
+    );
+    expect(runAction.mock.calls[0]![1]).toEqual({ tripId: "t1", promptPayId: undefined, promptPayQr: "000201..." });
+  });
+
+  it("goes back to Trip settings when opened from there", async () => {
+    runAction.mockResolvedValueOnce({ ok: true, data: undefined });
+    await expect(changeReceivingAccountAction("t1", "settings", null, form({ promptPayId: "0898765432" }))).rejects.toThrow(
+      "redirect /trips/t1/settings?accountChanged=1",
+    );
+  });
+
+  it("returns a refusal as it is, without leaving the screen", async () => {
+    runAction.mockResolvedValueOnce({ ok: false, error: "forbidden" });
+    expect(await changeReceivingAccountAction("t1", undefined, null, form({ promptPayId: "0898765432" }))).toEqual({ ok: false, error: "forbidden" });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});

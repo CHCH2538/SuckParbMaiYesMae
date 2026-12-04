@@ -90,6 +90,7 @@ describe("getTripHomeFor", () => {
       endDate: "2027-04-07",
       look: { code: "HND", theme: { kind: "mix", hue: 200, tone: "pastel" }, sticker: "tokyo_tower" },
       memberCount: 4,
+      archived: false,
     });
     expect(home.phaseInfo).toEqual({ phase: "pre-trip", daysToStart: 83 });
     expect(home.viewer).toEqual({

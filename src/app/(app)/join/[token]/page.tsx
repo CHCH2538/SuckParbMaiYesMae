@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Clock, Link as LinkIcon, Lock } from "lucide-react";
+import { Archive, Clock, Link as LinkIcon, Lock } from "lucide-react";
 import { Avatar, buttonVariants, ResultState, type ResultStateProps } from "@/components/tp";
 import { formatThaiDateRange } from "@/domain/thai-date";
 import { requireActor } from "@/server/auth/session";
@@ -28,6 +28,10 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
   if (preview.state === "invalid") return <Result icon={LinkIcon} tone="error" title={t.invalidTitle} body={t.invalidBody} />;
   if (preview.state === "closed") {
     return <Result icon={Lock} title={t.closedTitle} body={format(t.closedBody, { name: preview.tripName })} />;
+  }
+  if (preview.state === "archived") {
+    const archived = getStrings().tripLifecycle.join;
+    return <Result icon={Archive} title={archived.archivedTitle} body={archived.archivedBody} />;
   }
   if (preview.state === "claim-pending") {
     return (

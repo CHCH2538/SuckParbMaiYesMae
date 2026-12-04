@@ -51,6 +51,7 @@ All in `docs/brand/assets/`.
 
 - All but dark tomato are the app's tokens in `src/app/globals.css`. Dark tomato exists only in the mark. It is not an app token.
 - Backgrounds: use the light files on paper, white or sun. Use the `-on-dark` files on navy. On cobalt, use the profile picture or app icon artwork. Do not place the mark on tomato (the friend disappears) or on photos.
+- The wordmark alone may sit on cobalt in its `-on-dark` (paper) version: 5.2:1 contrast. Do not use the navy wordmark on cobalt (3.1:1).
 
 ## Clear space and minimum size
 
@@ -62,6 +63,7 @@ All in `docs/brand/assets/`.
 ## Motion
 
 - Blink: an eyelid in the face colour slides down over each eye in about 90 ms, the eye stays shut as a curved line for about 70 ms, then the lid lifts in about 160 ms. Once every 4.6 s. Move the lid with `transform` only; animating a clip stutters.
+- The sign-in friends blink the same way. The shut-eye line is navy on the tomato, sun and cobalt friends and paper on the navy friend. Do not draw it in white.
 - When money is done (a Slip is verified, a Settlement is done, a Trip is Closed) the friend may lift the ticket once. Do not loop it.
 - Everything stops under `prefers-reduced-motion`. The eyes rest open.
 

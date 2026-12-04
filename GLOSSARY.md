@@ -24,6 +24,10 @@ _Avoid_: Post-trip, wrap-up
 The final state of a Trip, in which its records can no longer be changed.
 _Avoid_: Archived, locked, finished
 
+**Archived Trip**:
+A Trip its Trip creator has put away. It is read-only for every Member and the bot stays silent about it, until the Trip creator brings it back.
+_Avoid_: Hidden, closed, deleted
+
 **Itinerary**:
 A Trip's day-by-day list of planned items, each with a time, a title and a note.
 _Avoid_: Schedule, plan, agenda

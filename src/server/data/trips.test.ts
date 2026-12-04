@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+import { parsePromptPayId } from "@/domain/promptpay-id";
+import { promptPayPayload } from "@/domain/promptpay-qr";
 import { createTrip, createTripInput, getTripFor, listTripsFor, tripNameFor, updateTripLook } from "./trips";
 
 const LINE_ID = "U0123456789abcdef0123456789abcdef";
@@ -56,6 +58,32 @@ describe("createTripInput", () => {
   });
 });
 
+describe("createTrip with the Money holder's own QR (SUC-48)", () => {
+  const noId = { details: newTrip().details, look: newTrip().look };
+  const qr = promptPayPayload(parsePromptPayId("1101700230708")!);
+
+  it("takes the PromptPay ID out of the QR and records it as set, masked", async () => {
+    const { tripId } = await createTrip.execute(creator(), { ...noId, promptPayQr: qr });
+    expect(fake.tables("pool_wallets")[0]).toMatchObject({ tripId, promptPayId: "1101700230708" });
+    const set = fake.tables("change_history").filter((c) => c.action === "promptpay_set");
+    expect(set).toHaveLength(1);
+    expect(JSON.stringify(set)).not.toContain("1101700230708");
+  });
+
+  it("records a typed ID as set too, masked", async () => {
+    await createTrip.execute(creator(), newTrip());
+    const set = fake.tables("change_history").filter((c) => c.action === "promptpay_set");
+    expect(JSON.stringify(set)).toContain("xxx-xxx-5678");
+    expect(JSON.stringify(set)).not.toContain("0812345678");
+  });
+
+  it("refuses a typed ID and a QR together, and a QR that isn't a PromptPay receive code", () => {
+    expect(createTripInput.safeParse({ ...newTrip(), promptPayQr: qr }).success).toBe(false);
+    expect(createTripInput.safeParse({ ...noId, promptPayQr: "hello" }).success).toBe(false);
+    expect(createTripInput.safeParse(noId).success).toBe(false);
+  });
+});
+
 describe("createTrip", () => {
   it("creates the Trip, the creator as first Member, and one Pool wallet held by them", async () => {
     const { tripId } = await createTrip.execute(creator(), newTrip());
@@ -101,7 +129,7 @@ describe("createTrip", () => {
       expect.objectContaining({ tripId, number: 1, name: null, dueDate: "2027-01-15", amountSatang: 1000000 }),
       expect.objectContaining({ tripId, number: 2, name: null, dueDate: "2027-03-01", amountSatang: 500050 }),
     ]);
-    expect(fake.tables("change_history").map((c) => [c.action, c.memberId])).toEqual([
+    expect(fake.tables("change_history").filter((c) => !String(c.action).startsWith("promptpay_")).map((c) => [c.action, c.memberId])).toEqual([
       ["collection_created", fake.tables("members")[0]!.$id],
       ["collection_created", fake.tables("members")[0]!.$id],
     ]);
