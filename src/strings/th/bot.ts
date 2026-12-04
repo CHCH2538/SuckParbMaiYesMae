@@ -5,6 +5,7 @@ export const bot = {
   kicker: "ทริปป่วน · {name}",
   openApp: "เปิดแอป",
   newTrip: "สร้างทริป",
+  linkTrip: "ผูกทริป",
   openTrip: "เปิดทริป",
   // The words the bot answers (the whole message). More arrive with SUC-17 (Slips).
   // English and other spellings each one also answers are in src/server/line/webhook.ts.
@@ -15,13 +16,13 @@ export const bot = {
   forTrip: "เรื่องนี้เป็นของทริป “{name}” ทริปที่ใกล้ที่สุดจาก {count} ทริปที่คุณอยู่ ทริปอื่นดูในแอป หรือพิมพ์ในกลุ่ม LINE ของทริปนั้น",
   // E: group link
   join: {
-    alt: "ทริปป่วนเข้ากลุ่มแล้ว · สร้างทริปในแอป แล้วให้คนสร้างทริปกดผูกกลุ่ม LINE และพิมพ์รหัสในกลุ่มนี้",
+    alt: "ทริปป่วนเข้ากลุ่มแล้ว · กดสร้างทริป หรือผูกทริปที่มีอยู่ แล้วพิมพ์ข้อความที่ได้ในกลุ่มนี้",
     title: "ทริปป่วนเข้ากลุ่มแล้ว",
     lead: "ผูกกลุ่มนี้กับทริปก่อน บอทถึงจะช่วยได้",
-    // The join message's three steps read right for a group with no Trip yet and for one whose Trip
-    // only needs linking (SUC-47): create, link, done.
-    create: "สร้างทริปในแอป ถ้ามีทริปแล้ว ข้ามข้อนี้ได้",
-    link: "คนสร้างทริปไปที่ ตั้งค่าทริป > ผูกกลุ่ม LINE แล้วพิมพ์ข้อความที่ได้ในกลุ่มนี้ เช่น ผูกทริป 730215",
+    // The join message's three steps fit both buttons (SUC-47): a group with no Trip creates one
+    // first, then both paths link the same way.
+    create: "ยังไม่มีทริป กด สร้างทริป ก่อน",
+    link: "คนสร้างทริปกด ผูกทริป เลือกทริป แล้วพิมพ์ข้อความที่ได้ในกลุ่มนี้ เช่น ผูกทริป 730215",
     // The two linking steps on their own, for the Slip reply in a group that is not linked yet: by then
     // the Trip exists.
     step1: "คนสร้างทริปเปิดแอป ที่ ตั้งค่าทริป > ผูกกลุ่ม LINE",

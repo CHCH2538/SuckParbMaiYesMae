@@ -80,20 +80,25 @@ describe("bot added to a group", () => {
     expect(altText()).toContain("ทริปป่วนเข้ากลุ่มแล้ว");
   });
 
-  it("leads with สร้างทริป to create-Trip, then เปิดแอป to My Trips, and never names the group (SUC-47)", async () => {
+  it("offers สร้างทริป and ผูกทริป as equal choices, and never names the group (SUC-47)", async () => {
     await handleLineEvents(deps(), [{ type: "join", replyToken: "join-1", source: { type: "group", groupId: GROUP_A } }]);
-    const footer = (lastReply().messages[0] as unknown as { contents: { footer: { contents: { style: string; action: { label: string; uri: string } }[] } } }).contents.footer;
-    expect(footer.contents.map((b) => [b.style, b.action.label, b.action.uri])).toEqual([
+    type Button = { style: string; action: { label: string; uri: string } };
+    const footer = (lastReply().messages[0] as unknown as { contents: { footer: { contents: [{ layout: string; contents: Button[] }] } } }).contents.footer;
+    const row = footer.contents[0];
+    expect(row.layout).toBe("horizontal");
+    expect(row.contents.map((b) => [b.style, b.action.label, b.action.uri])).toEqual([
       ["primary", "สร้างทริป", `${LIFF}/trips/new`],
-      ["link", "เปิดแอป", `${LIFF}/`],
+      ["primary", "ผูกทริป", `${LIFF}/link-trip`],
     ]);
     expect(json()).not.toContain(GROUP_A);
-    expect(altText()).toContain("สร้างทริปในแอป");
+    expect(json()).not.toContain("เปิดแอป");
+    expect(altText()).toContain("กดสร้างทริป หรือผูกทริป");
   });
 
   it("links to the website's create-Trip without a LIFF ID", async () => {
     await handleLineEvents(deps(false), [{ type: "join", replyToken: "join-1", source: { type: "group", groupId: GROUP_A } }]);
     expect(json()).toContain("https://trippuan.example/trips/new");
+    expect(json()).toContain("https://trippuan.example/link-trip");
   });
 });
 
