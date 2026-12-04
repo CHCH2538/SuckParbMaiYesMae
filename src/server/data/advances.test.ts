@@ -27,7 +27,7 @@ import { getPoolExpenseFor, getTopUpFor, recordPoolExpense } from "./pool-expens
 import { getPoolLogFor } from "./pool-log";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { getTripHomeFor } from "./trip-home";
-import { attachReceipt, waiveReceipt } from "./receipts";
+import { attachReceipt, getReceiptImageFor, waiveReceipt } from "./receipts";
 import { createTrip } from "./trips";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
@@ -602,6 +602,20 @@ describe("an Advance's Receipt (security #128)", () => {
     await approveAdvance.execute(ton(), { tripId, expenseId });
     await expect(recordAdvanceRepayment.execute(prae(), repay(tripId, expenseId, "1"))).rejects.toBeInstanceOf(ForbiddenError);
     expect((await getAdvanceFor(prae(), tripId, expenseId))!.canRepay).toBe(false);
+  });
+
+  it("shows its photo to other Members only once approved", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    const bucket = fakeSlipImages();
+    bucket.files.set("receipt-file-1", new Uint8Array([1]));
+    const photo = (who: MutationContext) => getReceiptImageFor(who, bucket.images, tripId, expenseId);
+    for (const who of [guy(), ton(), prae()]) expect(await photo(who)).toBeInstanceOf(Uint8Array);
+    for (const who of [mint(), stranger()]) expect(await photo(who)).toBeNull();
+    await rejectAdvance.execute(ton(), { tripId, expenseId, reason: "ไม่ใช่ของทริป" });
+    expect(await photo(mint())).toBeNull();
+    advanceRow(expenseId).advanceStatus = "approved";
+    expect(await photo(mint())).toBeInstanceOf(Uint8Array);
   });
 
   it("is locked once approved: nobody replaces or waives it", async () => {
