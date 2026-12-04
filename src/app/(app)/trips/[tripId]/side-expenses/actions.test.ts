@@ -36,10 +36,10 @@ describe("Side expense actions", () => {
       null,
       form([
         ["amount", "1,500"],
+        ["title", "ค่านวด"],
         ["spentOn", "2027-01-01"],
         ["categoryId", "food"],
         ["note", ""],
-        ["chargedTo", "some"],
         ["member", "m1"],
         ["member", "m3"],
         ["paidByMemberId", "m9"],
@@ -48,8 +48,14 @@ describe("Side expense actions", () => {
     );
     expect(runAction).toHaveBeenCalledWith(
       { name: "recordSideExpense" },
-      { tripId: "t1", amount: "1,500", spentOn: "2027-01-01", categoryId: "food", note: "", chargedTo: "some", member: ["m1", "m3"] },
+      { tripId: "t1", title: "ค่านวด", amount: "1,500", spentOn: "2027-01-01", categoryId: "food", note: "", chargedTo: "some", member: ["m1", "m3"] },
     );
+  });
+
+  it("always sends the chosen Members as they are: a `chargedTo` from the browser is ignored", async () => {
+    runAction.mockResolvedValue({ ok: false, error: "invalid", issues: [] });
+    await recordSideExpenseAction("t1", null, form([["chargedTo", "all"]]));
+    expect(runAction).toHaveBeenLastCalledWith({ name: "recordSideExpense" }, expect.objectContaining({ chargedTo: "some", member: [] }));
   });
 
   it("binds the Side expense on edit and delete", async () => {
@@ -72,6 +78,6 @@ describe("Side expense actions", () => {
     await expect(recordSideExpenseAction("t1", null, form([]))).rejects.toThrow(/^redirect \/trips\/t1\/side-expenses\?added=1$/);
     await expect(updateSideExpenseAction("t1", "s1", null, form([]))).rejects.toThrow(/^redirect \/trips\/t1\/side-expenses\/s1\?edited=1$/);
     runAction.mockResolvedValue({ ok: true, data: undefined });
-    await expect(deleteSideExpenseAction("t1", "s1")).rejects.toThrow(/^redirect \/trips\/t1\/side-expenses\?deleted=1$/);
+    await expect(deleteSideExpenseAction("t1", "s1")).rejects.toThrow(/^redirect \/trips\/t1\/side-expenses\?deletedSide=1$/);
   });
 });

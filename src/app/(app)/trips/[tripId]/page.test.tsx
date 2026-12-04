@@ -25,6 +25,9 @@ vi.mock("@/server/data/slip-review", () => ({ listSlipsToReviewFor: () => listSl
 type Rejections = Awaited<ReturnType<typeof import("@/server/data/slips").myRejectionsFor>>;
 const myRejectionsFor = vi.fn(async (): Promise<Rejections> => new Map());
 vi.mock("@/server/data/slips", () => ({ myRejectionsFor: () => myRejectionsFor() }));
+type SideList = Awaited<ReturnType<typeof import("@/server/data/side-expenses").listSideExpensesFor>>;
+const listSideExpensesFor = vi.fn(async (): Promise<SideList> => null);
+vi.mock("@/server/data/side-expenses", () => ({ listSideExpensesFor: () => listSideExpensesFor() }));
 
 const { default: TripPage } = await import("./page");
 const strings = getStrings();
@@ -187,6 +190,44 @@ describe("Trip home page (S06)", () => {
     getTripHomeFor.mockResolvedValueOnce(home());
     render(await TripPage(props()));
     expect(screen.queryByRole("heading", { name: strings.spending.title })).toBeNull();
+  });
+
+  it("shows the latest three Side expenses, each opening its detail, with the list and the add link", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    const side = (n: number): NonNullable<SideList>["sideExpenses"][number] => ({
+      sideExpenseId: `s${n}`,
+      title: `จ่ายแยก ${n}`,
+      satang: 30_000,
+      spentOn: "2027-01-02",
+      category: { categoryId: "food", name: "อาหาร", defaultKey: "food" },
+      paidBy: { memberId: "m2", displayName: "แพร" },
+      recordedAt: "2027-01-02T03:00:00.000Z",
+      isEdited: false,
+      shares: [{ member: { memberId: "m1", displayName: "ต้น", isViewer: true }, satang: 30_000 }],
+      shareCount: 1,
+      forViewer: { role: "share", satang: 30_000 },
+      chargedToAll: false,
+      canManage: false,
+    });
+    listSideExpensesFor.mockResolvedValueOnce({ sideExpenses: [1, 2, 3, 4].map(side), canRecord: true });
+    render(await TripPage(props()));
+    const section = screen.getByRole("heading", { name: strings.sideExpenses.section.title }).closest("section")!;
+    const hrefs = [...section.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual([
+      "/trips/t1/side-expenses",
+      "/trips/t1/side-expenses/s1?from=home",
+      "/trips/t1/side-expenses/s2?from=home",
+      "/trips/t1/side-expenses/s3?from=home",
+      "/trips/t1/side-expenses?side=new",
+    ]);
+  });
+
+  it("offers no new Side expense once the Trip is Closed, and no section at all when it had none", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    listSideExpensesFor.mockResolvedValueOnce({ sideExpenses: [], canRecord: false });
+    render(await TripPage(props()));
+    expect(screen.queryByRole("heading", { name: strings.sideExpenses.section.title })).toBeNull();
+    expect(screen.queryByRole("link", { name: strings.sideExpenses.section.add })).toBeNull();
   });
 
   it("confirms a deleted Collection once, only for a real Collection number", async () => {

@@ -11,7 +11,7 @@ import type { SideExpenseActionResult } from "./types";
 
 // The page binds tripId (and sideExpenseId). Bound values come back from the browser, so the data
 // layer checks them like any other input: authorize decides, never these arguments.
-// The redirect targets are where the Side expense pages will live; they don't exist yet (SUC-23 UI).
+// The redirect queries are the pages' one-time toasts: `added` and `deletedSide` on the list, `edited` on the detail.
 
 const listPath = (tripId: string) => `/trips/${encodeURIComponent(tripId)}/side-expenses`;
 const sideExpensePath = (tripId: string, sideExpenseId: string) => `${listPath(tripId)}/${encodeURIComponent(sideExpenseId)}`;
@@ -49,5 +49,5 @@ export async function deleteSideExpenseAction(tripId: string, sideExpenseId: str
   const result = await runAction(deleteSideExpense, { tripId, sideExpenseId });
   if (!result.ok) return withClosed(tripId, result);
   revalidatePath("/trips/[tripId]", "layout");
-  redirect(`${listPath(tripId)}?deleted=1`);
+  redirect(`${listPath(tripId)}?deletedSide=1`);
 }
