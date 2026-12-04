@@ -12,7 +12,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { formErrors } from "../../../_components/issues";
-import { prepareSlipImage } from "@/lib/slip-image";
+import { PICKED_IMAGE_MAX_BYTES, prepareSlipImage } from "@/lib/slip-image";
 import { SlipGlyph, SlipResult, SlipThumb } from "./slip-result";
 import { SlipStatus } from "./slip-status";
 import type { SlipAction, SlipContext, SlipOutcome, SlipView } from "./types";
@@ -23,9 +23,6 @@ export type SlipSenderProps = SlipContext & {
   /** After "ส่งสลิปใหม่": the last rejection's reason, shown small above the picker. */
   previousRejection?: { reason: string };
 };
-
-/** dev-lead: too_big when the original is over 20 MB, checked before compressing. */
-const MAX_ORIGINAL_BYTES = 20 * 1024 * 1024;
 
 type Attempt = { intent: "send"; file: File } | { intent: "send_unreadable"; slipId: string };
 type Result = ActionResult<SlipOutcome>;
@@ -54,7 +51,7 @@ export function SlipSender({ action, previousRejection, ...context }: SlipSender
       if (formData.get("intent") === "send") {
         const original = formData.get("slip");
         if (!(original instanceof File) || original.size === 0) return invalid("slip", "required");
-        if (original.size > MAX_ORIGINAL_BYTES) return invalid("slip", "too_big");
+        if (original.size > PICKED_IMAGE_MAX_BYTES) return invalid("slip", "too_big");
         let prepared: File;
         try {
           prepared = await prepareSlipImage(original);

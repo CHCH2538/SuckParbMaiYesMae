@@ -58,6 +58,8 @@ export type PoolExpenseEntry = PoolLogEntryBase & {
   shareCount: number;
   /** Always false: an Advance is never a Pool expense row. Only its early pay-back moves money (AdvancePaybackEntry). */
   isAdvance: false;
+  /** SUC-21: neither a Receipt nor a waiver. The row says "ขาดใบเสร็จ" after the title. */
+  isIncomplete?: boolean;
 };
 
 /**

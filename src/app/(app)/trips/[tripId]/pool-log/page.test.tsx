@@ -123,6 +123,31 @@ describe("Pool log page (S12)", () => {
     getPoolLogFor.mockResolvedValueOnce(view({ entries: [expense] }));
     render(await PoolLogPage(props()));
     expect(screen.getByRole("link", { name: /ราเมน/ }).getAttribute("href")).toBe("/trips/t1/expenses/x1");
+    expect(screen.queryByText("ขาดใบเสร็จ")).toBeNull();
+  });
+
+  it("marks a Pool expense with neither a Receipt nor a waiver ขาดใบเสร็จ (SUC-21)", async () => {
+    getPoolLogFor.mockResolvedValueOnce(
+      view({
+        entries: [
+          {
+            kind: "poolExpense",
+            entryId: "x1",
+            at: "2027-01-03T05:00:00.000Z",
+            satang: 594_000,
+            expenseId: "x1",
+            title: "ราเมน",
+            category: { categoryId: "food", name: "อาหาร" },
+            shareCount: 6,
+            isAdvance: false,
+            isEdited: false,
+            isIncomplete: true,
+          },
+        ],
+      }),
+    );
+    render(await PoolLogPage(props()));
+    expect(screen.getByRole("link", { name: /ราเมน/ }).textContent).toContain("ขาดใบเสร็จ");
   });
 
   it("offers เพิ่มรายจ่าย only to whoever may record, and opens S11 only when the server gives its form", async () => {
