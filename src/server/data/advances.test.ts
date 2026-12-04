@@ -11,6 +11,7 @@ import {
   getAdvanceFor,
   getNewAdvanceFor,
   listApprovedAdvanceRecords,
+  listMyAdvancesFor,
   listPendingAdvancesFor,
   recordAdvance,
   recordAdvanceRepayment as recordAdvanceRepaymentMutation,
@@ -676,6 +677,69 @@ describe("listPendingAdvancesFor", () => {
     for (const who of [guy(), stranger(), as(null)]) expect(await listPendingAdvancesFor(who, tripId)).toBeNull();
     closeTrip();
     expect(await listPendingAdvancesFor(ton(), tripId)).toBeNull();
+  });
+});
+
+describe("listMyAdvancesFor", () => {
+  it("lists the viewer's own Advances, newest first, in every status, with what is paid back", async () => {
+    const { tripId } = await newTrip();
+    at("2027-01-01T05:00:00Z");
+    const waiting = await guysAdvance(tripId, { title: "ข้าว", chargedTo: "some", member: [memberIdOf("Guy"), memberIdOf("มิ้นท์")] });
+    at("2027-01-01T06:00:00Z");
+    const rejected = await guysAdvance(tripId, { title: "ขนม" });
+    await rejectAdvance.execute(ton(), { tripId, expenseId: rejected, reason: "ไม่ใช่ของทริป" });
+    at("2027-01-01T07:00:00Z");
+    const partly = await approvedAdvance(tripId);
+    await recordAdvanceRepayment.execute(prae(), repay(tripId, partly, "100"));
+    at("2027-01-01T08:00:00Z");
+    const paidBack = await approvedAdvance(tripId);
+    await recordAdvanceRepayment.execute(prae(), repay(tripId, paidBack, "500"));
+    // Someone else's, and a Pool expense: never Guy's.
+    await recordAdvance.execute(mint(), advance(tripId));
+    await recordPoolExpense.execute(ton(), advance(tripId));
+
+    const list = (await listMyAdvancesFor(guy(), tripId))!;
+    expect(list.map((a) => a.expenseId)).toEqual([paidBack, partly, rejected, waiting]);
+    const guy_ = { memberId: memberIdOf("Guy"), displayName: "Guy", isViewer: true };
+    expect(list[3]).toEqual({
+      expenseId: waiting,
+      title: "ข้าว",
+      satang: 50_000,
+      category: expect.objectContaining({ categoryId: "transport" }),
+      paidBy: guy_,
+      recordedAt: "2027-01-01T05:00:00.000Z",
+      shareCount: 2,
+      status: "pending",
+      repaidSatang: 0,
+    });
+    expect(list[2]).toEqual(expect.objectContaining({ status: "rejected", repaidSatang: 0, shareCount: 5 }));
+    expect(list[1]).toEqual(expect.objectContaining({ status: "approved", repaidSatang: 10_000 }));
+    expect(list[0]).toEqual(expect.objectContaining({ status: "approved", repaidSatang: 50_000 }));
+  });
+
+  it("never lists another Member's Advance, not even to the Trip creator or the Money holder", async () => {
+    const { tripId } = await newTrip();
+    const waiting = await guysAdvance(tripId);
+    const rejected = await guysAdvance(tripId);
+    await rejectAdvance.execute(prae(), { tripId, expenseId: rejected, reason: "ยอดผิด" });
+    await approvedAdvance(tripId);
+    const { expenseId: tons } = await recordAdvance.execute(ton(), advance(tripId));
+
+    expect((await listMyAdvancesFor(ton(), tripId))!.map((a) => a.expenseId)).toEqual([tons]);
+    expect(await listMyAdvancesFor(prae(), tripId)).toEqual([]);
+    expect(await listMyAdvancesFor(mint(), tripId)).toEqual([]);
+    expect((await listMyAdvancesFor(guy(), tripId))!.map((a) => a.expenseId)).toEqual(expect.arrayContaining([waiting, rejected]));
+  });
+
+  it("is null for anyone who isn't a Member, and still lists them, read-only, once the Trip is Closed", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    for (const who of [stranger(), as(null)]) expect(await listMyAdvancesFor(who, tripId)).toBeNull();
+    expect(await listMyAdvancesFor(guy(), "not a trip id!")).toBeNull();
+
+    closeTrip();
+    expect((await listMyAdvancesFor(guy(), tripId))!.map((a) => a.expenseId)).toEqual([expenseId]);
+    expect(await canRecordAdvanceFor(guy(), tripId)).toBe(false);
   });
 });
 

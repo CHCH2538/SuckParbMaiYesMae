@@ -597,6 +597,59 @@ export async function listPendingAdvancesFor(ctx: Ctx, tripId: string): Promise<
   }));
 }
 
+export type MyAdvance = {
+  expenseId: string;
+  title: string;
+  satang: Satang;
+  category: ExpenseCategory;
+  /** Always the viewer. */
+  paidBy: ExpenseMember;
+  recordedAt: string;
+  shareCount: number;
+  status: AdvanceStatus;
+  /** Paid back early by the Money holder so far: 0 unless approved. */
+  repaidSatang: Satang;
+};
+
+/**
+ * "สำรองจ่ายของฉัน": the Advances the viewer paid, any status, newest first. Only their own, whoever
+ * they are: another Member's waiting or rejected Advance never leaves the server through here. Read-only,
+ * so it still lists them on a Closed or archived Trip. Null for anyone who isn't a Member.
+ */
+export async function listMyAdvancesFor(ctx: Ctx, tripId: string): Promise<MyAdvance[] | null> {
+  if (!rowId.safeParse(tripId).success) return null;
+  const me = await actorMemberRow(ctx, tripId);
+  if (!me) return null;
+  const { db } = ctx;
+  const [{ rows }, categories, repayments] = await Promise.all([
+    db.listRows<ExpenseRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.poolExpenses,
+      queries: [Query.equal("tripId", tripId), Query.equal("paidByMemberId", me.$id), Query.limit(5000)],
+      total: false,
+    }),
+    listCategories(db, tripId),
+    listRepaymentRows(db, tripId),
+  ]);
+  // Checked again here, so nothing but the viewer's own Advances can reach the page.
+  const mine = rows
+    .map(asAdvance)
+    .filter((a): a is AdvanceRow => a?.paidByMemberId === me.$id)
+    .toSorted((a, b) => b.$createdAt.localeCompare(a.$createdAt));
+  const shares = await Promise.all(mine.map((a) => listShareRows(db, a.$id)));
+  return mine.map((a, i) => ({
+    expenseId: a.$id,
+    title: a.title,
+    satang: a.amountSatang,
+    category: categoryOf(categories, a.categoryId),
+    paidBy: memberRef(me.$id, [me], me.$id),
+    recordedAt: a.$createdAt,
+    shareCount: shares[i]!.length,
+    status: a.advanceStatus,
+    repaidSatang: repaidSatangOf(repayments.filter((r) => r.expenseId === a.$id)),
+  }));
+}
+
 export type AdvanceView = {
   advance: {
     expenseId: string;

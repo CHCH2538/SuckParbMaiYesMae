@@ -8,6 +8,7 @@ import { formatThaiTime } from "@/domain/thai-date";
 import type { SlipToReview } from "@/server/data/slip-review";
 import { format, getStrings } from "@/strings";
 import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
+import { approvalsReviewLabel } from "./review-label";
 
 /** A waiting Advance the viewer may decide, as the Trip home lists it. */
 export type AdvanceWaiting = { advanceId: string; title: string; satang: Satang; payerName: string; recordedAt: string };
@@ -56,7 +57,7 @@ export function ApprovalsBlock({ slips, advances = [], today, href }: ApprovalsB
       </List>
       <div className="mt-3.5">
         <Link href={href} className={buttonVariants({ block: true })}>
-          {t.homeReview}
+          {approvalsReviewLabel(slips.length, advances.length)}
         </Link>
       </div>
     </Section>

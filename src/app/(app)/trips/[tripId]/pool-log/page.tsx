@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { buttonVariants, Icon, TopBar } from "@/components/tp";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
-import { canRecordAdvanceFor, getNewAdvanceFor } from "@/server/data/advances";
+import { getNewAdvanceFor } from "@/server/data/advances";
 import { canRecordPoolExpenseFor, getNewPoolExpenseFor } from "@/server/data/pool-expenses";
 import { getPoolLogFor } from "@/server/data/pool-log";
 import { getStrings } from "@/strings";
@@ -21,8 +21,8 @@ import { PoolLogScreen } from "./_components/pool-log-screen";
 // S12 Pool log: every Member of the Trip sees the same list; anyone else gets "not found". Search,
 // filters and paging come in the URL; the data layer drops a Member, Collection or category not in the
 // Trip. For the Trip creator or Money holder of an open Trip, "เพิ่มรายจ่าย" opens S11 (`?expense=new`).
-// SUC-22: any Member of an open Trip records an Advance (`?advance=new`): the Trip creator and Money
-// holder through S11's "who paid" switch, anyone else through "บันทึกสำรองจ่าย".
+// SUC-22: any Member of an open Trip records an Advance (`?advance=new`): through the Trip home's
+// "สำรองจ่ายของฉัน" (every Member), or S11's "who paid" switch (the Trip creator and Money holder).
 export default async function PoolLogPage({ params, searchParams }: PageProps<"/trips/[tripId]/pool-log">) {
   const { tripId } = await params;
   const query = await searchParams;
@@ -32,11 +32,10 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
   const ctx = await getDataContext();
   const isAdding = query.expense === "new";
   const isAddingAdvance = !isAdding && query.advance === "new";
-  const [view, canRecord, form, canRecordAdvance, advanceForm] = await Promise.all([
+  const [view, canRecord, form, advanceForm] = await Promise.all([
     getPoolLogFor(ctx, tripId, readPoolLogFilters(query)),
     canRecordPoolExpenseFor(ctx, tripId),
     isAdding ? getNewPoolExpenseFor(ctx, tripId) : null,
-    canRecordAdvanceFor(ctx, tripId),
     isAddingAdvance ? getNewAdvanceFor(ctx, tripId) : null,
   ]);
   if (!view) notFound();
@@ -70,14 +69,6 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
           <Link href={addHref} scroll={false} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             <Icon icon={Plus} />
             <span>{t.expenses.form.titleNew}</span>
-          </Link>
-        </p>
-      ) : canRecordAdvance ? (
-        // SUC-22: a Member who can't record Pool expenses records what they paid with their own money.
-        <p className="m-0 mt-space-2 mb-space-4">
-          <Link href={addAdvanceHref} scroll={false} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-            <Icon icon={Plus} />
-            <span>{t.advances.form.titleNew}</span>
           </Link>
         </p>
       ) : null}
