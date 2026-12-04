@@ -1,6 +1,6 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
-import { readLineEnv } from "../env";
+import { readLineLoginEnv } from "../env";
 import { buildAuthorizeUrl, exchangeCode, verifyIdToken } from "./line";
 import { codeChallengeFor, createLoginRequest, parseLoginRequest } from "./login-request";
 import { startSession } from "./session";
@@ -9,7 +9,7 @@ export const CALLBACK_PATH = "/auth/line/callback";
 
 /** Step 1: where to send the browser, and the cookie that remembers this attempt. */
 export function beginWebLogin(origin: string, returnTo: unknown) {
-  const { LINE_LOGIN_CHANNEL_ID } = readLineEnv();
+  const { LINE_LOGIN_CHANNEL_ID } = readLineLoginEnv();
   const request = createLoginRequest(typeof returnTo === "string" ? returnTo : "/");
   const authorizeUrl = buildAuthorizeUrl({
     channelId: LINE_LOGIN_CHANNEL_ID,
@@ -47,7 +47,7 @@ export async function completeWebLogin(params: {
   if (!code) return { outcome: "failed", returnTo };
 
   try {
-    const env = readLineEnv();
+    const env = readLineLoginEnv();
     const idToken = await exchangeCode({
       channelId: env.LINE_LOGIN_CHANNEL_ID,
       channelSecret: env.LINE_LOGIN_CHANNEL_SECRET,

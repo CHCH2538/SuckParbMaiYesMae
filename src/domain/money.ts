@@ -44,3 +44,57 @@ export function formatBaht(satang: Satang, options: FormatBahtOptions = {}): str
   const { sign, digits } = bahtParts(satang, options);
   return `${sign}฿${digits}`;
 }
+
+const THAI_DIGITS = "๐๑๒๓๔๕๖๗๘๙";
+const BAHT_TEXT = /^(?<baht>\d{1,3}(?:,\d{3})+|\d+)(?:\.(?<satang>\d{1,2}))?$/;
+
+/**
+ * Typed baht to satang, once, at the input boundary: `"1,250.5"` → 125050. Accepts a leading ฿,
+ * spaces around the number, comma thousands (grouped by three) and Thai digits. At most two decimals.
+ * Returns null for anything else, including negatives, blanks and amounts too large to be safe.
+ */
+export function parseBaht(text: string): Satang | null {
+  const cleaned = text
+    .trim()
+    .replace(/^฿\s*/, "")
+    .replace(/[๐-๙]/g, (digit) => String(THAI_DIGITS.indexOf(digit)));
+  const match = BAHT_TEXT.exec(cleaned);
+  if (!match?.groups) return null;
+  const baht = BigInt(match.groups.baht!.replaceAll(",", ""));
+  const satang = BigInt((match.groups.satang ?? "").padEnd(2, "0"));
+  const total = baht * 100n + satang;
+  return total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(total) : null;
+}
+
+/**
+ * Splits `total` across shares by weight (largest remainder), so the parts always add up to `total`.
+ * Leftover satang go to the largest fractional parts; ties go to the earlier share, so pass Members
+ * in a stable order. Equal split: `splitSatang(total, members.map(() => 1))`. A negative total splits
+ * its absolute value and every part is negated.
+ */
+export function splitSatang(total: Satang, weights: readonly number[]): Satang[] {
+  assertSatang(total);
+  if (weights.length === 0) throw new RangeError("splitSatang needs at least one share");
+  if (!weights.every((weight) => Number.isSafeInteger(weight) && weight >= 0)) {
+    throw new RangeError("Share weights are whole numbers, zero or more");
+  }
+  const weightSum = BigInt(weights.reduce((sum, weight) => sum + weight, 0));
+  if (weightSum === 0n) throw new RangeError("At least one share weight must be above zero");
+
+  const amount = BigInt(Math.abs(total));
+  const parts = weights.map((weight, index) => {
+    const exact = amount * BigInt(weight);
+    return { index, floor: exact / weightSum, remainder: exact % weightSum };
+  });
+  let left = amount - parts.reduce((sum, part) => sum + part.floor, 0n);
+  const byRemainder = [...parts].sort((a, b) =>
+    a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1,
+  );
+  for (const part of byRemainder) {
+    if (left === 0n) break;
+    part.floor += 1n;
+    left -= 1n;
+  }
+  const sign = total < 0 ? -1 : 1;
+  return parts.map((part) => sign * Number(part.floor) || 0);
+}
