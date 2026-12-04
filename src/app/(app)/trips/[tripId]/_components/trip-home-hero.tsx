@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { CalendarDays, ChevronDown, Clock, Lock, Settings } from "lucide-react";
-import { Icon, IconButton, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
+import { CalendarDays, ChevronDown, Clock, Lock, Plus, Settings } from "lucide-react";
+import { buttonVariants, Icon, IconButton, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
 import { resolveTripColors, switcherLens } from "@/domain/trip-theme";
@@ -18,6 +18,8 @@ export type TripHomeHeroProps = {
   /** My Trips. */
   tripsHref: string;
   settingsHref: string;
+  /** S11 "เพิ่มรายจ่าย" in the Pool wallet block. Only for the Trip creator or Money holder of an open Trip. */
+  addExpenseHref?: string;
 };
 
 type Strings = ReturnType<typeof getStrings>["tripHome"];
@@ -120,6 +122,7 @@ export function TripHomeHero({
   isMoneyHolder,
   tripsHref,
   settingsHref,
+  addExpenseHref,
 }: TripHomeHeroProps) {
   const t = getStrings().tripHome;
   const figures = poolFigures(phaseInfo, pool, balance, t);
@@ -200,6 +203,14 @@ export function TripHomeHero({
         value={figures.value}
         progress={figures.progress}
         sub={figures.sub}
+        action={
+          addExpenseHref ? (
+            <Link href={addExpenseHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              <Icon icon={Plus} />
+              <span>{getStrings().expenses.form.titleNew}</span>
+            </Link>
+          ) : undefined
+        }
         // One accent disc per hero: PoolHero's own disc gives way to the header's; its outlined square stays.
         className="mt-2 bg-transparent px-4 [&>span:first-child]:hidden"
       />

@@ -20,7 +20,7 @@ import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWal
 import { bahtAmount, choice, optionalName, requiredText, spentOn } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
-import { creatorOfOpenTrip, getTripRecord, rowId } from "./trips";
+import { getTripRecord, rowId } from "./trips";
 
 /**
  * Pool expenses (SUC-20): costs paid from the Pool wallet, each split equally across every Member or a
@@ -99,7 +99,7 @@ export type PoolExpenseForm = {
   /** The Pool wallet now; when editing, as if this expense were not recorded. */
   poolSatang: Satang;
   moneyHolderName: string;
-  /** The Trip creator may add categories. */
+  /** The Trip creator and the Money holder may add categories (the form is only theirs). */
   canAddCategory: boolean;
 };
 
@@ -245,8 +245,7 @@ function memberRef(memberId: string, members: readonly MemberRow[], viewerId: st
 /** The form's props that don't depend on one expense. */
 async function formBase(ctx: Ctx, tripId: string, me: MemberRow, members: MemberRow[], expenses: ExpenseRow[], editing?: ExpenseRow) {
   const { db } = ctx;
-  const [trip, categories, { holderId }, poolSatang] = await Promise.all([
-    getTripRecord(db, tripId),
+  const [categories, { holderId }, poolSatang] = await Promise.all([
     listCategories(db, tripId),
     poolWalletRoles(db, tripId),
     poolSatangOf(db, tripId, expenses.filter((e) => e.$id !== editing?.$id)),
@@ -261,7 +260,8 @@ async function formBase(ctx: Ctx, tripId: string, me: MemberRow, members: Member
     today: bangkokToday(),
     poolSatang,
     moneyHolderName: members.find((m) => m.$id === holderId)?.name ?? "",
-    canAddCategory: trip?.creatorUserId === ctx.actor?.userId,
+    // Only the Trip creator or Money holder of an open Trip gets this form; both may add categories.
+    canAddCategory: true,
   };
 }
 
@@ -595,13 +595,13 @@ export const deletePoolExpense = defineMutation({
 });
 
 /**
- * S11: the Trip creator adds a category for the whole Trip. A name the Trip already has (a default or
+ * S11: the Trip creator or the Money holder adds a category for the whole Trip. A name the Trip already has (a default or
  * an added one, after NFC and trimming, ignoring case) is not added again: its ID comes back instead.
  */
 export const addExpenseCategory = defineMutation({
   name: "addExpenseCategory",
   input: z.object({ tripId: rowId, name: requiredText(CATEGORY_NAME_MAX) }),
-  authorize: async (ctx, input) => (await creatorOfOpenTrip(ctx, input.tripId)) !== null,
+  authorize: async (ctx, input) => (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null,
   run: async (ctx, input): Promise<{ category: ExpenseCategory } | { duplicateOf: string }> => {
     const { db } = ctx;
     const nameKey = categoryNameKey(input.name);
@@ -609,7 +609,7 @@ export const addExpenseCategory = defineMutation({
     const found = await existing();
     if (found) return { duplicateOf: found.categoryId };
     // Re-check just before writing: the Trip may have closed since authorize.
-    if (!(await creatorOfOpenTrip(ctx, input.tripId))) throw new ForbiddenError(addExpenseCategory.name);
+    if ((await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) === null) throw new ForbiddenError(addExpenseCategory.name);
     const categoryId = ID.unique();
     try {
       await db.createRow({

@@ -75,6 +75,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
           balance: `${tripPath}/balance/${encodeURIComponent(home.viewer.memberId)}`,
           poolLog: `${tripPath}/pool-log`,
           newCollection: `${tripPath}/collections/new`,
+          newExpense: `${tripPath}/pool-log?expense=new`,
           invite: `${tripPath}/invite`,
         }}
       />

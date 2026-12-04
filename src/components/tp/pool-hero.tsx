@@ -29,13 +29,15 @@ export type PoolHeroProps = Omit<ComponentProps<"section">, "children"> & {
   plus?: boolean;
   /** Replaces the big amount with words ("ทุกคนเหลือ ฿0"). `satang` is then unused. */
   value?: ReactNode;
+  /** One round secondary button under the figures, e.g. the Trip home's "เพิ่มรายจ่าย". */
+  action?: ReactNode;
 };
 
 /**
  * The Pool wallet's one big number, on the Trip's own colour. One per screen.
  * Decor: an accent disc rising from the bottom-right and one outlined square (curve and straight).
  */
-export function PoolHero({ theme, label, satang, progress, sub, plus, value, className, style, ...props }: PoolHeroProps) {
+export function PoolHero({ theme, label, satang, progress, sub, plus, value, action, className, style, ...props }: PoolHeroProps) {
   return (
     <section
       className={cn("tp-on-trip relative isolate overflow-hidden bg-trip px-5 pt-[18px] pb-5 text-on-trip", className)}
@@ -60,6 +62,7 @@ export function PoolHero({ theme, label, satang, progress, sub, plus, value, cla
         />
       ) : null}
       {sub ? <p className="m-0 mt-2.5 text-[14px] leading-[1.4] font-medium">{sub}</p> : null}
+      {action ? <div className="mt-3.5">{action}</div> : null}
     </section>
   );
 }

@@ -335,7 +335,7 @@ describe("deletePoolExpense", () => {
 });
 
 describe("addExpenseCategory", () => {
-  it("adds a category for the Trip creator only, and finds a name the Trip already has", async () => {
+  it("adds a category for the Trip creator or Money holder, and finds a name the Trip already has", async () => {
     const { tripId } = await newTrip();
     const added = await addExpenseCategory.execute(ton(), { tripId, name: "  ช้อปปิ้ง " });
     expect(added).toEqual({ category: { categoryId: expect.any(String), name: "ช้อปปิ้ง" } });
@@ -345,8 +345,12 @@ describe("addExpenseCategory", () => {
     expect(await addExpenseCategory.execute(ton(), { tripId, name: " อาหาร" })).toEqual({ duplicateOf: "food" });
     expect(fake.tables("expense_categories")).toHaveLength(1);
 
-    await expect(addExpenseCategory.execute(prae(), { tripId, name: "ของฝาก" })).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(addExpenseCategory.execute(guy(), { tripId, name: "ของฝาก" })).rejects.toBeInstanceOf(ForbiddenError);
+    // The Money holder may add one too; a plain Member may not.
+    expect(await addExpenseCategory.execute(prae(), { tripId, name: "ของฝาก" })).toEqual({
+      category: { categoryId: expect.any(String), name: "ของฝาก" },
+    });
+    expect(await addExpenseCategory.execute(prae(), { tripId, name: "ช้อปปิ้ง" })).toEqual({ duplicateOf: categoryId });
+    await expect(addExpenseCategory.execute(guy(), { tripId, name: "ของเล่น" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(await issuesOf(addExpenseCategory.execute(ton(), { tripId, name: " " }))).toEqual([{ path: "name", code: "required" }]);
     expect(await issuesOf(addExpenseCategory.execute(ton(), { tripId, name: "ก".repeat(41) }))).toEqual([{ path: "name", code: "too_long" }]);
   });
@@ -499,7 +503,7 @@ describe("reads", () => {
     expect(fresh.categories.map((c) => c.categoryId)).toEqual(["food", "drinks", "stay", "transport", "activities", "other"]);
     expect(fresh.poolSatang).toBe(1_000_000);
     expect(fresh.moneyHolderName).toBe("แพร");
-    expect(fresh.canAddCategory).toBe(false);
+    expect(fresh.canAddCategory).toBe(true);
 
     const { expenseId } = await recordPoolExpense.execute(prae(), expense(tripId, { amount: "300", categoryId: "stay" }));
     const next = (await getNewPoolExpenseFor(prae(), tripId))!;
