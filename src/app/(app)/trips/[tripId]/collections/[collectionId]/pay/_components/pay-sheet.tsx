@@ -17,10 +17,11 @@ export type PaySheetProps = {
   qrSvg: string;                     // made by the server (EMVCo payload with the exact amount); shown by <PromptPayQR>
   satang: Satang;                    // the Member's exact amount in the QR
   collectionNumber: number;
+  collectionName?: string;           // a custom name from S07; leave out for the default "เก็บเงินรอบที่ {n}"
   dueDate: string;                   // "YYYY-MM-DD"
   isEarly: boolean;                  // paying a Collection that is not due yet (S09 early)
   holder: { displayName: string; maskedPromptPayId: string };  // "08x-xxx-4821"; never the full ID
-  slipHref: string;                  // "ฉันโอนแล้ว ส่งสลิป" → the Slip upload (SUC-12)
+  slipHref: string;                  // "โอนแล้ว ส่งสลิป" → the Slip upload (SUC-12)
   closeHref: string;
 };
 
@@ -30,6 +31,7 @@ export function PaySheet({
   qrSvg,
   satang,
   collectionNumber,
+  collectionName,
   dueDate,
   isEarly,
   holder,
@@ -61,7 +63,8 @@ export function PaySheet({
     }
   };
 
-  const collection = `${format(t.collection, { number: collectionNumber })} · ${format(t.due, { date: formatThaiDate(dueDate) })}`;
+  const name = collectionName?.trim() || format(t.collection, { number: collectionNumber });
+  const collection = `${name} · ${format(t.due, { date: formatThaiDate(dueDate) })}`;
   const steps = [t.stepScan, t.stepTransfer, t.stepSlip];
 
   const footer = (
@@ -95,11 +98,11 @@ export function PaySheet({
           </Pill>
         ) : null}
         <Amount satang={satang} size="lg" className="mt-2" />
-        <PromptPayQR
-          svg={qrSvg}
-          label={format(t.qrLabel, { amount: formatBaht(satang), name: holder.displayName })}
-          className="mt-3.5"
-        />
+        {/* No drag here, so a long press reaches the <img> and the browser offers to save it (LINE without share or download). */}
+        <div data-vaul-no-drag="" className="mt-3.5 grid justify-items-center">
+          <PromptPayQR svg={qrSvg} label={format(t.qrLabel, { amount: formatBaht(satang), name: holder.displayName })} />
+          <p className="m-0 mt-2 text-small text-ink-muted">{t.longPressSave}</p>
+        </div>
         <p className="m-0 mt-3 max-w-full">
           <b className="block text-[16px] leading-[1.4] font-bold">{format(t.payTo, { name: holder.displayName })}</b>
           <span className="text-small text-ink-muted">

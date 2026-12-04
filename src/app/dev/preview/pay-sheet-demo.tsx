@@ -37,11 +37,12 @@ const STATES: Array<{ id: string; label: string; props: PaySheetProps }> = [
   },
   {
     id: "national-id",
-    label: "national ID",
+    label: "national ID + name",
     props: {
       qrSvg: sampleQrSvg(5),
       satang: 1250050,
       collectionNumber: 3,
+      collectionName: "ค่ามัดจำที่พักเกียวโต",
       dueDate: "2027-03-20",
       isEarly: false,
       holder: { displayName: "ต้นกล้า", maskedPromptPayId: "x-xxxx-xxxxx-07-8" },

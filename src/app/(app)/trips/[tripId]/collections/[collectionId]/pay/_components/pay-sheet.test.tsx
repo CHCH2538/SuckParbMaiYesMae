@@ -88,9 +88,26 @@ describe("PaySheet", () => {
     expect(within(sheet).getByText(`เก็บเงินรอบที่ 2 · ภายใน ${formatThaiDate("2027-03-01")}`)).toBeTruthy();
   });
 
+  it("shows a custom Collection name, else the numbered default", () => {
+    const sheet = renderSheet({ collectionName: "ค่ามัดจำที่พัก" });
+    expect(within(sheet).getByText(`ค่ามัดจำที่พัก · ภายใน ${formatThaiDate("2027-01-15")}`)).toBeTruthy();
+    expect(sheet.textContent).not.toContain("เก็บเงินรอบที่");
+    cleanup();
+    expect(renderSheet({ collectionName: "  " }).textContent).toContain("เก็บเงินรอบที่ 1 · ภายใน");
+  });
+
+  it("offers a long press on the QR image as a way to save it", () => {
+    const sheet = renderSheet();
+    expect(within(sheet).getByText("หรือกดค้างที่รูป QR เพื่อบันทึก")).toBeTruthy();
+    const img = within(sheet).getByRole("img", { name: /QR พร้อมเพย์/ });
+    // Nothing that blocks the browser's save-image menu.
+    expect(img.className).not.toMatch(/pointer-events-none|select-none/);
+    expect(img.closest("[data-vaul-no-drag]")).toBeTruthy();
+  });
+
   it("links the primary action to the Slip upload", () => {
     const sheet = renderSheet();
-    const link = within(sheet).getByRole("link", { name: "ฉันโอนแล้ว ส่งสลิป" });
+    const link = within(sheet).getByRole("link", { name: "โอนแล้ว ส่งสลิป" });
     expect(link.getAttribute("href")).toBe(base.slipHref);
   });
 
