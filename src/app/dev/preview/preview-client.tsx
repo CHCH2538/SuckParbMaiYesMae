@@ -78,6 +78,8 @@ export function FieldDemos() {
       <Field label="ลิงก์เชิญ" leadIcon={Link2} defaultValue="liff.line.me/…/j/K7Q2" readOnly />
       <Field label="คนถือเงิน" icon={ChevronDown} defaultValue="ต้น (ฉัน)" help="คนที่รับเงินกองกลางเข้าบัญชีตัวเอง" />
       <Field label="วันกลับ" icon={Calendar} defaultValue="1 เม.ย. 2570" error="วันกลับต้องไม่ก่อนวันเริ่ม" />
+      <Field variant="code" label="ตัวย่อ 3 ตัว (code)" defaultValue="HND" help="ตามปลายทาง เปลี่ยนปลายทางแล้วตัวย่อเปลี่ยนตาม หรือพิมพ์เองได้" />
+      <Field variant="code" label="ตัวย่อ 3 ตัว (code, error)" defaultValue="HN" error="ใส่ตัวอักษรอังกฤษ 3 ตัว" />
       <TextAreaField label="เหตุผล (ต้องใส่)" maxLength={200} help="แพรจะเห็นข้อความนี้ในแอปและในแชท LINE" placeholder="บอกนุ่นว่าไม่ผ่านเพราะอะไร ต้องทำอะไรต่อ" />
       <TextAreaField label="เหตุผล (ต้องใส่)" maxLength={200} error="ใส่เหตุผลก่อน นุ่นจะได้รู้ว่าต้องแก้อะไร" />
     </>
@@ -131,6 +133,7 @@ export function ChoiceDemos() {
   const [pay, setPay] = useState("cash");
   const [who, setWho] = useState<string>("mint");
   const [split, setSplit] = useState<string[]>(["ต้น", "กาย", "นุ่น"]);
+  const [tone, setTone] = useState("pastel");
   return (
     <>
       <p id="pay-label" className="mt-4 mb-2 text-label">
@@ -157,6 +160,20 @@ export function ChoiceDemos() {
           { value: "prae", label: "แพร", sub: "คนถือเงินตอนนี้", lead: <Avatar name="แพร" size="sm" /> },
           { value: "mint", label: "มิ้นท์", lead: <Avatar name="มิ้นท์" size="sm" /> },
           { value: "new", label: "ไม่ใช่ เข้าร่วมเป็นคนใหม่", sub: "ใช้ชื่อจาก LINE", lead: <RowIcon icon={Plus} direction="in" /> },
+        ]}
+      />
+      <p id="tone-label" className="mt-4 mb-2 text-label">
+        โทน (segmented)
+      </p>
+      <RadioChoices
+        labelledBy="tone-label"
+        layout="segmented"
+        value={tone}
+        onValueChange={setTone}
+        options={[
+          { value: "sod", label: "สด" },
+          { value: "pastel", label: "พาสเทล" },
+          { value: "khem", label: "เข้ม" },
         ]}
       />
       <p id="split-label" className="mt-4 mb-2 text-label">

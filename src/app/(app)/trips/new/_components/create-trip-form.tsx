@@ -77,9 +77,13 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
 
   return (
     <div ref={topRef} tabIndex={-1} className="scroll-mt-4 py-2 outline-none">
+      {/* Back steps back through the form (S03); on the first step it leaves for My Trips. */}
       <TopBar
         title={t.title}
         backHref={stepIndex === 0 ? "/" : undefined}
+        onBack={() => {
+          if (!saving) goTo(stepIndex - 1);
+        }}
         steps={{ current: stepIndex + 1, total: STEPS.length, label: t.steps[step] }}
       />
       {problem ? (
@@ -125,16 +129,9 @@ export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: str
           />
         )}
 
-        <div className="mt-8 grid gap-3">
-          <Button type="submit" block busy={isLast ? saving : undefined} busyLabel={t.submitting}>
-            {isLast ? t.submit : t.next}
-          </Button>
-          {stepIndex > 0 ? (
-            <Button variant="ghost" className="justify-self-center" disabled={saving} onClick={() => goTo(stepIndex - 1)}>
-              {t.back}
-            </Button>
-          ) : null}
-        </div>
+        <Button type="submit" block busy={isLast ? saving : undefined} busyLabel={t.submitting} className="mt-8">
+          {isLast ? t.submit : t.next}
+        </Button>
       </form>
     </div>
   );
