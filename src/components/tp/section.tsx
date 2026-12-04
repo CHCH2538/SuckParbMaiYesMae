@@ -1,13 +1,15 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Icon } from "./icon";
 
 export type SectionProps = Omit<ComponentProps<"section">, "title"> & {
   title: ReactNode;
   /** Heading level. h2 under a screen's h1. */
   as?: "h2" | "h3";
-  /** A link at the end of the head ("ดูทั้งหมด"). */
-  link?: { href: string; label: string };
+  /** A link at the end of the head ("ดูทั้งหมด"), with an optional icon before the words ("+ เก็บเงินรอบใหม่"). */
+  link?: { href: string; label: string; icon?: LucideIcon };
   /** Or any other end-of-head content (meta text, a ghost button). */
   aside?: ReactNode;
 };
@@ -21,8 +23,9 @@ export function Section({ title, as: Heading = "h2", link, aside, className, chi
         {link ? (
           <Link
             href={link.href}
-            className="inline-flex min-h-11 min-w-11 items-center justify-end text-[14px] leading-[1.2] font-semibold whitespace-nowrap underline decoration-2 underline-offset-4"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-end gap-1 text-[14px] leading-[1.2] font-semibold whitespace-nowrap underline decoration-2 underline-offset-4"
           >
+            {link.icon ? <Icon icon={link.icon} size={18} /> : null}
             {link.label}
           </Link>
         ) : (

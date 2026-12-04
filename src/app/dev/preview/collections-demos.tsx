@@ -395,7 +395,7 @@ export function CollectionsDemos() {
       <State label="SavedToast: Trip home after a delete (?deleted=2)">
         <ToastTrigger label="ลบเก็บเงินรอบที่ 2">
           {(turn) => (
-            <SavedToast key={turn} message={format(t.deleted, { number: 2 })} clearHref={`${HERE}#collections`} />
+            <SavedToast key={turn} message={format(t.deleted, { number: 2 })} clearHref={`${HERE}#collections`} aboveTabBar />
           )}
         </ToastTrigger>
       </State>

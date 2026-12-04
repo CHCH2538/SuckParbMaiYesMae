@@ -268,7 +268,7 @@ describe("getChangeHistoryFor", () => {
     const { tripId, c1 } = await newTrip();
     fake.tables("change_history").find((h) => h.targetId === c1)!.memberId = "removedHolder";
     const change = (await getChangeHistoryFor(guy(), tripId, { record: c1 }))!.changes[0]!;
-    expect(change.actor).toEqual({ memberId: "removedHolder", displayName: "สมาชิกที่ออกจากทริปแล้ว", isViewer: false });
+    expect(change.actor).toEqual({ memberId: "removedHolder", displayName: "อดีตสมาชิก", isViewer: false });
   });
 
   it("pages by `limit`", async () => {

@@ -1,6 +1,4 @@
 import { notFound } from "next/navigation";
-import { Plus, UserRoundCheck } from "lucide-react";
-import { List, ListRow, RowIcon } from "@/components/tp";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getMoneyHolderRequestFor } from "@/server/data/pool-wallets";
@@ -28,8 +26,6 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const collectionPath = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
   const deletedNumber = typeof deleted === "string" && DELETED.test(deleted) ? Number(deleted) : null;
   const recent = home.recentPoolLog.map((entry) => ({ ...entry, href: collectionPath(entry.collection.collectionId) }));
-  // TripHome offers "เริ่มเก็บเงิน" only while there is no Collection: a later one starts from here.
-  const canStartAnother = home.viewer.canCreateCollection && home.collections.length > 0;
 
   return (
     <main className="flex flex-1 flex-col">
@@ -46,22 +42,8 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         }))}
         balance={home.balance}
         recentPoolLog={recent.length > 0 ? <PoolLogList entries={recent} grouping="none" /> : null}
-        approvalsSlot={
-          holderRequest || canStartAnother ? (
-            <List className="mt-4">
-              {holderRequest ? (
-                <ListRow
-                  href={`${tripPath}/members#holder-request`}
-                  chevron
-                  lead={<RowIcon icon={UserRoundCheck} />}
-                  title={format(strings.members.request.tripHomeLink, { name: holderRequest.requestedBy })}
-                />
-              ) : null}
-              {canStartAnother ? (
-                <ListRow href={`${tripPath}/collections/new`} chevron lead={<RowIcon icon={Plus} />} title={strings.collections.list.new} />
-              ) : null}
-            </List>
-          ) : undefined
+        moneyHolderRequest={
+          holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
         }
         hrefs={{
           trips: "/",
@@ -72,7 +54,9 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
           invite: `${tripPath}/invite`,
         }}
       />
-      {deletedNumber !== null ? <SavedToast message={format(strings.collections.deleted, { number: deletedNumber })} /> : null}
+      {deletedNumber !== null ? (
+        <SavedToast message={format(strings.collections.deleted, { number: deletedNumber })} aboveTabBar />
+      ) : null}
     </main>
   );
 }

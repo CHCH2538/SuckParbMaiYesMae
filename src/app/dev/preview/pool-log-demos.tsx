@@ -5,7 +5,6 @@ import { Section, TopBar } from "@/components/tp";
 import { tripStyle } from "@/components/tp/trip-style";
 import { PoolLogScreen } from "@/app/(app)/trips/[tripId]/pool-log/_components/pool-log-screen";
 import { poolLogMoreHref } from "@/app/(app)/trips/[tripId]/pool-log/_components/pool-log-href";
-import { RecentPoolLog } from "@/app/(app)/trips/[tripId]/pool-log/_components/recent-pool-log";
 import type { PoolLogFilters } from "@/app/(app)/trips/[tripId]/pool-log/_components/types";
 import { ChangeHistory } from "@/app/(app)/trips/[tripId]/pool-log/history/_components/change-history";
 import { CHANGES, POOL_ENTRIES, POOL_OPTIONS, POOL_TOTALS, filterPoolLog } from "./pool-log-fixtures";
@@ -95,17 +94,6 @@ export function PoolLogDemos() {
             historyHref={HISTORY}
           />
         </Screen>
-      </State>
-
-      <State label="RecentPoolLog: the Trip home slot (SUC-15), 3 rows with the day">
-        <div className="px-3 pb-4">
-          <RecentPoolLog entries={POOL_ENTRIES} allHref={BASE} />
-        </div>
-      </State>
-      <State label="RecentPoolLog empty">
-        <div className="px-3 pb-4">
-          <RecentPoolLog entries={[]} allHref={BASE} />
-        </div>
       </State>
 
       <State label="Change history: create (slip, manual, Collection), edit (amount, one Member, due date, name), delete with reason">
