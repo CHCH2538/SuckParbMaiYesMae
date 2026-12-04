@@ -2,21 +2,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Banner, buttonVariants, TopBar } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
+import { collectionStartedCard } from "@/domain/share-cards";
 import { bangkokToday } from "@/domain/trip-phase";
 import { appUrl } from "@/server/app-url";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getCollectionFor } from "@/server/data/collections";
+import { getTripFor } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
-import { recordPaymentAction } from "../actions";
+import { themeKey } from "../../../_components/look-draft";
+import { ShareToGroupButton } from "../../_components/share-to-group-button";
+import { deleteCollectionAction, recordPaymentAction, updateCollectionAction } from "../actions";
 import { CollectionDetail } from "./_components/collection-detail";
+import { DeleteCollectionSheet } from "./_components/delete-collection-sheet";
+import { EditCollectionSheet } from "./_components/edit-collection-sheet";
 import { RecordPaymentSheet } from "./_components/record-payment-sheet";
-import { collectionShareText } from "./_components/share-text";
-import { ShareToGroupButton } from "./_components/share-to-group-button";
+import { collectionShareText, samePerMember } from "./_components/share-text";
 
 // S08 Collection detail: every Member of the Trip sees who has paid; anyone else gets "not found".
-// `?created=1` is the first view after S07 (share prompt). `?member=<id>` opens the record sheet for
-// the Trip creator or Money holder.
+// `?created=1` is the first view after S07 (share prompt). For the Trip creator or Money holder:
+// `?member=<id>` opens the record sheet, `?edit=1` the edit sheet, `?delete=1` the delete sheet (only
+// while nothing is paid), and `?recorded=<id>` shows the "saved" toast once after recording.
 export default async function CollectionPage({ params, searchParams }: PageProps<"/trips/[tripId]/collections/[collectionId]">) {
   const { tripId, collectionId } = await params;
   const query = await searchParams;
@@ -24,8 +30,9 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   const path = `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
   await requireActor(path);
   const today = bangkokToday();
-  const view = await getCollectionFor(await getDataContext(), tripId, collectionId, today);
-  if (!view) notFound();
+  const ctx = await getDataContext();
+  const [view, trip] = await Promise.all([getCollectionFor(ctx, tripId, collectionId, today), getTripFor(ctx, tripId)]);
+  if (!view || !trip) notFound();
 
   const t = getStrings().collections;
   const name = view.name ?? format(t.defaultName, { number: view.number });
@@ -37,16 +44,34 @@ export default async function CollectionPage({ params, searchParams }: PageProps
       ? view.members.find((m) => m.memberId === query.member && m.status !== "exempt")
       : undefined;
 
-  const shareSlot = view.canManage ? (
-    <ShareToGroupButton
-      text={collectionShareText({
-        name,
-        dueDate: view.dueDate,
-        owedSatang: view.members.map((m) => m.owedSatang),
-        payUrl: appUrl(`${path}/pay`),
-      })}
-    />
-  ) : undefined;
+  const recorded = view.canManage && typeof query.recorded === "string" ? view.members.find((m) => m.memberId === query.recorded) : undefined;
+  const isEditing = view.canManage && query.edit === "1";
+  const isDeleting = view.canManage && view.canDelete && query.delete === "1";
+
+  let shareSlot;
+  if (view.canManage) {
+    const payUrl = appUrl(`${path}/pay`);
+    const owedSatang = view.members.map((m) => m.owedSatang);
+    const card = collectionStartedCard({
+      tripName: trip.name,
+      themeKey: themeKey(trip.look.theme),
+      collectionNumber: view.number,
+      collectionName: view.name ?? undefined,
+      perMemberSatang: samePerMember(owedSatang),
+      totalSatang: owedSatang.reduce((sum, satang) => sum + satang, 0),
+      memberCount: owedSatang.filter((satang) => satang > 0).length,
+      dueDate: view.dueDate,
+      payUrl,
+    });
+    const text = collectionShareText({ name, dueDate: view.dueDate, owedSatang, payUrl });
+    shareSlot = (
+      <ShareToGroupButton
+        messages={[card]}
+        fallbackUrl={`https://line.me/R/share?text=${encodeURIComponent(text)}`}
+        label={t.share.button}
+      />
+    );
+  }
 
   return (
     <main className="flex flex-1 flex-col pb-8">
@@ -68,6 +93,12 @@ export default async function CollectionPage({ params, searchParams }: PageProps
         justCreated={query.created === "1"}
         shareSlot={shareSlot}
         recordHref={(memberId) => `${path}?member=${encodeURIComponent(memberId)}`}
+        manage={view.canManage ? { editHref: `${path}?edit=1`, deleteHref: view.canDelete ? `${path}?delete=1` : undefined } : undefined}
+        recordedToast={
+          recorded?.latestPaidSatang !== undefined
+            ? { displayName: recorded.displayName, amountSatang: recorded.latestPaidSatang, remainingSatang: recorded.remainingSatang }
+            : undefined
+        }
       />
       {me && me.remainingSatang > 0 && me.status !== "waiting" ? (
         <div className="mt-auto pt-6">
@@ -85,6 +116,21 @@ export default async function CollectionPage({ params, searchParams }: PageProps
           action={recordPaymentAction.bind(null, tripId, collectionId)}
           closeHref={path}
           holderName={view.holderName ?? undefined}
+        />
+      ) : null}
+      {isEditing ? (
+        <EditCollectionSheet
+          collection={{ collectionId: view.id, collectionNumber: view.number, name: view.name, dueDate: view.dueDate }}
+          today={today}
+          action={updateCollectionAction.bind(null, tripId, collectionId)}
+          closeHref={path}
+        />
+      ) : null}
+      {isDeleting ? (
+        <DeleteCollectionSheet
+          collection={{ collectionId: view.id, collectionNumber: view.number, name: view.name }}
+          action={deleteCollectionAction.bind(null, tripId, collectionId)}
+          closeHref={path}
         />
       ) : null}
     </main>

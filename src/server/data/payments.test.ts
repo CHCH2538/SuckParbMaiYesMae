@@ -75,7 +75,7 @@ describe("recordPayment: who may record", () => {
       expect.objectContaining({ memberId: memberIdOf("กาย"), amountSatang: 400000, status: "confirmed", via: "manual", method: "cash", recordedByMemberId: memberIdOf("แพร") }),
       expect.objectContaining({ amountSatang: 600000, method: "transfer", recordedByMemberId: memberIdOf("ต้น") }),
     ]);
-    expect(await standingOf(tripId, collectionId, "กาย")).toMatchObject({ status: "paid", paidSatang: 1000000, recordedByName: "ต้น" });
+    expect(await standingOf(tripId, collectionId, "กาย")).toMatchObject({ status: "paid", paidSatang: 1000000, latestPaidSatang: 600000, recordedByName: "ต้น" });
   });
 
   it("refuses a plain Member, a non-member, a signed-out person and a Closed Trip, and never writes", async () => {
