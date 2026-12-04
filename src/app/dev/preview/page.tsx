@@ -57,6 +57,7 @@ import { CloseTripDemos } from "./close-trip-demos";
 import { LeftMemberDemos } from "./left-member-demos";
 import { ItineraryDemos } from "./itinerary-demos";
 import { MyPromptPayDemos, ReceivingAccountDemos } from "./receiving-account-demos";
+import { SettlementDemos } from "./settlement-demos";
 import { ReceiptsDemos } from "./receipts-demos";
 import { LinkTripPicker } from "@/app/(app)/link-trip/_components/link-trip-picker";
 import { TripsCascadeDemo } from "./trips-cascade-demo";
@@ -148,6 +149,7 @@ const BLOCKS = [
   ["side-expenses", "Side expenses (SUC-23)"],
   ["triphome", "Trip home (SUC-15)"],
   ["left-member", "Left member (SUC-26)"],
+  ["settlement", "Settlement (SUC-27)"],
   ["close", "Close a Trip (SUC-28)"],
   ["itinerary", "Itinerary (SUC-19)"],
   ["spending", "Spending charts (SUC-25)"],
@@ -623,6 +625,10 @@ export default function PreviewPage() {
 
       <Block id="left-member" name="Left member (SUC-26)">
         <LeftMemberDemos />
+      </Block>
+
+      <Block id="settlement" name="Settlement (SUC-27)">
+        <SettlementDemos />
       </Block>
 
       <Block id="close" name="Close a Trip (SUC-28)">
