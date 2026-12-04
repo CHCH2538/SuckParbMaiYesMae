@@ -14,7 +14,7 @@ Decided 2026-12-04. Terms follow [GLOSSARY.md](../../GLOSSARY.md).
 - Several Trips per person, with a switcher
 - Trip phases (Pre-trip, Trip, Settling) and Closed, which decide what the Trip home shows
 - Collections with the same amount for every Member, planned as several rounds when the Trip is created (for example ฿2,000 then ฿3,000, ฿5,000 per person in total), with more added later
-- Payment by PromptPay QR, with the Slip checked through SlipOK
+- Payment by PromptPay QR. The Slip is checked in the app (no outside service): the app reads the Slip's QR and blocks a Slip that was already used, and the Money holder confirms each payment against their bank app
 - Pool expenses, split across all Members or a chosen subset
 - Advances, approved by the Money holder
 - Shortfall, shown when Pool spending exceeds what was collected (display only)

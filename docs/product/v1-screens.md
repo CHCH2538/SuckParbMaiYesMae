@@ -28,7 +28,7 @@ Approved 2026-12-04. From [v1-flows.md](v1-flows.md). "Both" means the same scre
 | S07 | New Collection (sheet) | both | 4 | amount, due date, field errors, saving |
 | S08 | Collection detail | both | 4, 5 | paid / not yet per Member, overdue |
 | S09 | Pay (sheet) | both | 5 | PromptPay QR with amount, save QR, "I've paid, upload slip" |
-| S10 | Slip check | both | 5 | uploading, checking, verified (celebration), sent to Money holder, unreadable, already used |
+| S10 | Slip check | both | 5 | uploading, reading the QR, sent to Money holder (the normal outcome), confirmed by the Money holder (celebration), rejected with reason, QR unreadable, already used |
 | S11 | Add expense (sheet) | both | 6, 7 | from Pool or "I paid with my own money" (Advance), split across all or chosen Members, field errors, saving |
 | S12 | Pool log | both | 6, 7 | list of money in and out, empty, filtered |
 | S13 | Expense detail | both | 6, 7 | waiting for approval, approved, rejected; approve and reject actions for the Money holder |

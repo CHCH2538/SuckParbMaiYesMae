@@ -11,9 +11,10 @@ Approved 2026-12-04. Scope: [v1-scope.md](v1-scope.md). Roles: Trip creator, Mem
 ## Pre-trip
 
 4. **Start a Collection** (Trip creator or Money holder). Amount per person and due date → the bot posts it in the group.
-5. **Pay a Collection** (Member). Trip home → Pay → PromptPay QR for the holder's ID and amount → pay in the bank app → upload the Slip → SlipOK checks the amount and the receiver:
-   - **Match:** marked paid, celebration plays, and the bot posts "slip confirmed".
-   - **No match or unreadable:** sent to the Money holder to approve or reject by hand.
+5. **Pay a Collection** (Member). Trip home → Pay → PromptPay QR for the holder's ID and amount → pay in the bank app → upload the Slip → the app reads the Slip's QR and checks it hasn't been used before:
+   - **Readable and new:** sent to the Money holder, who checks their bank app and confirms or rejects with a reason. On confirm: marked paid, celebration plays, and the bot posts "slip confirmed".
+   - **Already used:** refused, with the date it was used.
+   - **QR unreadable:** retake, or send it to the Money holder anyway (flagged: reuse can't be checked).
    - The bot reminds unpaid Members before the due date.
 
 ## Trip
@@ -28,6 +29,6 @@ Approved 2026-12-04. Scope: [v1-scope.md](v1-scope.md). Roles: Trip creator, Mem
 
 ## Decisions
 
-- Settlement transfers need only the receiver's confirmation, not SlipOK.
+- Settlement transfers need only the receiver's confirmation, no Slip check.
 - A Trip can have more than one open Collection; they are listed on the Trip home.
 - Every Member can see every Member's Balance.
