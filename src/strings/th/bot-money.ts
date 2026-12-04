@@ -41,6 +41,15 @@ export const botMoney = {
     altShortfall: "เงินกองกลางขาด {amount} (คนถือเงินออกไปก่อน)",
     altCollect: "{label} {count} ({collected} จาก {target})",
     altSpent: "ใช้ไป {amount}",
+    /**
+     * Group, before confirmed Payments from 2 different Members make up the Pool: the count instead of
+     * any amount (one payer's total would be their own payment). Copy pending designer-lead.
+     */
+    payersNone: "ยังไม่มีใครจ่าย",
+    payersCount: "จ่ายแล้ว {count} คน",
+    shortfallNoAmount: "เงินกองกลางขาด",
+    altHeadCount: "กองกลางทริป{name} {count}",
+    altShortfallNoAmount: "เงินกองกลางขาด (คนถือเงินออกไปก่อน)",
   },
 
   // B: status, who has paid each open Collection.

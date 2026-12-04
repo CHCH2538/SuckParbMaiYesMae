@@ -6,7 +6,7 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { format, getStrings } from "@/strings";
 import type { Actor } from "../data/mutation";
 import { countPendingApprovals } from "../data/payments";
-import { getPoolLogFor, type PoolPaymentEntry } from "../data/pool-log";
+import { getPoolLogFor, listPaymentRowsOfTrip, type PoolPaymentEntry } from "../data/pool-log";
 import { myRejectionsFor } from "../data/slips";
 import { getTripHomeFor, type HomeCollectionView, type TripHomeView } from "../data/trip-home";
 import type { TripView } from "../data/trips";
@@ -55,7 +55,10 @@ export async function moneyReply(
   if (input.command === "status") return status(deps, home, input.audience, today, isRejected);
   // Money in only, as before Pool expenses: the card's expense rows are SUC-25's.
   const log = await getPoolLogFor(ctx, input.tripId, { dir: "in", limit: POOL_LOG_ROWS });
-  return log && pool(deps, home, log.entries.filter((e) => e.kind === "collectionPayment"), input.audience, today);
+  if (!log) return null;
+  // Group rule (poolCard): the Pool amount shows only once 2 or more Members have a confirmed Payment.
+  const payerCount = input.audience === "group" ? await countPayers(deps.db, input.tripId) : 0;
+  return pool(deps, home, log.entries.filter((e) => e.kind === "collectionPayment"), input.audience, today, payerCount);
 }
 
 /**
@@ -78,6 +81,11 @@ const tripOf = (home: TripHomeView) => ({ name: home.trip.name, themeKey: tripTh
  * amount already tell everyone. With different amounts, a part payment or an overpayment, the real
  * sum could reveal one Member's own payment (security, #59).
  */
+/** Different Members with a confirmed Payment in the Trip. */
+async function countPayers(db: Deps["db"], tripId: string): Promise<number> {
+  return new Set((await listPaymentRowsOfTrip(db, tripId, "confirmed")).map((p) => p.memberId)).size;
+}
+
 function groupCollected(c: { sharedAmountSatang: Satang | null; paidCount: number }): Satang | null {
   return c.sharedAmountSatang === null ? null : c.paidCount * c.sharedAmountSatang;
 }
@@ -203,6 +211,7 @@ function pool(
   entries: readonly PoolPaymentEntry[],
   audience: Audience,
   today: string,
+  payerCount: number,
 ): LineMessage {
   const row = getStrings().poolLog.row;
   const rows = entries.map((e) => ({
@@ -220,7 +229,7 @@ function pool(
   };
   if (audience === "user") return poolCard({ ...base, audience: "user", log: rows });
   // A group row pairs a name with no amount.
-  return poolCard({ ...base, audience: "group", log: rows.map(({ direction, title, date }) => ({ direction, title, date })) });
+  return poolCard({ ...base, audience: "group", payerCount, log: rows.map(({ direction, title, date }) => ({ direction, title, date })) });
 }
 
 /**
