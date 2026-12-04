@@ -23,12 +23,14 @@ import { addNameOnlyMember, joinTrip } from "./members";
 import { ForbiddenError } from "./mutation";
 import { recordPayment } from "./payments";
 import { addExpenseCategory, recordPoolExpense } from "./pool-expenses";
+import { SCHEMA, TABLES } from "./schema";
 import { createTrip, getTripFor, listTripsFor } from "./trips";
 import {
   archiveTrip,
   deleteTripMutation,
   finishPendingTripDeletions,
   finishTripDeletion,
+  TRIP_TABLES as JOB_TABLES,
   unarchiveTrip,
   wasTripDeleted,
 } from "./trip-lifecycle";
@@ -38,26 +40,8 @@ const GROUP = "C00000000000000000000000000000000";
 const TRIP_NAME = "ญี่ปุ่น";
 const deleteTrip = () => deleteTripMutation(bucket.images);
 
-/** Every table a Trip's rows live in (schema.ts), for the "nothing left" check. */
-const TRIP_TABLES = [
-  "trips",
-  "members",
-  "pool_wallets",
-  "invites",
-  "collections",
-  "collection_amounts",
-  "payments",
-  "change_history",
-  "group_links",
-  "claims",
-  "slips",
-  "reminders_sent",
-  "celebrations_sent",
-  "slip_picks",
-  "pool_expenses",
-  "pool_expense_shares",
-  "expense_categories",
-];
+/** Every table a Trip's rows live in, from schema.ts: the trips table and each table with a tripId. */
+const TRIP_TABLES = [TABLES.trips, ...SCHEMA.filter((t) => t.columns.some((c) => c.key === "tripId")).map((t) => t.id)];
 const rowsOf = (tripId: string) =>
   TRIP_TABLES.flatMap((table) => fake.tables(table).filter((row) => row.tripId === tripId || (table === "trips" && row.$id === tripId)));
 
@@ -177,6 +161,15 @@ describe("archive", () => {
 });
 
 describe("delete", () => {
+  it("empties every table that holds a Trip's rows (PDPA): a new table with a tripId fails here until the job covers it", () => {
+    expect(new Set(JOB_TABLES.map((t) => t.tableId))).toEqual(new Set(TRIP_TABLES.filter((t) => t !== TABLES.trips)));
+    // The tables without a tripId hold no Member's data from a Trip: accounts and sign-in, bot quota
+    // counts, a group's once-a-day notice, and the tombstone (the Trip ID and a time only).
+    const rest = SCHEMA.map((t) => t.id).filter((id) => !TRIP_TABLES.includes(id));
+    expect(rest.sort()).toEqual([TABLES.deletedTrips, TABLES.loginRequests, TABLES.pendingSignIns, TABLES.pushLog, TABLES.unlinkedNotices].sort());
+    expect(SCHEMA.find((t) => t.id === TABLES.deletedTrips)!.columns.map((c) => c.key)).toEqual(["deletedAt"]);
+  });
+
   it("needs the Trip's name typed: a mismatch removes nothing", async () => {
     const { tripId } = await fullTrip();
     const before = rowsOf(tripId).length;

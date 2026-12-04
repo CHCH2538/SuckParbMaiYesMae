@@ -5,7 +5,7 @@ import type { Satang } from "@/domain/money";
 import { listBalancesFor } from "./balance";
 import { addChange } from "./change-history";
 import { actorMemberRow } from "./collections";
-import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 import { listExpenseRows } from "./pool-expenses";
 import { listPaymentRowsOfTrip } from "./pool-log";
@@ -22,9 +22,13 @@ type Db = MutationContext["db"];
 
 const tripIdInput = z.object({ tripId: rowId });
 
-/** Writes the archive mark and its Change history entry in one transaction. */
+/**
+ * Writes the archive mark and its Change history entry in one transaction. Checks the Trip creator and
+ * the archive state again just before the write, not only in authorize.
+ */
 async function setArchived(ctx: Ctx, tripId: string, archived: boolean): Promise<void> {
-  const me = await actorMemberRow(ctx, tripId);
+  const [trip, me] = await Promise.all([creatorOfTrip(ctx, tripId), actorMemberRow(ctx, tripId)]);
+  if (!trip || !me || (trip.archivedAt !== null) === archived) throw new ForbiddenError("setArchived");
   const { db } = ctx;
   const { $id: transactionId } = await db.createTransaction();
   try {
@@ -37,7 +41,7 @@ async function setArchived(ctx: Ctx, tripId: string, archived: boolean): Promise
     });
     await addChange(
       db,
-      { tripId, memberId: me!.$id, memberName: me!.name, action: archived ? "trip_archived" : "trip_unarchived", targetId: tripId },
+      { tripId, memberId: me.$id, memberName: me.name, action: archived ? "trip_archived" : "trip_unarchived", targetId: tripId },
       transactionId,
     );
     await db.updateTransaction({ transactionId, commit: true });
@@ -83,7 +87,9 @@ export function deleteTripMutation(images: SlipImages) {
     input: tripIdInput.extend({ name: z.string().max(200) }),
     authorize: async (ctx, input) => (await creatorOfTrip(ctx, input.tripId)) !== null,
     run: async (ctx, input) => {
-      const trip = (await creatorOfTrip(ctx, input.tripId))!;
+      // Checked again just before the writes, not only in authorize.
+      const trip = await creatorOfTrip(ctx, input.tripId);
+      if (!trip) throw new ForbiddenError("deleteTrip");
       if (comparable(input.name) !== comparable(trip.name)) throw new InvalidInputError("deleteTrip", [{ path: "name", code: "mismatch" }]);
       const now = new Date().toISOString();
       await writeTombstone(ctx.db, input.tripId, now);
@@ -151,7 +157,7 @@ export async function wasTripDeleted(db: Db, tripId: string): Promise<boolean> {
  * the bot treats its group as unlinked at once; the Trip row goes last (finishTripDeletion), so a delete
  * cut off part-way can always be found and finished. `files`: the row's ID is also a Slip image's ID.
  */
-const TRIP_TABLES: ReadonlyArray<{ tableId: string; files?: true }> = [
+export const TRIP_TABLES: ReadonlyArray<{ tableId: string; files?: true }> = [
   { tableId: TABLES.groupLinks },
   { tableId: TABLES.invites },
   { tableId: TABLES.claims },
