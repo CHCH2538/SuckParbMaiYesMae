@@ -63,7 +63,7 @@ export const confirmSlip = defineMutation({
   name: "confirmSlip",
   input: z.object({ tripId: rowId, slipId: rowId, amount: bahtAmount, checkedBank: z.boolean().default(false) }),
   authorize: async (ctx, input) => (await decision(ctx, input.tripId, input.slipId)) !== null,
-  run: async (ctx, input): Promise<{ memberId: string; amountSatang: Satang }> => {
+  run: async (ctx, input): Promise<{ paymentId: string; memberId: string; amountSatang: Satang }> => {
     const { db } = ctx;
     const now = await decision(ctx, input.tripId, input.slipId);
     // The Slip was sent to someone who is no longer the Money holder: it stays waiting.
@@ -114,7 +114,7 @@ export const confirmSlip = defineMutation({
       if (isConflict(error)) throw new ForbiddenError("confirmSlip");
       throw error;
     }
-    return { memberId: slip.memberId, amountSatang: input.amount };
+    return { paymentId, memberId: slip.memberId, amountSatang: input.amount };
   },
 });
 

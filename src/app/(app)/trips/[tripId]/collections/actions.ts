@@ -6,6 +6,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/server/data";
 import { createCollection, deleteCollection, updateCollection } from "@/server/data/collections";
 import { recordPayment } from "@/server/data/payments";
+import { celebrateAfterConfirm } from "@/server/line/celebrations";
 import { editCollectionInput, newCollectionInput, recordPaymentInput, toNewCollectionResult } from "./form-data";
 
 // The page binds tripId (and collectionId). Bound values come back from the browser, so the data
@@ -23,7 +24,8 @@ export async function createCollectionAction(tripId: string, _state: ActionResul
 }
 
 /** S08 record: the Trip creator or Money holder records a payment by hand, then back to the Collection
- * with `?recorded=<memberId>` for the one-time "saved" toast. The page checks the id is a Member. */
+ * with `?recorded=<memberId>` for the one-time "saved" toast (the page checks the id is a Member), and
+ * `&payment=<paymentId>` for the celebration card to share, which the page reads from the records. */
 export async function recordPaymentAction(
   tripId: string,
   collectionId: string,
@@ -33,8 +35,11 @@ export async function recordPaymentAction(
   const input = recordPaymentInput(tripId, collectionId, formData);
   const result = await runAction(recordPayment, input);
   if (!result.ok) return result;
+  // Saved: now the celebration card (SUC-45), if this made the Collection fully paid. Never throws.
+  await celebrateAfterConfirm(tripId, result.data.paymentId);
   revalidatePath("/trips/[tripId]", "layout");
-  redirect(`${collectionPath(tripId, collectionId)}?recorded=${encodeURIComponent(input.memberId)}`);
+  const paymentId = encodeURIComponent(result.data.paymentId);
+  redirect(`${collectionPath(tripId, collectionId)}?recorded=${encodeURIComponent(input.memberId)}&payment=${paymentId}`);
 }
 
 /** S08 edit: the Trip creator or Money holder changes the name or due date, then back to the Collection. */

@@ -11,6 +11,8 @@ import { getCollectionFor } from "@/server/data/collections";
 import { getTripFor } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
 import { themeKey } from "../../../_components/look-draft";
+import { CelebrationShare } from "../../_components/celebration-share";
+import { loadCelebrationShare } from "../../_components/load-celebration-share";
 import { ShareToGroupButton } from "../../_components/share-to-group-button";
 import { deleteCollectionAction, recordPaymentAction, updateCollectionAction } from "../actions";
 import { CollectionDetail, openerId } from "./_components/collection-detail";
@@ -28,7 +30,8 @@ function daysBetween(from: string, to: string): number {
 // S08 Collection detail: every Member of the Trip sees who has paid; anyone else gets "not found".
 // `?created=1` is the first view after S07 (share prompt). For the Trip creator or Money holder:
 // `?member=<id>` opens the record sheet, `?edit=1` the edit sheet, `?delete=1` the delete sheet (only
-// while nothing is paid), and `?recorded=<id>` shows the "saved" toast once after recording.
+// while nothing is paid), and `?recorded=<id>` shows the "saved" toast once after recording, with
+// `&payment=<id>` offering the celebration card to share when the bot couldn't push it (SUC-45).
 export default async function CollectionPage({ params, searchParams }: PageProps<"/trips/[tripId]/collections/[collectionId]">) {
   const { tripId, collectionId } = await params;
   const query = await searchParams;
@@ -51,6 +54,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
       : undefined;
 
   const recorded = view.canManage && typeof query.recorded === "string" ? view.members.find((m) => m.memberId === query.recorded) : undefined;
+  const celebration = recorded ? await loadCelebrationShare(ctx, tripId, query.payment) : null;
   const isEditing = view.canManage && query.edit === "1";
   const isDeleting = view.canManage && view.canDelete && query.delete === "1";
 
@@ -101,6 +105,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
       {view.canManage && view.isHolderChangePending ? (
         <Banner variant="info" title={t.detail.holderPendingTitle} body={t.detail.holderPendingBody} className="mt-2 mb-4" />
       ) : null}
+      {celebration ? <CelebrationShare share={celebration} /> : null}
       <CollectionDetail
         theme={themeKey(trip.look.theme)}
         summary={{

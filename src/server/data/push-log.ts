@@ -12,7 +12,7 @@ import { DATABASE_ID, TABLES } from "./schema";
 type Db = MutationContext["db"];
 type PushLogRow = Models.Row & { month: string; recipientCount: number; messageType: PushType };
 
-export type PushType = "reminder" | "slip-confirmed" | "slip-rejected";
+export type PushType = "reminder" | "slip-confirmed" | "slip-rejected" | "celebration";
 
 /** Recipients pushed to in a month (YYYY-MM), counting every logged push. */
 export async function pushRecipientsInMonth(db: Db, month: string): Promise<number> {

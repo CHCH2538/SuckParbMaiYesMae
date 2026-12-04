@@ -68,6 +68,48 @@ export function collectionTotals(members: ReadonlyArray<{ owedSatang: Satang; pa
   return { totalSatang, collectedSatang, memberCount, paidCount };
 }
 
+/** Fully paid: every Member who owes more than 0 has paid in full. Exempt Members are left out. */
+export function isFullyPaid(members: ReadonlyArray<{ owedSatang: Satang; paidSatang: Satang }>): boolean {
+  const { memberCount, paidCount } = collectionTotals(members);
+  return paidCount === memberCount;
+}
+
+type Owing = { memberId: string; owedSatang: Satang; paidSatang: Satang };
+
+/** Which celebration cards a confirmation earns (SUC-45). A card is only for 2 or more Members who owe. */
+export type Celebration = {
+  /** This Collection's card. */
+  collection: { memberCount: number } | null;
+  /** The bigger card: every Collection of the Trip is fully paid. Members who owe on any of them. */
+  all: { collectionCount: number; memberCount: number } | null;
+};
+
+/**
+ * SUC-45: what a confirmed payment of `confirmed.satang` by `confirmed.memberId` earns. Null when it
+ * did not make its Collection fully paid: still short, or fully paid already before it.
+ * `collection` and `others` (the Trip's other Collections) are standings with this payment counted.
+ */
+export function celebrationFor({
+  collection,
+  confirmed,
+  others,
+}: {
+  collection: readonly Owing[];
+  confirmed: { memberId: string; satang: Satang };
+  others: ReadonlyArray<readonly Owing[]>;
+}): Celebration | null {
+  const before = collection.map((m) => (m.memberId === confirmed.memberId ? { ...m, paidSatang: m.paidSatang - confirmed.satang } : m));
+  if (!isFullyPaid(collection) || isFullyPaid(before)) return null;
+
+  const { memberCount } = collectionTotals(collection);
+  const owing = new Set([collection, ...others].flatMap((members) => members.filter((m) => m.owedSatang > 0).map((m) => m.memberId)));
+  const allPaid = others.every((members) => isFullyPaid(members));
+  return {
+    collection: memberCount >= 2 ? { memberCount } : null,
+    all: allPaid && owing.size >= 2 ? { collectionCount: others.length + 1, memberCount: owing.size } : null,
+  };
+}
+
 /** A new Collection's number: one past the highest so far, so a deleted one's number is never reused. */
 export function nextCollectionNumber(numbers: readonly number[]): number {
   return numbers.reduce((max, n) => Math.max(max, n), 0) + 1;

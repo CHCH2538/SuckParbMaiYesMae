@@ -1,15 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { Toast } from "@/components/tp";
 
-/** The queries that ask for a one-time toast: `?recorded=<memberId>` (S08), `?deleted=<number>` (Trip home). */
-const TOAST_PARAMS = ["recorded", "deleted"] as const;
+/**
+ * Another part of the screen (the celebration share) hands its result line here, so the screen keeps one
+ * toast and two never stack (A-30). The listener calls preventDefault to say it took the line.
+ */
+export const SCREEN_TOAST_EVENT = "tp:screen-toast";
+export type ScreenToastDetail = { message: string; isSent: boolean };
+
+/**
+ * The queries that ask for a one-time toast: `?recorded=<memberId>` (S08), `?deleted=<number>` (Trip
+ * home), and `&payment=<paymentId>` (S08's one-time celebration share, SUC-45).
+ */
+const TOAST_PARAMS = ["recorded", "deleted", "payment"] as const;
 
 export type SavedToastProps = {
   /** The one line: "บันทึกแล้ว กายจ่าย ฿5,000", "ลบเก็บเงินรอบที่ 2 แล้ว". */
   message: string;
-  /** The same screen without the toast query. Defaults to the current URL minus `recorded` and `deleted`. */
+  /** The same screen without the toast query. Defaults to the current URL minus TOAST_PARAMS. */
   clearHref?: string;
   /** On a screen with the Trip's TabBar (Trip home): sit clear above it. Otherwise 24px off the bottom. */
   aboveTabBar?: boolean;
@@ -38,6 +49,7 @@ function currentWithoutToastQuery(): string {
  */
 export function SavedToast({ message, clearHref, aboveTabBar, abovePayBar }: SavedToastProps) {
   const [shown, setShown] = useState(message);
+  const [failed, setFailed] = useState(false);
   // A new message (another save on the same screen) shows again.
   const [seen, setSeen] = useState(message);
   if (message !== seen) {
@@ -49,11 +61,23 @@ export function SavedToast({ message, clearHref, aboveTabBar, abovePayBar }: Sav
     window.history.replaceState(null, "", clearHref ?? currentWithoutToastQuery());
   }, [message, clearHref]);
 
+  useEffect(() => {
+    const take = (event: Event) => {
+      const { message: next, isSent } = (event as CustomEvent<ScreenToastDetail>).detail;
+      event.preventDefault();
+      setFailed(!isSent);
+      setShown(next);
+    };
+    window.addEventListener(SCREEN_TOAST_EVENT, take);
+    return () => window.removeEventListener(SCREEN_TOAST_EVENT, take);
+  }, []);
+
   const dismiss = useCallback(() => setShown(""), []);
 
   return (
     <Toast
       message={shown}
+      icon={failed ? X : undefined}
       onDismiss={dismiss}
       aboveTabBar={aboveTabBar}
       className={abovePayBar && !aboveTabBar ? PAY_BAR_CLEARANCE : undefined}

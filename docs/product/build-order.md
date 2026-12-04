@@ -25,6 +25,7 @@ Agreed 4 Dec 2026. Jira holds the source of truth: `Blocks` links between ticket
 | W7 ∥ | **SUC-15** Trip home | Needs SUC-14. Blocks SUC-25. |
 | W7 ∥ | **SUC-18** Bot "pool" card | Needs SUC-14, SUC-16, SUC-36. Blocks SUC-25. |
 | W8 | **SUC-17** Bot accepts Slips | Needs SUC-12, SUC-13, SUC-16, SUC-36. |
+| W8 ∥ | **SUC-45** Celebration cards | Needs SUC-10, SUC-13, SUC-16. The second kind of push (decided 5 Dec 2026): at most one per Collection, one "all paid" per Trip. |
 
 **Minimum for 25 Dec:** W1 to W5 plus SUC-11, with payments recorded by hand (SUC-10) until SUC-13 lands.
 **Critical path:** SUC-5 → 7 → 8 → 9 → 10 → 12 → 13.
@@ -59,6 +60,7 @@ Out of v1 or Later per `v1-scope.md`; left open, not in the order: SUC-19 Itiner
 ## Open decisions for the owner
 
 - **Decided 4 Dec 2026 (was before W5):** reminders are push messages into the group, within the free 300 a month. One push to a 20-person group counts as 20, so SUC-37 sends at most 2 per Collection. SUC-16 owns the send function and quota counter. Status cards stay replies.
+- **Decided 5 Dec 2026 (changes the 4 Dec rule that only reminders push):** the celebration cards (SUC-45) are the second kind of push. When a confirmation makes a Collection fully paid, the bot pushes card A to the linked group; when it makes every Collection fully paid, only the bigger card C. At most one per Collection and one "all paid" per Trip, through the same send function and quota counter. Without a linked group or past the quota nothing is pushed, and the person who confirmed gets "แชร์ในกลุ่ม" (shareTargetPicker) instead. A 10-person Trip with 2 Collections uses about 20 of the 300 for these.
 - **Decided 4 Dec 2026:** Collection started (C2), Settlement started (C6) and Settlement progress (C7) are share cards. The app offers "แชร์ในกลุ่ม" through LIFF shareTargetPicker, so a person sends them and no bot quota is used. "Needs your approval" (C5) is not pushed: the Money holder sees an approvals badge in the app, and the bot's status reply to the Money holder shows "N รออนุมัติ".
 - **Decided 4 Dec 2026:** group privacy. The group chat may show who has paid for a Collection. Balance amounts are never shown in the group: a balance request there gets a short line and an open-in-app button. Figures appear only in the app or a 1:1 chat.
 - **Decided 4 Dec 2026:** a Slip amount that differs from what is owed. The Money holder confirms the amount received. Less than owed means part paid, with the remainder still owed. More than owed means the actual amount is recorded and the excess counts toward that Member's Balance. It stays there (it does not reduce their next Collection) and Settlement clears it like any other Balance.
