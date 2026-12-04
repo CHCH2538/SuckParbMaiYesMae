@@ -1328,9 +1328,9 @@ def('S05', {name:'Join trip (preview)', group:'setup', surface:'both', flows:[3]
    r:() => scr(`${result({spin:true, title:'เป็นสมาชิกทริปนี้แล้ว', body:'กำลังพาไปหน้าทริป…'})}${annos(auto('S06a/owe', 'auto → S06a Trip home'))}`)},
   {k:'invalid', label:'Invite invalid', n:'Says what to do: ask for a new link.',
    r:() => scr(result({icon:'link', tone:'err', title:'ลิงก์เชิญใช้ไม่ได้แล้ว', body:'ขอลิงก์ใหม่จากคนสร้างทริปในกลุ่ม LINE'}), btn('ไปที่ทริปของฉัน', 'S02/list'))},
-  {k:'claim', label:'Claim a name-only Member', as:'จูน (invited; ต้น added the name จูน earlier)', n:'New (SUC-9). Shown instead of the plain preview when the Trip has name-only Members nobody has claimed. The person picks their name (money recorded for it comes along) or joins as someone new. The new-person choice is always there, so nobody is forced into a name.',
+  {k:'claim', label:'Claim a name-only Member', as:'จูน (invited; ต้น added the name จูน earlier)', n:'New (SUC-9). Shown instead of the plain preview when the Trip has a Name-only Member nobody has claimed. "Join as someone new" is preselected (PM decision, 4 Dec 2026), so nobody claims a Name-only Member, and its payments, by accident: the person has to pick their name on purpose. The button reads "เข้าร่วมทริป" while someone new is selected and "เข้าร่วมเป็น{name}" once a name is picked.',
    r:() => scr(`${cover('tokyo', 120, 92, 'bleed')}<p class="eyebrow" style="margin-top:16px">ต้นชวนเข้าทริปนี้</p><h3 class="ttl">${TRIP.name}</h3><p class="eyebrow">${TRIP.route} · ${TRIP.dates}</p>
-     ${sec('ต้นใส่ชื่อคุณไว้แล้วหรือยัง', '', `<p class="tp-field__help" style="margin-top:10px">ถ้าใช่ เลือกชื่อนั้น เงินที่บันทึกไว้ให้จะเป็นของคุณ</p>${radios('เลือกชื่อของคุณ', [[av('จูน', {sm:true}), 'จูน', `ต้นใส่ชื่อไว้ · จ่ายแล้ว ${B(10000)}`, true], [`<span class="tp-row__ico tp-row__ico--in" style="width:32px;height:32px">${I('plus')}</span>`, 'ไม่ใช่ เข้าร่วมเป็นคนใหม่', 'ใช้ชื่อจาก LINE', false]])}`)}`, btn('เข้าร่วมเป็นจูน', 'S06a/paid'))},
+     ${sec('ต้นใส่ชื่อคุณไว้แล้วหรือยัง', '', `<p class="tp-field__help" style="margin-top:10px">ถ้าใช่ เลือกชื่อนั้น เงินที่บันทึกไว้ให้จะเป็นของคุณ</p>${radios('เลือกชื่อของคุณ', [[av('จูน', {sm:true}), 'จูน', `ต้นใส่ชื่อไว้ · จ่ายแล้ว ${B(10000)}`, false], [`<span class="tp-row__ico tp-row__ico--in" style="width:32px;height:32px">${I('plus')}</span>`, 'ไม่ใช่ เข้าร่วมเป็นคนใหม่', 'ใช้ชื่อจาก LINE', true]])}`)}`, btn('เข้าร่วมทริป', 'S06a/owe'))},
   {k:'closed', label:'Trip closed', n:'Closed Trips cannot take new Members.',
    r:() => scr(result({icon:'lock', title:'ทริปนี้ปิดไปแล้ว', body:`${TRIP.name} เคลียร์เงินและปิดทริปแล้ว เข้าร่วมไม่ได้`}), btn('ไปที่ทริปของฉัน', 'S02/list'))}
 ]});
@@ -1515,7 +1515,7 @@ def('S08', {name:'Collection detail', group:'money', surface:'both', flows:[4,5]
 /* ---------- S09 Pay (sheet) ---------- */
 const s09 = (o = {}) => `<p class="eyebrow center">${o.k || 'เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.'}</p><p class="amtl center" style="margin-top:2px">${A(o.amt || 10000)}</p>
   ${qr(o.seed || 7, `QR พร้อมเพย์ ${B(o.amt || 10000)} ให้แพร`, '')}
-  <p class="payto"><b>พร้อมเพย์ แพร (คนถือเงิน)</b><span>08x-xxx-4821 · ยอดเงินอยู่ใน QR แล้ว</span></p>
+  <p class="payto"><b>พร้อมเพย์ แพร (คนถือเงิน)</b><span>xxx-xxx-4821 · ยอดเงินอยู่ใน QR แล้ว</span></p>
   <p class="how" aria-label="สแกน → โอน → ส่งสลิป"><span data-n="1">สแกน</span><i aria-hidden="true">→</i><span data-n="2">โอน</span><i aria-hidden="true">→</i><span data-n="3">ส่งสลิป</span></p>`;
 const s09ft = () => btnrow(btn('บันทึก QR', 'S09/save', 's', {icon:'download'}), btn('โอนแล้ว ส่งสลิป', 'S09/upload'));
 def('S09', {name:'Pay', group:'money', surface:'both', sheet:true, flows:[5], as:'นุ่น (Member)', base:'S06a/owe', title:'จ่ายเข้ากองกลาง',
@@ -1710,7 +1710,7 @@ def('S16', {name:'Members', group:'people', surface:'both', flows:[3,8], as:'น
      <div style="margin-top:18px">${btn('ชวนเพื่อน', 'S04/copy', 's', {icon:'share'})}</div>`, tnav('members', 'S06c/transfers'), true)},
   {k:'creator', label:'Trip creator view', as:'ต้น (Trip creator)', n:'New (SUC-9). The creator sees two extra actions (add a name-only Member, manage the invite link) and every row opens that Member\'s sheet. A name-only Member carries a dashed "ยังไม่มี LINE" pill; a Member with nothing recorded says so instead of a Balance.',
    r:() => scr(creatorList(true), tnav('members', 'S06a/open'), true)},
-  {k:'add', label:'Add a name-only Member (sheet)', as:'ต้น (Trip creator)', sheet:true, base:'S16/creator', title:'เพิ่มสมาชิกแบบใส่ชื่อ', n:'New (SUC-9). Name only: for a child, or someone who will not sign in. The creator or Money holder records their payments (S08). If they open the invite link later, they can claim this name (S05 claim).',
+  {k:'add', label:'Add a name-only Member (sheet)', as:'ต้น (Trip creator)', sheet:true, base:'S16/creator', title:'เพิ่มสมาชิกแบบใส่ชื่อ', n:'New (SUC-9). Name only: for a child, or someone who will not sign in. The creator or Money holder records their payments (S08). If that person opens the Invite link later, they can claim this Name-only Member and its payments (S05 claim, where joining as someone new is preselected).',
    r:() => scr(`${field('ชื่อ', 'จูน', {focus:true, help:'ชื่อที่เพื่อนในทริปเรียก ไม่ต้องตรงกับ LINE'})}
      <p class="note">${I('users')}จูนจะอยู่ในรายชื่อ หารค่าใช้จ่าย และมียอดเหมือนทุกคน คุณหรือคนถือเงินบันทึกการจ่ายแทนได้</p>
      <p class="note">${I('link')}ถ้าวันหลังจูนกดลิงก์เชิญ เลือกชื่อนี้ได้เลย เงินที่บันทึกไว้จะตามไปด้วย</p>`, btn('เพิ่มจูน', 'S16/creator', 'p', {icon:'plus'}))},

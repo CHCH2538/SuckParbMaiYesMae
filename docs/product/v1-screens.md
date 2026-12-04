@@ -10,7 +10,7 @@ Approved 2026-12-04. From [v1-flows.md](v1-flows.md). "Both" means the same scre
 | S02 | All trips (also the trip switcher) | both | 2 | first time (empty, with a Create trip call to action), tiles grouped as current / upcoming / closed, loading |
 | S03 | Create trip | both | 2 | details step (name, destination, dates), look step (3-letter code that follows the destination's main airport, e.g. Mumbai → BOM, until the creator types their own, with a link back to the suggestion; 36 colour themes in 6 families plus a hue-and-tone mixer; 84 stickers in 6 tabs; shuffle; live preview), money step (Money holder, PromptPay ID, Collection rounds per person with amount and due date, per-person total), field errors, saving |
 | S04 | Invite | both | 3 | share to LINE, copy link, just created (first view), manage the link (Trip creator), link turned off, new link made |
-| S05 | Join trip (preview) | both | 3 | preview with Join, claim a name-only Member, already a Member (goes to Trip home), invite invalid, Trip closed |
+| S05 | Join trip (preview) | both | 3 | preview with Join, claim a Name-only Member (joining as someone new is preselected), already a Member (goes to Trip home), invite invalid, Trip closed |
 
 ## Trip home (one screen, its body changes by phase)
 
