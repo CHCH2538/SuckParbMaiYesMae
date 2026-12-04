@@ -71,8 +71,9 @@ export const SCHEMA: TableSpec[] = [
     columns: [
       { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
       { key: "moneyHolderMemberId", type: "varchar", size: ID_SIZE, required: true },
-      // Normalized digits: a Thai mobile number or a national ID. Encrypted at rest (never queried).
-      { key: "promptPayId", type: "varchar", size: 13, required: true, encrypt: true },
+      // Normalized digits: a Thai mobile number or a national ID. Never queried, never logged, masked
+      // in the UI. Not encrypted: Appwrite's free plan has no encrypted columns (accepted risk, SUC-31).
+      { key: "promptPayId", type: "varchar", size: 13, required: true },
     ],
     indexes: [{ key: "trip", type: "unique", columns: ["tripId"] }],
   },

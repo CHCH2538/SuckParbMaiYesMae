@@ -1,0 +1,30 @@
+import { readdirSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * The proxy lets every /api/ path through without a session (public-paths.ts), so each route handler
+ * checks its own auth. This list names that check for every route. A new route fails this test until
+ * it is added here, so nobody ships an open API route by accident.
+ *   none           : no caller identity needed, returns nothing private
+ *   line-signature : verifies the X-Line-Signature header against the channel secret
+ *   session        : calls requireActor() / getActor() and refuses without a session
+ */
+const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session"> = {
+  "/api/health": "none",
+};
+
+function apiRoutes(): string[] {
+  const apiDir = join(process.cwd(), "src", "app", "api");
+  return readdirSync(apiDir, { recursive: true, encoding: "utf8" })
+    .filter((file) => file === "route.ts" || file.endsWith(`${sep}route.ts`))
+    .map((file) => dirname(file))
+    .map((dir) => (dir === "." ? "/api" : `/api/${dir.split(sep).join("/")}`))
+    .sort();
+}
+
+describe("API routes", () => {
+  it("each name their auth check", () => {
+    expect(apiRoutes()).toEqual(Object.keys(API_ROUTE_AUTH).sort());
+  });
+});

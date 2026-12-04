@@ -1,0 +1,144 @@
+/*
+ * Trip Puan component CSS that Tailwind utilities cannot say well: pseudo-element rims, the raised ฿,
+ * the blobatar outline, celebration keyframes. Ported from docs/design/system/components/bundle.css.
+ * Everything else lives as utilities in the .tsx files next to this one.
+ */
+
+@layer components {
+  /* Amount: Unbounded, tabular figures, ฿ at half size and raised. The ฿ never drops under 13px. */
+  .tp-amt {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tp-amt .tp-cur {
+    font-family: var(--font-text);
+    font-weight: 700;
+    font-size: max(0.5em, 13px);
+    vertical-align: top;
+    line-height: 1.15;
+    margin-right: 0.06em;
+    letter-spacing: 0;
+  }
+
+  /* Sticker: a Fluent 3D emoji with a white die-cut edge. */
+  .tp-stk {
+    filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff)
+      drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 6px 8px rgba(10, 15, 44, 0.28));
+  }
+
+  /* Glass: always round. A light blur, a bright two-corner rim, a soft shadow. */
+  .tp-glass {
+    position: relative;
+    isolation: isolate;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--surface-raised) 40%, transparent);
+    -webkit-backdrop-filter: blur(6px) saturate(1.6);
+    backdrop-filter: blur(6px) saturate(1.6);
+    box-shadow: var(--shadow-glass);
+  }
+  .tp-glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    pointer-events: none;
+    background: linear-gradient(
+      140deg,
+      rgba(255, 255, 255, 0.95),
+      rgba(255, 255, 255, 0.12) 20%,
+      rgba(255, 255, 255, 0) 45%,
+      rgba(255, 255, 255, 0) 62%,
+      rgba(255, 255, 255, 0.1) 80%,
+      rgba(255, 255, 255, 0.75)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+  /* Text on glass (toast) needs a denser lens to stay readable. */
+  .tp-glass--dense {
+    background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+  }
+
+  /* Avatar (blobatar 2.7.0). --h head, --e eyes. Unpaid: an ink outline with no fill. */
+  .tp-av {
+    --h: var(--cobalt);
+    --e: var(--cream);
+  }
+  .tp-av > svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .tp-av--unpaid {
+    --e: var(--ink);
+  }
+  /* blobatar's unlayered `fill: var(--mo-head)` beats any layered fill rule, so empty the variable. */
+  .tp-av--unpaid .mo-bob {
+    --mo-head: transparent;
+  }
+  .tp-av--unpaid .mo-bob > g:not(.mo-eyes) {
+    stroke: var(--ink);
+    stroke-width: 3.5;
+  }
+  .tp-av--still,
+  .tp-av--still * {
+    animation: none !important;
+  }
+
+  /* Celebration: the tick draws itself, the stamp slams in. Plays once (.tp-play). */
+  .tp-tick path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 7;
+    stroke-linecap: square;
+    stroke-dasharray: 1;
+  }
+  .tp-play .tp-tick {
+    animation: tp-pop 0.5s var(--ease-pop) backwards;
+  }
+  .tp-play .tp-tick path {
+    animation: tp-draw 0.42s var(--ease-out) 0.18s backwards;
+  }
+  .tp-play .tp-stamp {
+    animation: tp-stamp 0.45s var(--ease-pop) 0.3s backwards;
+  }
+}
+
+@keyframes tp-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes tp-pop {
+  from {
+    transform: scale(0.3) rotate(-20deg);
+    opacity: 0;
+  }
+}
+@keyframes tp-stamp {
+  from {
+    transform: rotate(-6deg) scale(2.2);
+    opacity: 0;
+  }
+}
+
+/* Reduced motion stops everything: animations show their end frame, transitions are instant. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

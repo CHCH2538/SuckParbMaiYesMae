@@ -12,3 +12,8 @@ export const defaultLocale: Locale = "th";
 export function getStrings(locale: Locale = defaultLocale): Strings {
   return locales[locale];
 }
+
+/** Fills `{name}` placeholders: format("เหตุผลจาก{name}", { name: "แพร" }). Unknown keys stay as written. */
+export function format(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+}
