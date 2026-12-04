@@ -36,7 +36,8 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const strings = getStrings();
   const collectionPath = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
   const deletedNumber = typeof deleted === "string" && DELETED.test(deleted) ? Number(deleted) : null;
-  const recent = home.recentPoolLog.map((entry) => ({
+  // TODO(SUC-22 UI): the Advance repayment row (money out) is the designer's; held back until it lands.
+  const recent = home.recentPoolLog.filter((entry) => entry.kind !== "advanceRepayment").map((entry) => ({
     ...entry,
     href:
       entry.kind === "poolExpense"

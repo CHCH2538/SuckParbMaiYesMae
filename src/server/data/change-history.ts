@@ -20,7 +20,14 @@ export type ChangeAction =
   | "pool_expense_deleted"
   /** SUC-48: the Money holder's receiving account, set at create-Trip and changed later. Masked values only. */
   | "promptpay_set"
-  | "promptpay_changed";
+  | "promptpay_changed"
+  /** SUC-22: an Advance's life. targetId is the Advance, also for a repayment. A reject keeps its reason. */
+  | "advance_recorded"
+  | "advance_updated"
+  | "advance_deleted"
+  | "advance_approved"
+  | "advance_rejected"
+  | "advance_repaid";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.

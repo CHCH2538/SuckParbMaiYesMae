@@ -5,7 +5,7 @@ import { AlreadyClaimedError, bindClaim, createClaim, deleteClaimsOn, listPendin
 import { findInviteTripId, inviteToken } from "./invites";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasMoneyRecorded as hasPaymentRecorded } from "./payments";
-import { hasExpenseShare } from "./pool-expenses";
+import { hasAdvancePaid, hasExpenseShare } from "./pool-expenses";
 import { clearPendingHolderIf, getMoneyHolderMemberId, getPendingHolderMemberId, moneyHolderLock } from "./pool-wallets";
 import { DATABASE_ID, TABLES } from "./schema";
 import { countOpenTrips, creatorOfOpenTrip, getTripRecord, isMember, MAX_OPEN_TRIPS, rowId, type TripLook } from "./trips";
@@ -54,13 +54,15 @@ export const moneyRecords: {
   /**
    * True when anything is recorded for the Member: a payment, an expense share or an Advance. Such a
    * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments (SUC-10)
-   * and Pool expense shares (SUC-20).
-   * TODO: Advances must extend this when they add their table (money-stubs.test.ts).
+   * and Pool expense shares (SUC-20, Advances' shares included), and Advances paid (SUC-22). A
+   * repayment goes only to an Advance's payer, so it needs no check of its own.
    */
   hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean>;
 } = {
   hasMoneyRecorded: async (db, tripId, memberId) =>
-    (await hasPaymentRecorded(db, tripId, memberId)) || (await hasExpenseShare(db, tripId, memberId)),
+    (await hasPaymentRecorded(db, tripId, memberId)) ||
+    (await hasExpenseShare(db, tripId, memberId)) ||
+    (await hasAdvancePaid(db, tripId, memberId)),
 };
 
 // ---------------------------------------------------------------- reads
