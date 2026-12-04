@@ -6,6 +6,7 @@ import { app } from "./app";
 import { createTrip } from "./create-trip";
 import { home } from "./home";
 import { members } from "./members";
+import { pay } from "./pay";
 import { signIn } from "./sign-in";
 import { stickers } from "./stickers";
 import { tp } from "./tp";
@@ -22,4 +23,5 @@ export const th = {
   tp,
   tripThemes,
   stickers,
+  pay,
 } as const;
