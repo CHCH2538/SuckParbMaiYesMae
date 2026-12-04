@@ -3,6 +3,7 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getMoneyHolderRequestFor } from "@/server/data/pool-wallets";
+import { listSideExpensesFor } from "@/server/data/side-expenses";
 import { listSlipsToReviewFor } from "@/server/data/slip-review";
 import { myRejectionsFor } from "@/server/data/slips";
 import { getTripHomeFor } from "@/server/data/trip-home";
@@ -11,11 +12,15 @@ import { themeKey } from "../_components/look-draft";
 import { ApprovalsBlock } from "./approvals/_components/approvals-block";
 import { SavedToast } from "./collections/[collectionId]/_components/saved-toast";
 import { PoolLogList } from "./pool-log/_components/pool-log-list";
+import { SideExpensesSection } from "./side-expenses/_components/side-expense-list";
+import { sideExpenseRowData, sideExpensesPath } from "./side-expenses/row-data";
 import { SpendingSection } from "./_components/spending/spending-section";
 import { TripHome } from "./_components/trip-home";
 
 /** `?deleted=<number>` from deleteCollectionAction: a Collection number (1–1000), nothing else. */
 const DELETED = /^[1-9]\d{0,3}$/;
+/** How many of the latest Side expenses the Trip home shows. */
+const HOME_SIDE_EXPENSES = 3;
 
 // S06 Trip home: every Member of the Trip sees it; anyone else gets "not found".
 export default async function TripPage({ params, searchParams }: PageProps<"/trips/[tripId]">) {
@@ -26,11 +31,12 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const ctx = await getDataContext();
   const today = bangkokToday();
   // The queue is the Money holder's only (null for anyone else); rejections are the viewer's own only.
-  const [home, holderRequest, queue, rejections] = await Promise.all([
+  const [home, holderRequest, queue, rejections, side] = await Promise.all([
     getTripHomeFor(ctx, tripId, today),
     getMoneyHolderRequestFor(ctx, tripId),
     listSlipsToReviewFor(ctx, tripId),
     myRejectionsFor(ctx, tripId),
+    listSideExpensesFor(ctx, tripId),
   ]);
   if (!home) notFound();
 
@@ -51,6 +57,15 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
     ...home.spending,
     categories: home.spending.categories.map((c) => ({ ...c, href: `${tripPath}/pool-log?category=${encodeURIComponent(c.categoryId)}` })),
   };
+  // SUC-23: the latest Side expenses (already newest first). A Closed Trip with none shows no section.
+  const sidePath = sideExpensesPath(tripId);
+  const sideRows = (side?.sideExpenses ?? [])
+    .slice(0, HOME_SIDE_EXPENSES)
+    .map((s) => sideExpenseRowData(s, `${sidePath}/${encodeURIComponent(s.sideExpenseId)}?from=home`));
+  const sideExpensesSlot =
+    side && (side.canRecord || sideRows.length > 0) ? (
+      <SideExpensesSection rows={sideRows} listHref={sidePath} addHref={side.canRecord ? `${sidePath}?side=new` : undefined} />
+    ) : undefined;
 
   return (
     <main className="flex flex-1 flex-col">
@@ -74,6 +89,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         balance={home.myBalance}
         recentPoolLog={recent.length > 0 ? <PoolLogList entries={recent} grouping="none" /> : null}
         spendingSlot={<SpendingSection {...spending} today={today} poolLogHref={`${tripPath}/pool-log?dir=out`} />}
+        sideExpensesSlot={sideExpensesSlot}
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
         }

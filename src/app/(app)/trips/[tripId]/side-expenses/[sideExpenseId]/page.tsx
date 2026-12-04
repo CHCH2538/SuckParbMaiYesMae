@@ -1,0 +1,71 @@
+import { notFound } from "next/navigation";
+import { requireActor } from "@/server/auth/session";
+import { getDataContext } from "@/server/data";
+import { getSideExpenseFor } from "@/server/data/side-expenses";
+import { getStrings } from "@/strings";
+import { SavedToast } from "../../collections/[collectionId]/_components/saved-toast";
+import { deleteSideExpenseAction, updateSideExpenseAction } from "../actions";
+import { DeleteSideExpenseSheet } from "../_components/delete-side-expense-sheet";
+import { SIDE_DELETE_ID, SIDE_EDIT_ID, SideExpenseDetail } from "../_components/side-expense-detail";
+import { SideExpenseForm } from "../_components/side-expense-form";
+import { sideExpensesPath } from "../row-data";
+
+// SUC-23 Side expense detail: every Member of the Trip sees it; anyone else (or another Trip's) gets
+// "not found". Only the Member who recorded it, while the Trip accepts changes, gets `?edit=1` (the form)
+// and `?delete=1` (the confirm step); the server checks again on save. `?from=home` sends Back to the
+// Trip home (else the list); `?edited=1` shows the one-time "saved" toast.
+export default async function SideExpensePage({ params, searchParams }: PageProps<"/trips/[tripId]/side-expenses/[sideExpenseId]">) {
+  const { tripId, sideExpenseId } = await params;
+  const query = await searchParams;
+  const tripPath = `/trips/${encodeURIComponent(tripId)}`;
+  const listPath = sideExpensesPath(tripId);
+  const path = `${listPath}/${encodeURIComponent(sideExpenseId)}`;
+  await requireActor(path);
+  const view = await getSideExpenseFor(await getDataContext(), tripId, sideExpenseId);
+  if (!view) notFound();
+
+  const { sideExpense, form } = view;
+  const canManage = sideExpense.canManage;
+  const fromHome = query.from === "home";
+  // Keep `from` on the sheets' links, so closing one still knows the way back.
+  const withFrom = (extra: Record<string, string> = {}) => {
+    const q = new URLSearchParams({ ...(fromHome ? { from: "home" } : {}), ...extra }).toString();
+    return q ? `${path}?${q}` : path;
+  };
+
+  return (
+    <main className="flex flex-1 flex-col pb-8">
+      <SideExpenseDetail
+        sideExpense={sideExpense}
+        manage={canManage ? { editHref: withFrom({ edit: "1" }), deleteHref: withFrom({ delete: "1" }) } : undefined}
+        closed={!view.canRecord}
+        // No Side expense history screen yet: the Pool log's Change history leaves Side expenses out.
+        historyHref={tripPath}
+        backHref={fromHome ? tripPath : listPath}
+      />
+      {form && query.edit === "1" ? (
+        <SideExpenseForm
+          tripId={tripId}
+          members={form.members}
+          categories={form.categories}
+          defaultCategoryId={form.defaultCategoryId}
+          today={form.today}
+          initial={form.initial}
+          action={updateSideExpenseAction.bind(null, tripId, sideExpenseId)}
+          closeHref={withFrom()}
+          openerId={SIDE_EDIT_ID}
+        />
+      ) : null}
+      {canManage && query.delete === "1" ? (
+        <DeleteSideExpenseSheet
+          tripId={tripId}
+          sideExpense={{ sideExpenseId, title: sideExpense.title, satang: sideExpense.satang, shareCount: sideExpense.shareCount }}
+          action={deleteSideExpenseAction.bind(null, tripId, sideExpenseId)}
+          closeHref={withFrom()}
+          openerId={SIDE_DELETE_ID}
+        />
+      ) : null}
+      {query.edited === "1" ? <SavedToast message={getStrings().sideExpenses.toast.edited} clearHref={withFrom()} /> : null}
+    </main>
+  );
+}

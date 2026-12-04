@@ -569,6 +569,8 @@ export const SCHEMA: TableSpec[] = [
       { key: "note", type: "varchar", size: 200, required: false },
       // The Member who recorded it, who is also who paid. Only they may edit or delete it.
       { key: "paidByMemberId", type: "varchar", size: ID_SIZE, required: true },
+      // Added after the table (additive, so optional live); every write requires it, 1 to 80 characters.
+      { key: "title", type: "varchar", size: 80, required: false },
     ],
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },

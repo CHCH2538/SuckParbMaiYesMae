@@ -8,8 +8,8 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { getStrings } from "@/strings";
 import { addChange, type FieldChange } from "./change-history";
 import { actorMemberRow, listMemberRows } from "./collections";
-import { bahtAmount, choice, optionalName, spentOn } from "./fields";
-import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
+import { bahtAmount, choice, optionalName, requiredText, spentOn } from "./fields";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import {
   categoryIdField,
   chargedMemberIds,
@@ -46,6 +46,8 @@ type MemberRow = Models.Row & { tripId: string; userId: string | null; name: str
 
 export type SideExpenseRow = Models.Row & {
   tripId: string;
+  /** Required by every write; the column is optional only because it was added after the table. */
+  title: string | null;
   amountSatang: number;
   spentOn: string;
   categoryId: string;
@@ -140,8 +142,12 @@ export async function sideExpenseNetsFor(db: Ctx["db"], tripId: string): Promise
 
 // ---------------------------------------------------------------- reads
 
+/** What one Side expense means for the viewer: what the others owe them back, their own share, or neither. */
+export type SideExpenseForViewer = { role: "paid"; owedBackSatang: Satang } | { role: "share"; satang: Satang } | { role: "none" };
+
 export type SideExpenseView = {
   sideExpenseId: string;
+  title: string;
   satang: Satang;
   spentOn: string;
   category: ExpenseCategory;
@@ -152,6 +158,9 @@ export type SideExpenseView = {
   isEdited: boolean;
   /** Current Members in Trip order, then any Left member in the split. */
   shares: Array<{ member: ExpenseMember; satang: Satang }>;
+  /** How many Members share it, the payer included when in the split. */
+  shareCount: number;
+  forViewer: SideExpenseForViewer;
   /** True only while the stored split is exactly the Members now. */
   chargedToAll: boolean;
   /** The viewer recorded it and the Trip is not Closed: they may edit or delete it. */
@@ -167,11 +176,13 @@ export type SideExpenseForm = {
 };
 
 export type SideExpenseInitial = {
+  title: string;
   satang: Satang;
   spentOn: string;
   categoryId: string;
   note?: string;
-  chargedTo: "all" | string[];
+  /** The stored split. The form sends one `member` per chosen person, never "all". */
+  memberIds: string[];
 };
 
 /** Everything one Trip's Side expense views are built from, read once. */
@@ -200,6 +211,13 @@ async function loadTrip(ctx: Ctx, tripId: string) {
 
 type Loaded = Awaited<ReturnType<typeof loadTrip>> & { me: MemberRow };
 
+/** The payer is owed the total less their own share (if any); anyone else in the split owes their share. */
+function forViewer(row: SideExpenseRow, shares: readonly SideExpenseShareRow[], viewerId: string): SideExpenseForViewer {
+  const own = shares.find((s) => s.memberId === viewerId)?.amountSatang;
+  if (row.paidByMemberId === viewerId) return { role: "paid", owedBackSatang: row.amountSatang - (own ?? 0) };
+  return own === undefined ? { role: "none" } : { role: "share", satang: own };
+}
+
 function toView(row: SideExpenseRow, shares: readonly SideExpenseShareRow[], t: Loaded): SideExpenseView {
   const order = splitMemberIds(shares, t.members);
   const satangOf = new Map(shares.map((s) => [s.memberId, s.amountSatang]));
@@ -209,6 +227,7 @@ function toView(row: SideExpenseRow, shares: readonly SideExpenseShareRow[], t: 
   };
   return {
     sideExpenseId: row.$id,
+    title: row.title ?? "",
     satang: row.amountSatang,
     spentOn: row.spentOn,
     category,
@@ -217,6 +236,8 @@ function toView(row: SideExpenseRow, shares: readonly SideExpenseShareRow[], t: 
     recordedAt: row.$createdAt,
     isEdited: t.edited.has(row.$id),
     shares: order.map((memberId) => ({ member: memberRef(memberId, t.members, t.me.$id), satang: satangOf.get(memberId)! })),
+    shareCount: shares.length,
+    forViewer: forViewer(row, shares, t.me.$id),
     chargedToAll: isChargedToAll(shares, t.members),
     canManage: t.isOpen && row.paidByMemberId === t.me.$id,
   };
@@ -243,32 +264,37 @@ export async function listSideExpensesFor(ctx: Ctx, tripId: string): Promise<{ s
   return { sideExpenses, canRecord: t.isOpen };
 }
 
-/** One Side expense, for the Trip's Members only, with the edit form for whoever may manage it. Null otherwise. */
+/**
+ * One Side expense, for the Trip's Members only, with the edit form for whoever may manage it. Null
+ * otherwise. `canRecord`: the Trip still accepts changes (not Closed or archived).
+ */
 export async function getSideExpenseFor(
   ctx: Ctx,
   tripId: string,
   sideExpenseId: string,
-): Promise<{ sideExpense: SideExpenseView; form: (SideExpenseForm & { initial: SideExpenseInitial }) | null } | null> {
+): Promise<{ sideExpense: SideExpenseView; canRecord: boolean; form: (SideExpenseForm & { initial: SideExpenseInitial }) | null } | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(sideExpenseId).success) return null;
   const [t, row, shares] = await Promise.all([loadTrip(ctx, tripId), getSideExpenseRow(ctx.db, tripId, sideExpenseId), listShareRows(ctx.db, sideExpenseId)]);
   const { me } = t;
   if (!me || !row) return null;
   const loaded = { ...t, me };
   const sideExpense = toView(row, shares, loaded);
-  if (!sideExpense.canManage) return { sideExpense, form: null };
+  if (!sideExpense.canManage) return { sideExpense, canRecord: t.isOpen, form: null };
   const base = formBase(loaded, row.categoryId);
   const leftInSplit = sideExpense.shares.map((s) => s.member).filter((m) => m.isLeft);
   return {
     sideExpense,
+    canRecord: t.isOpen,
     form: {
       ...base,
       members: [...base.members, ...leftInSplit],
       initial: {
+        title: sideExpense.title,
         satang: row.amountSatang,
         spentOn: row.spentOn,
         categoryId: row.categoryId,
         ...(row.note ? { note: row.note } : {}),
-        chargedTo: sideExpense.chargedToAll ? "all" : sideExpense.shares.map((s) => s.member.memberId),
+        memberIds: sideExpense.shares.map((s) => s.member.memberId),
       },
     },
   };
@@ -286,6 +312,7 @@ export async function getNewSideExpenseFor(ctx: Ctx, tripId: string): Promise<Si
 // ---------------------------------------------------------------- mutations
 
 const sideExpenseFields = {
+  title: requiredText(80),
   amount: bahtAmount,
   spentOn,
   categoryId: categoryIdField,
@@ -314,9 +341,16 @@ async function recorderOfOpenTrip(ctx: Ctx, tripId: string, sideExpenseId: strin
   return me && row && row.paidByMemberId === me.$id ? { me, row } : null;
 }
 
+/** The split, refused when the payer is the only one in it: nobody would owe anything. */
+function sideSplit(mutation: string, chargedIds: string[], payerId: string): string[] {
+  if (chargedIds.length === 1 && chargedIds[0] === payerId) throw new InvalidInputError(mutation, [{ path: "member", code: "only_payer" }]);
+  return chargedIds;
+}
+
 /** The stored record's fields, in the order the Change history shows them. */
-function recordFields(e: { amountSatang: number; spentOn: string; categoryId: string; note: string | null }, chargedTo: string[]) {
+function recordFields(e: { title: string | null; amountSatang: number; spentOn: string; categoryId: string; note: string | null }, chargedTo: string[]) {
   return [
+    ["title", e.title],
     ["amountSatang", e.amountSatang],
     ["spentOn", e.spentOn],
     ["categoryId", e.categoryId],
@@ -338,13 +372,14 @@ export const recordSideExpense = defineMutation({
     if (!me) throw new ForbiddenError(recordSideExpense.name);
     const members = inTripOrder(await listMemberRows(db, input.tripId));
     await checkCategory(recordSideExpense.name, db, input.tripId, input.categoryId);
-    const shares = splitEqually(input.amount, chargedMemberIds(recordSideExpense.name, input, members));
+    const shares = splitEqually(input.amount, sideSplit(recordSideExpense.name, chargedMemberIds(recordSideExpense.name, input, members), me.$id));
     // The Side expense, one row per share, and the Change history row.
     mustFitOneTransaction(recordSideExpense.name, 1 + shares.length + 1);
 
     const sideExpenseId = ID.unique();
     const data = {
       tripId: input.tripId,
+      title: input.title,
       amountSatang: input.amount,
       spentOn: input.spentOn,
       categoryId: input.categoryId,
@@ -393,9 +428,12 @@ export const updateSideExpense = defineMutation({
     const members = inTripOrder(memberRows);
     await checkCategory(updateSideExpense.name, db, input.tripId, input.categoryId);
     const storedSplit = splitMemberIds(stored, members);
-    const shares = splitEqually(input.amount, chargedMemberIds(updateSideExpense.name, input, members, storedSplit));
+    const shares = splitEqually(
+      input.amount,
+      sideSplit(updateSideExpense.name, chargedMemberIds(updateSideExpense.name, input, members, storedSplit), me.$id),
+    );
 
-    const after = { amountSatang: input.amount, spentOn: input.spentOn, categoryId: input.categoryId, note: input.note };
+    const after = { title: input.title, amountSatang: input.amount, spentOn: input.spentOn, categoryId: input.categoryId, note: input.note };
     const beforeFields = recordFields(before, storedSplit);
     const fields = recordFields(after, shares.map((s) => s.memberId)).flatMap(([field, value], i): FieldChange[] => {
       const old = beforeFields[i]![1];

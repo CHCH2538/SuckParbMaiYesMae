@@ -9,15 +9,19 @@ const text = (formData: FormData, name: string) => {
   return typeof value === "string" ? value : "";
 };
 
-/** `member` repeats, one per chosen memberId, only when `chargedTo` is "some". */
+/**
+ * `member` repeats, one per chosen memberId. The form has no "everyone" choice, so the split is always
+ * the chosen Members ("some"); a `chargedTo` sent by the browser is ignored.
+ */
 export function sideExpenseInput(tripId: string, formData: FormData) {
   return {
     tripId,
+    title: text(formData, "title"),
     amount: text(formData, "amount"),
     spentOn: text(formData, "spentOn"),
     categoryId: text(formData, "categoryId"),
     note: text(formData, "note"),
-    chargedTo: text(formData, "chargedTo"),
+    chargedTo: "some",
     member: formData.getAll("member").filter((value): value is string => typeof value === "string"),
   };
 }
