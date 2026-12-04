@@ -63,7 +63,10 @@ export type PoolExpenseFormProps = {
   action: ExpenseFormAction;
   /** Where closing the sheet goes. */
   closeHref: string;
-  /** Reserved for SUC-22: the "who paid" switch (Advance), first in the form because it changes what saving does. */
+  /**
+   * First in the form, because it changes what saving does: the "who paid" switch (SUC-22
+   * `PaidBySwitch`, for the Trip creator and the Money holder). The Advance form puts its payer here.
+   */
   paidBySlot?: ReactNode;
   /** Reserved for SUC-21: the Receipt photo. */
   receiptSlot?: ReactNode;
@@ -71,9 +74,27 @@ export type PoolExpenseFormProps = {
 
 type Strings = ReturnType<typeof getStrings>["expenses"];
 
-/** Field messages by path; `closed` gets its own line instead of the generic one. */
-function expenseErrors(state: ExpenseActionResult | null, t: Strings): FormErrors {
+/**
+ * The words that differ when the same sheet records an Advance (SUC-22). The fields, their order,
+ * their checks and their messages stay the Pool expense's.
+ */
+export type ExpenseSheetCopy = {
+  title: string;
+  submit: string;
+  footnote: string;
+  titlePlaceholder: string;
+  /** The line for `forbidden`, instead of the generic failure. */
+  forbidden?: string;
+};
+
+/** The S11 sheet for a Pool expense, or (with `copy`) for an Advance, which has no Pool wallet note. */
+export type ExpenseSheetFormProps = Omit<PoolExpenseFormProps, "poolSatang" | "moneyHolderName"> &
+  ({ kind: "pool"; poolSatang: Satang; moneyHolderName: string } | { kind: "advance"; copy: ExpenseSheetCopy });
+
+/** Field messages by path; `closed` (and, when given, `forbidden`) get their own line instead of the generic one. */
+function expenseErrors(state: ExpenseActionResult | null, t: Strings, forbidden?: string): FormErrors {
   if (state && !state.ok && state.error === "closed") return { fields: new Map(), form: t.closed };
+  if (forbidden && state && !state.ok && state.error === "forbidden") return { fields: new Map(), form: forbidden };
   return formErrors(state as ActionResult | null, t.form.issues, t.failed);
 }
 
@@ -131,20 +152,14 @@ const chipClass = cn(
 type Notice = { text: string; tone: "help" | "done" };
 
 /** S11: record a Pool expense, or edit one. A sheet over the screen it came from. */
-export function PoolExpenseForm({
-  members,
-  categories,
-  defaultCategoryId,
-  today,
-  initial,
-  addCategory,
-  poolSatang,
-  moneyHolderName,
-  action,
-  closeHref,
-  paidBySlot,
-  receiptSlot,
-}: PoolExpenseFormProps) {
+export function PoolExpenseForm(props: PoolExpenseFormProps) {
+  return <ExpenseSheetForm kind="pool" {...props} />;
+}
+
+/** The S11 sheet itself. `PoolExpenseForm` and the Advance form (SUC-22) are its two uses. */
+export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
+  const { members, categories, defaultCategoryId, today, initial, addCategory, action, closeHref, paidBySlot, receiptSlot } = props;
+  const copy = props.kind === "advance" ? props.copy : null;
   const t = getStrings().expenses;
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, null);
@@ -185,7 +200,7 @@ export function PoolExpenseForm({
     categoryGroupRef.current?.querySelector<HTMLElement>('[role="radio"][data-state="checked"]')?.focus();
   }, [focusChosen]);
 
-  const errors = expenseErrors(state, t);
+  const errors = expenseErrors(state, t, copy?.forbidden);
   // A state as well as a ref: the sheet mounts the form after this component's first effects run.
   const formRef = useRef<HTMLFormElement>(null);
   const [formElement, setFormElement] = useState<HTMLFormElement | null>(null);
@@ -211,7 +226,9 @@ export function PoolExpenseForm({
   const chargedIds = (mode === "all" ? current : members.filter((m) => chosen.includes(m.memberId))).map((m) => m.memberId);
   const satang = amount.trim() ? parseBaht(amount) : null;
   const shares = satang && satang > 0 && chargedIds.length > 0 ? splitEqually(satang, chargedIds) : null;
-  const overSatang = satang !== null && satang > poolSatang ? satang - poolSatang : 0;
+  // An Advance is paid with the Member's own money: the Pool wallet has nothing to run short of here.
+  const pool = props.kind === "pool" ? props : null;
+  const overSatang = pool && satang !== null && satang > pool.poolSatang ? satang - pool.poolSatang : 0;
 
   const amountHelp = (
     <>
@@ -219,10 +236,10 @@ export function PoolExpenseForm({
       <span className={cn("block", shares && "text-[14px] leading-[1.45] font-semibold text-ink")}>
         {shares ? splitLine(shares) : t.form.amountHelp}
       </span>
-      {overSatang > 0 ? (
+      {pool && overSatang > 0 ? (
         <span className="mt-1.5 flex items-start gap-1.5 border-l-4 border-sun pl-2 text-[14px] leading-[1.45] font-semibold text-ink">
           <Icon icon={Wallet} size={16} className="mt-0.5" />
-          {format(t.form.overPool, { amount: formatBaht(overSatang), holder: moneyHolderName })}
+          {format(t.form.overPool, { amount: formatBaht(overSatang), holder: pool.moneyHolderName })}
         </span>
       ) : null}
     </>
@@ -237,15 +254,15 @@ export function PoolExpenseForm({
       onOpenChange={(open) => {
         if (!open) router.push(closeHref);
       }}
-      title={isEdit ? t.form.titleEdit : t.form.titleNew}
+      title={copy?.title ?? (isEdit ? t.form.titleEdit : t.form.titleNew)}
       footer={
         <>
           <Button type="submit" form={formId} block busy={isPending} busyLabel={t.form.saving}>
-            {isEdit ? t.form.submitEdit : t.form.submitNew}
+            {copy?.submit ?? (isEdit ? t.form.submitEdit : t.form.submitNew)}
           </Button>
           <p className="m-0 flex items-start gap-2 text-small text-ink-muted">
             <Icon icon={History} size={16} className="mt-0.5" />
-            {isEdit ? t.form.footnoteEdit : t.form.footnoteNew}
+            {copy?.footnote ?? (isEdit ? t.form.footnoteEdit : t.form.footnoteNew)}
           </p>
         </>
       }
@@ -284,7 +301,7 @@ export function PoolExpenseForm({
           name="title"
           autoComplete="off"
           maxLength={TITLE_MAX}
-          placeholder={t.form.titlePlaceholder}
+          placeholder={copy?.titlePlaceholder ?? t.form.titlePlaceholder}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           error={errors.fields.get("title")}

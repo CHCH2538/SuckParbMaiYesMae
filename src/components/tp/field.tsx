@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
-import { TriangleAlert, type LucideIcon } from "lucide-react";
+import { ChevronDown, TriangleAlert, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Icon } from "./icon";
 
@@ -151,6 +151,37 @@ export function TextAreaField({
         />
       </span>
       <FieldMessage id={ids} error={error} help={help} count={count} />
+    </div>
+  );
+}
+
+export type SelectFieldProps = ShellProps & ComponentProps<"select">;
+
+/**
+ * A labelled native select in the Field box (a Trip day). The phone's own picker opens; options use
+ * the surface colours so the list stays readable in dark mode.
+ */
+export function SelectField({ label, help, error, className, id, children, ...select }: SelectFieldProps) {
+  const ids = useFieldIds(id);
+  const describedBy = error ? ids.error : help ? ids.help : undefined;
+  return (
+    <div className={cn("mt-4 grid gap-1.5", className)}>
+      <label htmlFor={ids.input} className="text-label">
+        {label}
+      </label>
+      <span className={cn(boxClass(Boolean(error)), "relative")}>
+        <select
+          id={ids.input}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={cn(controlClass, "min-h-12 cursor-pointer pr-8 [&>option]:bg-surface-raised [&>option]:text-ink")}
+          {...select}
+        >
+          {children}
+        </select>
+        <Icon icon={ChevronDown} className="pointer-events-none absolute right-3.5" />
+      </span>
+      <FieldMessage id={ids} error={error} help={help} />
     </div>
   );
 }

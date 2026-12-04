@@ -19,6 +19,7 @@ import { addChange, type FieldChange } from "./change-history";
 import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWalletRoles } from "./collections";
 import { bahtAmount, choice, optionalName, requiredText, spentOn } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+import { canAttachReceiptFor, receiptViewOf, type ReceiptView } from "./receipts";
 import { DATABASE_ID, TABLES } from "./schema";
 import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
@@ -44,6 +45,11 @@ export type ExpenseRow = Models.Row & {
   categoryId: string;
   note: string | null;
   recordedByMemberId: string;
+  // SUC-21 Receipts (receipts.ts). Missing on rows from before the columns existed.
+  receiptFileId?: string | null;
+  receiptWaivedByMemberId?: string | null;
+  receiptWaivedByName?: string | null;
+  receiptWaivedAt?: string | null;
 };
 export type ShareRow = Models.Row & { tripId: string; expenseId: string; memberId: string; amountSatang: number };
 type CategoryRow = Models.Row & { tripId: string; name: string; nameKey: string };
@@ -74,9 +80,13 @@ export type PoolExpenseView = {
     shares: Array<{ member: ExpenseMember; satang: Satang }>;
     /** True only while the stored split is exactly the Members now. */
     chargedToAll: boolean;
-  };
+  } & ReceiptView;
   /** The viewer is the Trip creator or Money holder and the Trip is not Closed. */
   canManage: boolean;
+  /** SUC-21: the viewer recorded it, created the Trip or holds its money, and the Trip is not Closed. */
+  canAttachReceipt: boolean;
+  /** SUC-21: the viewer is the Trip creator or Money holder, the Trip is not Closed, and it has neither a Receipt nor a waiver. */
+  canWaiveReceipt: boolean;
   /** The edit form's props, for whoever can manage. */
   form: (PoolExpenseForm & { initial: PoolExpenseInitial }) | null;
 };
@@ -282,12 +292,13 @@ export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: str
   if (!me) return null;
   const row = await getExpenseRow(db, tripId, expenseId);
   if (!row) return null;
-  const [memberRows, shares, categories, isEdited, managerId] = await Promise.all([
+  const [memberRows, shares, categories, isEdited, managerId, canAttachReceipt] = await Promise.all([
     listMemberRows(db, tripId),
     listShareRows(db, expenseId),
     listCategories(db, tripId),
     isEditedExpense(db, tripId, expenseId),
     creatorOrMoneyHolderOfOpenTrip(ctx, tripId),
+    canAttachReceiptFor(ctx, tripId, expenseId),
   ]);
   const members = inTripOrder(memberRows);
   const order = splitMemberIds(shares, members);
@@ -307,7 +318,9 @@ export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: str
     isEdited,
     shares: order.map((memberId) => ({ member: memberRef(memberId, members, me.$id), satang: satangOf.get(memberId)! })),
     chargedToAll,
+    ...receiptViewOf(row, members),
   };
+  const canWaiveReceipt = managerId !== null && expense.receipt === null && expense.receiptWaiver === null;
 
   let form: PoolExpenseView["form"] = null;
   if (managerId !== null) {
@@ -326,7 +339,7 @@ export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: str
       },
     };
   }
-  return { expense, canManage: managerId !== null, form };
+  return { expense, canManage: managerId !== null, canAttachReceipt, canWaiveReceipt, form };
 }
 
 /** True when the actor may record Pool expenses: the Trip creator or Money holder of an open Trip. */
@@ -580,13 +593,16 @@ export const updatePoolExpense = defineMutation({
   },
 });
 
-/** S13 delete: the Trip creator or Money holder deletes a Pool expense. Its money goes back to the Pool wallet. */
+/**
+ * S13 delete: the Trip creator or Money holder deletes a Pool expense. Its money goes back to the Pool wallet.
+ * Returns its Receipt's file (SUC-21), for the caller to remove from the bucket once the delete is saved.
+ */
 export const deletePoolExpense = defineMutation({
   name: "deletePoolExpense",
   input: z.object({ tripId: rowId, expenseId: rowId }),
   authorize: async (ctx, input) =>
     (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null && (await getExpenseRow(ctx.db, input.tripId, input.expenseId)) !== null,
-  run: async (ctx, input) => {
+  run: async (ctx, input): Promise<{ receiptFileId: string | null }> => {
     const { db } = ctx;
     const me = await managerNow(ctx, input.tripId, deletePoolExpense.name);
     const [before, memberRows, stored] = await Promise.all([
@@ -613,6 +629,7 @@ export const deletePoolExpense = defineMutation({
         transactionId,
       );
     });
+    return { receiptFileId: before.receiptFileId ?? null };
   },
 });
 
