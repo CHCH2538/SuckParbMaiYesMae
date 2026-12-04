@@ -3,18 +3,23 @@
 // SUC-10 Collections screens for the design system preview (dev only): S07 and S08 states.
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Share } from "lucide-react";
-import { Button, Toast, TopBar } from "@/components/tp";
+import { Button, Toast, TopBar, buttonVariants } from "@/components/tp";
 import { tripStyle } from "@/components/tp/trip-style";
 import type { FormAction } from "@/app/(app)/trips/[tripId]/collections/_components/types";
 import { NewCollectionForm } from "@/app/(app)/trips/[tripId]/collections/new/_components/new-collection-form";
 import { CollectionDetail } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/collection-detail";
 import { RecordPaymentSheet } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/record-payment-sheet";
+import { EditCollectionSheet } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/edit-collection-sheet";
+import { DeleteCollectionSheet } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/delete-collection-sheet";
+import { SavedToast } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/saved-toast";
 import type {
   CollectionMemberRow,
   CollectionSummary,
 } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/types";
 import { formatBaht } from "@/domain/money";
+import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { MEMBERS } from "./fixtures";
 
@@ -153,6 +158,72 @@ const recordHref = (memberId: string) => `${HERE}?record=${memberId}#collections
 /** The recorded view: กาย is part paid, so the sheet starts at what is left. */
 const recordRestHref = (memberId: string) => `${HERE}?record=${memberId}&view=recorded#collections`;
 
+// S08 manage: the edit and delete sheets open from `?collection-sheet=`, as `?edit=1` / `?delete=1` will.
+type ManageSheet = "edit" | "edit-errors" | "delete" | "delete-forbidden";
+const sheetHref = (sheet: ManageSheet) => `${HERE}?collection-sheet=${sheet}#collections`;
+const MANAGE = { editHref: sheetHref("edit"), deleteHref: sheetHref("delete") };
+
+const editErrorAction: FormAction = async () => ({
+  ok: false,
+  error: "invalid",
+  issues: [
+    { path: "name", code: "too_long" },
+    { path: "dueDate", code: "past" },
+  ],
+});
+const forbiddenAction: FormAction = async () => {
+  await wait(600);
+  return { ok: false, error: "forbidden" };
+};
+
+/** Opens a manage sheet from the query. The error states submit once on open, to show the result. */
+function ManageFromQuery() {
+  const params = useSearchParams();
+  const sheet = params.get("collection-sheet") as ManageSheet | null;
+  useEffect(() => {
+    if (sheet !== "edit-errors" && sheet !== "delete-forbidden") return;
+    const timer = setTimeout(() => document.querySelector<HTMLFormElement>("[role=dialog] form")?.requestSubmit(), 400);
+    return () => clearTimeout(timer);
+  }, [sheet]);
+  const closeHref = `${HERE}#collections`;
+  const collection = { collectionId: "c2", collectionNumber: 2, name: null, dueDate: "2027-03-01" };
+  if (sheet === "edit" || sheet === "edit-errors") {
+    return (
+      <EditCollectionSheet
+        key={sheet}
+        collection={sheet === "edit" ? collection : { ...collection, name: "ค่าที่พักกับค่าเรือข้ามเกาะ รอบสอง" }}
+        today="2027-01-16"
+        action={sheet === "edit" ? saveAction : editErrorAction}
+        closeHref={closeHref}
+      />
+    );
+  }
+  if (sheet === "delete" || sheet === "delete-forbidden") {
+    return (
+      <DeleteCollectionSheet
+        key={sheet}
+        collection={collection}
+        action={sheet === "delete" ? saveAction : forbiddenAction}
+        closeHref={closeHref}
+      />
+    );
+  }
+  return null;
+}
+
+/** Each press shows a SavedToast again (it clears itself, then replaces the URL). */
+function ToastTrigger({ label, children }: { label: string; children: (key: number) => ReactNode }) {
+  const [turn, setTurn] = useState(0);
+  return (
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setTurn(turn + 1)}>
+        {label}
+      </Button>
+      {turn > 0 ? children(turn) : null}
+    </>
+  );
+}
+
 /** A stand-in for dev's LIFF ShareToGroupButton: each press shows the next result's toast. */
 function ShareDemo() {
   const results = ["ส่งเข้ากลุ่มแล้ว", "ยังไม่ได้แชร์ กดแชร์ได้อีกครั้ง", "แชร์จากตรงนี้ไม่ได้ เปิดในแอป LINE แล้วลองใหม่"];
@@ -272,8 +343,66 @@ export function CollectionsDemos() {
           />
         </Screen>
       </State>
+
+      <State label="S08 manage, as the Trip creator: nobody has paid, so delete is a link (edit and delete open sheets)">
+        <Screen>
+          <CollectionDetail
+            summary={{ ...summary, collectionId: "c2", collectionNumber: 2, name: "เก็บเงินรอบที่ 2", dueDate: "2027-03-01", collectedSatang: 0, paidCount: 0 }}
+            members={PEOPLE.map((p) => owes(p.memberId, p.displayName))}
+            canRecord
+            recordHref={recordHref}
+            manage={MANAGE}
+          />
+        </Screen>
+      </State>
+      <State label="S08 manage, delete disabled: someone has paid or sent a Slip">
+        <Screen>
+          <CollectionDetail
+            summary={{ ...summary, collectedSatang: 4_000_000, paidCount: 3 }}
+            members={HOLDER_VIEW}
+            canRecord
+            recordHref={recordHref}
+            manage={{ editHref: MANAGE.editHref }}
+          />
+        </Screen>
+      </State>
+      <State label="S08 manage sheets (open from the query, as ?edit=1 and ?delete=1 will)">
+        <div className="flex flex-wrap gap-2">
+          {(["edit", "edit-errors", "delete", "delete-forbidden"] as const).map((sheet) => (
+            <Link key={sheet} href={sheetHref(sheet)} scroll={false} className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}>
+              {sheet}
+            </Link>
+          ))}
+        </div>
+      </State>
+      <State label="SavedToast: S08 after recording by hand (record.doneLeft), then the query is cleared">
+        <ToastTrigger label="บันทึกกายจ่าย ฿5,000">
+          {(turn) => (
+            <div className="mt-3">
+              <Screen>
+                <CollectionDetail
+                  key={turn}
+                  summary={{ ...summary, collectedSatang: 4_500_000, paidCount: 3 }}
+                  members={[]}
+                  canRecord={false}
+                  recordedToast={{ displayName: "กาย", amountSatang: 500_000, remainingSatang: 500_000 }}
+                />
+              </Screen>
+            </div>
+          )}
+        </ToastTrigger>
+      </State>
+      <State label="SavedToast: Trip home after a delete (?deleted=2)">
+        <ToastTrigger label="ลบเก็บเงินรอบที่ 2">
+          {(turn) => (
+            <SavedToast key={turn} message={format(t.deleted, { number: 2 })} clearHref={`${HERE}#collections`} />
+          )}
+        </ToastTrigger>
+      </State>
+
       <Suspense>
         <RecordFromQuery />
+        <ManageFromQuery />
       </Suspense>
     </>
   );

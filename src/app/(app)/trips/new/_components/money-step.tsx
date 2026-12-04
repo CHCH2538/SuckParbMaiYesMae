@@ -19,15 +19,21 @@ type Props = {
   collectionError: (index: number, field: "amount" | "dueDate") => string | undefined;
 };
 
-/** What every Member pays across the planned collections, while every amount reads as baht. */
+/**
+ * What every Member pays across the planned Collections: a preview only, the server parses again.
+ * A Collection still blank (just added) doesn't hide the line; one that doesn't read as baht does.
+ */
 function perPersonTotal(collections: CollectionDraft[]) {
   let total = 0;
+  let counted = 0;
   for (const collection of collections) {
+    if (!collection.amount.trim()) continue;
     const satang = parseBaht(collection.amount);
     if (satang === null) return null;
     total += satang;
+    counted += 1;
   }
-  return total;
+  return counted > 0 ? total : null;
 }
 
 /**
@@ -44,7 +50,7 @@ export function MoneyStep({ creatorName, promptPayId, onPromptPayIdChange, error
 
   const change = (key: number, patch: Partial<CollectionDraft>) =>
     onCollectionsChange(collections.map((collection) => (collection.key === key ? { ...collection, ...patch } : collection)));
-  const add = () => onCollectionsChange([...collections, { key: Math.max(0, ...collections.map((r) => r.key)) + 1, amount: "", dueDate: "" }]);
+  const add = () => onCollectionsChange([...collections, { key: Math.max(0, ...collections.map((c) => c.key)) + 1, amount: "", dueDate: "" }]);
 
   return (
     <>
@@ -79,10 +85,10 @@ export function MoneyStep({ creatorName, promptPayId, onPromptPayIdChange, error
                 <IconButton
                   icon={X}
                   label={format(t.removeCollection, { number: index + 1 })}
-                  onClick={() => onCollectionsChange(collections.filter((r) => r.key !== collection.key))}
+                  onClick={() => onCollectionsChange(collections.filter((c) => c.key !== collection.key))}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-x-2.5 [&>*]:mt-1.5 [&>*]:min-w-0">
+              <div className="grid grid-cols-2 gap-x-2.5 [&>*]:mt-1.5 [&>*]:min-w-0 [&>*]:grid-cols-[minmax(0,1fr)] [&>*>span]:px-2.5">
                 <Field
                   label={t.collectionAmount}
                   prefix="฿"

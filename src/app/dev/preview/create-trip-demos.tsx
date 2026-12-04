@@ -28,7 +28,7 @@ function State({ label, children }: { label: string; children: ReactNode }) {
  * The real form, walked to a step by filling the details and pressing ต่อไป. The last step is never
  * submitted here: saving needs Appwrite.
  */
-function CreateTripDemo({ step }: { step: 0 | 1 | 2 }) {
+function CreateTripDemo({ step, collections }: { step: 0 | 1 | 2; collections?: "two" | "errors" }) {
   const ref = useRef<HTMLDivElement>(null);
   const done = useRef(false);
   useEffect(() => {
@@ -45,11 +45,39 @@ function CreateTripDemo({ step }: { step: 0 | 1 | 2 }) {
       Array.from(root.querySelectorAll<HTMLButtonElement>("button[type=submit]"))
         .find((b) => b.textContent === t.next)
         ?.click();
+    const press = (label: string) =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>("button"))
+        .find((b) => b.textContent === label)
+        ?.click();
+    // Two planned Collections; "errors" leaves one amount unreadable and one due date empty, then
+    // presses สร้างทริป, which stops on the step's own checks. It presses only once both errors are
+    // in place: a valid form would call the real createTripAction.
+    const plan = () => {
+      fill(root.querySelector<HTMLInputElement>('input[inputmode="numeric"]'), "0812345678");
+      press(t.money.addCollection);
+      // One press per render: add() builds on the Collections it was rendered with.
+      setTimeout(() => press(t.money.addCollection), 50);
+      setTimeout(() => {
+        const amounts = root.querySelectorAll<HTMLInputElement>('fieldset input[inputmode="decimal"]');
+        const dues = root.querySelectorAll<HTMLInputElement>('fieldset input[type="date"]');
+        if (amounts.length !== 2 || dues.length !== 2) return;
+        fill(amounts[0], "10,000");
+        fill(dues[0], "2027-01-15");
+        fill(amounts[1], collections === "errors" ? "ห้าพัน" : "5,000");
+        if (collections === "two") fill(dues[1], "2027-03-01");
+        if (collections === "errors" && dues[1]!.value === "")
+          setTimeout(() => press(t.submit), 50);
+      }, 150);
+    };
     setTimeout(() => {
       next();
-      if (step === 2) setTimeout(next, 50);
+      if (step === 2)
+        setTimeout(() => {
+          next();
+          if (collections) setTimeout(plan, 50);
+        }, 50);
     }, 50);
-  }, [step]);
+  }, [step, collections]);
   return (
     <div ref={ref} className="border-2 border-dashed border-line px-3">
       <CreateTripForm creatorName="ต้น" maxOpenTrips={20} />
@@ -73,6 +101,12 @@ export function CreateTripDemos() {
       </State>
       <State label="S03 step 3, money (the top-bar back and the browser back both return to the look step)">
         <CreateTripDemo step={2} />
+      </State>
+      <State label="S03 money: two planned Collections, with the per-person total">
+        <CreateTripDemo step={2} collections="two" />
+      </State>
+      <State label="S03 money: two Collections with field errors (unreadable amount, empty due date)">
+        <CreateTripDemo step={2} collections="errors" />
       </State>
     </>
   );
