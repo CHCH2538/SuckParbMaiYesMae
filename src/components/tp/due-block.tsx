@@ -1,20 +1,23 @@
 import type { ComponentProps, ReactNode } from "react";
+import type { Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { Amount } from "./amount";
 
 export type DueBlockProps = Omit<ComponentProps<"div">, "children"> & {
-  /** Round and due date: "เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค." */
-  label: ReactNode;
-  /** My amount for this round, in integer satang. */
-  satang: number;
+  /** The Collection's name: "เก็บเงินรอบที่ 1" (the Thai term for a Collection). */
+  collection: ReactNode;
+  /** The Collection's due date, as shown: "ภายใน 15 ม.ค." */
+  due?: ReactNode;
+  /** What the viewer owes this Collection, in integer satang. */
+  satang: Satang;
   /** A status pill: what the viewer must do. */
   status: ReactNode;
   /** An extra line under the amount ("จ่ายไปแล้ว ฿5,000"). */
   note?: ReactNode;
 };
 
-/** One Collection from the viewer's side: round, due date, my amount, my status. */
-export function DueBlock({ label, satang, status, note, className, ...props }: DueBlockProps) {
+/** One Collection from the viewer's side: its name, due date, my amount and my status. */
+export function DueBlock({ collection, due, satang, status, note, className, ...props }: DueBlockProps) {
   return (
     <div
       className={cn(
@@ -24,7 +27,10 @@ export function DueBlock({ label, satang, status, note, className, ...props }: D
       {...props}
     >
       <div className="min-w-0">
-        <p className="m-0 text-small text-ink-muted">{label}</p>
+        <p className="m-0 text-small text-ink-muted">
+          {collection}
+          {due ? <> · {due}</> : null}
+        </p>
         <Amount satang={satang} size="md" className="mt-0.5 block" />
         {note ? <p className="m-0 mt-1.5 text-[13px] leading-[1.3] font-medium text-ink-muted">{note}</p> : null}
       </div>

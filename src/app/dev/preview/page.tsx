@@ -35,6 +35,7 @@ import { tripStyle } from "@/components/tp/trip-style";
 import { STICKER_CATEGORIES } from "@/domain/stickers";
 import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
 import { getStrings } from "@/strings";
+import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import {
   ButtonDemo,
@@ -54,8 +55,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Development only. Production builds return 404 unless NEXT_PUBLIC_SHOW_PREVIEW=1 at build time.
-const enabled = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_SHOW_PREVIEW === "1";
+// Development only: 404 on the production deployment (rules and tests in ./enabled.ts).
+const enabled = isPreviewEnabled({
+  NODE_ENV: process.env.NODE_ENV,
+  VERCEL_ENV: process.env.VERCEL_ENV,
+  NEXT_PUBLIC_SHOW_PREVIEW: process.env.NEXT_PUBLIC_SHOW_PREVIEW,
+});
 
 /** One component block: an English name for developers, then its states. */
 function Block({ id, name, children }: { id: string; name: string; children: ReactNode }) {
@@ -300,15 +305,16 @@ export default function PreviewPage() {
       </Block>
 
       <Block id="due" name="DueBlock">
-        <DueBlock label="เก็บเงินรอบที่ 1 · ภายใน 15 ม.ค." satang={1000000} status={<Pill variant="unpaid">ยังไม่จ่าย</Pill>} />
-        <DueBlock label="เก็บเงินรอบที่ 2 · ภายใน 1 มี.ค." satang={500000} status={<Pill variant="wait">รอคนถือเงินตรวจ</Pill>} />
+        <DueBlock collection="เก็บเงินรอบที่ 1" due="ภายใน 15 ม.ค." satang={1000000} status={<Pill variant="unpaid">ยังไม่จ่าย</Pill>} />
+        <DueBlock collection="เก็บเงินรอบที่ 2" due="ภายใน 1 มี.ค." satang={500000} status={<Pill variant="wait">รอคนถือเงินตรวจ</Pill>} />
         <DueBlock
-          label="เก็บเงินรอบที่ 3 · ภายใน 20 มี.ค."
+          collection="เก็บเงินรอบที่ 3"
+          due="ภายใน 20 มี.ค."
           satang={500000}
           note="จ่ายไปแล้ว ฿2,000"
           status={<Pill variant="alert">เลยกำหนด</Pill>}
         />
-        <DueBlock label="เก็บเงินรอบที่ 0 · มัดจำ" satang={200000} status={<Pill variant="paid">จ่ายแล้ว</Pill>} />
+        <DueBlock collection="เก็บเงินมัดจำ" satang={200000} status={<Pill variant="paid">จ่ายแล้ว</Pill>} />
       </Block>
 
       <Block id="tile" name="TripTile">

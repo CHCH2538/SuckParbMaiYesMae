@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import type { Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { Amount } from "./amount";
 import { ProgressBar } from "./progress-bar";
@@ -7,10 +8,13 @@ import { tripStyle, type TripThemeProp } from "./trip-style";
 export type PoolHeroProps = Omit<ComponentProps<"section">, "children"> & {
   /** The Trip's stored colour key: "mint" or "mix-200-sod". */
   theme: TripThemeProp;
-  /** "เงินกองกลาง" */
+  /** "เงินกองกลาง" (the Pool wallet). */
   label: ReactNode;
-  /** The Pool balance in integer satang. */
-  satang: number;
+  /**
+   * The Pool wallet total: what the Pool wallet holds now, in integer satang. Not a Balance
+   * (a Balance is one Member's position). The dev data layer computes it.
+   */
+  satang: Satang;
   /** A progress bar at 72% width, e.g. a Collection's progress. */
   progress?: { value: number; label: string };
   /** "เก็บแล้ว 4 จาก 6 คน" */
