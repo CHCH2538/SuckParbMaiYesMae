@@ -38,6 +38,14 @@ _Avoid_: Owner, admin, organiser
 A person who belongs to a Trip and shares in its money.
 _Avoid_: Participant, user, friend
 
+**Name-only Member**:
+A Member added by name by the Trip creator, with no LINE account behind it (a child, or someone who won't sign in). A person joining by the Invite link can claim it, which keeps its payments.
+_Avoid_: Guest, placeholder, dummy
+
+**Invite link**:
+The one active link per Trip that adds whoever opens it as a Member, with no approval step. The Trip creator can turn it off and make a new one.
+_Avoid_: Join code, referral link
+
 **Left member**:
 A Member who dropped out after money was recorded for them; their payments and Balance remain part of the Trip.
 _Avoid_: Removed, inactive, deleted

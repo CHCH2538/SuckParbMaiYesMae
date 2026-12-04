@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { JoinPreview } from "@/server/data/members";
+import type { TripLook } from "@/server/data/trips";
+import { getStrings } from "@/strings";
+
+const redirect = vi.fn((url: string) => {
+  throw new Error(`redirect ${url}`);
+});
+vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url), useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "กาย" })) }));
+vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
+vi.mock("./actions", () => ({ joinTripAction: vi.fn() }));
+const preview = vi.fn(async (): Promise<JoinPreview> => ({ state: "invalid" }));
+vi.mock("@/server/data/members", () => ({ getJoinPreview: () => preview() }));
+
+const { default: JoinPage } = await import("./page");
+const t = getStrings().members.join;
+const props = { params: Promise.resolve({ token: "A".repeat(32) }) } as PageProps<"/join/[token]">;
+const trip = {
+  name: "ญี่ปุ่น",
+  destination: "Tokyo",
+  startDate: "2027-04-03",
+  endDate: "2027-04-07",
+  look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" } as TripLook,
+};
+
+afterEach(cleanup);
+
+describe("Join page (S05)", () => {
+  it("says the link is dead and offers my Trips", async () => {
+    render(await JoinPage(props));
+    expect(screen.getByRole("heading", { name: t.invalidTitle })).toBeTruthy();
+    expect(screen.getByRole("link", { name: t.toMyTrips })).toHaveProperty("href", expect.stringMatching(/\/$/));
+  });
+
+  it("sends a Member straight to the Trip home", async () => {
+    preview.mockResolvedValueOnce({ state: "member", tripId: "t1" });
+    await expect(JoinPage(props)).rejects.toThrow("redirect /trips/t1");
+  });
+
+  it("previews the Trip with one Join button", async () => {
+    preview.mockResolvedValueOnce({ state: "open", trip, inviterName: "ต้น", memberNames: ["ต้น", "แพร"], unclaimed: [] });
+    render(await JoinPage(props));
+    expect(screen.getByText("ต้นชวนเข้าทริปนี้")).toBeTruthy();
+    expect(screen.getByText("สมาชิกตอนนี้ 2 คน")).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.join })).toBeTruthy();
+  });
+
+  it("offers unclaimed names, with joining as someone new chosen by default", async () => {
+    preview.mockResolvedValueOnce({ state: "open", trip, inviterName: "ต้น", memberNames: ["ต้น", "จูน"], unclaimed: [{ id: "m3", name: "จูน" }] });
+    render(await JoinPage(props));
+    expect(screen.getByRole("radio", { name: /จูน/ }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("radio", { name: new RegExp(t.newPerson) }).getAttribute("aria-checked")).toBe("true");
+  });
+});

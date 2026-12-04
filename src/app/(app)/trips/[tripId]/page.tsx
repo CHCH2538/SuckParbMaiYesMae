@@ -1,0 +1,40 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Settings } from "lucide-react";
+import { IconButton } from "@/components/tp";
+import { formatThaiDateRange } from "@/domain/thai-date";
+import { requireActor } from "@/server/auth/session";
+import { getDataContext } from "@/server/data";
+import { getTripFor } from "@/server/data/trips";
+import { getStrings } from "@/strings";
+
+// Trip home placeholder: proves the Member-only check. The real Trip home (S06) is its own ticket.
+export default async function TripPage({ params }: PageProps<"/trips/[tripId]">) {
+  const { tripId } = await params;
+  await requireActor(`/trips/${encodeURIComponent(tripId)}`);
+  const trip = await getTripFor(await getDataContext(), tripId);
+  if (!trip) notFound();
+
+  const strings = getStrings();
+  return (
+    <main className="flex flex-1 flex-col gap-4 py-8">
+      <div className="flex items-center justify-between">
+        <Link href="/" className="text-base underline">
+          {strings.trip.back}
+        </Link>
+        {trip.isCreator && !trip.closed ? (
+          <IconButton href={`/trips/${trip.id}/settings`} icon={Settings} label={strings.trip.settings.title} />
+        ) : null}
+      </div>
+      <p className="text-6xl font-extrabold">{trip.look.code}</p>
+      <h1 className="text-3xl font-bold">{trip.name}</h1>
+      <p className="text-base">
+        {trip.destination} · {formatThaiDateRange(trip.startDate, trip.endDate)}
+      </p>
+      <p className="text-base">{strings.trip.phase[trip.closed ? "closed" : trip.phase]}</p>
+      <Link href={`/trips/${encodeURIComponent(trip.id)}/members`} className="text-base underline">
+        {strings.trip.members}
+      </Link>
+    </main>
+  );
+}
