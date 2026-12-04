@@ -7,7 +7,7 @@ import { formatBaht } from "@/domain/money";
 import { format, getStrings } from "@/strings";
 import { CelebrateOnce } from "./celebrate-once";
 import { formatThaiTime } from "./format-time";
-import { SlipDetails, SlipGlyph, SlipResult, SlipThumb } from "./slip-result";
+import { SlipDetails, SlipGlyph, SlipResult, SlipThumb, safeSlipSrc } from "./slip-result";
 import type { SlipContext, SlipState } from "./types";
 
 export type SlipStatusProps = SlipContext & {
@@ -33,7 +33,8 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
   );
 
   if (slip.status === "waiting") {
-    const src = slip.imageSrc ?? localPreviewSrc;
+    const raw = slip.imageSrc ?? localPreviewSrc;
+    const src = raw ? safeSlipSrc(raw) : null;
     return (
       <SlipResult
         visual={<SlipGlyph ring="dash" icon={Clock} />}

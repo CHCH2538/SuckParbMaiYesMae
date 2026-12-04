@@ -36,7 +36,6 @@ function fakeSlipSvg(seed = 11) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200"><rect x=".5" y=".5" width="119" height="199" rx="6" fill="#fff" stroke="#D9D2C4"/><path d="M6 .5h108a5.5 5.5 0 0 1 5.5 5.5v26H.5V6A5.5 5.5 0 0 1 6 .5z" fill="#0A0F2C"/><circle cx="60" cy="58" r="13" fill="#FFD84D"/><path d="M53.5 58.5l4.5 4.5 8.5-9" stroke="#0A0F2C" stroke-width="3" fill="none"/><text x="60" y="96" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="17" fill="#0A0F2C">฿10,000</text><g fill="#D9D2C4"><rect x="14" y="112" width="52" height="5"/><rect x="74" y="112" width="32" height="5"/><rect x="14" y="126" width="40" height="5"/></g><g fill="#0A0F2C">${qr}</g></svg>`;
 }
 const fakeSlipFile = (seed?: number) => new File([fakeSlipSvg(seed)], "slip.svg", { type: "image/svg+xml" });
-const fakeSlipSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(fakeSlipSvg(5))}`;
 
 /** One screen: the page's TopBar over the component, tall enough that the actions sit at the bottom. */
 function Screen({ label, onReplay, children }: { label: string; onReplay?: () => void; children: ReactNode }) {
@@ -170,10 +169,6 @@ function SenderScreen({ demo }: { demo: SenderDemo }) {
 const STATUS_DEMOS: Array<{ label: string; slip: Exclude<SlipState, { status: "none" }> }> = [
   { label: "waiting (S10 sent, from the page)", slip: { status: "waiting", sentAt: "2027-01-15T07:32:00Z", isUnchecked: false } },
   {
-    label: "waiting: sent anyway (unchecked), with the image from the private route",
-    slip: { status: "waiting", sentAt: "2027-01-14T13:05:00Z", isUnchecked: true, imageSrc: fakeSlipSrc },
-  },
-  {
     label: "confirmed, part: no celebration, จ่ายส่วนที่เหลือ",
     slip: { status: "confirmed", slipId: "demo-part", confirmedAt: "2027-01-15T07:32:00Z", satang: 600_000, remainingSatang: 400_000 },
   },
@@ -209,6 +204,26 @@ function ConfirmedScreen() {
   );
 }
 
+/** Stands in for the private image route with a blob: URL (SlipThumb allows only blob: and same-origin paths). */
+function UncheckedWithImageScreen() {
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    const url = URL.createObjectURL(fakeSlipFile(5));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL exists only in the browser
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, []);
+  return (
+    <Screen label="waiting: sent anyway (unchecked), with the Slip image">
+      <SlipStatus
+        {...CONTEXT}
+        newSlipHref={HERE}
+        slip={{ status: "waiting", sentAt: "2027-01-14T13:05:00Z", isUnchecked: true, imageSrc: src }}
+      />
+    </Screen>
+  );
+}
+
 export function SlipDemos() {
   return (
     <>
@@ -216,6 +231,7 @@ export function SlipDemos() {
         <SenderScreen key={demo.id} demo={demo} />
       ))}
       <ConfirmedScreen />
+      <UncheckedWithImageScreen />
       {STATUS_DEMOS.map((demo) => (
         <Screen key={demo.label} label={demo.label}>
           <SlipStatus {...CONTEXT} newSlipHref={HERE} slip={demo.slip} />

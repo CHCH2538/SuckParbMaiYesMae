@@ -96,14 +96,29 @@ export function SlipDetails({ rows }: { rows: Array<{ label: string; value: Reac
 }
 
 /**
+ * The only image sources a Slip may use: the picked file's object URL (`blob:`), or a same-origin
+ * path such as the authed `/api/trips/{tripId}/slips/{slipId}/image` route. Anything else (another
+ * host, protocol-relative `//`, `javascript:`, `data:`) is refused with null.
+ */
+export function safeSlipSrc(src: string): string | null {
+  if (src.startsWith("blob:")) return src;
+  // "//host" and "/\host" both leave the origin in browsers.
+  if (src.startsWith("/") && !src.startsWith("//") && !src.startsWith("/\\")) return src;
+  return null;
+}
+
+/**
  * The Slip image itself: the picked file (an object URL) or the authed image route. A plain <img>,
- * because the route is private and no-store (next/image would cache it on our server).
+ * because the route is private and no-store (next/image would cache it on our server). Renders
+ * nothing when the source is not one safeSlipSrc allows.
  */
 export function SlipThumb({ src, alt, size = "md" }: { src: string; alt: string; size?: "sm" | "md" }) {
+  const safeSrc = safeSlipSrc(src);
+  if (safeSrc === null) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- private, no-store image route (dev-lead)
     <img
-      src={src}
+      src={safeSrc}
       alt={alt}
       className={cn(
         "block h-auto border-2 border-ink bg-surface object-contain object-top",

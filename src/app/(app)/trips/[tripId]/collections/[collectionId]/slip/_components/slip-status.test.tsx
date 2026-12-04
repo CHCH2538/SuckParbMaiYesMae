@@ -105,3 +105,17 @@ describe("SlipStatus rejected (S10 rejected)", () => {
     expect(screen.getByRole("link", { name: "ส่งสลิปใหม่" }).getAttribute("href")).toBe(NEW);
   });
 });
+
+describe("SlipStatus image source", () => {
+  it("drops the Slip row when imageSrc is not a blob: URL or same-origin path", () => {
+    render(
+      <SlipStatus
+        {...context}
+        newSlipHref={NEW}
+        slip={{ status: "waiting", sentAt: "2027-01-15T07:32:00Z", isUnchecked: false, imageSrc: "https://evil.example/x.png" }}
+      />,
+    );
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByText("สลิป")).toBeNull();
+  });
+});
