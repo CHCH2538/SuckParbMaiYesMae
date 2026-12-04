@@ -29,6 +29,22 @@ describe("CelebrationShare (SUC-45 fallback)", () => {
     expect(replace).toHaveBeenCalledWith("/trips/t1/approvals?confirmed=s1", { scroll: false });
   });
 
+  it("moves focus to the screen's title when it goes away, so focus never drops to the page", async () => {
+    render(
+      <>
+        <h1>ยืนยันสลิป</h1>
+        <CelebrationShare share={share} />
+      </>,
+    );
+    const button = await screen.findByRole("button", { name: "แชร์ในกลุ่ม" });
+    button.focus();
+    fireEvent.click(button);
+    const title = screen.getByRole("heading", { level: 1, name: "ยืนยันสลิป" });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    // Focusable by script only: not added to the Tab order.
+    expect(title.getAttribute("tabindex")).toBe("-1");
+  });
+
   it("stays when the picker was closed without sending", async () => {
     liff.shareToLine.mockResolvedValue("cancelled");
     render(<CelebrationShare share={share} />);
