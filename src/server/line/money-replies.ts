@@ -1,0 +1,205 @@
+import "server-only";
+import type { PaymentStatus } from "@/domain/collections";
+import { bangkokDay } from "@/domain/thai-date";
+import { bangkokToday } from "@/domain/trip-phase";
+import { format, getStrings } from "@/strings";
+import type { Actor } from "../data/mutation";
+import { countPendingApprovals } from "../data/payments";
+import { getPoolLogFor, type PoolLogEntry } from "../data/pool-log";
+import { getTripHomeFor, type HomeCollectionView, type TripHomeView } from "../data/trip-home";
+import type { TripView } from "../data/trips";
+import type { BotDeps } from "./webhook";
+import type { LineMessage } from "./client";
+import {
+  balanceReply,
+  poolCard,
+  statusReply,
+  type PoolCollect,
+  type StatusCollection,
+  type StatusMemberState,
+} from "./cards/money";
+import { tripThemeKey } from "./messages";
+
+/**
+ * The bot's money replies (SUC-18): "status", "balance" and "pool", built from the Trip home's read so
+ * the bot and the app agree. Members only: getTripHomeFor is null for anyone else, and so is the reply.
+ *
+ * Group rule (SUC-16 security review): a group reply never shows a Balance or one Member's amount,
+ * never the Money holder's approvals count, and never a rejected Slip. The group inputs of the card
+ * builders have no fields for those, so a group reply can't carry them.
+ */
+
+export type MoneyCommand = "pool" | "status" | "balance";
+export type Audience = "group" | "user";
+
+type Deps = Pick<BotDeps, "db" | "links">;
+
+/** Pool log rows on the card. */
+const POOL_LOG_ROWS = 5;
+
+/** The reply to `command` about `tripId` for `actor`, or null when they aren't its Member. */
+export async function moneyReply(
+  deps: Deps,
+  input: { actor: Actor; tripId: string; command: MoneyCommand; audience: Audience },
+): Promise<LineMessage | null> {
+  const ctx = { actor: input.actor, db: deps.db };
+  const today = bangkokToday();
+  const home = await getTripHomeFor(ctx, input.tripId, today);
+  if (!home) return null;
+  if (input.command === "balance") return balance(deps, home, input.audience);
+  if (input.command === "status") return status(deps, home, input.audience, today);
+  const log = await getPoolLogFor(ctx, input.tripId, { limit: POOL_LOG_ROWS });
+  return log && pool(deps, home, log.entries, input.audience, today);
+}
+
+/** "unpaid" for unpaid and part-paid: a group never learns who paid part. (The home leaves exempt Members out.) */
+function stateOf(status: PaymentStatus): StatusMemberState {
+  // TODO(SUC-13): "rejected" when the Member's latest Slip for this Collection was rejected. Slips have
+  // no rejection record until the Slip PR lands, so nobody is "rejected" yet.
+  return status === "paid" ? "paid" : status === "waiting" ? "waiting" : "unpaid";
+}
+
+/** A Collection is open while someone who owes on it hasn't paid it in full. */
+const isOpen = (c: HomeCollectionView) => c.paidCount < c.memberCount;
+const latestCollection = (home: TripHomeView) => home.collections.toSorted((a, b) => b.collectionNumber - a.collectionNumber)[0];
+const tripOf = (home: TripHomeView) => ({ name: home.trip.name, themeKey: tripThemeKey(home.trip.look) });
+
+async function status(deps: Deps, home: TripHomeView, audience: Audience, today: string): Promise<LineMessage> {
+  const tripId = home.trip.tripId;
+  const collections = home.collections.filter(isOpen).map(
+    (c): StatusCollection => ({
+      label: c.name,
+      perPersonSatang: c.sharedAmountSatang,
+      collectedSatang: c.collectedSatang,
+      dueDate: c.dueDate,
+      members: c.members.map((m) => ({
+        name: m.displayName,
+        state: stateOf(m.status),
+        // Only in 1:1: the asker's own row, so they alone see their own rejected Slip.
+        ...(audience === "user" && m.isViewer ? { isViewer: true } : {}),
+      })),
+      latestConfirmation: c.latestConfirmation && {
+        by: c.latestConfirmation.byName,
+        name: c.latestConfirmation.memberName,
+        at: c.latestConfirmation.at,
+      },
+      url: deps.links.collection(tripId, c.collectionId),
+    }),
+  );
+  const last = latestCollection(home);
+  const base = {
+    trip: tripOf(home),
+    moneyHolderName: home.moneyHolderName,
+    collections,
+    lastCollection: last ? { label: last.name, paidCount: last.paidCount, memberCount: last.memberCount } : null,
+    today,
+    links: { trip: deps.links.trip(tripId) },
+  };
+  if (audience === "group") return statusReply({ ...base, audience: "group" });
+  if (!home.viewer.isMoneyHolder) return statusReply({ ...base, audience: "user" });
+
+  const pending = await countPendingApprovals(deps.db, tripId);
+  const names = new Map(home.collections.flatMap((c) => c.members.map((m) => [m.memberId, m.displayName] as const)));
+  return statusReply({
+    ...base,
+    audience: "user",
+    pendingApprovals: {
+      count: pending.count,
+      slipsFrom: pending.memberIds.flatMap((id) => names.get(id) ?? []),
+      url: deps.links.approvals(tripId),
+    },
+  });
+}
+
+function balance(deps: Deps, home: TripHomeView, audience: Audience): LineMessage {
+  const tripId = home.trip.tripId;
+  // "me": the Trip home shows the Member's own standing until S16 (their Balance) exists.
+  if (audience === "group") return balanceReply({ audience: "group", links: { me: deps.links.trip(tripId) } });
+
+  const mine = home.collections.filter((c) => c.viewer.status !== "exempt");
+  // Earliest due first (the home's order): the next one to pay. A Slip waiting doesn't need paying again.
+  const next = mine.find((c) => c.viewer.status === "unpaid" || c.viewer.status === "partial");
+  return balanceReply({
+    audience: "user",
+    trip: tripOf(home),
+    memberName: home.viewer.displayName,
+    balance: home.balance,
+    paidInSatang: mine.reduce((sum, c) => sum + c.viewer.paidSatang, 0),
+    // TODO(SUC-13): "rejected" (and links.slip = deps.links.slip(tripId, c.collectionId)) when the
+    // Member's latest Slip for the Collection was rejected; there is no rejection record yet.
+    collections: mine.map((c) =>
+      c.viewer.status === "paid"
+        ? { label: c.name, dueDate: c.dueDate, state: "paid", satang: c.viewer.owedSatang }
+        : { label: c.name, dueDate: c.dueDate, state: "unpaid", satang: c.viewer.remainingSatang },
+    ),
+    links: { member: deps.links.trip(tripId), ...(next && { pay: deps.links.pay(tripId, next.collectionId) }) },
+  });
+}
+
+function collectBlock(home: TripHomeView): PoolCollect {
+  // The open Collection due first; once every one is paid, all of them added up.
+  const open = home.collections.find(isOpen);
+  if (open) {
+    return {
+      kind: "open",
+      label: open.name,
+      dueDate: open.dueDate,
+      collectedSatang: open.collectedSatang,
+      targetSatang: open.totalSatang,
+      paidCount: open.paidCount,
+      memberCount: open.memberCount,
+    };
+  }
+  const last = latestCollection(home);
+  if (!last) return { kind: "none" };
+  return {
+    kind: "all",
+    collectedSatang: home.pool.collectedSatang,
+    targetSatang: home.pool.targetSatang,
+    paidCount: last.paidCount,
+    memberCount: last.memberCount,
+  };
+}
+
+function pool(
+  deps: Deps,
+  home: TripHomeView,
+  entries: readonly PoolLogEntry[],
+  audience: Audience,
+  today: string,
+): LineMessage {
+  const row = getStrings().poolLog.row;
+  const rows = entries.map((e) => ({
+    direction: "in" as const,
+    title: format(row.payment, { name: e.member.displayName, number: e.collection.collectionNumber }),
+    date: bangkokDay(e.at),
+    satang: e.satang,
+  }));
+  const base = {
+    trip: tripOf(home),
+    poolSatang: home.pool.walletSatang,
+    collect: collectBlock(home),
+    today,
+    links: { log: deps.links.poolLog(home.trip.tripId) },
+  };
+  if (audience === "user") return poolCard({ ...base, audience: "user", log: rows });
+  // A group row pairs a name with no amount.
+  return poolCard({ ...base, audience: "group", log: rows.map(({ direction, title, date }) => ({ direction, title, date })) });
+}
+
+/**
+ * In 1:1, the Trip a money keyword is about: among the person's open Trips, the one whose dates are
+ * nearest today (a Trip under way is nearest). Null when they have no open Trip.
+ */
+export function nearestOpenTrip(trips: readonly TripView[], today: string = bangkokToday()): TripView | null {
+  const days = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+  const distance = (t: TripView) =>
+    today < t.startDate ? days(t.startDate) - days(today) : today > t.endDate ? days(today) - days(t.endDate) : 0;
+  const open = trips.filter((t) => !t.closed);
+  return open.reduce<TripView | null>((best, t) => (!best || distance(t) < distance(best) ? t : best), null);
+}
+
+/** The line before a 1:1 money reply when the person is in several open Trips: which Trip this is. */
+export function forTripMessage(tripName: string, openTrips: number): LineMessage {
+  return { type: "text", text: format(getStrings().bot.forTrip, { name: tripName, count: openTrips }) };
+}

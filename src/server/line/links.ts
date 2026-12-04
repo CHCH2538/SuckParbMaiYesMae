@@ -6,21 +6,35 @@ import "server-only";
  * the site's origin: APP_ORIGIN, fixed config, never a request header.
  */
 export type AppLinks = {
+  /** S06 Trip home; also "me" (the Member's own standing) until S16 exists. */
   trip(tripId: string): string;
   /** My Trips. */
   trips(): string;
   signIn(returnTo: string): string;
+  /** S08 Collection detail. */
+  collection(tripId: string, collectionId: string): string;
   /** S09 Pay. */
   pay(tripId: string, collectionId: string): string;
+  /** S10 the Member's Slip for a Collection. */
+  slip(tripId: string, collectionId: string): string;
+  /** S12 Pool log. */
+  poolLog(tripId: string): string;
+  /** S14 Approvals, the Money holder's queue. */
+  approvals(tripId: string): string;
 };
 
 export function appLinks(options: { liffId: string | undefined; origin: string }): AppLinks {
   const base = options.liffId ? `https://liff.line.me/${options.liffId}` : options.origin.replace(/\/$/, "");
   const trip = (tripId: string) => `${base}/trips/${encodeURIComponent(tripId)}`;
+  const collection = (tripId: string, collectionId: string) => `${trip(tripId)}/collections/${encodeURIComponent(collectionId)}`;
   return {
     trip,
     trips: () => `${base}/`,
     signIn: (returnTo) => `${base}/sign-in?${new URLSearchParams({ returnTo })}`,
-    pay: (tripId, collectionId) => `${trip(tripId)}/collections/${encodeURIComponent(collectionId)}/pay`,
+    collection,
+    pay: (tripId, collectionId) => `${collection(tripId, collectionId)}/pay`,
+    slip: (tripId, collectionId) => `${collection(tripId, collectionId)}/slip`,
+    poolLog: (tripId) => `${trip(tripId)}/pool-log`,
+    approvals: (tripId) => `${trip(tripId)}/approvals`,
   };
 }
