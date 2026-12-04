@@ -364,9 +364,8 @@ export type ChangeHistoryView = {
   hasMore: boolean;
 };
 
-/** Trip archive/un-archive rows (SUC-46) are kept but not listed here: the screen has no look for them yet. */
-const ACTIONS: Record<Exclude<StoredAction, "trip_archived" | "trip_unarchived">, ChangeEntry["action"]> &
-  Partial<Record<StoredAction, ChangeEntry["action"]>> = {
+/** The actions the Pool log shows; others (Trip archive, SUC-46; the receiving account, SUC-48) are not Pool records. */
+const ACTIONS: Partial<Record<StoredAction, ChangeEntry["action"]>> = {
   collection_created: "create",
   collection_updated: "edit",
   collection_deleted: "delete",

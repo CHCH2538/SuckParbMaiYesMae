@@ -235,6 +235,8 @@ export const SCHEMA: TableSpec[] = [
           "pool_expense_deleted",
           "trip_archived",
           "trip_unarchived",
+          "promptpay_set",
+          "promptpay_changed",
         ],
       },
       // The Collection, payment or Pool expense that changed; the Trip itself for trip_archived/unarchived.

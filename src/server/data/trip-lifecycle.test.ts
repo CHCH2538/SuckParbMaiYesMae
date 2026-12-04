@@ -155,7 +155,7 @@ describe("archive", () => {
     await unarchiveTrip.execute(ton(), { tripId });
     expect(await getTripFor(guy(), tripId)).toMatchObject({ archived: false, phase: "pre-trip" });
     await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("กาย"), amount: "1,000", receivedDate: "2026-12-03", method: "cash" });
-    expect(fake.tables("change_history").filter((c) => c.targetId === tripId).map((c) => c.action)).toEqual(["trip_archived", "trip_unarchived"]);
+    expect(fake.tables("change_history").filter((c) => c.targetId === tripId && String(c.action).startsWith("trip_")).map((c) => c.action)).toEqual(["trip_archived", "trip_unarchived"]);
   });
 
   it("a Closed Trip can be archived and brought back too", async () => {

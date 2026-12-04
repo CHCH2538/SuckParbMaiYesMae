@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionResult } from "@/lib/action-result";
 import type { TripView } from "@/server/data/trips";
 import { getStrings } from "@/strings";
+import type { MaskedPromptPayId } from "@/domain/promptpay-id";
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -23,6 +24,8 @@ vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ use
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
 const getTrip = vi.fn(async (): Promise<TripView | null> => null);
 vi.mock("@/server/data/trips", () => ({ getTripFor: () => getTrip() }));
+const receivingAccount = vi.fn(async (): Promise<{ kind: "phone"; masked: MaskedPromptPayId; last4: string } | null> => null);
+vi.mock("@/server/data/pool-wallets", () => ({ getReceivingAccountFor: () => receivingAccount() }));
 const updateTripLookAction = vi.fn<(input: unknown) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
 vi.mock("../../actions", () => ({ updateTripLookAction: (input: unknown) => updateTripLookAction(input) }));
 const lifecycleAction = vi.fn(async () => ({ ok: true, data: undefined }) as ActionResult);
@@ -158,5 +161,19 @@ describe("Trip settings (S17)", () => {
     getTrip.mockResolvedValueOnce(trip);
     render(await open());
     expect(screen.getByRole("link", { name: strings.lineGroup.title }).getAttribute("href")).toBe("/trips/t1/line-group");
+  });
+
+  it("lets a Trip creator who holds the money change the receiving account (SUC-48)", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    receivingAccount.mockResolvedValueOnce({ kind: "phone", masked: "xxx-xxx-5678" as MaskedPromptPayId, last4: "5678" });
+    render(await open({ accountChanged: "1" }));
+    expect(screen.getByRole("link", { name: /พร้อมเพย์รับเงิน/ }).getAttribute("href")).toBe("/trips/t1/promptpay?from=settings");
+    expect(await screen.findByText(strings.receivingAccount.change.toast)).toBeTruthy();
+  });
+
+  it("shows no such row when someone else holds the money", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    render(await open());
+    expect(screen.queryByRole("link", { name: /พร้อมเพย์รับเงิน/ })).toBeNull();
   });
 });

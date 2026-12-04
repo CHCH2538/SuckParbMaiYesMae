@@ -3,9 +3,11 @@ import { List, ListRow, Section, TopBar } from "@/components/tp";
 import { formatThaiDateRange } from "@/domain/thai-date";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
+import { getReceivingAccountFor } from "@/server/data/pool-wallets";
 import { getDeleteTripFactsFor } from "@/server/data/trip-lifecycle";
 import { getTripFor } from "@/server/data/trips";
 import { getStrings } from "@/strings";
+import { ReceivingAccountRow } from "../../_components/receiving-account";
 import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { ArchiveTripSheet } from "./_components/archive-trip-sheet";
 import { DeleteTripSheet } from "./_components/delete-trip-sheet";
@@ -21,7 +23,8 @@ export default async function TripSettingsPage({ params, searchParams }: PagePro
   const query = await searchParams;
   await requireActor(`/trips/${encodeURIComponent(tripId)}/settings`);
   const ctx = await getDataContext();
-  const trip = await getTripFor(ctx, tripId);
+  // The receiving account row only for a creator who also holds the money, while the Trip accepts changes (SUC-48).
+  const [trip, account] = await Promise.all([getTripFor(ctx, tripId), getReceivingAccountFor(ctx, tripId)]);
   if (!trip || !trip.isCreator) notFound();
 
   const strings = getStrings();
@@ -30,7 +33,14 @@ export default async function TripSettingsPage({ params, searchParams }: PagePro
   const editable = !trip.closed && !trip.archived;
   const sheet = query.archive === "1" && !trip.archived ? "archive" : query.delete === "1" ? "delete" : null;
   const facts = sheet === "delete" ? await getDeleteTripFactsFor(ctx, trip.id) : null;
-  const toast = query.archived === "1" ? strings.tripLifecycle.toast.archived : query.unarchived === "1" ? strings.tripLifecycle.toast.unarchived : null;
+  const toast =
+    query.archived === "1"
+      ? strings.tripLifecycle.toast.archived
+      : query.unarchived === "1"
+        ? strings.tripLifecycle.toast.unarchived
+        : query.accountChanged === "1"
+          ? strings.receivingAccount.change.toast
+          : null;
 
   return (
     <main className="flex flex-1 flex-col">
@@ -43,6 +53,11 @@ export default async function TripSettingsPage({ params, searchParams }: PagePro
             destination={trip.destination}
             preview={{ name: trip.name, meta: formatThaiDateRange(trip.startDate, trip.endDate) }}
           />
+          {account ? (
+            <div className="mb-6">
+              <ReceivingAccountRow kind={account.kind} masked={account.masked} href={`/trips/${trip.id}/promptpay?from=settings`} />
+            </div>
+          ) : null}
           <Section title={strings.lineGroup.row}>
             <List>
               <ListRow href={`/trips/${trip.id}/line-group`} title={strings.lineGroup.title} chevron />

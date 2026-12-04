@@ -7,8 +7,9 @@ const target = (state: string | null) =>
 describe("liffStateTarget", () => {
   it("follows a path on this site, keeping its query", () => {
     expect(target("/trips/abc")).toBe("/trips/abc");
-    // The join message's สร้างทริป button (SUC-47): one hop to create-Trip.
+    // The join message's buttons (SUC-47): one hop each.
     expect(target("/trips/new")).toBe("/trips/new");
+    expect(target("/link-trip")).toBe("/link-trip");
     expect(target("/trips/abc/collections/c1?member=m1")).toBe("/trips/abc/collections/c1?member=m1");
   });
 

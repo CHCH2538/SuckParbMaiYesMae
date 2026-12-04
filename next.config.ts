@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/trips/[tripId]/collections/[collectionId]/slip": ["./node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"],
     "/api/line/webhook": ["./node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"],
+    // The browser reads the Money holder's own QR on the device (SUC-48), with the same file from here.
+    "/api/qr-reader": ["./node_modules/zxing-wasm/dist/reader/zxing_reader.wasm"],
   },
   async headers() {
     return [

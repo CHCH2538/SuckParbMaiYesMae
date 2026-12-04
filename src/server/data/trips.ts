@@ -3,7 +3,6 @@ import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { standingOf } from "@/domain/collections";
 import type { Satang } from "@/domain/money";
-import { parsePromptPayId } from "@/domain/promptpay-id";
 import { STICKERS } from "@/domain/stickers";
 import { bangkokDay } from "@/domain/thai-date";
 import { isTripCode } from "@/domain/trip-code";
@@ -13,6 +12,7 @@ import { addChange } from "./change-history";
 import { bahtAmount, dueDate } from "./fields";
 import { newInviteToken } from "./invite-token";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
+import { maskedAccountOf, receivingAccountFields, receivingAccountOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 
 /**
@@ -56,19 +56,18 @@ export const MAX_PLANNED_COLLECTIONS = 12;
  * Everything the Create trip steps collect. The Money holder is the creator: the only Member yet.
  * `collections` are Collections planned up front (amount per person, due date), saved as "เก็บเงินรอบที่ N".
  */
-export const createTripInput = z.object({
-  collections: z.array(z.object({ amount: bahtAmount, dueDate })).max(MAX_PLANNED_COLLECTIONS).default([]),
-  details: tripDetailsInput,
-  look: tripLookInput,
-  promptPayId: z.string().transform((value, ctx) => {
-    const parsed = parsePromptPayId(value);
-    if (!parsed) {
-      ctx.addIssue({ code: "custom", message: "not a PromptPay ID" });
-      return z.NEVER;
-    }
-    return parsed.value;
-  }),
-});
+export const createTripInput = z
+  .object({
+    collections: z.array(z.object({ amount: bahtAmount, dueDate })).max(MAX_PLANNED_COLLECTIONS).default([]),
+    details: tripDetailsInput,
+    look: tripLookInput,
+    // Typed, or the text of the Money holder's own bank QR (SUC-48): the server reads the ID itself.
+    ...receivingAccountFields,
+  })
+  .transform((sent, ctx) => {
+    const { collections, details, look } = sent;
+    return { collections, details, look, promptPayId: receivingAccountOf(sent, ctx) };
+  });
 
 export type CreateTripInput = z.output<typeof createTripInput>;
 
@@ -423,6 +422,19 @@ export const createTrip = defineMutation({
         data: { tripId, moneyHolderMemberId: memberId, promptPayId: input.promptPayId, holderSince: new Date().toISOString() },
         transactionId,
       });
+      // Every set and change of the receiving account is in the Change history, masked (SUC-48).
+      await addChange(
+        db,
+        {
+          tripId,
+          memberId,
+          memberName: creator.name,
+          action: "promptpay_set",
+          targetId: tripId,
+          fields: [{ field: "promptPayId", after: maskedAccountOf(input.promptPayId) }],
+        },
+        transactionId,
+      );
       // The first Invite link, so S04 "just created" can offer it straight away (SUC-9).
       await db.createRow({
         databaseId: DATABASE_ID,

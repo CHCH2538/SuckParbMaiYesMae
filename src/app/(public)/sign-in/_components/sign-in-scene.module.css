@@ -1,8 +1,13 @@
 /*
  * S01 motion (direction C). CSS only, so it runs before and without hydration.
- * On load: the sun rises, the pass drops in and settles into a swing, the blobs peek over the sun.
- * Then: the pass swings, blobs bob and blink, a plane crosses. All of it stops under reduced motion,
- * where every piece rests in its final place.
+ * On load: the sun rises carrying the friends hidden behind its edge, the pass drops in and settles
+ * into a swing, then the friends peek over the landed sun. Then: the pass swings, the friends bob and
+ * blink. All of it stops under reduced motion,
+ * where every piece rests in its final place and every eye rests open.
+ *
+ * The blink is the brand's (docs/brand/README.md, Motion; trip-puan-mark-animated.svg): a lid in the
+ * face colour slides down over the eye in about 90 ms, the shut eye shows as a curved line for about
+ * 70 ms, then the lid lifts in about 160 ms. Once every 4.6 s. The lid moves with transform only.
  */
 
 .blob {
@@ -15,11 +20,37 @@
 }
 
 .eye {
+  position: relative;
   width: 11px;
   height: 11px;
   border-radius: 50%;
   background: radial-gradient(circle at 60% 58%, var(--navy) 0 3px, #fff 3.5px);
-  animation: wink 4.6s infinite var(--d, 0s);
+}
+
+/* The lid: a disc in the face colour, a little larger than the eye, parked above it until it blinks. */
+.eye::before {
+  content: "";
+  position: absolute;
+  inset: -0.5px;
+  border-radius: 50%;
+  background: var(--face, var(--navy));
+  opacity: 0;
+  transform: translateY(-100%);
+  animation: lid 4.6s infinite var(--d, 0s);
+}
+
+/* The shut eye: a curved line across the lower half, shown only while the lid is down. */
+.eye::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 5%;
+  left: 5%;
+  height: 3.5px;
+  border-bottom: 2.25px solid var(--lash, var(--navy));
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  opacity: 0;
+  animation: lash 4.6s infinite var(--d, 0s);
 }
 
 .bob {
@@ -44,18 +75,50 @@
     bob 2.6s cubic-bezier(0.34, 1.56, 0.64, 1) calc(1.8s + var(--d, 0s)) infinite;
 }
 
-.plane {
-  animation: fly 7s linear infinite;
+/* The mark's keyframes: down 91%→93% (~92 ms), held to 94.6% (~74 ms), up by 98% (~156 ms). */
+@keyframes lid {
+  0%,
+  90.9% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  91% {
+    transform: translateY(-100%);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  }
+  93% {
+    transform: none;
+    opacity: 1;
+  }
+  94.6% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  }
+  98% {
+    transform: translateY(-100%);
+    opacity: 1;
+  }
+  98.1%,
+  100% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
 }
 
-@keyframes wink {
+@keyframes lash {
   0%,
-  90%,
-  100% {
-    transform: none;
+  92.5% {
+    opacity: 0;
   }
-  94% {
-    transform: scaleY(0.1);
+  93%,
+  94.6% {
+    opacity: 1;
+  }
+  95.2%,
+  100% {
+    opacity: 0;
   }
 }
 
@@ -108,26 +171,13 @@
   }
 }
 
-@keyframes fly {
-  from {
-    transform: translateX(-60px);
-  }
-  to {
-    transform: translateX(480px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .eye,
+  .eye::before,
+  .eye::after,
   .bob,
   .pass,
   .sun,
-  .peek,
-  .plane {
+  .peek {
     animation: none;
-  }
-
-  .plane {
-    transform: translateX(260px);
   }
 }

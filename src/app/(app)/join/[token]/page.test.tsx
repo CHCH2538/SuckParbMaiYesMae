@@ -86,7 +86,7 @@ describe("Join page (S05)", () => {
     preview.mockResolvedValueOnce({ state: "claim-pending", tripName: "ญี่ปุ่น", memberName: "จูน" });
     render(await JoinPage(props));
     expect(screen.getByRole("heading", { name: t.pendingTitle })).toBeTruthy();
-    expect(screen.getByText(/คุณเลือกเป็นจูน.*จะเข้าร่วมทริปญี่ปุ่นได้เมื่อคนสร้างทริปตกลง/)).toBeTruthy();
+    expect(screen.getByText(/คุณเลือกเป็นจูน.*จะเข้าร่วมทริป “ญี่ปุ่น” ได้เมื่อคนสร้างทริปตกลง/)).toBeTruthy();
   });
 
   it("says so when someone else took the name first", async () => {

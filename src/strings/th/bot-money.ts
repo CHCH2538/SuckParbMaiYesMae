@@ -37,10 +37,17 @@ export const botMoney = {
     logEmpty: "ยังไม่มีรายการ",
     in: "เข้า",
     out: "ออก",
-    altHead: "กองกลางทริป{name} {label} {amount}",
+    altHead: "กองกลางทริป “{name}” {label} {amount}",
     altShortfall: "เงินกองกลางขาด {amount} (คนถือเงินออกไปก่อน)",
     altCollect: "{label} {count} ({collected} จาก {target})",
     altSpent: "ใช้ไป {amount}",
+    /**
+     * Group, before confirmed Payments from 2 different Members make up the Pool: the count instead of
+     * any amount (one payer's total would be their own payment).
+     */
+    payersNone: "ยังไม่มีใครจ่าย",
+    payersCount: "จ่ายแล้ว {count} คน",
+    altHeadCount: "กองกลางทริป “{name}” {count}",
   },
 
   // B: status, who has paid each open Collection.
@@ -90,8 +97,8 @@ export const botMoney = {
     share: "ส่วนที่ต้องหาร",
     settlement: "โอนตอนเคลียร์เงิน",
     total: "ยอด",
-    alt: "ยอดของ{name} ทริป{trip}: {amount} {word} · {rows}",
-    altClear: "ยอดของ{name} ทริป{trip}: ฿0 ลงตัวแล้ว",
+    alt: "ยอดของ{name} ทริป “{trip}”: {amount} {word} · {rows}",
+    altClear: "ยอดของ{name} ทริป “{trip}”: ฿0 ลงตัวแล้ว",
     // Stage 1: no Pool expense yet, so no Balance: what they paid in and their Collections.
     paidInSoFar: "จ่ายเข้ากองกลางแล้ว",
     noExpenses: "ยังไม่มีรายจ่าย ยอดได้คืนหรือต้องจ่ายจะเริ่มคิดเมื่อมีรายจ่าย",
@@ -103,7 +110,7 @@ export const botMoney = {
     collectionWaiting: "รอตรวจสลิป",
     viewSlip: "ดูสลิปที่ไม่ผ่าน",
     pay: "จ่ายเข้ากองกลาง",
-    altPre: "ยอดของ{name} ทริป{trip}: จ่ายเข้ากองกลางแล้ว {amount} · ยังไม่มีรายจ่าย",
+    altPre: "ยอดของ{name} ทริป “{trip}”: จ่ายเข้ากองกลางแล้ว {amount} · ยังไม่มีรายจ่าย",
     altPreOwes: "{label} ต้องจ่าย {amount} ภายใน {date}",
     altPreRejected: "{label} สลิปไม่ผ่าน ส่งใหม่ได้",
     altPreWaiting: "{label} ส่งสลิปแล้ว รอตรวจ",
