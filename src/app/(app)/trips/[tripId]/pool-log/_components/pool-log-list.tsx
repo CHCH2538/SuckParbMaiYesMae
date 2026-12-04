@@ -1,8 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Amount, List, ListRow, RowIcon } from "@/components/tp";
-import { formatThaiDate } from "@/domain/thai-date";
+import { bangkokDay, formatThaiDate } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
-import { bangkokDay } from "./bangkok-time";
 import { DayHeading, groupByDay } from "./day-group";
 import { ENTRY_DIRECTION, type PoolLogEntry, type PoolLogMemberRef } from "./types";
 
