@@ -20,7 +20,7 @@ Agreed 4 Dec 2026. Jira holds the source of truth: `Blocks` links between ticket
 | W6 | **SUC-11** PromptPay QR | Needs SUC-10. Blocks SUC-27. |
 | W6 ∥ | **SUC-12** Send a Slip | Needs SUC-10. Blocks SUC-13, SUC-17. |
 | W6 ∥ | **SUC-14** Pool log, change history | Needs SUC-10. Blocks SUC-13, SUC-15, SUC-18, SUC-20. |
-| W6 ∥ | **SUC-37** Payment reminders | Needs SUC-10, SUC-16 and the push decision below. |
+| W6 ∥ | **SUC-37** Payment reminders | Needs SUC-10 and SUC-16. Pushes within the free 300 a month, at most 2 per Collection (decided 4 Dec 2026). |
 | W7 | **SUC-13** Slip checking in the app | Needs SUC-12, SUC-14, SUC-16, SUC-35. Blocks SUC-17, SUC-22. |
 | W7 ∥ | **SUC-15** Trip home | Needs SUC-14. Blocks SUC-25. |
 | W7 ∥ | **SUC-18** Bot "pool" card | Needs SUC-14, SUC-16, SUC-36. Blocks SUC-25. |
@@ -58,6 +58,6 @@ Out of v1 or Later per `v1-scope.md`; left open, not in the order: SUC-19 Itiner
 
 ## Open decisions for the owner
 
-- **Before W5:** how bot cards reach the group and the Money holder. SUC-16 allows replies only; reminders and status cards need pushes (300 free per month) or a Member sharing them from the app.
+- **Decided 4 Dec 2026 (was before W5):** reminders are push messages into the group, within the free 300 a month. One push to a 20-person group counts as 20, so SUC-37 sends at most 2 per Collection. SUC-16 owns the send function and quota counter. Status cards stay replies.
 - **Before W9:** the first Trip's start and end dates, which set the Stage 2 and 3 deadlines.
 - **Before W12:** the payer's "mark as sent" step, automatic or manual Close, and whether v1 can delete a Trip.
