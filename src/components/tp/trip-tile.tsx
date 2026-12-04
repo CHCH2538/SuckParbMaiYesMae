@@ -30,13 +30,15 @@ export type TripTileProps = {
   status?: { text: string; variant: PillVariant; icon?: LucideIcon };
   wide?: boolean;
   closed?: boolean;
+  /** An Archived Trip: the cover goes grey like a Closed one. Its pill says "เก็บแล้ว". */
+  archived?: boolean;
   /** On the list item, for the screen's entrance motion (My Trips deals the tiles in). */
   className?: string;
   style?: CSSProperties;
 };
 
 /** One Trip on All trips: a cover in the Trip's colours, then name, meta and one status pill. */
-export function TripTile({ href, theme, code, sticker, name, meta, status, wide, closed, className, style }: TripTileProps) {
+export function TripTile({ href, theme, code, sticker, name, meta, status, wide, closed, archived, className, style }: TripTileProps) {
   const label = [name, meta, status?.text].filter(Boolean).join(" · ");
   return (
     <li className={cn("min-w-0", wide && "col-span-2", className)} style={style}>
@@ -46,7 +48,7 @@ export function TripTile({ href, theme, code, sticker, name, meta, status, wide,
           className={cn(
             "relative block overflow-hidden border-b-2 border-ink bg-trip text-on-trip",
             wide ? "h-[136px]" : "h-[92px]",
-            closed && "grayscale-100 contrast-90",
+            (closed || archived) && "grayscale-100 contrast-90",
           )}
         >
           <span
