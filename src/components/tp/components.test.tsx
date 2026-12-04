@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Plus } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Amount } from "./amount";
+import { Banner } from "./banner";
 import { Button } from "./button";
 import { RadioChoices } from "./choice";
 import { Field, TextAreaField } from "./field";
 import { Pill } from "./pill";
 import { PoolHero } from "./pool-hero";
+import { Section } from "./section";
+import { Toast } from "./toast";
 import { TopBar } from "./top-bar";
 
 // Radix radio groups measure themselves; jsdom has no ResizeObserver.
@@ -159,5 +163,37 @@ describe("TopBar", () => {
     unmount();
     render(<TopBar title="ทริปของฉัน" />);
     expect(screen.queryByLabelText("ย้อนกลับ")).toBeNull();
+  });
+});
+
+describe("Banner", () => {
+  it("is a status region by default", () => {
+    render(<Banner variant="info" title="สลิปรอคนถือเงินตรวจ" body="ไม่ต้องจ่ายซ้ำ" />);
+    expect(screen.getByRole("status").textContent).toBe("สลิปรอคนถือเงินตรวจไม่ต้องจ่ายซ้ำ");
+  });
+
+  it("with href, the whole Banner is one link and not a live region", () => {
+    render(<Banner variant="info" href="/trips/t1/members#holder-request" title="ต้นขอให้คุณเป็นคนถือเงิน" body="ดูคำขอ" />);
+    const link = screen.getByRole("link", { name: "ต้นขอให้คุณเป็นคนถือเงินดูคำขอ" });
+    expect(link.getAttribute("href")).toBe("/trips/t1/members#holder-request");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+describe("Section", () => {
+  it("names its head link by its words, not its icon", () => {
+    render(<Section title="รอบเก็บเงิน" link={{ href: "/new", label: "เก็บเงินรอบใหม่", icon: Plus }} />);
+    const link = screen.getByRole("link", { name: "เก็บเงินรอบใหม่" });
+    expect(link.getAttribute("href")).toBe("/new");
+    expect(link.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+});
+
+describe("Toast", () => {
+  it("aboveTabBar fixes the region clear of the tab bar and the safe area", () => {
+    render(<Toast message="ลบเก็บเงินรอบที่ 2 แล้ว" aboveTabBar />);
+    const region = screen.getByRole("status");
+    expect(region.className).toContain("fixed");
+    expect(region.className).toContain("bottom-[calc(var(--tab-bar-gap)*2+var(--tab-bar-height)+env(safe-area-inset-bottom))]");
   });
 });

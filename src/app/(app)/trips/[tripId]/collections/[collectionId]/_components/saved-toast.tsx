@@ -11,6 +11,8 @@ export type SavedToastProps = {
   message: string;
   /** The same screen without the toast query. Defaults to the current URL minus `recorded` and `deleted`. */
   clearHref?: string;
+  /** On a screen with the Trip's TabBar (Trip home): sit clear above it. Otherwise 24px off the bottom. */
+  aboveTabBar?: boolean;
 };
 
 /** The current URL without the toast query, keeping any other query and the hash. */
@@ -26,7 +28,7 @@ function currentWithoutToastQuery(): string {
  * server render: the toast keeps showing, and a reload or Back never brings it back. The history
  * state is null, so nothing from a form goes into history.
  */
-export function SavedToast({ message, clearHref }: SavedToastProps) {
+export function SavedToast({ message, clearHref, aboveTabBar }: SavedToastProps) {
   const [shown, setShown] = useState(message);
   // A new message (another save on the same screen) shows again.
   const [seen, setSeen] = useState(message);
@@ -41,5 +43,12 @@ export function SavedToast({ message, clearHref }: SavedToastProps) {
 
   const dismiss = useCallback(() => setShown(""), []);
 
-  return <Toast message={shown} onDismiss={dismiss} className="fixed inset-x-0 bottom-6 z-50" />;
+  return (
+    <Toast
+      message={shown}
+      onDismiss={dismiss}
+      aboveTabBar={aboveTabBar}
+      className={aboveTabBar ? undefined : "fixed inset-x-0 bottom-6 z-50"}
+    />
+  );
 }

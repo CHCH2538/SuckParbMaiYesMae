@@ -7,13 +7,6 @@ export const collections = {
   /** The Trip home toast after a Collection is deleted (`?deleted=<number>`). */
   deleted: "ลบเก็บเงินรอบที่ {number} แล้ว",
 
-  /** On the Trip home (placeholder until S06): the Trip's Collections. */
-  list: {
-    title: "รอบเก็บเงิน",
-    due: "ภายใน {date}",
-    new: "เริ่มเก็บเงิน",
-  },
-
   /** S08 created: the message LINE's share screen pre-fills. Never a Balance. */
   share: {
     button: "แชร์ในกลุ่ม",

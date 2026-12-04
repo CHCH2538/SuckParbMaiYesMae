@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Check, ChevronRight, Clock, X } from "lucide-react";
+import { Check, ChevronRight, Clock, Plus, X } from "lucide-react";
 import { Avatar, DueBlock, Icon, Pill, Reason, Section, Sticker, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDate } from "@/domain/thai-date";
@@ -12,10 +12,19 @@ export type CollectionDuesProps = {
   /** Sorted by dueDate. Empty shows the no-Collection state. */
   collections: HomeCollection[];
   moneyHolderName: string;
-  /** Trip creator or Money holder: the empty state offers "เริ่มเก็บเงิน" and "ชวนเพื่อน". */
+  /**
+   * Trip creator or Money holder: the empty state offers "เริ่มเก็บเงิน" and "ชวนเพื่อน"; once there is a
+   * Collection, the section head links to "เก็บเงินรอบใหม่".
+   */
   canCreateCollection: boolean;
   newCollectionHref: string;
   inviteHref: string;
+  /**
+   * What an empty list means. "start" (default): no Collection yet, so the empty state with
+   * "เริ่มเก็บเงิน". "allPaid": every Collection is paid, so the head (with its new-Collection link)
+   * over one muted line. Only for a viewer who can create a Collection.
+   */
+  empty?: "start" | "allPaid";
 };
 
 type Strings = ReturnType<typeof getStrings>["tripHome"];
@@ -233,8 +242,17 @@ export function CollectionDues({
   canCreateCollection,
   newCollectionHref,
   inviteHref,
+  empty = "start",
 }: CollectionDuesProps) {
   const t = getStrings().tripHome;
+  const newLink = canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus } : undefined;
+  if (collections.length === 0 && empty === "allPaid") {
+    return (
+      <Section title={t.collections.title} link={newLink}>
+        <p className="m-0 mt-1 text-[15px] leading-[1.5] text-ink-muted">{t.collections.allPaid}</p>
+      </Section>
+    );
+  }
   if (collections.length === 0) {
     return <Empty canCreate={canCreateCollection} newCollectionHref={newCollectionHref} inviteHref={inviteHref} t={t} />;
   }
@@ -244,7 +262,7 @@ export function CollectionDues({
   const focus = focusCollection(collections);
   return (
     <>
-      <Section title={t.collections.title}>
+      <Section title={t.collections.title} link={newLink}>
         <ul className="m-0 list-none p-0">
           {collections.map((c) => (
             <Due key={c.collectionId} c={c} primary={c.collectionId === primaryId} holder={moneyHolderName} t={t} />

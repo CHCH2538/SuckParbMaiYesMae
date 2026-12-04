@@ -65,7 +65,8 @@ export const members = {
     decline: "ไม่รับ",
     accepted: "คุณเป็นคนถือเงินแล้ว",
     declined: "ปฏิเสธคำขอแล้ว",
-    tripHomeLink: "{name}ขอให้คุณเป็นคนถือเงิน ดูคำขอ",
+    /** The Trip home Banner under `title`: the whole Banner links to the request on the Members screen. */
+    tripHomeBody: "ดูคำขอ แล้วเลือกรับหรือไม่รับ",
   },
   // Claims on Name-only Members that already have money recorded, for the Trip creator.
   claims: {
