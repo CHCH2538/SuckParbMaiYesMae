@@ -1,0 +1,257 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Check, ChevronRight, Clock, X } from "lucide-react";
+import { Avatar, DueBlock, Icon, Pill, Reason, Section, Sticker, buttonVariants } from "@/components/tp";
+import { formatBaht } from "@/domain/money";
+import { formatThaiDate } from "@/domain/thai-date";
+import { cn } from "@/lib/utils";
+import { format, getStrings } from "@/strings";
+import type { HomeCollection, WhoPaidMember } from "./types";
+
+export type CollectionDuesProps = {
+  /** Sorted by dueDate. Empty shows the no-Collection state. */
+  collections: HomeCollection[];
+  moneyHolderName: string;
+  /** Trip creator or Money holder: the empty state offers "เริ่มเก็บเงิน" and "ชวนเพื่อน". */
+  canCreateCollection: boolean;
+  newCollectionHref: string;
+  inviteHref: string;
+};
+
+type Strings = ReturnType<typeof getStrings>["tripHome"];
+
+/** The Collection the who-paid grid follows: the first with Members still to pay, else the last. */
+export function focusCollection(collections: HomeCollection[]): HomeCollection | undefined {
+  return collections.find((c) => c.paidCount < c.memberCount) ?? collections.at(-1);
+}
+
+/** What the viewer can do now: pay, pay the rest, or send a new Slip. Waiting, paid and exempt have no action. */
+function hasAction(c: HomeCollection): boolean {
+  return c.viewer.status === "unpaid" || c.viewer.status === "partial";
+}
+
+const noteRow = (icon: typeof Check, text: ReactNode) => (
+  <span className="inline-flex items-start gap-1.5">
+    <Icon icon={icon} size={16} className="mt-px shrink-0" />
+    <span>{text}</span>
+  </span>
+);
+
+function Due({ c, primary, holder, t }: { c: HomeCollection; primary: boolean; holder: string; t: Strings }) {
+  const s = t.collections;
+  const v = c.viewer;
+  const due = format(s.due, { date: formatThaiDate(c.dueDate) });
+  const owes = formatBaht(v.remainingSatang);
+
+  let status: ReactNode = null;
+  let note: ReactNode = null;
+  let after: ReactNode = null;
+  let action: { label: string; href: string } | null = null;
+
+  switch (v.status) {
+    case "unpaid":
+      if (v.rejection) {
+        status = (
+          <Pill variant="alert" icon={X}>
+            {s.pill.rejected}
+          </Pill>
+        );
+        after = <Reason name={v.rejection.byName} text={v.rejection.reason} className="mt-3" />;
+        action = { label: s.resend, href: c.slipHref ?? c.payHref };
+      } else {
+        status = c.isOverdue ? (
+          <Pill variant="alert">{s.pill.overdue}</Pill>
+        ) : (
+          <Pill variant="unpaid">{s.pill.unpaid}</Pill>
+        );
+        action = {
+          label: c.isEarly
+            ? format(s.payEarly, { number: c.collectionNumber, amount: owes })
+            : format(s.pay, { amount: owes }),
+          href: c.payHref,
+        };
+      }
+      break;
+    case "partial":
+      status = <Pill variant={c.isOverdue ? "alert" : "unpaid"}>{format(s.pill.left, { amount: owes })}</Pill>;
+      note = format(s.note.partial, { amount: formatBaht(v.paidSatang) });
+      action = { label: format(s.payRest, { amount: owes }), href: c.payHref };
+      break;
+    case "waiting":
+      status = <Pill variant="wait">{s.pill.waiting}</Pill>;
+      note = noteRow(
+        Clock,
+        format(s.note.waiting, { date: v.slipSentOn ? formatThaiDate(v.slipSentOn) : "", holder }).replace(/\s+·/, " ·"),
+      );
+      break;
+    case "paid": {
+      status = <Pill variant="paid">{s.pill.paid}</Pill>;
+      const date = v.confirmedOn ? formatThaiDate(v.confirmedOn) : "";
+      const who = v.confirmedByName ?? holder;
+      const line = v.paidVia === "manual" ? format(s.note.manual, { name: who, date }) : format(s.note.slip, { name: who, date });
+      const over = v.paidSatang - v.owedSatang;
+      note = (
+        <>
+          {noteRow(Check, line.trim())}
+          {over > 0 ? <span className="block">{format(s.note.over, { amount: formatBaht(over) })}</span> : null}
+        </>
+      );
+      break;
+    }
+    case "exempt":
+      break;
+  }
+
+  const count = (
+    <Link
+      href={c.detailHref}
+      className="group/count mt-1 flex min-h-11 items-center justify-between gap-2 text-[14px] leading-[1.4] font-medium text-inherit no-underline"
+    >
+      <span className="group-hover/count:underline group-hover/count:underline-offset-3">
+        {format(s.paidCount, { paid: c.paidCount, count: c.memberCount })}
+        <span className="sr-only"> · {c.name}</span>
+      </span>
+      <Icon icon={ChevronRight} size={18} className="text-ink-muted" />
+    </Link>
+  );
+
+  if (v.status === "exempt") {
+    return (
+      <li>
+        <div className="mt-3 flex min-h-[60px] flex-wrap items-center justify-between gap-x-3 gap-y-1 border-2 border-dashed border-ink px-4 py-3">
+          <span className="text-small text-ink-muted">
+            {c.name} · {due}
+          </span>
+          <span className="text-[14px] leading-[1.3] font-semibold">{s.exempt}</span>
+        </div>
+        {count}
+      </li>
+    );
+  }
+
+  return (
+    <li>
+      <DueBlock
+        collection={c.name}
+        due={<span className="whitespace-nowrap">{due}</span>}
+        satang={v.owedSatang}
+        status={status}
+        note={note}
+        aria-label={`${c.name} · ${s.mine}`}
+        role="group"
+      />
+      {after}
+      {action ? (
+        <Link
+          href={action.href}
+          className={cn(
+            "mt-3",
+            primary ? buttonVariants({ block: true }) : buttonVariants({ variant: "secondary", size: "sm" }),
+          )}
+        >
+          {action.label}
+        </Link>
+      ) : null}
+      {count}
+    </li>
+  );
+}
+
+function WhoPaid({ c, t }: { c: HomeCollection; t: Strings }) {
+  const w = t.whoPaid;
+  const status = (m: WhoPaidMember) =>
+    m.status === "paid" ? w.status.paid : m.status === "waiting" ? w.status.waiting : m.status === "partial" ? w.status.partial : w.status.unpaid;
+  const members = c.members.filter((m) => m.status !== "exempt");
+  return (
+    <Section title={format(w.title, { name: c.name })} link={{ href: c.detailHref, label: w.all }}>
+      <p className="m-0 mt-1 text-small text-ink-muted">{format(w.count, { paid: c.paidCount, count: c.memberCount })}</p>
+      <ul
+        className={cn(
+          "m-0 mt-3 grid list-none gap-x-1 gap-y-3 p-0 text-center",
+          members.length <= 6 ? "grid-cols-6" : "grid-cols-5",
+        )}
+      >
+        {members.map((m) => (
+          <li key={m.memberId} className="grid min-w-0 justify-items-center gap-1.5 text-[13px] leading-[1.25] font-semibold">
+            <Avatar name={m.displayName} status={m.status === "paid" ? "paid" : "unpaid"} />
+            <span className="line-clamp-2 max-w-full [overflow-wrap:anywhere]">
+              {m.isViewer ? format(w.viewer, { name: m.displayName }) : m.displayName}
+              {m.status === "waiting" ? (
+                <span className="block font-medium text-ink-muted">{w.waiting}</span>
+              ) : (
+                <span className="sr-only"> {status(m)}</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function Empty({
+  canCreate,
+  newCollectionHref,
+  inviteHref,
+  t,
+}: {
+  canCreate: boolean;
+  newCollectionHref: string;
+  inviteHref: string;
+  t: Strings;
+}) {
+  const e = t.collections.empty;
+  return (
+    <section aria-labelledby="dues-empty" className="mt-space-6 grid justify-items-center text-center">
+      <Sticker id="money_with_wings" size={96} />
+      <h2 id="dues-empty" className="m-0 mt-3 text-[19px] leading-[1.35] font-bold">
+        {e.title}
+      </h2>
+      <p className="m-0 mt-1.5 max-w-[32ch] text-[15px] leading-[1.5] text-ink-muted">{canCreate ? e.body : e.wait}</p>
+      {canCreate ? (
+        <div className="mt-5 grid w-full gap-3">
+          <Link href={newCollectionHref} className={buttonVariants({ block: true })}>
+            {e.start}
+          </Link>
+          <Link href={inviteHref} className={buttonVariants({ variant: "secondary", block: true })}>
+            {e.invite}
+          </Link>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * S06a (decision 6): every Collection is a DueBlock with my amount, my status and its own action, so a
+ * later Collection can be paid early. Under each, how many have paid; then a who-paid grid for the
+ * Collection that is due first.
+ */
+export function CollectionDues({
+  collections,
+  moneyHolderName,
+  canCreateCollection,
+  newCollectionHref,
+  inviteHref,
+}: CollectionDuesProps) {
+  const t = getStrings().tripHome;
+  if (collections.length === 0) {
+    return <Empty canCreate={canCreateCollection} newCollectionHref={newCollectionHref} inviteHref={inviteHref} t={t} />;
+  }
+  // One primary per screen: the first Collection the viewer can act on that is due now. Paying a later
+  // Collection early stays secondary, even when nothing else is left to do (decision 6).
+  const primaryId = collections.find((c) => hasAction(c) && !c.isEarly)?.collectionId;
+  const focus = focusCollection(collections);
+  return (
+    <>
+      <Section title={t.collections.title}>
+        <ul className="m-0 list-none p-0">
+          {collections.map((c) => (
+            <Due key={c.collectionId} c={c} primary={c.collectionId === primaryId} holder={moneyHolderName} t={t} />
+          ))}
+        </ul>
+      </Section>
+      {focus ? <WhoPaid c={focus} t={t} /> : null}
+    </>
+  );
+}

@@ -43,6 +43,7 @@ import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
 import { PoolLogDemos } from "./pool-log-demos";
+import { TripHomeDemos } from "./trip-home-demos";
 import {
   ButtonDemo,
   CelebrationDemo,
@@ -121,6 +122,7 @@ const BLOCKS = [
   ["offline", "OfflineState"],
   ["collections", "Collections (SUC-10)"],
   ["poollog", "Pool log + change history (SUC-14)"],
+  ["triphome", "Trip home (SUC-15)"],
   ["create-trip", "Create trip (SUC-8)"],
   ["themes", "Trip themes"],
 ] as const;
@@ -541,6 +543,10 @@ export default function PreviewPage() {
 
       <Block id="poollog" name="Pool log + change history (SUC-14)">
         <PoolLogDemos />
+      </Block>
+
+      <Block id="triphome" name="Trip home (SUC-15)">
+        <TripHomeDemos />
       </Block>
 
       <Block id="create-trip" name="Create trip (SUC-8)">

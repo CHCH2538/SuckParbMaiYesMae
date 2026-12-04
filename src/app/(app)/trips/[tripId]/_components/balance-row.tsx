@@ -1,0 +1,42 @@
+import { Amount, Avatar, List, ListRow } from "@/components/tp";
+import { getStrings } from "@/strings";
+import type { HomeBalance } from "./types";
+
+export type BalanceRowProps = {
+  balance: HomeBalance;
+  /** The viewer's name, for their blobatar. */
+  displayName: string;
+  /** S16 Members, where every Balance is listed. */
+  href: string;
+};
+
+/**
+ * "ยอดของฉัน": my Balance as one row under the hero. The sign always comes with a word
+ * ("ได้คืน", "ต้องจ่าย"), never colour alone. Before any expense is shared it is just what I paid in,
+ * shown without a sign so it does not read as a refund.
+ */
+export function BalanceRow({ balance, displayName, href }: BalanceRowProps) {
+  const t = getStrings().tripHome.balance;
+  const word = balance.satang > 0 ? t.owed : balance.satang < 0 ? t.owes : t.even;
+  return (
+    <List className="mt-space-4">
+      <ListRow
+        href={href}
+        chevron
+        lead={<Avatar name={displayName} />}
+        title={t.title}
+        sub={balance.hasShares ? t.sub : t.subNoShares}
+        end={
+          balance.hasShares ? (
+            <>
+              <Amount satang={balance.satang} size="sm" plus />
+              <span className="text-[13px] leading-[1.2] font-semibold">{word}</span>
+            </>
+          ) : (
+            <Amount satang={balance.satang} size="sm" />
+          )
+        }
+      />
+    </List>
+  );
+}

@@ -1,0 +1,192 @@
+import Link from "next/link";
+import { CalendarDays, ChevronDown, Clock, Lock, Settings } from "lucide-react";
+import { Icon, IconButton, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
+import { formatBaht } from "@/domain/money";
+import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
+import { luminance, resolveTripColors } from "@/domain/trip-theme";
+import { cn } from "@/lib/utils";
+import { format, getStrings } from "@/strings";
+import type { HomeBalance, HomePool, HomeTrip, PhaseInfo } from "./types";
+
+export type TripHomeHeroProps = {
+  trip: HomeTrip;
+  phaseInfo: PhaseInfo;
+  pool: HomePool;
+  balance: HomeBalance | null;
+  /** Shows the gear while the Trip is not Closed. */
+  isCreator: boolean;
+  isMoneyHolder: boolean;
+  /** My Trips. */
+  tripsHref: string;
+  settingsHref: string;
+};
+
+type Strings = ReturnType<typeof getStrings>["tripHome"];
+
+/** A solid pill in the Trip's own text colour, so it never sinks into a dark Trip colour (ink on navy). */
+const onTripSolid = "border-[var(--fg)] bg-[var(--fg)] text-[var(--bg)]";
+
+const pct = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
+
+function PhaseChip({ info, t }: { info: PhaseInfo; t: Strings }) {
+  switch (info.phase) {
+    case "pre-trip":
+      return (
+        <Pill variant="sun" icon={CalendarDays}>
+          {info.daysToStart === 1 ? t.chip.preTripTomorrow : format(t.chip.preTrip, { days: info.daysToStart })}
+        </Pill>
+      );
+    case "trip":
+      return (
+        <Pill variant="sun" icon={CalendarDays}>
+          {format(t.chip.trip, { day: info.day, days: info.days })}
+        </Pill>
+      );
+    case "settling":
+      return (
+        <Pill variant="sun" icon={Clock}>
+          {t.chip.settling}
+        </Pill>
+      );
+    case "closed":
+      return (
+        <Pill variant="paid" icon={Lock} className={onTripSolid}>
+          {t.chip.closed}
+        </Pill>
+      );
+  }
+}
+
+type Figures = {
+  label: string;
+  satang: number;
+  sub?: string;
+  plus?: boolean;
+  value?: string;
+  progress?: { value: number; label: string };
+};
+
+/** The Pool part of the hero: label, big number, progress and the line under it, by phase. */
+function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | null, t: Strings): Figures {
+  const b = formatBaht;
+  if (info.phase === "closed") {
+    return {
+      label: format(t.hero.closed, { date: formatThaiDate(info.closedOn) }),
+      satang: 0,
+      value: format(t.hero.closedValue, { amount: b(0) }),
+    };
+  }
+  if (info.phase === "settling" && balance) {
+    const word = balance.satang > 0 ? t.hero.owed : balance.satang < 0 ? t.hero.owes : t.hero.even;
+    return { label: t.hero.myBalance, satang: balance.satang, plus: true, sub: word };
+  }
+  if (info.phase === "pre-trip") {
+    if (pool.targetSatang <= 0) return { label: t.hero.pool, satang: pool.walletSatang, sub: t.hero.noMoney };
+    const sub = format(t.hero.collected, { collected: b(pool.collectedSatang), target: b(pool.targetSatang) });
+    return {
+      label: t.hero.pool,
+      satang: pool.walletSatang,
+      sub,
+      progress: { value: pct(pool.collectedSatang, pool.targetSatang), label: sub },
+    };
+  }
+  // Trip phase, and Settling before a Balance exists: what is left, and how much was spent of what came in.
+  if (pool.collectedSatang <= 0 && pool.spentSatang <= 0) {
+    return { label: t.hero.poolLeft, satang: pool.walletSatang, sub: t.hero.noMoney };
+  }
+  let sub = format(t.hero.spent, { spent: b(pool.spentSatang), collected: b(pool.collectedSatang) });
+  if (pool.shortfallSatang > 0) sub += ` · ${format(t.hero.shortfall, { amount: b(pool.shortfallSatang) })}`;
+  return {
+    label: t.hero.poolLeft,
+    satang: pool.walletSatang,
+    sub,
+    progress: { value: pool.shortfallSatang > 0 ? 100 : pct(pool.spentSatang, pool.collectedSatang), label: sub },
+  };
+}
+
+/**
+ * S06 hero: the Trip's colour once, at the top. A glass switcher, the gear, the big code with the
+ * sticker, dates and the phase chip, then the Pool wallet (or, when Settling, my Balance).
+ * The Trip's name is the screen's h1.
+ */
+export function TripHomeHero({
+  trip,
+  phaseInfo,
+  pool,
+  balance,
+  isCreator,
+  isMoneyHolder,
+  tripsHref,
+  settingsHref,
+}: TripHomeHeroProps) {
+  const t = getStrings().tripHome;
+  const figures = poolFigures(phaseInfo, pool, balance, t);
+  // The switcher's lens is a fixed white tint (ui-v1), lighter over dark Trip colours, in light and dark
+  // mode alike: the app's dark surface must not darken the Trip's own colour under its text.
+  const darkTrip = luminance(resolveTripColors(trip.look.theme).fg) > 0.5;
+
+  return (
+    <div className="relative isolate -mx-4 overflow-hidden bg-trip text-on-trip" style={tripStyle(trip.look.theme)}>
+      <span
+        aria-hidden="true"
+        className="absolute -top-[52px] -right-11 -z-10 size-[168px] rounded-full bg-trip-accent"
+      />
+      <Sticker
+        id={trip.look.sticker}
+        size={60}
+        priority
+        className="absolute top-[52px] right-[18px] z-[1] rotate-8"
+      />
+      <div className="relative z-[2] flex items-center gap-1.5 px-4 pt-2">
+        <h1 className="m-0 min-w-0 flex-1">
+          <Link
+            href={tripsHref}
+            aria-label={format(t.switcher, { name: trip.name })}
+            className={cn(
+              "tp-glass -ml-1 inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full pr-3 pl-4 text-[17px] leading-[1.2] font-bold text-on-trip no-underline",
+              darkTrip ? "bg-[color-mix(in_srgb,#fff_14%,transparent)]" : "bg-[color-mix(in_srgb,#fff_30%,transparent)]",
+            )}
+          >
+            <span className="truncate">{trip.name}</span>
+            <Icon icon={ChevronDown} size={18} />
+          </Link>
+        </h1>
+        {isCreator && phaseInfo.phase !== "closed" ? (
+          <IconButton href={settingsHref} icon={Settings} label={getStrings().trip.settings.title} className="ml-auto" />
+        ) : null}
+      </div>
+      <div aria-hidden="true" className="relative mt-1 h-[62px] overflow-hidden border-b-2 border-current">
+        <span className="absolute bottom-[-0.15em] left-2.5 font-display text-[76px] leading-[0.86] font-extrabold tracking-[-0.05em] text-trip-code">
+          {trip.look.code}
+        </span>
+      </div>
+      <div className="px-4">
+        <p className="m-0 mt-2.5 text-[14px] leading-[1.45] font-medium">
+          {format(t.meta, {
+            destination: trip.destination,
+            dates: formatThaiDateRange(trip.startDate, trip.endDate),
+            count: trip.memberCount,
+          })}
+        </p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <PhaseChip info={phaseInfo} t={t} />
+          {isMoneyHolder ? (
+            <Pill variant="paid" icon={null} className={onTripSolid}>
+              {t.moneyHolder}
+            </Pill>
+          ) : null}
+        </div>
+      </div>
+      <PoolHero
+        label={figures.label}
+        satang={figures.satang}
+        plus={figures.plus}
+        value={figures.value}
+        progress={figures.progress}
+        sub={figures.sub}
+        // One accent disc per hero: PoolHero's own disc gives way to the header's; its outlined square stays.
+        className="mt-2 bg-transparent px-4 [&>span:first-child]:hidden"
+      />
+    </div>
+  );
+}
