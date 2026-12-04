@@ -138,6 +138,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
   const { walletSatang, shortfallSatang } = poolWalletFigures({ inSatang: collectedSatang, outSatang: spentSatang });
   const isCreator = trip.creatorUserId === ctx.actor.userId;
   const isMoneyHolder = me.$id === holderId;
+  // The same rule as createCollection's authorize: nobody adds a Collection to a Closed Trip.
 
   return {
     trip: {
@@ -150,7 +151,7 @@ export async function getTripHomeFor(ctx: Ctx, tripId: string, today: string = b
       memberCount: members.length,
     },
     phaseInfo: tripPhaseInfo(trip, today),
-    viewer: { memberId: me.$id, displayName: me.name, isCreator, isMoneyHolder, canCreateCollection: isCreator || isMoneyHolder },
+    viewer: { memberId: me.$id, displayName: me.name, isCreator, isMoneyHolder, canCreateCollection: trip.closedAt === null && (isCreator || isMoneyHolder) },
     moneyHolderName: nameOf(holderId) ?? "",
     pool: {
       walletSatang,
