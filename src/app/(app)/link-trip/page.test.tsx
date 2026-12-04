@@ -73,6 +73,18 @@ describe("ผูกทริป: pick the Trip to link (SUC-47)", () => {
     await expect(LinkTripPage()).rejects.toThrow("NEXT_REDIRECT /trips/only/line-group");
   });
 
+  it("leaves out an archived Trip, and does not go straight to it as the only one (SUC-46)", async () => {
+    trips = [card("a"), card("archived", { archived: true })];
+    links = { a: { isLinked: false, code: null }, archived: { isLinked: false, code: null } };
+    await expect(LinkTripPage()).rejects.toThrow("NEXT_REDIRECT /trips/a/line-group");
+
+    trips = [card("archived", { archived: true })];
+    render(await LinkTripPage());
+    expect(redirect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("ทริป archived")).toBeNull();
+    expect(screen.getByRole("heading", { name: "ยังไม่มีทริปที่ผูกได้" })).toBeTruthy();
+  });
+
   it("offers สร้างทริป when there is none, and names nobody else's Trip", async () => {
     trips = [card("joined", { isCreator: false })];
     render(await LinkTripPage());
