@@ -6,7 +6,7 @@ import type { Satang } from "@/domain/money";
 import { bangkokToday } from "@/domain/trip-phase";
 import { addChange } from "./change-history";
 import { bahtAmount, dueDate, memberBahtAmount, optionalName } from "./fields";
-import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 import { getTripRecord, isMember, rowId, type TripRecord } from "./trips";
 
@@ -406,11 +406,14 @@ export const deleteCollection = defineMutation({
     (await listPaymentRows(ctx.db, input.collectionId)).length === 0,
   run: async (ctx, input) => {
     const { db } = ctx;
-    const [me, amounts, before] = await Promise.all([
+    // Re-read just before writing: a payment (a Slip, a record) may have landed since authorize.
+    const [me, amounts, before, payments] = await Promise.all([
       actorMemberRow(ctx, input.tripId),
       listAmountRows(db, input.collectionId),
       getCollectionRow(db, input.tripId, input.collectionId),
+      listPaymentRows(db, input.collectionId),
     ]);
+    if (!me || !before || payments.length > 0) throw new ForbiddenError("deleteCollection");
     const { $id: transactionId } = await db.createTransaction();
     try {
       for (const row of amounts) {
@@ -421,14 +424,14 @@ export const deleteCollection = defineMutation({
         db,
         {
           tripId: input.tripId,
-          memberId: me!.$id,
+          memberId: me.$id,
           action: "collection_deleted",
           targetId: input.collectionId,
           fields: [
-            { field: "number", before: before!.number },
-            ...(before!.name ? [{ field: "name", before: before!.name }] : []),
-            { field: "dueDate", before: before!.dueDate },
-            { field: "amountSatang", before: before!.amountSatang },
+            { field: "number", before: before.number },
+            ...(before.name ? [{ field: "name", before: before.name }] : []),
+            { field: "dueDate", before: before.dueDate },
+            { field: "amountSatang", before: before.amountSatang },
             ...amounts.map((a) => ({ field: "amountSatang", before: a.amountSatang, memberId: a.memberId })),
           ],
         },
@@ -439,6 +442,6 @@ export const deleteCollection = defineMutation({
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
       throw error;
     }
-    return { collectionNumber: before!.number };
+    return { collectionNumber: before.number };
   },
 });

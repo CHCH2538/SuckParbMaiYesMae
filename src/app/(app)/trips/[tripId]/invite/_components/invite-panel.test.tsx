@@ -7,7 +7,7 @@ vi.mock("../actions", () => ({ createInviteLinkAction: vi.fn(), turnOffInviteLin
 const { InvitePanel } = await import("./invite-panel");
 
 const t = getStrings().members.invite;
-const link = { url: "https://example.test/join/x", shareHref: "https://line.me/R/share?text=x" };
+const link = { url: "https://example.test/join/x", shareHref: "https://line.me/R/share?text=x", messages: [] };
 
 afterEach(cleanup);
 

@@ -1,0 +1,110 @@
+"use client";
+
+import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { History, Lock } from "lucide-react";
+import { Banner, Button, Field, Icon, Sheet } from "@/components/tp";
+import { format, getStrings } from "@/strings";
+import { formErrors } from "../../_components/issues";
+import type { FormAction } from "../../_components/types";
+
+export type EditCollectionSheetProps = {
+  collection: {
+    collectionId: string;
+    collectionNumber: number;
+    /** The custom name, or null for the default "เก็บเงินรอบที่ {n}". */
+    name: string | null;
+    /** "YYYY-MM-DD". */
+    dueDate: string;
+  };
+  /** "YYYY-MM-DD" from the server: the earliest due date allowed. */
+  today: string;
+  /** The Server Action. FormData: `name` (empty means the default name) and `dueDate` ("YYYY-MM-DD"). */
+  action: FormAction;
+  /** Where closing the sheet goes (the Collection). */
+  closeHref: string;
+};
+
+/** S08 edit: the Trip creator or Money holder changes the name or the due date. Amounts stay as they are. */
+export function EditCollectionSheet({ collection, today, action, closeHref }: EditCollectionSheetProps) {
+  const t = getStrings().collections;
+  const router = useRouter();
+  const [state, formAction, isPending] = useActionState(action, null);
+  // Controlled: React resets uncontrolled fields after every submit, and an error must keep them.
+  const [name, setName] = useState(collection.name ?? "");
+  const [dueDate, setDueDate] = useState(collection.dueDate);
+
+  const errors = formErrors(state, t.edit.issues, t.failed);
+  const formRef = useRef<HTMLFormElement>(null);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!state || state.ok || !touched.current) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
+
+  const formId = useId();
+  const defaultName = format(t.defaultName, { number: collection.collectionNumber });
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) router.push(closeHref);
+      }}
+      title={format(t.edit.title, { number: collection.collectionNumber })}
+      footer={
+        <>
+          <Button type="submit" form={formId} block busy={isPending} busyLabel={t.edit.saving}>
+            {t.edit.submit}
+          </Button>
+          <p className="m-0 flex items-start gap-2 text-small text-ink-muted">
+            <Icon icon={History} size={16} className="mt-0.5" />
+            {t.edit.history}
+          </p>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        ref={formRef}
+        action={formAction}
+        noValidate
+        onPointerDown={() => (touched.current = true)}
+        onKeyDown={() => (touched.current = true)}
+      >
+        {errors.fields.size > 0 ? (
+          <Banner live="alert" title={format(t.edit.errorSummary, { count: errors.fields.size })} className="mt-2" />
+        ) : errors.form ? (
+          <Banner live="alert" title={errors.form} className="mt-2" />
+        ) : null}
+
+        <Field
+          label={t.edit.nameLabel}
+          name="name"
+          autoComplete="off"
+          placeholder={defaultName}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          error={errors.fields.get("name")}
+          help={format(t.edit.nameHelp, { name: defaultName })}
+        />
+
+        <Field
+          label={t.edit.dueLabel}
+          name="dueDate"
+          type="date"
+          min={today}
+          value={dueDate}
+          onChange={(event) => setDueDate(event.target.value)}
+          error={errors.fields.get("dueDate")}
+          help={t.edit.dueHelp}
+        />
+
+        <p className="m-0 mt-5 flex items-start gap-2 border-t border-line pt-3 text-[14px] leading-normal font-medium">
+          <Icon icon={Lock} className="mt-0.5" />
+          {t.edit.amountsFixed}
+        </p>
+      </form>
+    </Sheet>
+  );
+}

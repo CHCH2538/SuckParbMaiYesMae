@@ -43,6 +43,14 @@ describe("Pay page (S09)", () => {
     await expect(PayPage(props)).rejects.toThrow("/trips/t1/collections/c1");
   });
 
+  it("shows no QR while the Money holder is changing", async () => {
+    getPayFor.mockResolvedValueOnce({ state: "holder_changing" });
+    render(await PayPage(props));
+    expect(screen.getByText("กำลังเปลี่ยนคนถือเงิน")).toBeTruthy();
+    expect(qrSvg).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
   it("shows the server's amount and QR, and only the masked PromptPay ID", async () => {
     const id = { kind: "phone", value: RAW_ID } as const;
     getPayFor.mockResolvedValueOnce({

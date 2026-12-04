@@ -8,6 +8,8 @@ export type CelebrationProps = {
   stamp?: string;
   /** Confetti over the whole screen, in the four primaries. On by default. */
   confetti?: boolean;
+  /** The end frame with no motion and no confetti: for a revisit, after it has played once. */
+  still?: boolean;
   className?: string;
 };
 
@@ -17,7 +19,7 @@ export type CelebrationProps = {
  * Under reduced motion it shows the end frame: tick drawn, stamp down, no confetti.
  * Decorative: the screen's heading says what happened.
  */
-export function Celebration({ stamp, confetti = true, className }: CelebrationProps) {
+export function Celebration({ stamp, confetti = true, still = false, className }: CelebrationProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export function Celebration({ stamp, confetti = true, className }: CelebrationPr
   }, []);
 
   return (
-    <div className={cn("tp-play relative mx-auto grid h-[132px] w-[200px] place-items-center", className)} aria-hidden="true">
+    <div className={cn(!still && "tp-play", "relative mx-auto grid h-[132px] w-[200px] place-items-center", className)} aria-hidden="true">
       <div className="tp-tick grid size-[104px] place-items-center rounded-full bg-sun text-on-sun">
         <svg viewBox="0 0 48 48" className="size-[54%] overflow-visible">
           <path d="M9 25 L20 36 L40 13" pathLength={1} />
@@ -49,7 +51,7 @@ export function Celebration({ stamp, confetti = true, className }: CelebrationPr
           {stamp}
         </span>
       ) : null}
-      {confetti ? <canvas ref={canvas} className="pointer-events-none fixed inset-0 z-[60] size-full" /> : null}
+      {confetti && !still ? <canvas ref={canvas} className="pointer-events-none fixed inset-0 z-[60] size-full" /> : null}
     </div>
   );
 }
