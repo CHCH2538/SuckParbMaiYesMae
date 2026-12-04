@@ -7,7 +7,7 @@ import { findLinkedTrip, findTripByLinkCode, lineGroupId, linkGroup } from "../d
 import { countMembers } from "../data/members";
 import { ForbiddenError, type Actor } from "../data/mutation";
 import { getMoneyHolderName } from "../data/pool-wallets";
-import { listTripsFor, type TripRecord } from "../data/trips";
+import { isMember, listTripsFor, type TripRecord } from "../data/trips";
 import type { LineClient, LineMessage } from "./client";
 import type { AppLinks } from "./links";
 import {
@@ -100,14 +100,18 @@ async function linkThisGroup(deps: BotDeps, s: Extract<Source, { type: "group" }
   const found = await findTripByLinkCode(deps.db, code);
   if (!found) return badCodeMessage();
   if (found.trip.creatorUserId !== actor.userId) {
+    // Only a Member of that Trip may learn its name; anyone else gets the plain "code doesn't work".
+    if (!(await isMember(deps.db, found.trip.id, actor.userId))) return badCodeMessage();
     const minutesLeft = Math.max(1, Math.ceil((found.expiresAt.getTime() - Date.now()) / 60_000));
     return notCreatorMessage(found.trip.name, minutesLeft);
   }
   try {
     const result = await linkGroup.execute({ actor, db: deps.db }, { code, groupId: s.groupId });
-    return result.status === "linked"
-      ? linkedMessage(result.trip, { trip: deps.links.trip(result.trip.id) })
-      : takenMessage(result.tripName);
+    if (result.status === "taken") return takenMessage(result.tripName);
+    // Reply with what is stored, not what this request wrote: a link made at the same moment may have won.
+    const stored = await findLinkedTrip(deps.db, s.groupId);
+    if (stored?.id !== result.trip.id) return stored ? takenMessage(stored.name) : badCodeMessage();
+    return linkedMessage(result.trip, { trip: deps.links.trip(result.trip.id) });
   } catch (error) {
     // The code was used or expired between the lookup and the link.
     if (error instanceof ForbiddenError) return badCodeMessage();

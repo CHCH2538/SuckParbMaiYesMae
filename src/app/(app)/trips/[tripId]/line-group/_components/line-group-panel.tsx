@@ -51,6 +51,7 @@ export function LineGroupPanel({ tripId, isLinked, code }: Props) {
         <Pill variant={isLinked ? "paid" : "unpaid"}>{isLinked ? t.linked : t.notLinked}</Pill>
       </div>
       <p className="m-0 mt-3">{isLinked ? t.linkedBody : t.lead}</p>
+      <p className="m-0 mt-2 text-small text-ink-muted">{t.groupSees}</p>
 
       <Section title={`1. ${t.step1}`} as="h2">
         <p className="m-0 mt-1 text-small text-ink-muted">{t.step1Body}</p>

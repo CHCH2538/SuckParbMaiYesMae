@@ -13,6 +13,8 @@ import { handleLineEvents, type BotDeps } from "./webhook";
 const CREATOR: Actor = { userId: "U0123456789abcdef0123456789abcdef", name: "ต้น" };
 const MEMBER: Actor = { userId: "Ufedcba9876543210fedcba9876543210", name: "มิ้นท์" };
 const STRANGER_ID = "U99999999999999999999999999999999";
+/** Signed in to Trip Puan, but not a Member of the Trip in these tests. */
+const OUTSIDER: Actor = { userId: "U22222222222222222222222222222222", name: "นอก" };
 const GROUP_A = "C00000000000000000000000000000000";
 const GROUP_B = "C11111111111111111111111111111111";
 const LIFF = "https://liff.line.me/1234567890-AbCdEfGh";
@@ -20,7 +22,7 @@ const NOW = new Date("2027-01-10T03:00:00.000Z");
 
 let fake = fakeTablesDb();
 let replies: Array<{ replyToken: string; messages: LineMessage[] }> = [];
-const accounts = new Map([CREATOR, MEMBER].map((a) => [a.userId, a]));
+const accounts = new Map([CREATOR, MEMBER, OUTSIDER].map((a) => [a.userId, a]));
 
 const deps = (withLiff = true): BotDeps => ({
   db: fake.db,
@@ -115,6 +117,33 @@ describe("linking a group with the one-time code", () => {
     expect(await findLinkedTrip(fake.db, GROUP_A)).toBeNull();
     expect(altText()).toContain("เฉพาะคนสร้างทริปผูกกลุ่มได้");
     expect(json()).toContain("รหัสยังใช้ได้อีก 8 นาที");
+  });
+
+  it("never names the Trip to a signed-in person who isn't its Member", async () => {
+    const tripId = await newTrip();
+    await handleLineEvents(deps(), [text(`ผูกทริป ${await codeFor(tripId)}`, { userId: OUTSIDER.userId, groupId: GROUP_A })]);
+    expect(await findLinkedTrip(fake.db, GROUP_A)).toBeNull();
+    expect(altText()).toContain("รหัสนี้ใช้ไม่ได้");
+    expect(json()).not.toContain("โตเกียว");
+  });
+
+  it("replies with what is stored when another link won at the same moment", async () => {
+    const tripId = await newTrip();
+    const otherTripId = await newTrip();
+    const code = await codeFor(tripId);
+    const realExecute = linkGroup.execute;
+    vi.spyOn(linkGroup, "execute").mockImplementationOnce(async (ctx, input) => {
+      const result = await realExecute(ctx, input);
+      // Another Trip takes the group right after this write.
+      const row = fake.tables("group_links").find((r) => r.tripId === tripId)!;
+      row.groupId = null;
+      fake.tables("group_links").find((r) => r.tripId === otherTripId)!.groupId = GROUP_A;
+      return result;
+    });
+    await codeFor(otherTripId);
+
+    await handleLineEvents(deps(), [text(`ผูกทริป ${code}`, { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect(altText()).not.toContain("ผูกกลุ่มนี้กับทริป");
   });
 
   it("sends someone who never signed in the sign-in link, and links nothing", async () => {
