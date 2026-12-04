@@ -26,6 +26,7 @@ import { stickers } from "./stickers";
 import { tp } from "./tp";
 import { trip } from "./trip";
 import { tripHome } from "./trip-home";
+import { tripLifecycle } from "./trip-lifecycle";
 import { tripThemes } from "./trip-themes";
 
 export const th = {
@@ -45,6 +46,7 @@ export const th = {
   poolLog,
   expenses,
   tripHome,
+  tripLifecycle,
   balance,
   bot,
   botMoney,

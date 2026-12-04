@@ -49,6 +49,7 @@ import { SlipDemos } from "./slip-demos";
 import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
+import { TripLifecycleDemos } from "./trip-lifecycle-demos";
 import { TripsCascadeDemo } from "./trips-cascade-demo";
 import {
   ButtonDemo,
@@ -590,6 +591,10 @@ export default function PreviewPage() {
 
       <Block id="triphome" name="Trip home (SUC-15)">
         <TripHomeDemos />
+      </Block>
+
+      <Block id="lifecycle" name="Archive and delete a Trip (SUC-46)">
+        <TripLifecycleDemos />
       </Block>
 
       <Block id="balance" name="Balance (SUC-24)">
