@@ -36,7 +36,7 @@ export function PoolHero({ theme, label, satang, progress, sub, className, style
       {...props}
     >
       <span aria-hidden="true" className="absolute -right-12 -bottom-[84px] -z-10 size-[180px] rounded-full bg-trip-accent" />
-      <span aria-hidden="true" className="absolute top-3.5 right-24 -z-10 size-[34px] border-2 border-current opacity-55" />
+      <span aria-hidden="true" className="absolute top-9 -right-3 -z-10 rotate-12 size-[34px] border-2 border-current opacity-55" />
       <p className="m-0 text-label">{label}</p>
       <p className="m-0 mt-2">
         <Amount satang={satang} size="lg" />
