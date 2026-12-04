@@ -30,8 +30,10 @@ export type AppwriteEnv = z.output<typeof appwriteEnvSchema>;
 export const readAppwriteEnv = (source?: EnvSource): AppwriteEnv => parseEnv(appwriteEnvSchema, source);
 
 const lineLoginEnvSchema = z.object({
-  LINE_LOGIN_CHANNEL_ID: z.string().regex(/^\d+$/),
-  LINE_LOGIN_CHANNEL_SECRET: z.string().min(1),
+  // Trimmed: a value pasted into the Vercel dashboard with a trailing newline or space would otherwise
+  // be sent as is, and LINE refuses the token exchange (invalid_client).
+  LINE_LOGIN_CHANNEL_ID: z.string().trim().regex(/^\d+$/),
+  LINE_LOGIN_CHANNEL_SECRET: z.string().trim().min(1),
 });
 
 export type LineLoginEnv = z.output<typeof lineLoginEnvSchema>;
