@@ -3,10 +3,17 @@ import type { TablesDB } from "node-appwrite";
 type Row = Record<string, unknown> & { $id: string };
 type Staged = { tableId: string; row: Row };
 
+/** The unique indexes in schema.ts. Like the real ones, a row with an empty (null) column never collides. */
+const UNIQUE: Record<string, string[][]> = {
+  members: [["tripId", "userId"]],
+  pool_wallets: [["tripId"]],
+  invites: [["tripId"], ["token"]],
+};
+
 /**
  * An in-memory stand-in for the TablesDB calls the data layer uses. It understands the Query
  * strings node-appwrite builds (equal, limit, select), stages rows in transactions, and refuses
- * a second row on a unique (tripId, userId) Member pair like the real index.
+ * a row that breaks a unique index (on create and on update) like the real database.
  */
 export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => boolean } = {}) {
   const tables = new Map<string, Row[]>();
@@ -18,6 +25,15 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
     queries
       .map((q) => JSON.parse(q) as { method: string; attribute?: string; values?: unknown[] })
       .every((q) => q.method !== "equal" || (q.values ?? []).includes(row[q.attribute!]));
+
+  const assertUnique = (tableId: string, row: Row) => {
+    for (const columns of UNIQUE[tableId] ?? []) {
+      if (columns.some((c) => row[c] === null || row[c] === undefined)) continue;
+      if (table(tableId).some((r) => r.$id !== row.$id && columns.every((c) => r[c] === row[c]))) {
+        throw Object.assign(new Error("duplicate"), { code: 409 });
+      }
+    }
+  };
 
   const db = {
     async createTransaction() {
@@ -34,9 +50,7 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
     async createRow({ tableId, rowId, data, transactionId }: { tableId: string; rowId: string; data: object; transactionId?: string }) {
       if (options.failOnCreate?.(tableId)) throw Object.assign(new Error("boom"), { code: 500 });
       const row = { ...data, $id: rowId } as Row;
-      if (tableId === "members" && table(tableId).some((r) => r.tripId === row.tripId && r.userId === row.userId)) {
-        throw Object.assign(new Error("duplicate"), { code: 409 });
-      }
+      assertUnique(tableId, row);
       if (transactionId) transactions.get(transactionId)!.push({ tableId, row });
       else table(tableId).push(row);
       return row;
@@ -53,8 +67,16 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
     async updateRow({ tableId, rowId, data }: { tableId: string; rowId: string; data: object }) {
       const row = table(tableId).find((r) => r.$id === rowId);
       if (!row) throw Object.assign(new Error("not found"), { code: 404 });
+      assertUnique(tableId, { ...row, ...data });
       Object.assign(row, data);
       return row;
+    },
+    async deleteRow({ tableId, rowId }: { tableId: string; rowId: string }) {
+      const rows = table(tableId);
+      const index = rows.findIndex((r) => r.$id === rowId);
+      if (index === -1) throw Object.assign(new Error("not found"), { code: 404 });
+      rows.splice(index, 1);
+      return {};
     },
   };
 

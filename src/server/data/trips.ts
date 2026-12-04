@@ -19,7 +19,7 @@ type Ctx = Pick<MutationContext, "actor" | "db">;
 // Theme and sticker ids are checked by shape; SUC-34 (#18) adds the lists to check them against.
 const themeId = z.string().regex(/^[a-z]{2,24}$/);
 const stickerId = z.string().regex(/^[a-z0-9_-]{1,48}$/);
-const rowId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/);
+export const rowId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/);
 
 /** A Trip's look: its 3-letter code, one theme or a mixed colour, and one sticker. */
 export const tripLookInput = z.object({
@@ -74,7 +74,7 @@ type TripRow = Models.Row & {
 
 type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
 
-type TripRecord = {
+export type TripRecord = {
   id: string;
   name: string;
   destination: string;
@@ -112,7 +112,7 @@ function toRecord(row: TripRow): TripRecord {
   };
 }
 
-async function getTripRecord(db: Ctx["db"], tripId: string): Promise<TripRecord | null> {
+export async function getTripRecord(db: Ctx["db"], tripId: string): Promise<TripRecord | null> {
   try {
     return toRecord(await db.getRow<TripRow>({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: tripId }));
   } catch (error) {
@@ -121,7 +121,7 @@ async function getTripRecord(db: Ctx["db"], tripId: string): Promise<TripRecord 
   }
 }
 
-async function isMember(db: Ctx["db"], tripId: string, userId: string): Promise<boolean> {
+export async function isMember(db: Ctx["db"], tripId: string, userId: string): Promise<boolean> {
   const { rows } = await db.listRows<MemberRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.members,
@@ -129,6 +129,13 @@ async function isMember(db: Ctx["db"], tripId: string, userId: string): Promise<
     total: false,
   });
   return rows.length > 0;
+}
+
+/** The Trip, when the actor is its Trip creator and it is not Closed (SUC-9 authorize rules). */
+export async function creatorOfOpenTrip(ctx: Ctx, tripId: string): Promise<TripRecord | null> {
+  if (!ctx.actor) return null;
+  const trip = await getTripRecord(ctx.db, tripId);
+  return trip && trip.creatorUserId === ctx.actor.userId && trip.closedAt === null ? trip : null;
 }
 
 // ---------------------------------------------------------------- reads

@@ -14,6 +14,7 @@ export const TABLES = {
   trips: "trips",
   members: "members",
   poolWallets: "pool_wallets",
+  invites: "invites",
 } as const;
 
 export type ColumnSpec =
@@ -76,5 +77,20 @@ export const SCHEMA: TableSpec[] = [
       { key: "promptPayId", type: "varchar", size: 13, required: true },
     ],
     indexes: [{ key: "trip", type: "unique", columns: ["tripId"] }],
+  },
+  {
+    id: TABLES.invites,
+    name: "Invites",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      // The invite link's bearer token: 192 random bits, base64url. Empty while the link is turned off.
+      // Stored as is (not hashed) so the Trip creator can copy the current link at any time (S04).
+      // Never logged, never sent to anyone but the Trip creator.
+      { key: "token", type: "varchar", size: 32, required: false },
+    ],
+    indexes: [
+      { key: "trip", type: "unique", columns: ["tripId"] },
+      { key: "token", type: "unique", columns: ["token"] },
+    ],
   },
 ];
