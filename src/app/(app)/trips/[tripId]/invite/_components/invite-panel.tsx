@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { Check, Copy, Link as LinkIcon, Lock } from "lucide-react";
 import { Banner, Button, buttonVariants, Field, ResultState, Toast } from "@/components/tp";
 import type { ShareMessage } from "@/domain/share-cards";
@@ -22,19 +23,42 @@ type Props = {
   created?: { tripName: string; tripHref: string };
 };
 
-/** S04 for the Trip creator: copy or share the link, turn it off, make a new one. */
+/** Toasts sit 24px above the bottom, clear of the iPhone home indicator. */
+const TOAST_REGION = "fixed inset-x-0 bottom-[calc(24px+env(safe-area-inset-bottom))] z-50";
+
+/** S04 for the Trip creator: copy or share the link, turn it off (after a confirm), make a new one. */
 export function InvitePanel({ tripId, link, state, created }: Props) {
   const t = getStrings().members;
+  const confirmId = useId();
   const [toast, setToast] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [confirmingOff, setConfirmingOff] = useState(false);
+  const [renewed, setRenewed] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const linkRef = useRef<HTMLInputElement>(null);
+  const turnOffRef = useRef<HTMLButtonElement>(null);
+  const keepOnRef = useRef<HTMLButtonElement>(null);
+  const makeLinkRef = useRef<HTMLButtonElement>(null);
+  const shownState = useRef(state);
 
-  const run = (action: () => Promise<ActionResult>, done?: string) => {
+  // Turning the link off or making a new one swaps the pressed button out: put focus on what
+  // replaced it (the new link, or the button that makes one) instead of letting it fall to the page.
+  useEffect(() => {
+    if (shownState.current === state) return;
+    shownState.current = state;
+    if (state === "on") linkRef.current?.focus();
+    else makeLinkRef.current?.focus();
+  }, [state]);
+
+  const run = (action: () => Promise<ActionResult>, done?: () => void) => {
     startTransition(async () => {
       const result = await action();
       if (result.ok) {
         setError(null);
-        if (done) setToast(done);
+        setConfirmingOff(false);
+        setCopyFailed(false);
+        done?.();
         return;
       }
       setError(result.error === "forbidden" ? t.errors.forbidden : t.errors.failed);
@@ -45,11 +69,37 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link.url);
+      setCopyFailed(false);
       setToast(t.invite.copied);
     } catch {
-      // Clipboard blocked (old browser or no permission): the field is read-only text, select it by hand.
+      // Clipboard blocked (common in in-app browsers): show the link, select it, and say how to copy it.
+      flushSync(() => setCopyFailed(true));
+      linkRef.current?.focus();
+      linkRef.current?.select();
     }
   };
+
+  const askTurnOff = () => {
+    flushSync(() => setConfirmingOff(true));
+    keepOnRef.current?.focus();
+  };
+  const keepOn = () => {
+    flushSync(() => setConfirmingOff(false));
+    turnOffRef.current?.focus();
+  };
+
+  const linkField = (help: string) =>
+    link ? (
+      <Field
+        ref={linkRef}
+        label={t.invite.link}
+        value={link.url}
+        readOnly
+        leadIcon={LinkIcon}
+        help={help}
+        onFocus={(event) => event.target.select()}
+      />
+    ) : null;
 
   return (
     <>
@@ -57,13 +107,14 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
       {created && state === "on" && link ? (
         <>
           <ResultState
+            as="h1"
             icon={Check}
             glyph="solid"
             title={t.invite.createdTitle}
             body={format(t.invite.createdBody, { name: created.tripName })}
             className="pt-[22px]"
           />
-          <p className="m-0 mt-1.5 text-center text-small text-ink-muted">{t.invite.seesMembers}</p>
+          {copyFailed ? linkField(t.invite.copyFailed) : null}
           <div className="mt-auto grid gap-3 pt-6">
             <ShareToGroupButton messages={link.messages} fallbackUrl={link.shareHref} label={t.invite.share} />
             <Button variant="secondary" icon={Copy} onClick={copy}>
@@ -76,26 +127,43 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
         </>
       ) : state === "on" && link ? (
         <>
-          <Field
-            label={t.invite.link}
-            value={link.url}
-            readOnly
-            leadIcon={LinkIcon}
-            help={t.invite.help}
-            onFocus={(event) => event.target.select()}
-          />
+          {linkField(copyFailed ? t.invite.copyFailed : renewed ? t.invite.renewedHelp : t.invite.help)}
           <p className="m-0 mt-1.5 text-small text-ink-muted">{t.invite.seesMembers}</p>
-          <div className="mt-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={Lock}
-              busy={pending}
-              onClick={() => run(() => turnOffInviteLinkAction({ tripId }))}
+          {confirmingOff ? (
+            <div
+              role="group"
+              aria-labelledby={`${confirmId}-title`}
+              aria-describedby={`${confirmId}-body`}
+              className="mt-3 border-2 border-ink bg-surface-raised p-3.5"
             >
-              {t.invite.turnOff}
-            </Button>
-          </div>
+              <p id={`${confirmId}-title`} className="m-0 font-bold">
+                {t.invite.confirmOffTitle}
+              </p>
+              <p id={`${confirmId}-body`} className="m-0 mt-1 text-small">
+                {t.invite.confirmOffBody}
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Button ref={keepOnRef} variant="secondary" size="sm" onClick={keepOn}>
+                  {t.invite.keepOn}
+                </Button>
+                <Button
+                  size="sm"
+                  icon={Lock}
+                  busy={pending}
+                  className="bg-tomato text-on-tomato"
+                  onClick={() => run(() => turnOffInviteLinkAction({ tripId }), () => setRenewed(false))}
+                >
+                  {t.invite.confirmOff}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-1.5">
+              <Button ref={turnOffRef} variant="ghost" size="sm" icon={Lock} onClick={askTurnOff}>
+                {t.invite.turnOff}
+              </Button>
+            </div>
+          )}
           <div className="mt-auto grid grid-cols-2 gap-3 pt-6">
             <Button variant="secondary" icon={Copy} onClick={copy}>
               {t.invite.copy}
@@ -112,17 +180,27 @@ export function InvitePanel({ tripId, link, state, created }: Props) {
           )}
           <div className="mt-auto pt-6">
             <Button
+              ref={makeLinkRef}
               block
               icon={LinkIcon}
               busy={pending}
-              onClick={() => run(() => createInviteLinkAction({ tripId }), state === "off" ? t.invite.renewed : undefined)}
+              onClick={() => {
+                const wasOff = state === "off";
+                run(
+                  () => createInviteLinkAction({ tripId }),
+                  () => {
+                    setRenewed(wasOff);
+                    if (wasOff) setToast(t.invite.renewed);
+                  },
+                );
+              }}
             >
               {state === "off" ? t.invite.renew : t.invite.create}
             </Button>
           </div>
         </>
       )}
-      <Toast message={toast} onDismiss={() => setToast("")} className="fixed inset-x-0 bottom-6 z-50" />
+      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
     </>
   );
 }

@@ -23,7 +23,7 @@ function useFieldIds(id?: string) {
 function FieldMessage({ id, error, help, count }: { id: { help: string; error: string }; error?: ReactNode; help?: ReactNode; count?: string }) {
   if (error) {
     return (
-      <p id={id.error} className="m-0 flex items-center gap-1.5 bg-tomato px-2.5 py-1.5 text-[13px] leading-[1.4] font-semibold text-on-tomato">
+      <p id={id.error} className="m-0 flex items-center gap-1.5 bg-tomato px-2.5 py-1.5 text-small leading-[1.4] font-semibold text-on-tomato">
         <Icon icon={TriangleAlert} size={16} />
         {error}
       </p>
@@ -40,9 +40,9 @@ function FieldMessage({ id, error, help, count }: { id: { help: string; error: s
 
 const boxClass = (error: boolean, code = false) =>
   cn(
-    "flex items-center gap-2 border-ink bg-surface-raised px-3.5 text-[16px] text-ink",
+    "flex items-center gap-2 border-ink bg-surface-raised px-3.5 text-body text-ink",
     code ? "min-h-16" : "min-h-[52px]",
-    "focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus",
+    "focus-within:outline-3 focus-within:outline-offset-3 focus-within:outline-focus",
     // Disabled: dashed muted border on the page colour, so it reads as "not now" in shape too (C-22).
     "has-[:disabled]:cursor-not-allowed has-[:disabled]:border-dashed has-[:disabled]:border-ink-muted has-[:disabled]:bg-surface has-[:disabled]:text-ink-muted",
     error ? "border-3" : "border-2",

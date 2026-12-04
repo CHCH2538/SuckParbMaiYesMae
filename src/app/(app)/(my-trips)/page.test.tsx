@@ -11,6 +11,8 @@ vi.mock("../actions", () => ({ signOut: vi.fn() }));
 const listMyTrips = vi.fn(async (): Promise<TripCard[]> => []);
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
 vi.mock("@/server/data/trips", () => ({ listTripsFor: () => listMyTrips() }));
+let userAgent: string | null = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/131.0 Safari/537.36";
+vi.mock("next/headers", () => ({ headers: async () => new Headers(userAgent ? { "user-agent": userAgent } : {}) }));
 
 const { default: HomePage } = await import("./page");
 const { requireActor } = await import("@/server/auth/session");
@@ -52,23 +54,28 @@ describe("HomePage (my Trips)", () => {
     );
   });
 
-  it("groups Trips as happening now, upcoming and closed, each linking to the Trip", async () => {
+  it("groups Trips by phase: during the Trip, before it, settling, then closed, each linking to the Trip", async () => {
     listMyTrips.mockResolvedValueOnce([
-      card({ id: "now", name: "น่าน", group: "current", phase: "trip" }),
+      card({ id: "old", name: "เชียงใหม่", group: "closed", phase: "settling", closed: true }),
+      card({ id: "settle", name: "ภูเก็ต", group: "current", phase: "settling" }),
       card({ id: "next", name: "โตเกียว", group: "upcoming" }),
-      card({ id: "old", name: "เชียงใหม่", group: "closed", closed: true }),
+      card({ id: "now", name: "น่าน", group: "current", phase: "trip" }),
     ]);
     const { container } = render(await HomePage());
     const headings = within(container).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual([strings.home.groups.current, strings.home.groups.upcoming, strings.home.groups.closed]);
+    const g = strings.home.groups;
+    expect(headings).toEqual([g.trip, g["pre-trip"], g.settling, g.closed]);
+    // A Settling Trip is under its own heading, not with the Trip in progress.
+    const settling = within(container).getByRole("region", { name: g.settling });
+    expect(within(settling).getByRole("link", { name: /ภูเก็ต/ })).toBeTruthy();
     expect(within(container).getByRole("link", { name: /โตเกียว/ })).toHaveProperty(
       "href",
       expect.stringMatching(/\/trips\/next$/),
     );
-    expect(within(container).getAllByText(/3–7 เม.ย. · 6 คน/)).toHaveLength(3);
+    expect(within(container).getAllByText(/3–7 เม.ย. · 6 คน/)).toHaveLength(4);
   });
 
-  it("shows each Trip as a tile with its code and what phase it is in, and Create trip among the upcoming", async () => {
+  it("shows each Trip as a tile with its code, marks closed ones, and puts Create trip among the Pre-trip ones", async () => {
     listMyTrips.mockResolvedValueOnce([
       card({ id: "now", name: "น่าน", group: "current", phase: "trip", look: { code: "NNT", theme: { kind: "mix", hue: 40, tone: "sod" }, sticker: "snow-capped_mountain" } }),
       card({ id: "old", name: "เชียงใหม่", group: "closed", closed: true }),
@@ -76,13 +83,26 @@ describe("HomePage (my Trips)", () => {
     const { container } = render(await HomePage());
     const now = within(container).getByRole("link", { name: /น่าน/ });
     expect(now.textContent).toContain("NNT");
-    expect(now.getAttribute("aria-label")).toContain(strings.trip.phase.trip);
     expect(within(container).getByRole("link", { name: /เชียงใหม่/ }).getAttribute("aria-label")).toContain(strings.trip.phase.closed);
 
-    const upcoming = within(container).getByRole("region", { name: strings.home.groups.upcoming });
-    expect(within(upcoming).getByRole("link", { name: strings.home.createTrip })).toHaveProperty(
+    const preTrip = within(container).getByRole("region", { name: strings.home.groups["pre-trip"] });
+    expect(within(preTrip).getByRole("link", { name: strings.home.createTrip })).toHaveProperty(
       "href",
       expect.stringMatching(/\/trips\/new$/),
     );
+  });
+
+  it("offers sign-out on the website but not inside LINE", async () => {
+    render(await HomePage());
+    expect(screen.getByRole("button", { name: strings.home.signOut })).toBeTruthy();
+    cleanup();
+
+    userAgent = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 Safari Line/14.10.0";
+    try {
+      render(await HomePage());
+      expect(screen.queryByRole("button", { name: strings.home.signOut })).toBeNull();
+    } finally {
+      userAgent = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/131.0 Safari/537.36";
+    }
   });
 });

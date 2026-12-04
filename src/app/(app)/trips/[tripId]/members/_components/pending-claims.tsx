@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { Banner, Button, List, ListRow, RowIcon, Section, Toast } from "@/components/tp";
-import { Clock } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 import type { ActionResult } from "@/lib/action-result";
 import type { MembersPage } from "@/server/data/members";
 import { format, getStrings } from "@/strings";
 import { approveClaimAction, rejectClaimAction } from "../actions";
+import { TOAST_REGION } from "./toast-region";
 
 type Props = { tripId: string; claims: MembersPage["pendingClaims"] };
 
@@ -19,8 +20,11 @@ export function PendingClaims({ tripId, claims }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [pending, startTransition] = useTransition();
+  /** The one button at work: only it spins, the rest wait (disabled) until it is done. */
+  const [running, setRunning] = useState<{ claimId: string; action: "approve" | "reject" } | null>(null);
 
-  const run = (action: () => Promise<ActionResult>, done: string) => {
+  const run = (claimId: string, which: "approve" | "reject", action: () => Promise<ActionResult>, done: string) => {
+    setRunning({ claimId, action: which });
     startTransition(async () => {
       const result = await action();
       if (result.ok) {
@@ -30,6 +34,12 @@ export function PendingClaims({ tripId, claims }: Props) {
       }
       setError(result.error === "forbidden" ? t.errors.forbidden : t.errors.failed);
     });
+  };
+
+  const busyProps = (claimId: string, action: "approve" | "reject") => {
+    // busy stays set (false) so each button keeps its status region ready; only the running one fills it.
+    if (!pending || !running) return { busy: false };
+    return running.claimId === claimId && running.action === action ? { busy: true } : { busy: false, disabled: true };
   };
 
   return (
@@ -47,20 +57,25 @@ export function PendingClaims({ tripId, claims }: Props) {
                   title={format(t.claims.row, names)}
                   sub={
                     <>
+                      {/* Several claims can wait at once: none of them is the screen's one primary. */}
                       <span className="block">{format(t.claims.sub, names)}</span>
                       <span className="mt-2 flex gap-2">
                         <Button
                           size="sm"
-                          variant="secondary"
-                          busy={pending}
-                          onClick={() => run(() => rejectClaimAction({ tripId, claimId: claim.id }), t.claims.rejected)}
+                          variant="ghost"
+                          {...busyProps(claim.id, "reject")}
+                          onClick={() => run(claim.id, "reject", () => rejectClaimAction({ tripId, claimId: claim.id }), t.claims.rejected)}
                         >
                           {t.claims.reject}
                         </Button>
                         <Button
                           size="sm"
-                          busy={pending}
-                          onClick={() => run(() => approveClaimAction({ tripId, claimId: claim.id }), format(t.claims.approved, names))}
+                          variant="secondary"
+                          icon={Check}
+                          {...busyProps(claim.id, "approve")}
+                          onClick={() =>
+                            run(claim.id, "approve", () => approveClaimAction({ tripId, claimId: claim.id }), format(t.claims.approved, names))
+                          }
                         >
                           {t.claims.approve}
                         </Button>
@@ -73,7 +88,7 @@ export function PendingClaims({ tripId, claims }: Props) {
           </List>
         </Section>
       ) : null}
-      <Toast message={toast} onDismiss={() => setToast("")} className="fixed inset-x-0 bottom-6 z-50" />
+      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
     </>
   );
 }

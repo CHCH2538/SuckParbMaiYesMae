@@ -12,6 +12,8 @@ describe("MyTripsSkeleton (S02 loading)", () => {
     render(<MyTripsSkeleton />);
     expect(screen.getByRole("heading", { level: 1, name: t.heading })).toBeTruthy();
     const status = screen.getByRole("status", { name: t.loading });
+    // A live region announces its text, not its label: the loading line must be inside it as text.
+    expect(status.textContent).toBe(t.loading);
     expect(status.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
     expect(status.querySelectorAll("li")).toHaveLength(3);
   });

@@ -2,17 +2,14 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { Banner, Sticker, buttonVariants, tripStyle } from "@/components/tp";
+import { Banner, Sticker, tripStyle } from "@/components/tp";
 import { getActor } from "@/server/auth/session";
 import { safeReturnTo } from "@/server/auth/return-to";
 import { getStrings } from "@/strings";
+import { isInsideLine } from "./inside-line";
+import { LineSignInLink } from "./line-sign-in-link";
 
 export const metadata: Metadata = { title: getStrings().signIn.heading };
-
-/** LINE's in-app browser (incl. LIFF) logs in to LINE Login without a login screen. */
-function isInsideLine(userAgent: string | null): boolean {
-  return userAgent !== null && / Line\//i.test(userAgent);
-}
 
 /**
  * The departure board from ui-v1 S01, resting on HND (its reduced-motion state; the split-flap
@@ -29,7 +26,7 @@ function DepartureBoard() {
       <span className="absolute -right-[70px] -bottom-[110px] -z-10 size-[240px] rounded-full bg-trip-accent" />
       <span className="absolute top-[22px] left-[58%] -z-10 size-[30px] border-2 border-current opacity-50" />
       <Sticker id="airplane" size={62} priority className="absolute top-4 right-5" />
-      <p className="text-[13px] leading-[1.2] font-bold">{s.boardLabel}</p>
+      <p className="text-small leading-[1.2] font-bold">{s.boardLabel}</p>
       <p className="mt-3.5 flex items-center gap-2 font-display text-[20px] leading-none font-extrabold tracking-[-0.02em]">
         {s.boardFrom}
         <ArrowRight className="size-5" strokeWidth={2.5} />
@@ -71,19 +68,12 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         </h1>
         <p className="text-base">{s.tagline}</p>
       </header>
-      {error ? (
-        <Banner
-          live="alert"
-          title={error === "cancelled" ? s.cancelled : s.failed}
-          body={error === "cancelled" ? s.cancelledHelp : s.failedHelp}
-        />
-      ) : null}
+      {/* Cancelling was the person's own choice, so it is information, not an error. */}
+      {error === "cancelled" ? <Banner variant="info" live="status" title={s.cancelled} body={s.cancelledHelp} /> : null}
+      {error === "failed" ? <Banner live="alert" title={s.failed} body={s.failedHelp} /> : null}
       <div className="flex flex-col gap-3">
-        {/* A plain link: the start route sets the login cookie and redirects to LINE. */}
-        <a href={startUrl} className={buttonVariants({ variant: "line", block: true })}>
-          {error ? s.retryButton : s.lineButton}
-        </a>
-        <p className="text-center text-[13px] text-muted-foreground">{s.privacy}</p>
+        <LineSignInLink href={startUrl} label={error ? s.retryButton : s.lineButton} busyLabel={s.signingIn} />
+        <p className="text-center text-small text-ink-muted">{s.privacy}</p>
       </div>
     </main>
   );

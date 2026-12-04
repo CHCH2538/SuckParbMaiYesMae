@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, Lock, Send, Wallet, X } from "lucide-react";
 import { Avatar, Banner, Button, List, ListRow, RowIcon, Sheet, Toast } from "@/components/tp";
@@ -8,8 +8,31 @@ import type { ActionResult } from "@/lib/action-result";
 import type { MemberView } from "@/server/data/members";
 import { format, getStrings } from "@/strings";
 import { cancelMoneyHolderRequestAction, proposeMoneyHolderAction, removeMemberAction } from "../actions";
+import { TOAST_REGION } from "./toast-region";
 
 export type SheetStep = "actions" | "remove" | "holder";
+
+/** The Member rows' links on the Members screen, by Member id (not the sheet's own step links). */
+function memberRowLinks(): Map<string, HTMLAnchorElement> {
+  const rows = new Map<string, HTMLAnchorElement>();
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('main a[href*="?member="]')) {
+    const query = new URL(link.href).searchParams;
+    const id = query.get("member");
+    if (id && !query.has("step")) rows.set(id, link);
+  }
+  return rows;
+}
+
+/** Runs `then` once no sheet is left on screen (vaul keeps it mounted while it slides away). */
+function whenSheetGone(then: () => void): () => void {
+  const started = Date.now();
+  const timer = setInterval(() => {
+    if (document.querySelector('[data-slot="drawer-content"]') && Date.now() - started < 1500) return;
+    clearInterval(timer);
+    then();
+  }, 50);
+  return () => clearInterval(timer);
+}
 
 type Props = {
   tripId: string;
@@ -41,6 +64,34 @@ export function MemberSheet({ tripId, basePath, member, step, holderName, isMone
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [pending, startTransition] = useTransition();
+  /** The open Member and the rows around theirs, so focus has somewhere to go if theirs is removed. */
+  const opened = useRef<{ id: string; next?: string; previous?: string } | null>(null);
+  /** A confirmation waiting for the sheet to go: under it, the toast is hidden and never read out. */
+  const doneMessage = useRef("");
+  const memberId = member?.id ?? null;
+
+  // The sheet opens from the URL, so there is no trigger for it to give focus back to. On close,
+  // focus the Member's row (or the next one, if they were removed), then show the confirmation.
+  useEffect(() => {
+    if (memberId) {
+      const ids = [...memberRowLinks().keys()];
+      const at = ids.indexOf(memberId);
+      opened.current = { id: memberId, next: ids[at + 1], previous: at > 0 ? ids[at - 1] : undefined };
+      return;
+    }
+    const was = opened.current;
+    if (!was) return;
+    opened.current = null;
+    return whenSheetGone(() => {
+      const rows = memberRowLinks();
+      const fallback = [was.id, was.next, was.previous].find((id) => id !== undefined && rows.has(id));
+      if (fallback) rows.get(fallback)?.focus();
+      if (doneMessage.current) {
+        setToast(doneMessage.current);
+        doneMessage.current = "";
+      }
+    });
+  }, [memberId]);
 
   const close = () => {
     setError(null);
@@ -53,13 +104,14 @@ export function MemberSheet({ tripId, basePath, member, step, holderName, isMone
   const blocked = member ? removeBlock(member, t.sheet) : null;
   const current: SheetStep = step === "holder" && canAsk ? "holder" : step === "remove" && !blocked ? "remove" : "actions";
 
-  const run = (action: () => Promise<ActionResult>, done: string, andClose = true) => {
+  // Every action ends by closing the sheet; its confirmation shows once the sheet has gone.
+  const run = (action: () => Promise<ActionResult>, done: string) => {
     startTransition(async () => {
       const result = await action();
       if (result.ok) {
         setError(null);
-        setToast(done);
-        if (andClose) close();
+        doneMessage.current = done;
+        close();
         return;
       }
       setError(result.error === "forbidden" ? t.errors.forbidden : t.errors.failed);
@@ -86,6 +138,8 @@ export function MemberSheet({ tripId, basePath, member, step, holderName, isMone
               <Button
                 icon={X}
                 busy={pending}
+                // Tomato: this one can't be taken back from here.
+                className="bg-tomato text-on-tomato"
                 onClick={() => run(() => removeMemberAction({ tripId, memberId: member.id }), format(t.list.removed, { name }))}
               >
                 {format(t.remove.confirm, { name })}
@@ -151,7 +205,7 @@ export function MemberSheet({ tripId, basePath, member, step, holderName, isMone
                 size="sm"
                 busy={pending}
                 className="mt-2"
-                onClick={() => run(() => cancelMoneyHolderRequestAction({ tripId }), t.list.requestCancelled, false)}
+                onClick={() => run(() => cancelMoneyHolderRequestAction({ tripId }), t.list.requestCancelled)}
               >
                 {t.sheet.cancelRequest}
               </Button>
@@ -171,7 +225,7 @@ export function MemberSheet({ tripId, basePath, member, step, holderName, isMone
           </>
         ) : null}
       </Sheet>
-      <Toast message={toast} onDismiss={() => setToast("")} className="fixed inset-x-0 bottom-6 z-50" />
+      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
     </>
   );
 }

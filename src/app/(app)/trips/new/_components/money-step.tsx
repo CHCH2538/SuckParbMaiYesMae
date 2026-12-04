@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Amount, Avatar, Button, Field, IconButton, List, ListRow } from "@/components/tp";
 import { parseBaht } from "@/domain/money";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
 import { format, getStrings } from "@/strings";
 import type { CollectionDraft } from "./create-trip-steps";
+import { thaiDateLabel } from "./date-label";
+
+/** Where focus goes once the Collections list has re-rendered after an add or a remove. */
+type FocusAfter = { kind: "amount" | "remove"; key: number } | { kind: "add" };
 
 type Props = {
   creatorName: string;
@@ -48,9 +52,33 @@ export function MoneyStep({ creatorName, promptPayId, onPromptPayIdChange, error
   const shown = editing || !parsed ? promptPayId : maskPromptPayId(parsed);
   const total = collections.length > 0 ? perPersonTotal(collections) : null;
 
+  const listRef = useRef<HTMLFieldSetElement>(null);
+  const focusAfter = useRef<FocusAfter | null>(null);
+
+  // The pressed X unmounts on remove, and a new Collection starts below the fold: move focus on purpose.
+  useEffect(() => {
+    const target = focusAfter.current;
+    if (!target) return;
+    focusAfter.current = null;
+    const selector =
+      target.kind === "add" ? "[data-add-collection]" : `[data-collection-key="${target.key}"] [data-focus="${target.kind}"]`;
+    listRef.current?.querySelector<HTMLElement>(selector)?.focus();
+  }, [collections]);
+
   const change = (key: number, patch: Partial<CollectionDraft>) =>
     onCollectionsChange(collections.map((collection) => (collection.key === key ? { ...collection, ...patch } : collection)));
-  const add = () => onCollectionsChange([...collections, { key: Math.max(0, ...collections.map((c) => c.key)) + 1, amount: "", dueDate: "" }]);
+  const add = () => {
+    const key = Math.max(0, ...collections.map((c) => c.key)) + 1;
+    focusAfter.current = { kind: "amount", key };
+    onCollectionsChange([...collections, { key, amount: "", dueDate: "" }]);
+  };
+  // After a remove, focus the X of the Collection before it (or the new first one), else Add.
+  const remove = (index: number) => {
+    const rest = collections.filter((_, i) => i !== index);
+    const next = rest[Math.max(0, index - 1)];
+    focusAfter.current = next ? { kind: "remove", key: next.key } : { kind: "add" };
+    onCollectionsChange(rest);
+  };
 
   return (
     <>
@@ -74,27 +102,37 @@ export function MoneyStep({ creatorName, promptPayId, onPromptPayIdChange, error
         error={error}
       />
 
-      <fieldset className="m-0 mt-6 min-w-0 border-0 p-0">
+      <fieldset ref={listRef} className="m-0 mt-6 min-w-0 border-0 p-0">
         <legend className="p-0 text-label">{t.collections}</legend>
         {collections.map((collection, index) => {
           const title = format(t.collection, { number: index + 1 });
           return (
-            <div key={collection.key} role="group" aria-label={title} className="mt-2.5 border-2 border-ink bg-surface-raised px-3 pt-1 pb-3.5">
-              <div className="-mr-2 flex items-center justify-between text-[16px] leading-[1.3] font-bold">
+            <div
+              key={collection.key}
+              role="group"
+              aria-label={title}
+              data-collection-key={collection.key}
+              className="@container mt-2.5 border-2 border-ink bg-surface-raised px-3 pt-1 pb-3.5"
+            >
+              <div className="-mr-2 flex items-center justify-between text-body leading-[1.3] font-bold">
                 <span>{title}</span>
                 <IconButton
                   icon={X}
                   label={format(t.removeCollection, { number: index + 1 })}
-                  onClick={() => onCollectionsChange(collections.filter((c) => c.key !== collection.key))}
+                  data-focus="remove"
+                  onClick={() => remove(index)}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-x-2.5 [&>*]:mt-1.5 [&>*]:min-w-0 [&>*]:grid-cols-[minmax(0,1fr)] [&>*>span]:px-2.5">
+              {/* One column on phones: a native date input needs about 170px to show a whole date. Two
+                  columns once the row is wide enough for both. */}
+              <div className="grid grid-cols-1 gap-x-2.5 @min-[22rem]:grid-cols-2 [&>*]:mt-1.5 [&>*]:min-w-0 [&>*]:grid-cols-[minmax(0,1fr)] [&>*>span]:px-2.5">
                 <Field
                   label={t.collectionAmount}
                   prefix="฿"
                   inputMode="decimal"
                   autoComplete="off"
                   value={collection.amount}
+                  data-focus="amount"
                   onChange={(e) => change(collection.key, { amount: e.target.value })}
                   error={collectionError(index, "amount")}
                 />
@@ -103,6 +141,7 @@ export function MoneyStep({ creatorName, promptPayId, onPromptPayIdChange, error
                   type="date"
                   value={collection.dueDate}
                   onChange={(e) => change(collection.key, { dueDate: e.target.value })}
+                  help={thaiDateLabel(collection.dueDate)}
                   error={collectionError(index, "dueDate")}
                 />
               </div>
@@ -110,16 +149,19 @@ export function MoneyStep({ creatorName, promptPayId, onPromptPayIdChange, error
           );
         })}
         <div className="mt-3">
-          <Button variant="secondary" size="sm" icon={Plus} onClick={add}>
+          <Button variant="secondary" size="sm" icon={Plus} onClick={add} data-add-collection="">
             {t.addCollection}
           </Button>
         </div>
-        {total !== null ? (
-          <div className="mt-3.5 flex items-center justify-between gap-3 border-t-2 border-ink pt-2.5 text-[15px] leading-[1.4] font-semibold">
-            <span>{t.total}</span>
-            <Amount satang={total} />
-          </div>
-        ) : null}
+        {/* Kept mounted so a changed total is read out. */}
+        <div aria-live="polite" aria-atomic="true">
+          {total !== null ? (
+            <div className="mt-3.5 flex items-center justify-between gap-3 border-t-2 border-ink pt-2.5 text-[15px] leading-[1.4] font-semibold">
+              <span>{t.total}</span>
+              <Amount satang={total} />
+            </div>
+          ) : null}
+        </div>
         <p className="m-0 mt-2 text-small text-ink-muted">{t.collectionsHelp}</p>
       </fieldset>
     </>

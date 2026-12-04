@@ -49,9 +49,10 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
           <h2 className="m-0 text-[17px] leading-[1.35] font-bold">{format(t.membersNow, { count: memberNames.length })}</h2>
           <ul className="m-0 mt-3 flex list-none flex-wrap gap-3 p-0">
             {memberNames.map((name, i) => (
-              <li key={i} className="flex w-14 flex-col items-center gap-1 text-center text-small">
+              <li key={i} className="flex w-16 flex-col items-center gap-1 text-center text-small">
                 <Avatar name={name} still />
-                <span className="w-full truncate">{name}</span>
+                {/* Two lines, so most Thai names show whole instead of being cut to a few letters. */}
+                <span className="line-clamp-2 w-full break-words">{name}</span>
               </li>
             ))}
           </ul>
