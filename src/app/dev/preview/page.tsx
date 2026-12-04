@@ -37,6 +37,7 @@ import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme"
 import { getStrings } from "@/strings";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
+import { PaySheetDemo } from "./pay-sheet-demo";
 import {
   ButtonDemo,
   CelebrationDemo,
@@ -110,6 +111,7 @@ const BLOCKS = [
   ["celebration", "Celebration"],
   ["chat", "ChatCard"],
   ["qr", "PromptPayQR"],
+  ["paysheet", "PaySheet (S09)"],
   ["offline", "OfflineState"],
   ["themes", "Trip themes"],
 ] as const;
@@ -459,6 +461,12 @@ export default function PreviewPage() {
           <div className="flex justify-center">
             <PromptPayQR svg={sampleQrSvg()} label="QR พร้อมเพย์ ฿10,000 ให้แพร (ตัวอย่าง)" satang={1000000} to="แพร · 08x-xxx-4821" />
           </div>
+        </State>
+      </Block>
+
+      <Block id="paysheet" name="PaySheet (S09)">
+        <State label="SUC-11 screen: open a state (sample QR pattern, not a real PromptPay code)">
+          <PaySheetDemo />
         </State>
       </Block>
 
