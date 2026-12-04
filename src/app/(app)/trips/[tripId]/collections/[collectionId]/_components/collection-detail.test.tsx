@@ -89,7 +89,8 @@ describe("CollectionDetail", () => {
     expect(links[0]!.getAttribute("href")).toBe("/record?member=นุ่น");
     expect(links[0]!.getAttribute("aria-label")).toBe("บันทึกเองว่านุ่นจ่าย");
     // The amount moves into the row's second line, so it is still said.
-    expect(screen.getByText("ต้องจ่าย ฿10,000 · ยังไม่ส่งสลิป")).toBeTruthy();
+    expect(screen.getByText("ต้องจ่าย ฿10,000").tagName).toBe("SPAN");
+    expect(links[0]!.className).not.toContain("border-transparent");
   });
 
   it("shows an overpaid Member as paid, with the excess kept in their Balance", () => {

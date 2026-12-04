@@ -60,7 +60,7 @@ export const collections = {
     },
     sub: {
       unpaid: "ยังไม่ส่งสลิป",
-      unpaidOwes: "ต้องจ่าย {amount} · ยังไม่ส่งสลิป",
+      unpaidOwes: "ต้องจ่าย {amount}",
       overdue: "เลยกำหนดแล้ว",
       overdueOwes: "ต้องจ่าย {amount} · เลยกำหนดแล้ว",
       waiting: "ส่งสลิปแล้ว รอคนถือเงินตรวจ",

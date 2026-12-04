@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { Avatar, Banner, List, ListRow, Pill, PoolHero, Section, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
+import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { bangkokDay, formatThaiDate } from "./format-date";
 import type { CollectionMemberRow, CollectionSummary, PaymentStatus } from "./types";
@@ -64,7 +65,7 @@ function MemberRow({
           <Link
             href={recordHref(member.memberId)}
             aria-label={format(t.recordFor, { name: member.displayName })}
-            className={buttonVariants({ variant: "secondary", size: "sm" })}
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
           >
             {t.record}
           </Link>
