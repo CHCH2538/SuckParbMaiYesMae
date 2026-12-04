@@ -25,7 +25,11 @@ export type ChangeAction =
   | "promptpay_changed"
   /** SUC-21: a Pool expense's Receipt attached (or replaced), or waived. No fields; the target is the expense. */
   | "receipt_attached"
-  | "receipt_waived";
+  | "receipt_waived"
+  /** SUC-23: Side expenses, written like a Pool expense's rows. The Pool log does not show them. */
+  | "side_expense_created"
+  | "side_expense_updated"
+  | "side_expense_deleted";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.

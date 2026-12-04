@@ -32,6 +32,8 @@ export const TABLES = {
   poolExpenses: "pool_expenses",
   poolExpenseShares: "pool_expense_shares",
   expenseCategories: "expense_categories",
+  sideExpenses: "side_expenses",
+  sideExpenseShares: "side_expense_shares",
   deletedTrips: "deleted_trips",
 } as const;
 
@@ -243,9 +245,12 @@ export const SCHEMA: TableSpec[] = [
           "promptpay_changed",
           "receipt_attached",
           "receipt_waived",
+          "side_expense_created",
+          "side_expense_updated",
+          "side_expense_deleted",
         ],
       },
-      // The Collection, payment or Pool expense that changed; the Trip itself for trip_archived/unarchived.
+      // The Collection, payment, Pool expense or Side expense that changed; the Trip itself for trip_archived/unarchived.
       { key: "targetId", type: "varchar", size: ID_SIZE, required: true },
       // JSON per-field changes: [{ field, before?, after?, memberId? }]. Money in satang, dates YYYY-MM-DD.
       { key: "fields", type: "varchar", size: 4000, required: false },
@@ -503,6 +508,42 @@ export const SCHEMA: TableSpec[] = [
       { key: "nameKey", type: "varchar", size: 80, required: true },
     ],
     indexes: [{ key: "trip_name", type: "unique", columns: ["tripId", "nameKey"] }],
+  },
+  {
+    // SUC-23: a cost one Member paid for a subset of Members. It never touches the Pool wallet: it is
+    // not in the Pool log and only moves the Balances of the Members involved. Who shares it is in
+    // side_expense_shares, computed on the server with splitEqually. A deleted one's row is gone; the
+    // Change history keeps what it was.
+    id: TABLES.sideExpenses,
+    name: "Side expenses",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "amountSatang", type: "integer", required: true, min: 1, max: MAX_SATANG },
+      // The Bangkok calendar day it was spent, YYYY-MM-DD.
+      { key: "spentOn", type: "varchar", size: 10, required: true },
+      // One of the six default keys or the ID of an expense_categories row of the same Trip.
+      { key: "categoryId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "note", type: "varchar", size: 200, required: false },
+      // The Member who recorded it, who is also who paid. Only they may edit or delete it.
+      { key: "paidByMemberId", type: "varchar", size: ID_SIZE, required: true },
+    ],
+    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
+  },
+  {
+    // SUC-23: one Member's share of a Side expense. "Everyone" means the Members when it is saved.
+    id: TABLES.sideExpenseShares,
+    name: "Side expense shares",
+    columns: [
+      { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "sideExpenseId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
+      // 0 when the total is smaller than the number of Members (1 satang across 3).
+      { key: "amountSatang", type: "integer", required: true, min: 0, max: MAX_SATANG },
+    ],
+    indexes: [
+      { key: "trip", type: "key", columns: ["tripId"] },
+      { key: "side_expense_member", type: "unique", columns: ["sideExpenseId", "memberId"] },
+    ],
   },
   {
     // SUC-46: a deleted Trip's tombstone, so an old link shows "this Trip was deleted" instead of an

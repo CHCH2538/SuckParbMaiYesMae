@@ -179,6 +179,8 @@ export const TRIP_TABLES: ReadonlyArray<{ tableId: string; files?: true; receipt
   { tableId: TABLES.collections },
   { tableId: TABLES.poolExpenseShares },
   { tableId: TABLES.poolExpenses, receiptFile: true },
+  { tableId: TABLES.sideExpenseShares },
+  { tableId: TABLES.sideExpenses },
   { tableId: TABLES.expenseCategories },
   { tableId: TABLES.poolWallets },
   { tableId: TABLES.remindersSent },

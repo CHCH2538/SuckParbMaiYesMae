@@ -246,7 +246,7 @@ export function isChargedToAll(shares: readonly Pick<ShareRow, "memberId">[], me
 
 // ---------------------------------------------------------------- reads
 
-function memberRef(memberId: string, members: readonly MemberRow[], viewerId: string): ExpenseMember {
+export function memberRef(memberId: string, members: readonly MemberRow[], viewerId: string): ExpenseMember {
   const row = members.find((m) => m.$id === memberId);
   if (!row) return { memberId, displayName: getStrings().poolLog.history.formerMember, isLeft: true };
   return { memberId, displayName: row.name, ...(memberId === viewerId && { isViewer: true }) };
@@ -382,7 +382,7 @@ export async function isClosedTripFor(ctx: Ctx, tripId: string): Promise<boolean
 // ---------------------------------------------------------------- mutations
 
 /** A category: one of the six default keys or a row ID (checked against the Trip in `run`). */
-const categoryIdField = z.string().transform((text, ctx) => {
+export const categoryIdField = z.string().transform((text, ctx) => {
   if (!rowId.safeParse(text).success) {
     ctx.addIssue({ code: "custom", message: "invalid", params: { code: "invalid" } });
     return z.NEVER;
@@ -402,9 +402,9 @@ const expenseFields = {
 };
 
 /** "เลือกคน" with nobody chosen. Checked even when other fields failed, so the form shows every problem at once. */
-const someoneChosen = (input: { chargedTo?: unknown; member?: readonly unknown[] }) =>
+export const someoneChosen = (input: { chargedTo?: unknown; member?: readonly unknown[] }) =>
   !(input.chargedTo === "some" && (input.member?.length ?? 0) === 0);
-const noOneChosen = () => ({ path: ["member"], message: "too_small", params: { code: "too_small" }, when: () => true });
+export const noOneChosen = () => ({ path: ["member"], message: "too_small", params: { code: "too_small" }, when: () => true });
 
 const recordInput = z.object({ tripId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
 const updateInput = z.object({ tripId: rowId, expenseId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
@@ -422,7 +422,7 @@ export const TRANSACTION_MAX_OPERATIONS = 100;
 /** The most Members one Pool expense can be split with: the expense row and its Change history row take two. */
 export const MAX_SPLIT_MEMBERS = TRANSACTION_MAX_OPERATIONS - 2;
 
-function mustFitOneTransaction(mutation: string, operations: number): void {
+export function mustFitOneTransaction(mutation: string, operations: number): void {
   if (operations > TRANSACTION_MAX_OPERATIONS) throw new InvalidInputError(mutation, [{ path: "member", code: "too_big" }]);
 }
 
@@ -430,7 +430,7 @@ function mustFitOneTransaction(mutation: string, operations: number): void {
  * Who the expense is split with, in Trip order. "all": every Member now. "some": the chosen ones, each a
  * Member of this Trip, or (when editing) already in the stored split after they Left. Never twice.
  */
-function chargedMemberIds(mutation: string, input: ExpenseInput, members: readonly MemberRow[], storedSplit: readonly string[] = []): string[] {
+export function chargedMemberIds(mutation: string, input: Pick<ExpenseInput, "chargedTo" | "member">, members: readonly MemberRow[], storedSplit: readonly string[] = []): string[] {
   if (input.chargedTo === "all") return members.map((m) => m.$id);
   const chosen = new Set(input.member);
   if (chosen.size !== input.member.length) throw invalid(mutation, "member");
@@ -440,7 +440,7 @@ function chargedMemberIds(mutation: string, input: ExpenseInput, members: readon
   return [...current, ...leftInSplit].filter((id) => chosen.has(id));
 }
 
-async function checkCategory(mutation: string, db: Db, tripId: string, categoryId: string): Promise<void> {
+export async function checkCategory(mutation: string, db: Db, tripId: string, categoryId: string): Promise<void> {
   if (isDefaultCategoryKey(categoryId)) return;
   const rows = await listCategoryRows(db, tripId);
   if (!rows.some((r) => r.$id === categoryId)) throw invalid(mutation, "categoryId");
@@ -466,7 +466,7 @@ async function managerNow(ctx: Ctx, tripId: string, mutation: string): Promise<M
   return me;
 }
 
-async function inTransaction(db: Db, write: (transactionId: string) => Promise<void>): Promise<void> {
+export async function inTransaction(db: Db, write: (transactionId: string) => Promise<void>): Promise<void> {
   const { $id: transactionId } = await db.createTransaction();
   try {
     await write(transactionId);
