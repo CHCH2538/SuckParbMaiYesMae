@@ -35,6 +35,7 @@ import { tripStyle } from "@/components/tp/trip-style";
 import { STICKER_CATEGORIES } from "@/domain/stickers";
 import { THEME_FAMILIES, TRIP_THEMES, contrastRatio } from "@/domain/trip-theme";
 import { getStrings } from "@/strings";
+import { CollectionsDemos } from "./collections-demos";
 import { isPreviewEnabled } from "./enabled";
 import { MEMBERS, TRIP, sampleQrSvg } from "./fixtures";
 import { PaySheetDemo } from "./pay-sheet-demo";
@@ -113,6 +114,7 @@ const BLOCKS = [
   ["qr", "PromptPayQR"],
   ["paysheet", "PaySheet (S09)"],
   ["offline", "OfflineState"],
+  ["collections", "Collections (SUC-10)"],
   ["themes", "Trip themes"],
 ] as const;
 
@@ -472,6 +474,10 @@ export default function PreviewPage() {
 
       <Block id="offline" name="OfflineState">
         <OfflineDemo />
+      </Block>
+
+      <Block id="collections" name="Collections (SUC-10)">
+        <CollectionsDemos />
       </Block>
 
       <Block id="themes" name="Trip themes">

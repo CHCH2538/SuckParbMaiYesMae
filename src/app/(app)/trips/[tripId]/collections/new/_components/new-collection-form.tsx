@@ -1,0 +1,183 @@
+"use client";
+
+import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { Avatar, Banner, Button, Field, Icon } from "@/components/tp";
+import { formatBaht, parseBaht, type Satang } from "@/domain/money";
+import { cn } from "@/lib/utils";
+import { format, getStrings } from "@/strings";
+import { formErrors } from "../../_components/issues";
+import type { FormAction } from "../../_components/types";
+
+export type NewCollectionMember = { memberId: string; displayName: string };
+
+export type NewCollectionFormProps = {
+  /** Every Member, in Trip order. */
+  members: NewCollectionMember[];
+  /** This Collection's number: the default name is "เก็บเงินรอบที่ {n}". */
+  collectionNumber: number;
+  /** "YYYY-MM-DD". */
+  defaultDueDate?: string;
+  /**
+   * The Server Action. FormData: `name` (may be empty), `amount` (baht text for everyone),
+   * `dueDate` ("YYYY-MM-DD") and `amount.<memberId>` only for Members whose amount was changed.
+   */
+  action: FormAction;
+};
+
+/** `amount.<memberId>` issues all share one message table. */
+const issueGroup = (path: string) => (path.startsWith("amount.") ? "memberAmount" : path);
+
+/**
+ * The live total under the amount, for the creator to sanity-check. A preview only: the server
+ * parses everything again. Null while any amount is empty or not a number, or nobody pays.
+ */
+function previewTotal(members: NewCollectionMember[], amount: string, overrides: Record<string, string>) {
+  const shared = amount.trim() ? parseBaht(amount) : null;
+  let total: Satang = 0;
+  let count = 0;
+  for (const { memberId } of members) {
+    const own = overrides[memberId]?.trim();
+    const satang = own ? parseBaht(own) : shared;
+    if (satang === null) return null;
+    total += satang;
+    if (satang > 0) count += 1;
+  }
+  return count > 0 ? { total, count } : null;
+}
+
+/** S07: start a Collection. Same amount for everyone, with an optional per-Member override list. */
+export function NewCollectionForm({ members, collectionNumber, defaultDueDate, action }: NewCollectionFormProps) {
+  const t = getStrings().collections;
+  const [state, formAction, isPending] = useActionState(action, null);
+  // Controlled fields: React resets uncontrolled ones after every submit, and an error must keep them.
+  const [amount, setAmount] = useState("");
+  const [dueDate, setDueDate] = useState(defaultDueDate ?? "");
+  const [name, setName] = useState("");
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState(false);
+
+  const errors = formErrors(state, t.new.issues, t.failed, issueGroup);
+  // A per-Member issue opens the list, so the message is never hidden (adjusting state on a new result).
+  const [seenState, setSeenState] = useState(state);
+  if (state !== seenState) {
+    setSeenState(state);
+    if ([...errors.fields.keys()].some((path) => path.startsWith("amount."))) setOpen(true);
+  }
+
+  // Move focus to the first field to fix, but only once the person has worked in this form.
+  const formRef = useRef<HTMLFormElement>(null);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!state || state.ok || !touched.current) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
+
+  const panelId = useId();
+  const defaultName = format(t.defaultName, { number: collectionNumber });
+  const preview = previewTotal(members, amount, overrides);
+  const changedCount = members.filter((m) => overrides[m.memberId]?.trim()).length;
+
+  return (
+    <form
+      ref={formRef}
+      action={formAction}
+      noValidate
+      onPointerDown={() => (touched.current = true)}
+      onKeyDown={() => (touched.current = true)}
+    >
+      {errors.fields.size > 0 ? (
+        <Banner live="alert" title={format(t.new.errorSummary, { count: errors.fields.size })} className="mb-1" />
+      ) : errors.form ? (
+        <Banner live="alert" title={errors.form} className="mb-1" />
+      ) : null}
+
+      <Field
+        label={t.new.amountLabel}
+        name="amount"
+        prefix="฿"
+        inputMode="decimal"
+        autoComplete="off"
+        value={amount}
+        onChange={(event) => setAmount(event.target.value)}
+        error={errors.fields.get("amount")}
+        help={preview ? format(t.new.total, { amount: formatBaht(preview.total), count: preview.count }) : t.new.amountHelp}
+      />
+
+      <div className="mt-3 border-y border-line">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen(!open)}
+          className="flex min-h-12 w-full cursor-pointer items-center gap-2 bg-transparent py-2 text-left text-[15px] leading-[1.3] font-semibold text-ink"
+        >
+          <span className="flex-1">{t.new.perMember}</span>
+          {changedCount > 0 ? (
+            <span className="text-small text-ink-muted">{format(t.new.perMemberChanged, { count: changedCount })}</span>
+          ) : null}
+          <Icon icon={ChevronDown} className={cn("transition-transform duration-160", open && "rotate-180")} />
+        </button>
+        {/* Hidden, not unmounted: typed amounts survive a collapse and still submit. */}
+        <div id={panelId} hidden={!open} className="pb-3">
+          <p className="m-0 text-small text-ink-muted">{t.new.perMemberHelp}</p>
+          <ul className="m-0 mt-1 list-none p-0">
+            {members.map((member) => {
+              const value = overrides[member.memberId] ?? "";
+              return (
+                <li key={member.memberId}>
+                  <Field
+                    className="mt-0 grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-3 border-b border-line py-2 last:border-b-0 [&>p]:col-span-2"
+                    label={
+                      <span className="flex min-w-0 items-center gap-2 text-[15px]">
+                        <Avatar name={member.displayName} size="sm" still />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          <span className="sr-only">{t.new.memberAmountLabel}</span>
+                          {member.displayName}
+                        </span>
+                      </span>
+                    }
+                    // Sent only when changed: an empty box means "same as everyone".
+                    name={value.trim() ? `amount.${member.memberId}` : undefined}
+                    prefix="฿"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder={amount.trim() || "0"}
+                    value={value}
+                    onChange={(event) => setOverrides({ ...overrides, [member.memberId]: event.target.value })}
+                    error={errors.fields.get(`amount.${member.memberId}`)}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+
+      <Field
+        label={t.new.dueLabel}
+        name="dueDate"
+        type="date"
+        value={dueDate}
+        onChange={(event) => setDueDate(event.target.value)}
+        error={errors.fields.get("dueDate")}
+        help={t.new.dueHelp}
+      />
+
+      <Field
+        label={t.new.nameLabel}
+        name="name"
+        autoComplete="off"
+        placeholder={defaultName}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        error={errors.fields.get("name")}
+        help={format(t.new.nameHelp, { name: defaultName })}
+      />
+
+      <Button type="submit" block busy={isPending} busyLabel={t.new.saving} className="mt-6">
+        {t.new.submit}
+      </Button>
+    </form>
+  );
+}

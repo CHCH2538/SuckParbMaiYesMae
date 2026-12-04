@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { FormAction } from "../../_components/types";
+import { NewCollectionForm } from "./new-collection-form";
+
+afterEach(cleanup);
+
+const members = [
+  { memberId: "m1", displayName: "ต้น" },
+  { memberId: "m2", displayName: "กาย" },
+  { memberId: "m3", displayName: "นุ่น" },
+];
+
+const ok: FormAction = async () => ({ ok: true, data: undefined });
+
+function renderForm(action = vi.fn(ok)) {
+  render(<NewCollectionForm members={members} collectionNumber={2} defaultDueDate="2027-01-15" action={action} />);
+  return action;
+}
+
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+async function submit() {
+  await act(async () => {
+    fireEvent.submit(screen.getByRole("button", { name: "เริ่มเก็บเงิน" }).closest("form")!);
+  });
+}
+
+describe("NewCollectionForm", () => {
+  it("shows the live total as the amount is typed", () => {
+    renderForm();
+    expect(screen.getByText("ทุกคนจ่ายเท่ากัน ปรับรายคนได้ข้างล่าง")).toBeTruthy();
+    type("จำนวนต่อคน", "1,500");
+    expect(screen.getByText("รวม ฿4,500 จาก 3 คน")).toBeTruthy();
+    type("จำนวนต่อคน", "abc");
+    expect(screen.queryByText(/^รวม/)).toBeNull();
+  });
+
+  it("lets one Member's amount differ, and 0 takes them out of the count", () => {
+    renderForm();
+    type("จำนวนต่อคน", "1,000");
+    const toggle = screen.getByRole("button", { name: "ปรับยอดรายคน" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+    type("ยอดของกาย", "2,500");
+    expect(screen.getByText("รวม ฿4,500 จาก 3 คน")).toBeTruthy();
+    type("ยอดของนุ่น", "0");
+    expect(screen.getByText("รวม ฿3,500 จาก 2 คน")).toBeTruthy();
+    expect(screen.getByText("ปรับแล้ว 2 คน")).toBeTruthy();
+  });
+
+  it("sends amount.<memberId> only for changed Members", async () => {
+    const action = renderForm();
+    type("จำนวนต่อคน", "1,000");
+    fireEvent.click(screen.getByRole("button", { name: "ปรับยอดรายคน" }));
+    type("ยอดของกาย", "0");
+    await submit();
+    const data = action.mock.calls[0]![1];
+    expect(data.get("amount")).toBe("1,000");
+    expect(data.get("dueDate")).toBe("2027-01-15");
+    expect(data.get("name")).toBe("");
+    expect(data.get("amount.m2")).toBe("0");
+    expect(data.has("amount.m1")).toBe(false);
+    expect(data.has("amount.m3")).toBe(false);
+  });
+
+  it("shows each issue under its field, a summary, and opens the list for a per-Member issue", async () => {
+    renderForm(
+      vi.fn<FormAction>(async () => ({
+        ok: false,
+        error: "invalid",
+        issues: [
+          { path: "amount", code: "too_small" },
+          { path: "dueDate", code: "past" },
+          { path: "amount.m3", code: "invalid" },
+          { path: "name", code: "too_long" },
+        ],
+      })),
+    );
+    await submit();
+    expect(screen.getByRole("alert").textContent).toContain("แก้ 4 ช่องก่อนเริ่มเก็บเงิน");
+    expect(screen.getByLabelText("จำนวนต่อคน").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("ใส่จำนวนเงินมากกว่า ฿0")).toBeTruthy();
+    expect(screen.getByText("วันครบกำหนดต้องเป็นวันนี้หรือหลังจากนี้")).toBeTruthy();
+    expect(screen.getByText("ชื่อยาวไป ตัดให้สั้นลง")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ปรับยอดรายคน" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByLabelText("ยอดของนุ่น").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("ใส่เป็นตัวเลข หรือ 0 ถ้าไม่ต้องจ่าย")).toBeTruthy();
+  });
+
+  it("shows one generic line when the action failed or was refused", async () => {
+    renderForm(vi.fn<FormAction>(async () => ({ ok: false, error: "forbidden" })));
+    await submit();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("บันทึกไม่สำเร็จ ลองอีกครั้ง"));
+  });
+
+  it("keeps what was typed after an error", async () => {
+    renderForm(vi.fn<FormAction>(async () => ({ ok: false, error: "failed" })));
+    type("จำนวนต่อคน", "1,000");
+    await submit();
+    expect((screen.getByLabelText("จำนวนต่อคน") as HTMLInputElement).value).toBe("1,000");
+  });
+});
