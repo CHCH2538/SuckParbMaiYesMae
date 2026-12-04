@@ -20,7 +20,7 @@ export const slip = {
 
   // waiting (S10 sent)
   waitingTitle: "ส่งสลิปให้{name}แล้ว",
-  waitingBody: "{name}จะเช็กยอดในแอปธนาคารแล้วกดยืนยัน ดูผลได้ในหน้าทริป หรือพิมพ์ “สถานะ” ในแชท ไม่ต้องจ่ายซ้ำ",
+  waitingBody: "{name}จะเช็กเงินที่เข้าในแอปธนาคารแล้วกดยืนยัน ดูผลได้ในหน้าทริป หรือพิมพ์ “สถานะ” ในแชท ไม่ต้องจ่ายซ้ำ",
   waitingPill: "รอตรวจสลิป",
   unchecked: "อ่าน QR ในสลิปไม่ได้ {name}จะเห็นว่าสลิปนี้ยังเช็กไม่ได้ว่าเคยใช้หรือยัง",
   sentAlt: "สลิปที่ส่ง {collection}",
@@ -40,7 +40,7 @@ export const slip = {
   /** The reason's heading when whoever rejected it is no longer the Money holder. */
   reasonFromEarlier: "เหตุผลจาก{name}",
   // The same transfer can't be sent twice, so a real one rejected by mistake goes through the Money holder.
-  rejectedHelp: "ถ้าโอนไปแล้วจริง ให้{name}เช็กแอปธนาคาร แล้วบันทึกยอดให้เองในแอป ไม่ต้องส่งสลิปเดิมซ้ำ",
+  rejectedHelp: "ถ้าโอนไปแล้วจริง ให้{name}เช็กแอปธนาคาร แล้วบันทึกจำนวนที่ได้รับให้เองในแอป ไม่ต้องส่งสลิปเดิมซ้ำ",
   sendNew: "ส่งสลิปใหม่",
 
   // unreadable (S10 unreadable)

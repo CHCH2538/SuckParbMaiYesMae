@@ -23,4 +23,10 @@ describe("strings", () => {
       expect(value as string, path).not.toMatch(/ครับ|ค่ะ/);
     }
   });
+
+  it("S14 and S10 say ยอด only for a Member's Balance; a plain amount is จำนวน or เงิน (PM)", () => {
+    for (const [path, value] of leaves({ approvals: locales.th.approvals, slip: locales.th.slip })) {
+      expect((value as string).replaceAll("ยอดของ", ""), path).not.toContain("ยอด");
+    }
+  });
 });

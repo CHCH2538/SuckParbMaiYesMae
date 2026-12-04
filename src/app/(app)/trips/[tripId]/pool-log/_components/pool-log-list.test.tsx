@@ -27,7 +27,7 @@ describe("PoolLogList", () => {
   it("says who paid which Collection, who confirmed it, the amount with its sign, and money in in words", () => {
     render(<PoolLogList entries={[payment("e1", "นุ่น", "2027-01-15T10:00:00Z")]} />);
     const row = screen.getByRole("listitem");
-    expect(row.textContent).toContain("นุ่น จ่ายรอบที่ 1");
+    expect(row.textContent).toContain("นุ่น จ่ายรอบที่\u00a01");
     expect(row.textContent).toContain("แพรยืนยันสลิป");
     expect(row.textContent).toContain("+฿10,000");
     expect(row.textContent).toContain("เงินเข้า");
@@ -43,9 +43,9 @@ describe("PoolLogList", () => {
       />,
     );
     const [manual, mine] = rowTexts();
-    expect(manual).toContain("กาย จ่ายรอบที่ 2");
+    expect(manual).toContain("กาย จ่ายรอบที่\u00a02");
     expect(manual).toContain("ค่าที่พัก · แพรบันทึกเอง · เงินสด · แก้ไขแล้ว");
-    expect(mine).toContain("นุ่น (ฉัน) จ่ายรอบที่ 1");
+    expect(mine).toContain("นุ่น (ฉัน) จ่ายรอบที่\u00a01");
     // The default name is not repeated in the second line.
     expect(mine).not.toContain("เก็บเงินรอบที่ 1");
   });

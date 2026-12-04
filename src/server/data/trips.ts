@@ -1,6 +1,8 @@
 import "server-only";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
+import { standingOf } from "@/domain/collections";
+import type { Satang } from "@/domain/money";
 import { parsePromptPayId } from "@/domain/promptpay-id";
 import { STICKERS } from "@/domain/stickers";
 import { bangkokDay } from "@/domain/thai-date";
@@ -87,6 +89,9 @@ type TripRow = Models.Row & {
 };
 
 type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
+type CollectionRow = Models.Row & { tripId: string; amountSatang: number };
+type AmountRow = Models.Row & { collectionId: string; memberId: string; amountSatang: number };
+type PaymentRow = Models.Row & { collectionId: string | null; amountSatang: number; status: "waiting" | "confirmed" };
 
 export type TripRecord = {
   id: string;
@@ -195,7 +200,14 @@ export type TripView = {
   isCreator: boolean;
 };
 
-export type TripCard = TripView & { memberCount: number };
+export type TripCard = TripView & {
+  memberCount: number;
+  /**
+   * What the viewer still owes across the Trip's Collections (a waiting Slip still counts). Null when
+   * nothing is asked of them: no Collections, exempt from all, or the Trip is Closed. Theirs only.
+   */
+  viewerRemainingSatang: Satang | null;
+};
 
 function toView(trip: TripRecord, viewerUserId: string, today: string): TripView {
   return {
@@ -220,13 +232,14 @@ export async function listTripsFor(ctx: Ctx, today: string = bangkokToday()): Pr
   const { rows: memberships } = await db.listRows<MemberRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.members,
-    queries: [Query.equal("userId", ctx.actor.userId), Query.select(["tripId"]), Query.limit(100)],
+    queries: [Query.equal("userId", ctx.actor.userId), Query.select(["$id", "tripId"]), Query.limit(100)],
     total: false,
   });
   const tripIds = [...new Set(memberships.map((m) => m.tripId))];
   if (tripIds.length === 0) return [];
+  const myMemberIds = memberships.map((m) => m.$id);
 
-  const [{ rows: trips }, { rows: members }] = await Promise.all([
+  const [{ rows: trips }, { rows: members }, { rows: collections }, { rows: myPayments }] = await Promise.all([
     db.listRows<TripRow>({
       databaseId: DATABASE_ID,
       tableId: TABLES.trips,
@@ -239,13 +252,68 @@ export async function listTripsFor(ctx: Ctx, today: string = bangkokToday()): Pr
       queries: [Query.equal("tripId", tripIds), Query.select(["tripId"]), Query.limit(5000)],
       total: false,
     }),
+    db.listRows<CollectionRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.collections,
+      queries: [Query.equal("tripId", tripIds), Query.select(["$id", "tripId", "amountSatang"]), Query.limit(5000)],
+      total: false,
+    }),
+    // The viewer's own payments only: another Member's money never reaches this function.
+    db.listRows<PaymentRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.payments,
+      queries: [
+        Query.equal("tripId", tripIds),
+        Query.equal("memberId", myMemberIds),
+        Query.select(["collectionId", "amountSatang", "status"]),
+        Query.limit(5000),
+      ],
+      total: false,
+    }),
   ]);
   const counts = new Map<string, number>();
   for (const m of members) counts.set(m.tripId, (counts.get(m.tripId) ?? 0) + 1);
+
+  const open = new Set(trips.filter((t) => t.closedAt === null).map((t) => t.$id));
+  const owedIn = collections.filter((c) => open.has(c.tripId));
+  const myAmounts = await listOwnAmounts(db, owedIn.map((c) => c.$id), myMemberIds);
+  const remaining = new Map<string, Satang>();
+  for (const collection of owedIn) {
+    // As owedSatangOf in collections.ts: the viewer's own amount, or the Collection's. 0 = exempt.
+    const owedSatang = myAmounts.get(collection.$id) ?? collection.amountSatang;
+    if (owedSatang === 0) continue;
+    const { remainingSatang } = standingOf(owedSatang, myPayments.filter((p) => p.collectionId === collection.$id));
+    remaining.set(collection.tripId, (remaining.get(collection.tripId) ?? 0) + remainingSatang);
+  }
+
   const userId = ctx.actor.userId;
   return trips
-    .map((row) => ({ ...toView(toRecord(row), userId, today), memberCount: counts.get(row.$id) ?? 0 }))
+    .map((row) => ({
+      ...toView(toRecord(row), userId, today),
+      memberCount: counts.get(row.$id) ?? 0,
+      viewerRemainingSatang: remaining.get(row.$id) ?? null,
+    }))
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name, "th"));
+}
+
+/** Appwrite takes at most 100 values in one equal query. */
+const QUERY_VALUES = 100;
+
+/** The viewer's own amounts in these Collections, by Collection ID: one read per 100 Collections. */
+async function listOwnAmounts(db: Ctx["db"], collectionIds: string[], memberIds: string[]): Promise<Map<string, Satang>> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < collectionIds.length; i += QUERY_VALUES) chunks.push(collectionIds.slice(i, i + QUERY_VALUES));
+  const pages = await Promise.all(
+    chunks.map((ids) =>
+      db.listRows<AmountRow>({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.collectionAmounts,
+        queries: [Query.equal("collectionId", ids), Query.equal("memberId", memberIds), Query.limit(5000)],
+        total: false,
+      }),
+    ),
+  );
+  return new Map(pages.flatMap(({ rows }) => rows.map((a) => [a.collectionId, a.amountSatang] as const)));
 }
 
 /** A Trip, only if the actor is one of its Members. Null otherwise (show "not found", never the Trip). */

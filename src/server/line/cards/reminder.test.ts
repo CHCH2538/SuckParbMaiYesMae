@@ -106,7 +106,7 @@ describe("collectionReminderCard (C3)", () => {
       const all = readable(varied).join("\n");
       expect(amounts(all)).toEqual([]);
       expect(all).not.toMatch(/฿|คนละ/);
-      expect(readable(varied.contents)).toContain("ยอดแต่ละคนไม่เท่ากัน กดจ่ายเลยเพื่อดูยอดของคุณ");
+      expect(readable(varied.contents)).toContain("แต่ละคนจ่ายไม่เท่ากัน กดจ่ายเลยเพื่อดูว่าคุณจ่ายเท่าไร");
       expect(varied.altText).toBe(
         "โตเกียว 5 วัน: อีก 3 วันครบกำหนด · เก็บเงินรอบที่ 1 ภายใน 15 ม.ค. · จ่ายแล้ว 4 จาก 6 คน · ยังไม่จ่าย กาย, นุ่น",
       );

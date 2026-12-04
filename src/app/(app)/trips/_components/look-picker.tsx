@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Field, TripTile, TripTiles } from "@/components/tp";
-import { suggestTripCode } from "@/domain/trip-code";
+import { suggestTripCode, tripCodeAirport } from "@/domain/trip-code";
 import { format, getStrings } from "@/strings";
 import { ColourPicker } from "./colour-picker";
 import { shuffleLook, suggestedCode, themeKey, typeCode, type LookDraft } from "./look-draft";
@@ -17,6 +17,15 @@ export type LookPickerProps = {
   preview: { name: string; meta: string };
   codeError?: string;
 };
+
+/** "ตามปลายทาง (สนามบินฮาเนดะ, โตเกียว) …": the hint naming the airport, when the code is an airport's. */
+function airportHelp(destination: string): string | null {
+  const t = getStrings().createTrip.look;
+  const named = tripCodeAirport(destination);
+  if (!named) return null;
+  const place = named.airport === named.city ? format(t.airport, named) : format(t.airportInCity, named);
+  return format(t.codeFollowsAirport, { place });
+}
 
 /**
  * The Trip's poster (S03 look step, S17): a live preview tile, the 3-letter code, a colour and a
@@ -50,7 +59,7 @@ export function LookPicker({ value, onChange, destination, preview, codeError }:
       ) : null}
     </>
   ) : suggestion ? (
-    t.codeFollows
+    airportHelp(destination) ?? t.codeFollows
   ) : (
     t.codeNoSuggestion
   );

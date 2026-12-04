@@ -6,6 +6,15 @@ Trip Puan (ทริปป่วน) is a shared-money app for group trips, open
 - Talk to the viewer as ฉัน/คุณ only when needed; mostly use names: "แพร (คนถือเงิน)".
 - Say what to do, with the amount: a status pill reads "ต้องจ่าย ฿10,000", never just "ค้างชำระ".
 - Use the glossary's Thai terms everywhere: ทริป, สมาชิก, คนถือเงิน, กองกลาง, รอบเก็บเงิน (เก็บเงินรอบที่ 1), รายจ่าย, สำรองจ่าย, เงินกองกลางขาด, เคลียร์เงิน, สลิป, ยอด.
+  - Phases: ก่อนเดินทาง, ระหว่างทริป, ช่วงเคลียร์เงิน, ปิดทริปแล้ว. Pool log: บันทึกกองกลาง. Change history: ประวัติการแก้ไข (its empty state too). Itinerary: กำหนดการ. Invite link: ลิงก์เชิญ. Joining: เข้าร่วมทริป.
+  - ยอด is the Balance only (ยอดของฉัน, ยอดของ{name}). A Collection amount is ต้องจ่าย / จ่ายแล้ว; a plain amount is จำนวนเงิน or เงิน. The Money holder checks the bank with "เช็กเงินเข้าบัญชี".
+  - A Balance of ฿0 is ลงตัวแล้ว. เคลียร์แล้ว only after Settlement.
+  - "รอบเก็บเงิน" is the noun ("เพิ่มรอบเก็บเงิน", "ลบรอบเก็บเงินนี้"); "เก็บเงินรอบที่ N" is a Collection's default name.
+  - Dates: a due date is ครบกำหนด (the form label); an open Collection reads "ภายใน 15 ม.ค."; the app marks a passed one เลยกำหนด, and a LINE group card says "ครบกำหนดเมื่อ 15 ม.ค." (no overdue word in a group).
+  - สมาชิก for anyone already in the Trip; เพื่อน only for people being invited ("ชวนเพื่อน").
+  - Same action, same label: เปิดในแอป (a deep link), เปิดแอป (the app root only), แชร์ในกลุ่ม / แชร์ในกลุ่มแล้ว, ลองอีกครั้ง, จ่ายที่เหลือ {amount}, "…ไม่สำเร็จ ลองอีกครั้ง", "แก้ {count} ช่องก่อน{action}".
+  - Names join the next Thai word with no space ("แพรยืนยันสลิป", "ทริป{name}"). The exception is a name that can carry "(ฉัน)": put a space after it ("นุ่น (ฉัน) จ่ายรอบที่ 1").
+  - Spelling follows the Royal Institute (เช็ก, ลิงก์, แอป, สติกเกอร์, ช็อปปิง, มินต์). House spellings: แชท and บอท, the forms LINE users read.
 - Money is written `฿10,000`: baht sign first, comma thousands, no decimals unless a Slip has them; negatives `−฿770` with a true minus.
 - Dates are Thai short: `3–7 เม.ย.`, `15 ม.ค.`; add the Buddhist year (2570) only in inputs.
 - No emoji in text. Emoji appear only as stickers (see Iconography).

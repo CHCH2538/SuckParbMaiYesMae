@@ -32,6 +32,16 @@ export function memberStanding({
   return { status: paidSatang > 0 ? "partial" : "unpaid", remainingSatang };
 }
 
+/** What a Member stands at in a Collection, from their payment rows: only confirmed ones count as paid. */
+export function standingOf(
+  owedSatang: Satang,
+  payments: ReadonlyArray<{ status: "waiting" | "confirmed"; amountSatang: Satang }>,
+): MemberStanding & { paidSatang: Satang } {
+  const paidSatang = payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0);
+  const isWaiting = payments.some((p) => p.status === "waiting");
+  return { paidSatang, ...memberStanding({ owedSatang, paidSatang, isWaiting }) };
+}
+
 export type CollectionTotals = {
   /** The sum of every Member's amount. */
   totalSatang: Satang;
