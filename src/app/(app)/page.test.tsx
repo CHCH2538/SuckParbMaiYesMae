@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TripCard } from "@/server/data/trips";
 import { getStrings } from "@/strings";
 
@@ -16,6 +16,9 @@ const { default: HomePage } = await import("./page");
 const { requireActor } = await import("@/server/auth/session");
 
 const strings = getStrings();
+
+// Unmount each render, so React work queued by one test does not run after jsdom is torn down.
+afterEach(cleanup);
 
 function card(overrides: Partial<TripCard>): TripCard {
   return {
