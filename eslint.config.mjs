@@ -5,7 +5,8 @@ import nextTs from "eslint-config-next/typescript";
 // Import boundaries (docs/architecture.md). Each block lists what a folder may NOT import.
 
 const appwrite = {
-  paths: [{ name: "node-appwrite", message: "Only src/server/data and src/server/auth talk to Appwrite." }],
+  // Type-only imports are erased at build time, so test fakes may name Appwrite types.
+  paths: [{ name: "node-appwrite", allowTypeImports: true, message: "Only src/server/data and src/server/auth talk to Appwrite." }],
   patterns: [
     {
       // Alias and relative forms, so `../appwrite` cannot slip past.
