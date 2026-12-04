@@ -10,6 +10,7 @@ export async function GET(request: NextRequest) {
     origin: request.nextUrl.origin,
     searchParams: request.nextUrl.searchParams,
     cookieValue: request.cookies.get(LOGIN_REQUEST_COOKIE)?.value,
+    userAgent: request.headers.get("user-agent"),
   });
 
   const target =
