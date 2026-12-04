@@ -130,7 +130,13 @@ export function joinedMessage(links: { newTrip: string; linkTrip: string }): Lin
     s.alt,
     bubble("kilo", {
       header: head(s.title, BRAND, t().brand),
-      body: body([text(s.lead, { size: "15px", weight: "bold" }), step(1, s.create), step(2, s.link), step(3, s.step3)]),
+      body: body([
+        text(s.lead, { size: "15px", weight: "bold" }),
+        step(1, s.create),
+        step(2, s.link),
+        step(3, s.step3),
+        text(t().help.tell, { size: "13px", color: C.muted, margin: "12px" }),
+      ]),
       footer: foot(hbox([button(t().newTrip, links.newTrip), button(t().linkTrip, links.linkTrip)], { spacing: "md" })),
     }),
   );
@@ -192,6 +198,7 @@ export function linkedMessage(trip: { name: string; look: TripLook }, links: { t
         ),
         // Two chips a row, as the design's E_linked, so a long keyword never squeezes the others.
         ...pairs(keywords()).map((row, i) => hbox(row.map(keywordChip), { spacing: "md", margin: i ? "8px" : "10px" })),
+        text(t().help.tell, { size: "13px", color: C.muted, margin: "12px" }),
       ]),
       footer: foot(button(t().openTrip, links.trip)),
     }),
@@ -283,23 +290,28 @@ export function tripsMessage(
   );
 }
 
-/** G_unknown: any other text in a 1:1 chat. Lists the words the bot answers, as tappable rows. */
-export function unknownMessage(links: { trips: string }): LineMessage {
-  const s = t().unknown;
-  const help = t().keywordHelp;
-  const rows = (Object.keys(t().keywords) as Array<keyof typeof help>).flatMap((key, i) => {
+type KeywordKey = keyof ReturnType<typeof t>["keywordHelp"];
+
+/** The words the bot answers as tappable rows: the word, then what it shows. */
+function keywordRows(hint: (key: KeywordKey) => string): Flex[] {
+  return (Object.keys(t().keywords) as KeywordKey[]).flatMap((key, i) => {
     const word = t().keywords[key];
     return [
       ...(i ? [sep("0px")] : []),
       hbox(
         [
           text(word, { size: "15px", weight: "bold", flex: 0, wrap: false }),
-          text(help[key], { size: "13px", color: C.muted, align: "end", gravity: "center" }),
+          text(hint(key), { size: "13px", color: C.muted, align: "end", gravity: "center" }),
         ],
         { spacing: "md", paddingTop: "10px", paddingBottom: "10px", action: messageAction(word) },
       ),
     ];
   });
+}
+
+/** G_unknown: any other text in a 1:1 chat. Lists the words the bot answers, as tappable rows. */
+export function unknownMessage(links: { trips: string }): LineMessage {
+  const s = t().unknown;
   return flex(
     format(s.alt, { keywords: keywords().join(", ") }),
     bubble("mega", {
@@ -307,10 +319,37 @@ export function unknownMessage(links: { trips: string }): LineMessage {
         text(s.title, { size: "16px", weight: "bold" }),
         text(s.hint, { size: "13px", color: C.muted, margin: "2px" }),
         rule2("12px"),
-        ...rows,
+        ...keywordRows((key) => t().keywordHelp[key]),
         rule2("4px"),
       ]),
       footer: foot(button(t().openApp, links.trips)),
+    }),
+  );
+}
+
+/**
+ * G_help (SUC-49): someone typed the help word. The G_unknown list, with what each word does where
+ * it was asked, and that a Slip photo goes to the Money holder. In a linked group it opens the Trip; in
+ * a 1:1 chat it opens the app. No money amount and no Member's name, so it answers anyone.
+ */
+export function helpMessage(
+  input: { audience: "group"; links: { trip: string } } | { audience: "chat"; links: { trips: string } },
+): LineMessage {
+  const s = t().help;
+  const group = input.audience === "group";
+  const balance = group ? s.balanceGroup : s.balanceChat;
+  return flex(
+    format(s.alt, { keywords: keywords().join(", ") }),
+    bubble("mega", {
+      body: body([
+        text(s.title, { size: "16px", weight: "bold" }),
+        text(s.hint, { size: "13px", color: C.muted, margin: "2px" }),
+        rule2("12px"),
+        ...keywordRows((key) => (key === "balance" ? balance : t().keywordHelp[key])),
+        rule2("4px"),
+        bullet(group ? s.slipGroup : s.slipChat),
+      ]),
+      footer: foot(input.audience === "group" ? button(t().openTrip, input.links.trip) : button(t().openApp, input.links.trips)),
     }),
   );
 }
