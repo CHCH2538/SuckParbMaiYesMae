@@ -3,6 +3,8 @@ export const signIn = {
   heading: "เข้าสู่ระบบ",
   tagline: "ไปไหนก็ได้ เรื่องเงินเคลียร์จบ",
   boardLabel: "ขาออก · ทริปของแก๊ง",
+  boardFrom: "BKK",
+  boardCode: "HND",
   boardTo: "โตเกียว",
   lineButton: "เข้าสู่ระบบด้วย LINE",
   retryButton: "ลองอีกครั้ง",
