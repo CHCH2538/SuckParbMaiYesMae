@@ -1,0 +1,87 @@
+// One Slip in the S14 queue (ui-v1 `.slipcard`): the image beside what is owed, what the app could
+// check, and the two actions. No hooks, so the page renders it on the server.
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { Amount, Pill, buttonVariants } from "@/components/tp";
+import { formatThaiTime } from "@/domain/thai-date";
+import type { SlipToReview } from "@/server/data/slip-review";
+import { format, getStrings } from "@/strings";
+import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
+import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
+
+export type SlipCardProps = {
+  slip: SlipToReview;
+  /** "YYYY-MM-DD", Bangkok: times today show without the day. */
+  today: string;
+  confirmHref: string;
+  rejectHref: string;
+  /** False while a new Money holder is asked: nothing can be decided. */
+  canDecide: boolean;
+};
+
+/** A warning the holder must act on: a tomato pill and the words, never colour alone. */
+function Warning({ label, help }: { label: string; help: string }) {
+  return (
+    <>
+      <Pill variant="alert" className="mt-2">
+        {label}
+      </Pill>
+      <p className="m-0 mt-1.5 text-small">{help}</p>
+    </>
+  );
+}
+
+export function SlipCard({ slip, today, confirmHref, rejectHref, canDecide }: SlipCardProps) {
+  const t = getStrings().approvals;
+  const name = slip.memberName;
+  const where = slip.collection ? collectionLabel(slip.collection.number, slip.collection.name ?? undefined) : t.noCollection;
+  return (
+    <article className="mt-3 border-t-2 border-ink pt-3 first:border-t-0">
+      <div className="grid grid-cols-[auto_1fr] items-start gap-3">
+        <SlipThumb src={slip.imageSrc} alt={format(t.slipAlt, { name })} />
+        <div className="min-w-0">
+          <p className="m-0 [overflow-wrap:anywhere]">
+            <b>{name}</b> · {where}
+          </p>
+          {slip.collection ? (
+            <p className="m-0 my-1">
+              <Amount satang={slip.owedSatang} size="inline" />
+            </p>
+          ) : null}
+          <p className="m-0 text-small text-ink-muted">{format(t.sent, { time: formatThaiTime(slip.sentAt, today) })}</p>
+
+          {slip.isForEarlierHolder ? (
+            <Warning label={t.earlierHolder} help={t.earlierHolderHelp} />
+          ) : (
+            <>
+              {slip.isUnchecked ? (
+                <Warning label={t.qrUnreadable} help={t.qrUnreadableHelp} />
+              ) : (
+                <>
+                  <Pill icon={Check} className="mt-2">
+                    {t.qrOk}
+                  </Pill>
+                  <p className="m-0 mt-1.5 text-small text-ink-muted">{t.qrOkHelp}</p>
+                </>
+              )}
+              {slip.holderChanged ? <Warning label={t.holderChanged} help={t.holderChangedHelp} /> : null}
+              {!slip.collection ? <p className="m-0 mt-1.5 text-small">{format(t.noCollectionHelp, { name })}</p> : null}
+            </>
+          )}
+        </div>
+      </div>
+      {canDecide ? (
+        <div className="mt-3.5 grid grid-cols-2 gap-3">
+          <Link href={rejectHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            {t.reject}
+          </Link>
+          {slip.isForEarlierHolder ? null : (
+            <Link href={confirmHref} className={buttonVariants({ size: "sm" })}>
+              {t.received}
+            </Link>
+          )}
+        </div>
+      ) : null}
+    </article>
+  );
+}

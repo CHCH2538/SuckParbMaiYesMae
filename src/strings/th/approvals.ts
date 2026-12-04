@@ -1,0 +1,88 @@
+// S14 Approvals: the Money holder checks each Slip against their bank app, then confirms the amount
+// received or rejects it with a reason (SUC-13). Look: ui-v1 S14. Words follow S08 record (SUC-10).
+export const approvals = {
+  title: "รออนุมัติ",
+  slips: "สลิปที่ต้องตรวจ ({count})",
+  /** On the Trip home, for the Money holder (S06a approval). */
+  tripLink: "รออนุมัติ {count} รายการ",
+  homeRow: "สลิปของ{name}",
+  homeReview: "ตรวจสลิป",
+  clearTitle: "ไม่มีรายการรออนุมัติ",
+  clearBody: "รายการใหม่จะขึ้นที่นี่ และมีตัวเลขบอกในหน้าทริป",
+  backToTrip: "กลับหน้าทริป",
+  holderChangingTitle: "รอคนถือเงินคนใหม่ตอบรับก่อน",
+  holderChangingBody: "ระหว่างนี้ยังยืนยันหรือตีกลับสลิปไม่ได้",
+  failed: "บันทึกไม่สำเร็จ ลองอีกครั้ง",
+
+  // one Slip card
+  slipAlt: "สลิปของ{name}",
+  who: "{name} · {collection}",
+  sent: "ส่งสลิป {time}",
+  qrOk: "QR นี้ยังไม่เคยใช้",
+  qrOkHelp: "เช็กยอดและชื่อคนโอนในแอปธนาคารก่อนยืนยัน",
+  qrUnreadable: "อ่าน QR ไม่ได้",
+  qrUnreadableHelp: "เช็กไม่ได้ว่าสลิปนี้เคยใช้แล้วหรือยัง หารายการนี้ในแอปธนาคารให้เจอก่อนยืนยัน",
+  holderChanged: "เปลี่ยนคนถือเงินหลังเปิดรอบนี้",
+  holderChangedHelp: "เงินอาจโอนเข้าบัญชีคนถือเงินคนก่อน หาเงินก้อนนี้ในแอปธนาคารของคุณให้เจอก่อนยืนยัน",
+  noCollection: "ไม่ได้ระบุรอบเก็บเงิน",
+  noCollectionHelp: "ยอดที่ยืนยันนับเข้ายอดของ{name}ทั้งหมด ไม่หักรอบไหน หาเงินก้อนนี้ในแอปธนาคารให้เจอก่อนยืนยัน",
+  earlierHolder: "ส่งถึงคนถือเงินคนก่อน",
+  earlierHolderHelp: "ยืนยันสลิปนี้ไม่ได้ ถ้าเงินเข้าบัญชีคุณจริง บันทึกเองในหน้ารอบเก็บเงิน",
+  reject: "ไม่ผ่าน",
+  received: "ได้รับเงินแล้ว",
+
+  // S14 amount
+  confirm: {
+    title: "ยืนยันยอดที่ได้รับ",
+    owes: "ต้องจ่าย {amount}",
+    amountLabel: "ได้รับ",
+    statusHint: "ใส่ยอดที่เข้าบัญชีจริง เช่น 5,000",
+    statusPaid: "ตรงกับที่ต้องจ่าย = จ่ายครบ",
+    statusPartial: "น้อยกว่า {owed} = จ่ายบางส่วน · {name}จะเหลือ {left}",
+    statusOver: "มากกว่า {owed} = จ่ายครบ · เกิน {extra} นับเข้ายอดของ{name}",
+    note: "ตั้งไว้ตามยอดที่ต้องจ่าย เพราะ QR ในสลิปไม่มียอดเงิน ถ้าเงินเข้าไม่เท่านี้ แก้ให้ตรงกับแอปธนาคาร",
+    noteNoCollection: "QR ในสลิปไม่มียอดเงิน ใส่ยอดที่เข้าบัญชีจริงตามแอปธนาคาร",
+    statusBalance: "นับเข้ายอดของ{name}ทั้งหมด",
+    checkedBank: "ฉันเจอเงินก้อนนี้ในแอปธนาคารของฉันแล้ว",
+    submit: "ยืนยัน {amount}",
+    submitPlain: "ยืนยัน",
+    saving: "กำลังยืนยัน…",
+    issues: {
+      amount: {
+        required: "ใส่ยอดที่ได้รับ",
+        invalid: "ใส่เป็นตัวเลข เช่น 5,000",
+        too_small: "ใส่ยอดมากกว่า ฿0",
+      },
+      checkedBank: {
+        required: "ติ๊กก่อนว่าเจอเงินก้อนนี้ในแอปธนาคารแล้ว",
+      },
+      other: "เช็กช่องนี้อีกครั้ง",
+    },
+  },
+
+  // S14 reject
+  rejectSheet: {
+    title: "สลิปไม่ผ่าน",
+    picksLabel: "เหตุผลที่ใช้บ่อย",
+    /** Short label, then the full sentence it puts in the field. {holder}: the Money holder; {amount}: owed. */
+    picks: [
+      ["ยังไม่เห็นเงินเข้า", "ยังไม่เห็นเงินเข้าบัญชี{holder} เช็กในแอปธนาคารว่าโอนสำเร็จแล้วส่งสลิปใหม่ได้เลย"],
+      ["ยอดไม่ตรง", "ยอดที่เข้าบัญชีไม่ตรงกับ {amount} ที่ต้องจ่ายรอบนี้ โอนส่วนที่ขาดแล้วส่งสลิปใหม่ได้เลย"],
+      ["โอนผิดบัญชี", "ชื่อบัญชีคนรับในสลิปไม่ใช่{holder} เช็กว่าโอนถูกบัญชีแล้วส่งสลิปใหม่ได้เลย"],
+      ["รูปไม่ชัด", "รูปสลิปไม่ชัด อ่านยอดกับชื่อคนรับไม่ได้ ส่งรูปสลิปตัวเต็มมาใหม่ได้เลย"],
+    ],
+    label: "เหตุผล (ต้องใส่)",
+    placeholder: "บอก{name}ว่าไม่ผ่านเพราะอะไร ต้องทำอะไรต่อ",
+    help: "{name}จะเห็นข้อความนี้ในแอป",
+    preview: "{name}จะเห็นแบบนี้",
+    submit: "ไม่ผ่าน ส่งเหตุผล",
+    saving: "กำลังส่ง…",
+    issues: {
+      reason: {
+        required: "ใส่เหตุผลก่อน จะได้รู้ว่าต้องแก้อะไร",
+        too_long: "เหตุผลยาวไป ใช้ไม่เกิน 200 ตัวอักษร",
+      },
+      other: "เช็กช่องนี้อีกครั้ง",
+    },
+  },
+} as const;

@@ -41,7 +41,7 @@ export type HomeCollectionView = {
     confirmedByName?: string;
     /** While waiting: the Bangkok day the Slip was sent. */
     slipSentOn?: string;
-    // rejection: SUC-13 keeps the last rejection on the Slip record, which doesn't exist yet.
+    // rejection: the viewer's own only, from myRejectionsFor in slips.ts (the Trip home page adds it).
   };
   /** In Trip order, exempt Members left out. */
   members: Array<{ memberId: string; displayName: string; status: PaymentStatus; isViewer: boolean }>;

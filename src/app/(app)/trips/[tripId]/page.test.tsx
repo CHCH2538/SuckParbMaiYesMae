@@ -18,6 +18,12 @@ const getTripHomeFor = vi.fn(async (): Promise<TripHomeView | null> => null);
 vi.mock("@/server/data/trip-home", () => ({ getTripHomeFor: () => getTripHomeFor() }));
 const getMoneyHolderRequestFor = vi.fn(async (): Promise<{ requestedBy: string; currentHolder: string } | null> => null);
 vi.mock("@/server/data/pool-wallets", () => ({ getMoneyHolderRequestFor: () => getMoneyHolderRequestFor() }));
+type Queue = Awaited<ReturnType<typeof import("@/server/data/slip-review").listSlipsToReviewFor>>;
+const listSlipsToReviewFor = vi.fn(async (): Promise<Queue> => null);
+vi.mock("@/server/data/slip-review", () => ({ listSlipsToReviewFor: () => listSlipsToReviewFor() }));
+type Rejections = Awaited<ReturnType<typeof import("@/server/data/slips").myRejectionsFor>>;
+const myRejectionsFor = vi.fn(async (): Promise<Rejections> => new Map());
+vi.mock("@/server/data/slips", () => ({ myRejectionsFor: () => myRejectionsFor() }));
 
 const { default: TripPage } = await import("./page");
 const strings = getStrings();
@@ -112,6 +118,40 @@ describe("Trip home page (S06)", () => {
     getMoneyHolderRequestFor.mockResolvedValueOnce({ requestedBy: "ต้น", currentHolder: "แพร" });
     render(await TripPage(props()));
     expect(screen.getByRole("link", { name: /ต้นขอให้คุณเป็นคนถือเงิน/ }).getAttribute("href")).toBe("/trips/t1/members#holder-request");
+  });
+
+  it("shows the Money holder the Slips waiting, with the count on the tab, and links to S14", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    listSlipsToReviewFor.mockResolvedValueOnce({
+      holderName: "แพร",
+      isHolderChanging: false,
+      slips: [
+        {
+          slipId: "s1",
+          memberName: "นุ่น",
+          collection: { id: "c1", number: 1, name: null },
+          owedSatang: 1_000_000,
+          sentAt: "2027-01-03T07:32:00.000Z",
+          imageSrc: "/api/trips/t1/slips/s1/image",
+          isUnchecked: false,
+          holderChanged: false,
+          needsBankCheck: false,
+          isForEarlierHolder: false,
+        },
+      ],
+    });
+    render(await TripPage(props()));
+    expect(screen.getByRole("heading", { name: "รออนุมัติ 1 รายการ" })).toBeTruthy();
+    expect(screen.getByText("สลิปของนุ่น")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "ตรวจสลิป" }).getAttribute("href")).toBe("/trips/t1/approvals");
+  });
+
+  it("shows the viewer their own rejected Slip with the reason, and a new Slip link", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home());
+    myRejectionsFor.mockResolvedValueOnce(new Map([["c1", { byName: "แพร", reason: "ยอดไม่ตรง", rejectedAt: "2027-01-03T08:00:00.000Z" }]]));
+    render(await TripPage(props()));
+    expect(document.body.textContent).toContain("ยอดไม่ตรง");
+    expect(screen.queryByRole("heading", { name: /รออนุมัติ/ })).toBeNull();
   });
 
   it("confirms a deleted Collection once, only for a real Collection number", async () => {

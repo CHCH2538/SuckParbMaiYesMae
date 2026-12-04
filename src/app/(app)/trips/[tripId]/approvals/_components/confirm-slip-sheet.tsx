@@ -1,0 +1,126 @@
+"use client";
+
+import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { TriangleAlert, Wallet } from "lucide-react";
+import { Banner, Button, CheckChoices, Field, Icon, Sheet } from "@/components/tp";
+import { bahtParts, formatBaht, parseBaht } from "@/domain/money";
+import type { SlipToReview } from "@/server/data/slip-review";
+import { format, getStrings } from "@/strings";
+import { formErrors } from "../../collections/_components/issues";
+import type { FormAction } from "../../collections/_components/types";
+import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
+import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
+
+export type ConfirmSlipSheetProps = {
+  slip: SlipToReview;
+  /** The Server Action. FormData: `amount` (baht text) and `checkedBank` ("true" when ticked). */
+  action: FormAction;
+  /** Where closing the sheet goes (the queue). */
+  closeHref: string;
+  sentTime: string;
+};
+
+/**
+ * S14 amount: the Money holder confirms what reached their bank account. It starts at what is owed
+ * (the QR has no amount); the line under it says what the Member's status will be. A flagged Slip, or
+ * one with no Collection, needs the "found it in my bank app" tick; the server refuses it without.
+ */
+export function ConfirmSlipSheet({ slip, action, closeHref, sentTime }: ConfirmSlipSheetProps) {
+  const t = getStrings().approvals;
+  const c = t.confirm;
+  const router = useRouter();
+  const [state, formAction, isPending] = useActionState(action, null);
+  const owed = slip.owedSatang;
+  const [amount, setAmount] = useState(owed > 0 ? bahtParts(owed).digits : "");
+  const [ticked, setTicked] = useState<string[]>([]);
+  const errors = formErrors(state, c.issues, t.failed);
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!state || state.ok) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid] [role="checkbox"]')?.focus();
+  }, [state]);
+
+  const name = slip.memberName;
+  const received = amount.trim() ? parseBaht(amount) : null;
+  let status: string = c.statusHint;
+  if (received !== null && received > 0) {
+    status = !slip.collection
+      ? format(c.statusBalance, { name })
+      : received > owed
+        ? format(c.statusOver, { name, owed: formatBaht(owed), extra: formatBaht(received - owed) })
+        : received === owed
+          ? c.statusPaid
+          : format(c.statusPartial, { name, owed: formatBaht(owed), left: formatBaht(owed - received) });
+  }
+  const bankError = errors.fields.get("checkedBank");
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) router.push(closeHref);
+      }}
+      title={c.title}
+      footer={
+        <Button type="submit" form={formId} block busy={isPending} busyLabel={c.saving}>
+          {received !== null && received > 0 ? format(c.submit, { amount: formatBaht(received) }) : c.submitPlain}
+        </Button>
+      }
+    >
+      <form id={formId} ref={formRef} action={formAction} noValidate>
+        {errors.form ? <Banner live="alert" title={errors.form} className="mt-2" /> : null}
+
+        <div className="mt-2 grid grid-cols-[auto_1fr] items-start gap-3">
+          <SlipThumb src={slip.imageSrc} alt={format(t.slipAlt, { name })} size="sm" />
+          <div className="min-w-0">
+            <p className="m-0 [overflow-wrap:anywhere]">
+              <b>{name}</b> · {slip.collection ? collectionLabel(slip.collection.number, slip.collection.name ?? undefined) : t.noCollection}
+            </p>
+            {slip.collection ? <p className="m-0 text-small text-ink-muted">{format(c.owes, { amount: formatBaht(owed) })}</p> : null}
+            <p className="m-0 text-small text-ink-muted">{format(t.sent, { time: sentTime })}</p>
+          </div>
+        </div>
+
+        <Field
+          label={c.amountLabel}
+          name="amount"
+          prefix="฿"
+          inputMode="decimal"
+          autoComplete="off"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          error={errors.fields.get("amount")}
+          help={status}
+        />
+
+        <p className="m-0 mt-4 flex items-start gap-2 text-[14px] leading-normal font-medium">
+          <Icon icon={Wallet} className="mt-0.5" />
+          {slip.collection ? c.note : c.noteNoCollection}
+        </p>
+
+        {slip.needsBankCheck ? (
+          <div className="mt-4 grid gap-1.5" data-invalid={bankError ? "" : undefined}>
+            <p className="m-0 text-small">{slip.holderChanged ? t.holderChangedHelp : format(t.noCollectionHelp, { name })}</p>
+            <CheckChoices
+              label={c.checkedBank}
+              layout="grid"
+              className="grid-cols-1"
+              value={ticked}
+              onValueChange={setTicked}
+              options={[{ value: "checkedBank", label: c.checkedBank }]}
+            />
+            <input type="hidden" name="checkedBank" value={ticked.includes("checkedBank") ? "true" : "false"} />
+            {bankError ? (
+              <p className="m-0 flex items-center gap-1.5 bg-tomato px-2.5 py-1.5 text-[13px] leading-[1.4] font-semibold text-on-tomato">
+                <Icon icon={TriangleAlert} size={16} />
+                {bankError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </form>
+    </Sheet>
+  );
+}
