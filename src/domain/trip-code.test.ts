@@ -53,12 +53,15 @@ describe("tripCodeAirport", () => {
   it("names the airport behind the suggestion and the city it serves, in Thai", () => {
     expect(tripCodeAirport("Tokyo, Japan")).toEqual({ airport: "ฮาเนดะ", city: "โตเกียว" });
     expect(tripCodeAirport("ญี่ปุ่น")).toEqual({ airport: "ฮาเนดะ", city: "โตเกียว" });
-    expect(tripCodeAirport("Kyoto")).toEqual({ airport: "คันไซ", city: "โอซาก้า" });
+    expect(tripCodeAirport("Kyoto")).toEqual({ airport: "คันไซ", city: "โอซากะ" });
     expect(tripCodeAirport("กรุงเทพ")).toEqual({ airport: "สุวรรณภูมิ", city: "กรุงเทพ" });
   });
 
   it("uses the city's name when the airport has no other name", () => {
     expect(tripCodeAirport("Chiang Mai")).toEqual({ airport: "เชียงใหม่", city: "เชียงใหม่" });
+    // The Thai name is shown, never an accented Latin spelling.
+    expect(tripCodeAirport("Tromsø")).toEqual({ airport: "ทรอมโซ", city: "ทรอมโซ" });
+    expect(tripCodeAirport("Nagoya")).toEqual({ airport: "ชูบุ", city: "นาโงยะ" });
   });
 
   it("is null when the code is not from an airport", () => {
