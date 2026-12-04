@@ -214,7 +214,7 @@ describe("in a 1:1 chat", () => {
     const image = await slipImage("REF1006");
     await sendImage(image, { userId: GUY });
     await sendImage(image, { userId: MINT });
-    expect(altText()).toBe("สลิปนี้ใช้ไปแล้วเมื่อ 3 ธ.ค. (เก็บเงินรอบที่ 1) ส่งซ้ำไม่ได้");
+    expect(altText()).toBe("สลิปนี้ใช้ไปแล้วเมื่อ 3 ธ.ค. (เก็บเงินรอบที่ 1) ใช้ซ้ำไม่ได้");
     expect(json()).not.toContain(tripId);
     expect(slips()).toHaveLength(1);
   });
@@ -279,7 +279,7 @@ describe("in a linked group", () => {
     const second = await secondCollection(tripId);
     await sendImage(await slipImage("REF2002"), { userId: GUY, groupId: GROUP });
 
-    expect(altText()).toContain("กาย ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
+    expect(altText()).toContain("กายส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
     expect(json()).not.toMatch(/฿|บาท|\d,\d{3}/);
     const data = postbackFor(second);
 
@@ -305,7 +305,7 @@ describe("in a linked group", () => {
     await secondCollection(tripId);
     await sendImage(await slipImage("REF2003"), { userId: GUY, groupId: GROUP });
     await sendImage(await slipImage("REF2004"), { userId: GUY, groupId: GROUP });
-    expect(altText()).toContain("กาย ส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
+    expect(altText()).toContain("กายส่งสลิปแล้ว เลือกว่าจ่ายรอบไหน");
     expect(picks()).toHaveLength(1);
     expect(slips()).toHaveLength(0);
   });
