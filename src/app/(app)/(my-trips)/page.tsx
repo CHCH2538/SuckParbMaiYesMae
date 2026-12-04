@@ -7,8 +7,8 @@ import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { listTripsFor, type TripCard } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
-import { themeKey } from "./trips/_components/look-draft";
-import { signOut } from "./actions";
+import { themeKey } from "../trips/_components/look-draft";
+import { signOut } from "../actions";
 
 const GROUP_ORDER: TripGroup[] = ["current", "upcoming", "closed"];
 
