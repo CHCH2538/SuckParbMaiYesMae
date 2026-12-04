@@ -34,8 +34,11 @@ export const share = {
    * go to the group by itself (no linked group, or the month's messages are used up).
    */
   celebration: {
-    title: "เก็บเงินครบแล้ว",
-    body: "แชร์การ์ดนี้ในกลุ่ม LINE ให้ทุกคนรู้ ข้อความจะส่งในชื่อคุณ",
+    /** One Collection fully paid; {collection} is its name ("เก็บเงินรอบที่ 2" or the custom name). */
+    titleCollection: "{collection} ครบแล้ว",
+    /** Every Collection paid (the card C moment). */
+    titleAll: "ครบทุกรอบแล้ว",
+    body: "ยังไม่ได้ส่งเข้ากลุ่ม LINE แชร์ให้ทุกคนรู้ได้เลย ข้อความจะส่งในชื่อคุณ",
     button: "แชร์ในกลุ่ม",
   },
 } as const;

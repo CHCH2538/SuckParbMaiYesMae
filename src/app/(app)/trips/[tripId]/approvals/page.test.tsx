@@ -235,9 +235,9 @@ describe("Approvals page (S14)", () => {
       expect(screen.queryByRole("link", { name: "แชร์ในกลุ่ม" })).toBeNull();
       cleanup();
 
-      loadCelebrationShare.mockResolvedValueOnce({ messages: [{ type: "text", text: "ครบแล้ว" }], fallbackUrl: "https://line.me/R/share?text=x" });
+      loadCelebrationShare.mockResolvedValueOnce({ title: "เก็บเงินรอบที่ 1 ครบแล้ว", messages: [{ type: "text", text: "ครบแล้ว" }], fallbackUrl: "https://line.me/R/share?text=x" });
       render(await ApprovalsPage(props({ confirmed: "s1", payment: "p1" })));
-      expect(screen.getByRole("heading", { name: "เก็บเงินครบแล้ว" })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "เก็บเงินรอบที่ 1 ครบแล้ว" })).toBeTruthy();
       expect(screen.getByRole("link", { name: "แชร์ในกลุ่ม" }).getAttribute("href")).toBe("https://line.me/R/share?text=x");
     });
 

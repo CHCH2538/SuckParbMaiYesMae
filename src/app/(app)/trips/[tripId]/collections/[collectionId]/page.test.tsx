@@ -197,13 +197,13 @@ describe("Collection page (S08)", () => {
     getCollectionFor.mockResolvedValueOnce(recordedView());
     render(await CollectionPage(props({ recorded: "m2", payment: "p1" })));
     expect(loadCelebrationShare).toHaveBeenLastCalledWith({}, "t1", "p1");
-    expect(screen.queryByRole("heading", { name: "เก็บเงินครบแล้ว" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "เก็บเงินรอบที่ 1 ครบแล้ว" })).toBeNull();
     cleanup();
 
     getCollectionFor.mockResolvedValueOnce(recordedView());
-    loadCelebrationShare.mockResolvedValueOnce({ messages: [{ type: "text", text: "ครบแล้ว" }], fallbackUrl: "https://line.me/R/share?text=x" });
+    loadCelebrationShare.mockResolvedValueOnce({ title: "เก็บเงินรอบที่ 1 ครบแล้ว", messages: [{ type: "text", text: "ครบแล้ว" }], fallbackUrl: "https://line.me/R/share?text=x" });
     render(await CollectionPage(props({ recorded: "m2", payment: "p1" })));
-    expect(screen.getByRole("heading", { name: "เก็บเงินครบแล้ว" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "เก็บเงินรอบที่ 1 ครบแล้ว" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "แชร์ในกลุ่ม" }).map((a) => a.getAttribute("href"))).toContain("https://line.me/R/share?text=x");
   });
 });

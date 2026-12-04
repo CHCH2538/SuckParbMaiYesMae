@@ -2,11 +2,13 @@ import "server-only";
 import type { ShareMessage } from "@/domain/share-cards";
 import { appUrl } from "@/server/app-url";
 import { findCelebrationToShareFor } from "@/server/data/celebrations-sent";
+import { listCollectionRows } from "@/server/data/collections";
 import type { MutationContext } from "@/server/data/mutation";
 import { celebrationCardFor, defaultCardDeps } from "@/server/line/celebrations";
+import { format, getStrings } from "@/strings";
 
 /** A celebration card to share, and LINE's share link for wherever the picker can't open. */
-export type CelebrationToShareView = { messages: ShareMessage[]; fallbackUrl: string };
+export type CelebrationToShareView = { title: string; messages: ShareMessage[]; fallbackUrl: string };
 
 /**
  * SUC-45 fallback, on a confirmation's result (S14 after confirming, S08 after recording): the
@@ -24,7 +26,15 @@ export async function loadCelebrationShare(ctx: MutationContext, tripId: string,
     const tripPath = `/trips/${encodeURIComponent(tripId)}`;
     const openPath = share.kind === "all" ? tripPath : `${tripPath}/collections/${encodeURIComponent(share.collectionId)}`;
     const text = `${String(card.altText)}\n${appUrl(openPath)}`;
-    return { messages: [card as ShareMessage], fallbackUrl: `https://line.me/R/share?text=${encodeURIComponent(text)}` };
+    const s = getStrings();
+    let title = s.share.celebration.titleAll;
+    if (share.kind === "collection") {
+      const row = (await listCollectionRows(ctx.db, tripId)).find((c) => c.$id === share.collectionId);
+      if (!row) return null;
+      const collection = row.name ?? format(s.collections.defaultName, { number: row.number });
+      title = format(s.share.celebration.titleCollection, { collection });
+    }
+    return { title, messages: [card as ShareMessage], fallbackUrl: `https://line.me/R/share?text=${encodeURIComponent(text)}` };
   } catch (error) {
     console.error("Celebration share failed:", error instanceof Error ? error.name : "unknown error");
     return null;
