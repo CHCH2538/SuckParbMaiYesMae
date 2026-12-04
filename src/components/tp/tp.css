@@ -79,8 +79,11 @@
   .tp-av--unpaid {
     --e: var(--ink);
   }
+  /* blobatar's unlayered `fill: var(--mo-head)` beats any layered fill rule, so empty the variable. */
+  .tp-av--unpaid .mo-bob {
+    --mo-head: transparent;
+  }
   .tp-av--unpaid .mo-bob > g:not(.mo-eyes) {
-    fill: transparent;
     stroke: var(--ink);
     stroke-width: 3.5;
   }
