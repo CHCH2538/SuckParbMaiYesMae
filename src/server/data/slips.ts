@@ -8,7 +8,7 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { format, getStrings } from "@/strings";
 import type { SlipCheck, SlipChecker } from "../slip-check";
 import { cleanSlipImage } from "../slip-image";
-import { actorMemberRow, getCollectionRow, listMemberRows, owedSatangOf, standingOf } from "./collections";
+import { actorMemberRow, getCollectionRow, isLeftMember, listMemberRows, owedSatangOf, standingOf, writerMemberRow } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 import type { SlipImages } from "./slip-images";
@@ -81,7 +81,7 @@ export async function listSlipRows(db: Db, queries: string[]): Promise<SlipRow[]
   return rows;
 }
 
-type MemberRow = Models.Row & { tripId: string; name: string };
+type MemberRow = Models.Row & { tripId: string; name: string; leftAt?: string | null };
 
 /** The Member, only when they belong to this Trip. */
 async function memberRowIn(db: Db, tripId: string, memberId: string): Promise<MemberRow | null> {
@@ -139,7 +139,8 @@ async function sendingFacts(db: Db, mutation: string, { tripId, collectionId, me
     collectionId === null ? null : getCollectionRow(db, tripId, collectionId),
     getWalletRow(db, tripId),
   ]);
-  if (!trip || !acceptsChanges(trip) || !me || (collectionId !== null && !collection) || !wallet) throw new ForbiddenError(mutation);
+  // The bot's intake comes here with a memberId, not through `authorize`: a Left member is refused here too.
+  if (!trip || !acceptsChanges(trip) || !me || isLeftMember(me) || (collectionId !== null && !collection) || !wallet) throw new ForbiddenError(mutation);
   // Whose account the QR paid is unknown while a new Money holder is asked (security, SUC-9).
   if (wallet.pendingHolderMemberId) throw invalid(mutation, "slip", "holder_changing");
   if (!collection) {
@@ -295,11 +296,11 @@ export async function receiveSlip(db: Db, rawInput: z.input<typeof receiveInput>
   }
 }
 
-/** A Member of an open Trip, and the Collection is the Trip's (null: no Collection, the bot's Slip). */
+/** A Member of an open Trip who hasn't left, and the Collection is the Trip's (null: no Collection, the bot's Slip). */
 const memberOfOpenTripCollection = async (ctx: MutationContext, input: { tripId: string; collectionId: string | null }) => {
   const [trip, me, collection] = await Promise.all([
     getTripRecord(ctx.db, input.tripId),
-    actorMemberRow(ctx, input.tripId),
+    writerMemberRow(ctx, input.tripId),
     input.collectionId === null ? null : getCollectionRow(ctx.db, input.tripId, input.collectionId),
   ]);
   return trip !== null && acceptsChanges(trip) && me !== null && (input.collectionId === null || collection !== null);
@@ -312,7 +313,7 @@ export function sendSlip(deps: SlipDeps) {
     input: z.object({ tripId: rowId, collectionId: rowId, image: z.instanceof(Uint8Array) }),
     authorize: memberOfOpenTripCollection,
     run: async (ctx, input): Promise<SlipOutcome> => {
-      const me = await actorMemberRow(ctx, input.tripId);
+      const me = await writerMemberRow(ctx, input.tripId);
       if (!me) throw new ForbiddenError("sendSlip");
       const sender = { tripId: input.tripId, collectionId: input.collectionId, memberId: me.$id };
       return receiveSlip(ctx.db, { ...sender, bytes: input.image, now: new Date() }, deps);
@@ -330,7 +331,7 @@ export const sendUnreadableSlip = defineMutation({
   input: z.object({ tripId: rowId, collectionId: rowId.nullable(), slipId: rowId }),
   authorize: memberOfOpenTripCollection,
   run: async (ctx, input): Promise<SlipOutcome> => {
-    const me = await actorMemberRow(ctx, input.tripId);
+    const me = await writerMemberRow(ctx, input.tripId);
     if (!me) throw new ForbiddenError("sendUnreadableSlip");
     const facts = await sendingFacts(ctx.db, "sendUnreadableSlip", { ...input, memberId: me.$id });
     const draft = await getSlipRow(ctx.db, input.slipId);

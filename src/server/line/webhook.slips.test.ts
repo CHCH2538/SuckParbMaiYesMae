@@ -19,7 +19,7 @@ import {
 } from "@/test/slip-trip";
 import { createCollection } from "../data/collections";
 import { createGroupLinkCode, linkGroup } from "../data/group-links";
-import { joinTrip } from "../data/members";
+import { joinTrip, markMemberLeft } from "../data/members";
 import type { Actor } from "../data/mutation";
 import { recordPayment } from "../data/payments";
 import { proposeMoneyHolder } from "../data/pool-wallets";
@@ -248,6 +248,17 @@ describe("in a 1:1 chat", () => {
     expect(slips()).toHaveLength(0);
   });
 
+  it("tells a Left member the Trip is view-only for them (SUC-26): nothing is downloaded or kept", async () => {
+    const { tripId, collectionId } = await setup();
+    await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("กาย"), amount: "4,000", receivedDate: "2026-12-02", method: "cash" });
+    await markMemberLeft.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
+    await sendImage(await slipImage("REF1020"), { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: "คุณออกจากทริปนี้แล้ว ดูได้อย่างเดียว เงินที่คุณจ่ายและยอดของคุณยังอยู่ และยังนับตอนเคลียร์เงิน" }]);
+    expect(downloaded).toHaveLength(0);
+    expect(slips()).toHaveLength(0);
+    expect(picks()).toHaveLength(0);
+  });
+
   it("with several open Trips, sends to the one nearest today and says which", async () => {
     await setup();
     const { tripId: later } = await createTrip.execute(ton(), {
@@ -341,6 +352,17 @@ describe("in a linked group", () => {
     expect(altText()).toBe("สลิปนี้ส่งไปแล้วเมื่อ 3 ธ.ค. (เก็บเงินรอบที่ 1) ไม่ต้องส่งซ้ำ");
     expect(json()).not.toContain("กาย");
     expect(json()).not.toMatch(/฿|บาท|\d,\d{3}/);
+  });
+
+  it("stays silent to a Left member (SUC-26), without downloading the image", async () => {
+    const { tripId, collectionId } = await setup();
+    await linkTo(tripId);
+    await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("กาย"), amount: "4,000", receivedDate: "2026-12-02", method: "cash" });
+    await markMemberLeft.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
+    await sendImage(await slipImage("REF2020"), { userId: GUY, groupId: GROUP });
+    expect(replies).toHaveLength(0);
+    expect(downloaded).toHaveLength(0);
+    expect(slips()).toHaveLength(0);
   });
 
   it("stays silent to a signed-in person who isn't a Member, without downloading the image", async () => {

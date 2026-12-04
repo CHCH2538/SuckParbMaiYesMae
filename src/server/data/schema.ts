@@ -111,6 +111,9 @@ export const SCHEMA: TableSpec[] = [
       // Never sent to the browser.
       { key: "userId", type: "varchar", size: ID_SIZE, required: false },
       { key: "name", type: "varchar", size: 80, required: true },
+      // SUC-26: when the Trip creator marked this Member as a Left member (null: in the Trip). Their
+      // payments and Balance stay; they are read-only and out of "everyone" and new Collections.
+      { key: "leftAt", type: "datetime", required: false },
     ],
     indexes: [
       { key: "trip_user", type: "unique", columns: ["tripId", "userId"] },
@@ -257,6 +260,9 @@ export const SCHEMA: TableSpec[] = [
           "side_expense_created",
           "side_expense_updated",
           "side_expense_deleted",
+          // SUC-26. targetId: the Member marked as a Left member, or brought back.
+          "member_left",
+          "member_brought_back",
         ],
       },
       // The Collection, payment, Pool expense or Side expense that changed; the Trip itself for trip_archived/unarchived.

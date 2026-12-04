@@ -4,6 +4,7 @@ import { z } from "zod";
 import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { bangkokDay } from "@/domain/thai-date";
 import { addChange } from "./change-history";
+import { isLeftMember } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasConfirmedPayment } from "./payments";
 import { maskedAccountOf, receivingAccountFields, receivingAccountOf } from "./receiving-account";
@@ -28,7 +29,7 @@ type PoolWalletRow = Models.Row & {
   /** When the current Money holder took over. Missing on older rows: since the Trip began. */
   holderSince?: string | null;
 };
-type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
+type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string; leftAt?: string | null };
 
 async function getPoolWalletRow(db: Ctx["db"], tripId: string): Promise<PoolWalletRow | null> {
   const { rows } = await db.listRows<PoolWalletRow>({
@@ -111,7 +112,8 @@ async function openRequestFor(ctx: Ctx, tripId: string) {
     getPoolWalletRow(ctx.db, tripId),
     getMemberByUser(ctx.db, tripId, ctx.actor.userId),
   ]);
-  if (!trip || !acceptsChanges(trip) || !wallet || !me || pendingOf(wallet) !== me.$id) return null;
+  // A Left member is read-only (SUC-26): they never answer a request, even one left over from before.
+  if (!trip || !acceptsChanges(trip) || !wallet || !me || isLeftMember(me) || pendingOf(wallet) !== me.$id) return null;
   return { trip, wallet, me };
 }
 
@@ -158,7 +160,7 @@ export const proposeMoneyHolder = defineMutation({
       getMemberOfTrip(ctx.db, input.tripId, input.memberId),
       getMoneyHolderMemberId(ctx.db, input.tripId),
     ]);
-    return member !== null && member.userId !== null && member.$id !== holderId;
+    return member !== null && member.userId !== null && !isLeftMember(member) && member.$id !== holderId;
   },
   run: async ({ db }, input) => {
     const wallet = await getPoolWalletRow(db, input.tripId);

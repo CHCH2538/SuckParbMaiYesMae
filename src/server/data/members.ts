@@ -1,11 +1,13 @@
 import "server-only";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
+import { addChange } from "./change-history";
 import { AlreadyClaimedError, bindClaim, createClaim, deleteClaimsOn, listPendingClaims } from "./claims";
+import { actorMemberRow, isLeftMember, poolWalletRoles } from "./collections";
 import { findInviteTripId, inviteToken } from "./invites";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasMoneyRecorded as hasPaymentRecorded } from "./payments";
-import { hasAdvancePaid, hasExpenseShare } from "./pool-expenses";
+import { hasAdvancePaid, hasExpenseShare, inTransaction } from "./pool-expenses";
 import { clearPendingHolderIf, getMoneyHolderMemberId, getPendingHolderMemberId, moneyHolderLock } from "./pool-wallets";
 import { DATABASE_ID, TABLES } from "./schema";
 import { hasSideExpenseRecord } from "./side-expenses";
@@ -15,10 +17,13 @@ import { acceptsChanges, countOpenTrips, creatorOfOpenTrip, getTripRecord, isMem
  * Members (SUC-9): the Members screen, Name-only Members, joining by the Invite link (with a claim
  * on a Name-only Member, see claims.ts), and removing a Member. LINE user IDs never leave the data
  * layer: views carry flags (isMe, isCreator, isMoneyHolder, isNameOnly) and names instead.
+ *
+ * SUC-26: a Member with money recorded can't be removed; the Trip creator marks them as a Left member
+ * instead (`leftAt`), and can bring them back. Their row, payments and Balance stay.
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
-type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
+type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string; leftAt?: string | null };
 
 /** Enough for any Trip in v1; a Trip with more Members than this shows the first ones. */
 const MEMBER_LIMIT = 200;
@@ -81,6 +86,8 @@ export type MemberView = {
   /** A Name-only Member: added by name by the Trip creator, nobody has signed in as them yet. */
   isNameOnly: boolean;
   hasMoneyRecorded: boolean;
+  /** SUC-26: a Left member. Always set by listMembersFor. */
+  isLeft?: boolean;
 };
 
 export type MembersPage = {
@@ -119,6 +126,7 @@ export async function listMembersFor(ctx: Ctx, tripId: string): Promise<MembersP
       isPendingMoneyHolder: row.$id === pendingHolderId,
       isNameOnly: row.userId === null,
       hasMoneyRecorded: await moneyRecords.hasMoneyRecorded(db, tripId, row.$id),
+      isLeft: isLeftMember(row),
     })),
   );
   const nameOf = new Map(rows.map((r) => [r.$id, r.name]));
@@ -278,5 +286,74 @@ export const removeMember = defineMutation({
   run: async ({ db }, input) => {
     await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: input.memberId });
     await Promise.all([clearPendingHolderIf(db, input.tripId, input.memberId), deleteClaimsOn(db, input.memberId)]);
+  },
+});
+
+// ---------------------------------------------------------------- SUC-26: Left members
+
+/**
+ * The Trip creator of an open Trip and the Member they would mark as Left, as things are now: a Member
+ * of this Trip with money recorded, not Left already, and never the Trip creator, the Money holder or a
+ * pending Money holder (the request is cancelled first). Read in `authorize` and again in `run`.
+ */
+async function leavingNow(ctx: Ctx, tripId: string, memberId: string) {
+  const trip = await creatorOfOpenTrip(ctx, tripId);
+  if (!trip) return null;
+  const [me, member, { holderId, pendingHolderId }] = await Promise.all([
+    actorMemberRow(ctx, tripId),
+    getMemberOfTrip(ctx.db, tripId, memberId),
+    poolWalletRoles(ctx.db, tripId),
+  ]);
+  if (!me || !member || isLeftMember(member) || member.userId === trip.creatorUserId) return null;
+  if (member.$id === holderId || member.$id === pendingHolderId) return null;
+  return (await moneyRecords.hasMoneyRecorded(ctx.db, tripId, member.$id)) ? { me, member } : null;
+}
+
+/** The Trip creator of an open Trip and a Left member of it they would bring back. */
+async function returningNow(ctx: Ctx, tripId: string, memberId: string) {
+  if (!(await creatorOfOpenTrip(ctx, tripId))) return null;
+  const [me, member] = await Promise.all([actorMemberRow(ctx, tripId), getMemberOfTrip(ctx.db, tripId, memberId)]);
+  return me && member && isLeftMember(member) ? { me, member } : null;
+}
+
+/** Sets or clears `leftAt`, with its Change history row in the same transaction. */
+async function setLeft(db: Ctx["db"], tripId: string, me: MemberRow, member: MemberRow, leftAt: string | null): Promise<void> {
+  await inTransaction(db, async (transactionId) => {
+    await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: member.$id, data: { leftAt }, transactionId });
+    await addChange(
+      db,
+      { tripId, memberId: me.$id, memberName: me.name, action: leftAt ? "member_left" : "member_brought_back", targetId: member.$id },
+      transactionId,
+    );
+  });
+}
+
+const leftMemberInput = z.object({ tripId: rowId, memberId: rowId });
+
+/**
+ * The Trip creator records that a Member with money recorded left the Trip. Their payments stay in the
+ * Pool log and their Balance in the Settlement; from now on they are read-only, out of "everyone" in a
+ * new expense and not asked to pay in a new Collection.
+ */
+export const markMemberLeft = defineMutation({
+  name: "markMemberLeft",
+  input: leftMemberInput,
+  authorize: async (ctx, input) => (await leavingNow(ctx, input.tripId, input.memberId)) !== null,
+  run: async (ctx, input) => {
+    const now = await leavingNow(ctx, input.tripId, input.memberId);
+    if (!now) throw new ForbiddenError(markMemberLeft.name);
+    await setLeft(ctx.db, input.tripId, now.me, now.member, new Date().toISOString());
+  },
+});
+
+/** The Trip creator brings a Left member back: in "everyone" and new Collections again, and able to write. */
+export const bringBackMember = defineMutation({
+  name: "bringBackMember",
+  input: leftMemberInput,
+  authorize: async (ctx, input) => (await returningNow(ctx, input.tripId, input.memberId)) !== null,
+  run: async (ctx, input) => {
+    const now = await returningNow(ctx, input.tripId, input.memberId);
+    if (!now) throw new ForbiddenError(bringBackMember.name);
+    await setLeft(ctx.db, input.tripId, now.me, now.member, null);
   },
 });

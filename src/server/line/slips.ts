@@ -55,6 +55,8 @@ async function dmImage(deps: BotDeps, userId: string, messageId: string): Promis
   const trip = nearestOpenTrip(trips);
   const home = trip && (await getTripHomeFor({ actor, db: deps.db }, trip.id));
   if (!home) return [slipReply({ kind: "notMember", where: "dm", signInUrl: deps.links.trips() })];
+  // A Left member sends no Slips (SUC-26): told so, and the image is never fetched.
+  if (home.viewer.isLeft) return [leftMemberMessage()];
   const reply = await memberImage(deps, { actor, home, where: "dm" }, () => fetchSlip(deps, messageId));
   if (!reply) return [];
   const open = trips.filter((t) => !t.closed && !t.archived).length;
@@ -68,8 +70,8 @@ async function groupImage(deps: BotDeps, s: Extract<ChatSource, { type: "group" 
   // to a keyword.
   if (!trip || !acceptsChanges(trip)) return [];
   const home = actor ? await getTripHomeFor({ actor, db: deps.db }, trip.id) : null;
-  // Signed in but not a Member: silent, as for a keyword, and their image is never fetched.
-  if (actor && !home) return [];
+  // Signed in but not a Member, or a Left member (SUC-26): silent, as for a keyword, and their image is never fetched.
+  if (actor && (!home || home.viewer.isLeft)) return [];
   const fetched = await fetchSlip(deps, messageId);
   if (!fetched.ok || fetched.check.qr !== "ok") return [];
   // Never signed in: the generic sign-in, naming no Trip. Nothing is kept.
@@ -137,6 +139,8 @@ async function collectionPicked(deps: BotDeps, actor: Actor, where: Where, pickI
   const home = await getTripHomeFor({ actor, db: deps.db }, pick.tripId);
   // Someone else's tap on the sender's buttons (anyone in a group sees them) is ignored.
   if (!home || home.viewer.memberId !== pick.memberId) return null;
+  // A pick from before they left: nothing is sent; the daily cleanup drops it.
+  if (home.viewer.isLeft) return leftMemberReply(where);
   const collection = home.collections.find((c) => c.collectionId === collectionId);
   if (!collection) return null;
   const jpeg = await takeSlipPick(deps.db, deps.slips.images, pick);
@@ -151,6 +155,7 @@ async function sendAnyway(deps: BotDeps, actor: Actor, where: Where, slipId: str
   const ctx = { actor, db: deps.db };
   const home = await getTripHomeFor(ctx, draft.tripId);
   if (!home || home.viewer.memberId !== draft.memberId) return null;
+  if (home.viewer.isLeft) return leftMemberReply(where);
   const collection = home.collections.find((c) => c.collectionId === draft.collectionId) ?? null;
   try {
     const outcome = await sendUnreadableSlip.execute(ctx, { tripId: draft.tripId, collectionId: draft.collectionId, slipId });
@@ -166,6 +171,15 @@ async function sendAnyway(deps: BotDeps, actor: Actor, where: Where, slipId: str
 /** The pick or draft expired or was already used. Said in 1:1 only; a group hears nothing. */
 const gone = (where: Where): LineMessage | null =>
   where === "dm" ? { type: "text", text: getStrings().slip.issues.slipId.invalid } : null;
+
+/** SUC-26: the sender is a Left member, so the Trip is view-only for them. The banner's own words. */
+function leftMemberMessage(): LineMessage {
+  const { title, body } = getStrings().leftMember.banner;
+  return { type: "text", text: `${title} ${body}` };
+}
+
+/** Said in 1:1 only; a group hears nothing. */
+const leftMemberReply = (where: Where): LineMessage | null => (where === "dm" ? leftMemberMessage() : null);
 
 // ---------------------------------------------------------------- sending and the replies
 
