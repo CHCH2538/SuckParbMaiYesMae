@@ -1,0 +1,94 @@
+"use client";
+
+import { useState } from "react";
+import { Field, TripTile, TripTiles } from "@/components/tp";
+import { suggestTripCode } from "@/domain/trip-code";
+import { format, getStrings } from "@/strings";
+import { ColourPicker } from "./colour-picker";
+import { shuffleLook, suggestedCode, themeKey, typeCode, type LookDraft } from "./look-draft";
+import { categoryOf, StickerPicker } from "./sticker-picker";
+
+export type LookPickerProps = {
+  value: LookDraft;
+  onChange: (look: LookDraft) => void;
+  /** The code follows this destination until the creator types their own. */
+  destination: string;
+  /** What the live preview tile says under the cover. */
+  preview: { name: string; meta: string };
+  codeError?: string;
+};
+
+/**
+ * The Trip's poster (S03 look step, S17): a live preview tile, the 3-letter code, a colour and a
+ * sticker. The same picker on Create trip and Trip settings.
+ */
+export function LookPicker({ value, onChange, destination, preview, codeError }: LookPickerProps) {
+  const t = getStrings().createTrip.look;
+  const [category, setCategory] = useState(() => categoryOf(value.sticker));
+  const suggestion = suggestTripCode(destination);
+
+  const shuffle = () => {
+    const dealt = shuffleLook();
+    setCategory(categoryOf(dealt.sticker));
+    onChange({ ...value, ...dealt });
+  };
+
+  const codeHelp = value.typed ? (
+    <>
+      {t.codeTyped}
+      {suggestion ? (
+        <>
+          {" · "}
+          <button
+            type="button"
+            onClick={() => onChange({ ...value, ...suggestedCode(destination) })}
+            className="cursor-pointer border-0 bg-transparent p-0 font-bold text-ink underline decoration-2 underline-offset-3"
+          >
+            {format(t.useSuggestion, { code: suggestion })}
+          </button>
+        </>
+      ) : null}
+    </>
+  ) : suggestion ? (
+    t.codeFollows
+  ) : (
+    t.codeNoSuggestion
+  );
+
+  return (
+    <div>
+      {/* The tile as it will show in ทริปของฉัน. Decorative: everything it shows is picked below. */}
+      <TripTiles inert aria-hidden="true" className="pointer-events-none mt-3.5">
+        <TripTile
+          wide
+          href="#"
+          theme={themeKey(value.theme)}
+          code={value.code || "···"}
+          sticker={value.sticker}
+          name={preview.name}
+          meta={preview.meta}
+        />
+      </TripTiles>
+
+      <Field
+        label={t.code}
+        value={value.code}
+        onChange={(e) => onChange({ ...value, ...typeCode(e.target.value, destination) })}
+        autoCapitalize="characters"
+        autoComplete="off"
+        spellCheck={false}
+        help={codeHelp}
+        error={codeError}
+      />
+
+      <ColourPicker theme={value.theme} onChange={(theme) => onChange({ ...value, theme })} onShuffle={shuffle} />
+
+      <StickerPicker
+        sticker={value.sticker}
+        onChange={(sticker) => onChange({ ...value, sticker })}
+        category={category}
+        onCategoryChange={setCategory}
+      />
+    </div>
+  );
+}

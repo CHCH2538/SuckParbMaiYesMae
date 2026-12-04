@@ -1,0 +1,141 @@
+"use client";
+
+import { useRef, useState, useTransition, type FormEvent } from "react";
+import { flushSync } from "react-dom";
+import { Banner, Button, Field, TopBar } from "@/components/tp";
+import { formatThaiDateRange } from "@/domain/thai-date";
+import { followDestination } from "@/domain/trip-code";
+import { format, getStrings } from "@/strings";
+import { LookPicker } from "../../_components/look-picker";
+import { toTripLook } from "../../_components/look-draft";
+import { createTripAction } from "../../actions";
+import { checkStep, errorsFromIssues, STEPS, type CreateTripDraft, type FieldErrors, type FieldName } from "./create-trip-steps";
+import { fieldErrorText } from "./field-error-text";
+import { MoneyStep } from "./money-step";
+
+const EMPTY: CreateTripDraft = {
+  details: { name: "", destination: "", startDate: "", endDate: "" },
+  look: { code: "", typed: false, theme: { kind: "preset", id: "tomato" }, sticker: "airplane" },
+  promptPayId: "",
+};
+
+type Problem = { kind: "fields"; count: number } | { kind: "failed" } | { kind: "tooManyTrips" };
+
+/** S03 Create trip: details, look, money. Saves once, at the end, through createTripAction. */
+export function CreateTripForm({ creatorName, maxOpenTrips }: { creatorName: string; maxOpenTrips: number }) {
+  const t = getStrings().createTrip;
+  const [draft, setDraft] = useState(EMPTY);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [saving, startSaving] = useTransition();
+  const topRef = useRef<HTMLDivElement>(null);
+  const step = STEPS[stepIndex]!;
+  const isLast = stepIndex === STEPS.length - 1;
+  const errorFor = (field: FieldName) => fieldErrorText(t.errors, errors, field);
+
+  const goTo = (index: number) => {
+    flushSync(() => setStepIndex(index));
+    topRef.current?.focus(); // also scrolls the new step's top into view
+  };
+
+  const showErrors = (found: FieldErrors) => {
+    setErrors(found);
+    const count = Object.keys(found).length;
+    setProblem(count > 0 ? { kind: "fields", count } : null);
+    return count === 0;
+  };
+
+  const update = (field: FieldName, change: (d: CreateTripDraft) => CreateTripDraft) => {
+    setDraft(change);
+    if (errors[field]) setErrors((current) => ({ ...current, [field]: undefined }));
+  };
+  const setDetail = (field: keyof CreateTripDraft["details"], value: string) =>
+    update(field, (d) => {
+      const details = { ...d.details, [field]: value };
+      return field === "destination" ? { ...d, details, look: { ...d.look, ...followDestination(d.look, value) } } : { ...d, details };
+    });
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving || !showErrors(checkStep(step, draft))) return;
+    if (!isLast) return goTo(stepIndex + 1);
+    startSaving(async () => {
+      const result = await createTripAction({ details: draft.details, look: toTripLook(draft.look), promptPayId: draft.promptPayId });
+      if (result.ok) return; // createTripAction redirects to the new Trip.
+      if (result.error !== "invalid") return setProblem({ kind: "failed" });
+      const found = errorsFromIssues(result.issues);
+      showErrors(found.errors);
+      if (found.tooManyTrips) setProblem({ kind: "tooManyTrips" });
+      else if (Object.keys(found.errors).length === 0) setProblem({ kind: "failed" });
+      goTo(STEPS.indexOf(found.step));
+    });
+  };
+
+  const { name, destination, startDate, endDate } = draft.details;
+  const dates = startDate && endDate ? `${formatThaiDateRange(startDate, endDate)} · ` : "";
+
+  return (
+    <div ref={topRef} tabIndex={-1} className="scroll-mt-4 py-2 outline-none">
+      <TopBar
+        title={t.title}
+        backHref={stepIndex === 0 ? "/" : undefined}
+        steps={{ current: stepIndex + 1, total: STEPS.length, label: t.steps[step] }}
+      />
+      {problem ? (
+        <Banner
+          live="alert"
+          className="mt-4"
+          title={
+            problem.kind === "fields"
+              ? format(t.fix, { count: problem.count })
+              : problem.kind === "tooManyTrips"
+                ? format(t.tooManyTrips, { max: maxOpenTrips })
+                : t.failed
+          }
+          body={problem.kind === "fields" ? t.fixBody : problem.kind === "tooManyTrips" ? t.tooManyTripsBody : t.failedBody}
+        />
+      ) : null}
+
+      <form method="post" noValidate onSubmit={submit} className="pb-8">
+        {step === "details" ? (
+          <>
+            <Field label={t.details.name} value={name} maxLength={60} placeholder={t.details.namePlaceholder} onChange={(e) => setDetail("name", e.target.value)} error={errorFor("name")} />
+            <Field label={t.details.destination} value={destination} maxLength={60} placeholder={t.details.destinationPlaceholder} onChange={(e) => setDetail("destination", e.target.value)} error={errorFor("destination")} />
+            <Field label={t.details.startDate} type="date" value={startDate} onChange={(e) => setDetail("startDate", e.target.value)} error={errorFor("startDate")} />
+            <Field label={t.details.endDate} type="date" value={endDate} min={startDate || undefined} onChange={(e) => setDetail("endDate", e.target.value)} error={errorFor("endDate")} />
+          </>
+        ) : step === "look" ? (
+          <>
+            <LookPicker
+              value={draft.look}
+              onChange={(look) => update("code", (d) => ({ ...d, look }))}
+              destination={destination}
+              preview={{ name: name.trim() || t.look.previewName, meta: `${dates}${t.look.previewMembers}` }}
+              codeError={errorFor("code")}
+            />
+            <p className="m-0 mt-2.5 text-small text-ink-muted">{t.look.later}</p>
+          </>
+        ) : (
+          <MoneyStep
+            creatorName={creatorName}
+            promptPayId={draft.promptPayId}
+            onPromptPayIdChange={(value) => update("promptPayId", (d) => ({ ...d, promptPayId: value }))}
+            error={errorFor("promptPayId")}
+          />
+        )}
+
+        <div className="mt-8 grid gap-3">
+          <Button type="submit" block busy={isLast ? saving : undefined} busyLabel={t.submitting}>
+            {isLast ? t.submit : t.next}
+          </Button>
+          {stepIndex > 0 ? (
+            <Button variant="ghost" className="justify-self-center" disabled={saving} onClick={() => goTo(stepIndex - 1)}>
+              {t.back}
+            </Button>
+          ) : null}
+        </div>
+      </form>
+    </div>
+  );
+}
