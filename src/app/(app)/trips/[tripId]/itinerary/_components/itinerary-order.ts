@@ -1,19 +1,10 @@
-// The Itinerary's order, days and links (SUC-19). Pure: the server can use the same rules to apply a move.
+// The Itinerary's order, days and links (SUC-19). Pure. The rules the server applies too (moveItem,
+// isMapUrl, the limits) live in @/domain/itinerary; they are re-exported here for the screen.
+import { isMapUrl, sameSlot, type ItineraryEntry } from "@/domain/itinerary";
 import { formatThaiDate } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
 
-/** One Itinerary item as the screen gets it. */
-export type ItineraryEntry = {
-  itemId: string;
-  /** "YYYY-MM-DD". */
-  date: string;
-  /** "HH:mm", 24-hour. Leave out for no time. */
-  time?: string;
-  title: string;
-  note?: string;
-  /** An http(s) link to a map. Anything else is never shown as a link. */
-  mapUrl?: string;
-};
+export { isMapUrl, MAP_URL_MAX, moveItem, NOTE_MAX, TITLE_MAX, type ItineraryEntry } from "@/domain/itinerary";
 
 export type ItineraryDay = {
   date: string;
@@ -26,9 +17,6 @@ export type ItineraryDay = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A guard against a bad range: no Trip lists more days than this. */
 const MAX_DAYS = 366;
-export const TITLE_MAX = 80;
-export const NOTE_MAX = 300;
-export const MAP_URL_MAX = 2000;
 
 const dayMs = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -86,8 +74,16 @@ export function groupItinerary(items: ItineraryEntry[], startDate: string, endDa
   return days;
 }
 
-/** Items swap places only with their neighbours that sort the same: the same day and the same time, or no time. */
-const sameSlot = (a: ItineraryEntry, b: ItineraryEntry) => a.date === b.date && (a.time ?? "") === (b.time ?? "");
+/**
+ * The Trip home's next items: up to three from `today` on, in the order the Itinerary shows them,
+ * today's marked. Only the Trip's own days: an item dated outside them is never "next".
+ */
+export function nextItinerary(items: ItineraryEntry[], startDate: string, endDate: string, today: string) {
+  return groupItinerary(items, startDate, endDate)
+    .filter((day) => day.dayNumber !== null && day.date >= today)
+    .flatMap((day) => day.items.map((item) => ({ ...item, isToday: day.date === today })))
+    .slice(0, 3);
+}
 
 /** Where an item sits among the items it can swap with. count 1: it can't move (its time places it). */
 export function slotPosition(items: ItineraryEntry[], itemId: string): { position: number; count: number } | null {
@@ -95,36 +91,6 @@ export function slotPosition(items: ItineraryEntry[], itemId: string): { positio
   if (!item) return null;
   const slot = items.filter((i) => sameSlot(i, item));
   return { position: slot.findIndex((i) => i.itemId === itemId) + 1, count: slot.length };
-}
-
-/**
- * The saved order after moving one item up or down among the items it can swap with. The same
- * list back when it can't move that way. `items` is in saved order.
- */
-export function moveItem(items: ItineraryEntry[], itemId: string, direction: "up" | "down"): ItineraryEntry[] {
-  const from = items.findIndex((i) => i.itemId === itemId);
-  if (from < 0) return items;
-  const item = items[from]!;
-  const step = direction === "up" ? -1 : 1;
-  let to = from + step;
-  while (to >= 0 && to < items.length && !sameSlot(items[to]!, item)) to += step;
-  if (to < 0 || to >= items.length) return items;
-  const next = [...items];
-  next[from] = items[to]!;
-  next[to] = item;
-  return next;
-}
-
-/** True only for an http or https link with a host. */
-export function isMapUrl(value: string): boolean {
-  const text = value.trim();
-  if (!text || text.length > MAP_URL_MAX) return false;
-  try {
-    const url = new URL(text);
-    return (url.protocol === "https:" || url.protocol === "http:") && url.hostname.length > 0;
-  } catch {
-    return false;
-  }
 }
 
 /**
