@@ -20,6 +20,7 @@ import { members } from "./members";
 import { pay } from "./pay";
 import { poolLog } from "./pool-log";
 import { share } from "./share";
+import { sideExpenses } from "./side-expenses";
 import { signIn } from "./sign-in";
 import { slip } from "./slip";
 import { spending } from "./spending";
@@ -47,6 +48,7 @@ export const th = {
   approvals,
   poolLog,
   expenses,
+  sideExpenses,
   tripHome,
   spending,
   tripLifecycle,
