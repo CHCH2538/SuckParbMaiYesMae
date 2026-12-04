@@ -101,7 +101,7 @@ Members are blobatars (blobatar.dev, MIT): a blob face generated from the name, 
 - One `tp-btn--primary` per screen; secondary actions are round.
 - The Trip home shows the Trip's colour once, at the top (`tp-hero`); the rest stays on `surface`.
 - QR codes and LINE chat cards keep their fixed light colours in the dark theme.
-- Check both themes: `ink`, `ink-muted` and `cobalt-text` hold 4.5:1 on `surface` and `surface-raised` in each. The one known miss is `on-line-green` (2.3:1), kept because LINE's button guideline requires white.
+- Check both themes: `ink`, `ink-muted` and `cobalt-text` hold 4.5:1 on `surface` and `surface-raised` in each. Labels on `line-green` are navy (`on-line-green`, 8.3:1). The one known miss is `on-line-green-brand` (white, 2.26:1), used only on the official Log in with LINE button because LINE's brand rules require it (ADR 0004).
 
 ## In code
 

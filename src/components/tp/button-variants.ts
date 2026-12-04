@@ -18,13 +18,21 @@ const variants = cva(
       variant: {
         primary: [
           "rounded-0 bg-ink text-surface shadow-offset",
+          // The ring clears the offset block (6px) instead of merging into it on two sides (C-21).
+          "focus-visible:outline-offset-[9px]",
           "not-aria-disabled:hover:-translate-x-px not-aria-disabled:hover:-translate-y-px not-aria-disabled:hover:shadow-offset-hover",
           "not-aria-disabled:active:translate-x-[3px] not-aria-disabled:active:translate-y-[3px] not-aria-disabled:active:shadow-offset-pressed",
         ],
         secondary:
           "rounded-full border-current not-aria-disabled:hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] not-aria-disabled:active:scale-97",
         accent: "rounded-full bg-sun text-on-sun not-aria-disabled:active:scale-97",
+        /** LINE green with navy text (8.33:1): share to the group, and every other LINE-green button. */
         line: "rounded-full bg-line-green text-on-line-green not-aria-disabled:active:scale-97",
+        /**
+         * Brand exception: white on LINE green (2.26:1, below AA) because LINE's brand rules ask for it on
+         * the official Log in with LINE button. Use it there only. See docs/adr/0004-line-sign-in-brand-exception.md.
+         */
+        lineBrand: "rounded-full bg-line-green text-on-line-green-brand not-aria-disabled:active:scale-97",
         ghost:
           "min-h-11 px-1 underline decoration-2 underline-offset-5 not-aria-disabled:active:scale-97",
       },
