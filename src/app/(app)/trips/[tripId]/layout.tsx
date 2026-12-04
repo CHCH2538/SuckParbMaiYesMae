@@ -22,7 +22,8 @@ export async function generateMetadata({ params }: LayoutProps<"/trips/[tripId]"
 // "not found". Neither says anything to someone who isn't a Member of a live Trip.
 //
 // SUC-26: a Left member sees, on every Trip screen, that the Trip is view-only for them, with their own
-// Balance one tap away. Not on their own Balance screen, which shows the banner itself.
+// Balance one tap away. Not on their own Balance screen, which shows the banner itself, and not on an
+// Archived Trip: one banner per screen, and the Trip home's Balance row still shows their Balance.
 export default async function TripLayout({ children, params }: LayoutProps<"/trips/[tripId]">) {
   const { tripId } = await params;
   const ctx = await getDataContext();
@@ -41,7 +42,7 @@ export default async function TripLayout({ children, params }: LayoutProps<"/tri
           {...(trip.isCreator && { unarchiveAction: unarchiveTripAction.bind(null, trip.id) })}
         />
       ) : null}
-      {left ? (
+      {left && !trip.archived ? (
         <HiddenOnPath path={balancePath}>
           <LeftMemberBanner className="-mx-4" balanceSatang={left.balanceSatang} hasShares={left.hasShares} balanceHref={balancePath} />
         </HiddenOnPath>

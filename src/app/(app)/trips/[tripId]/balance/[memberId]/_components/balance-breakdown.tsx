@@ -235,6 +235,7 @@ export function BalanceBreakdown({
   items,
   pendingSatang,
   phase,
+  archived = false,
   moneyHolderName,
   hrefs,
 }: BalanceBreakdownProps) {
@@ -246,7 +247,7 @@ export function BalanceBreakdown({
   return (
     <div>
       <TopBar title={title} backHref={hrefs.back} />
-      {member.isLeft ? isViewer ? <LeftMemberBanner className="mb-3" /> : <LeftPill className="mb-3" /> : null}
+      {member.isLeft ? isViewer ? archived ? null : <LeftMemberBanner className="mb-3" /> : <LeftPill className="mb-3" /> : null}
       <BalanceHero balanceSatang={balanceSatang} totals={totals} t={t} />
       <p className="m-0 mt-2 text-small text-ink-muted">
         {phaseNote(phase, t)}

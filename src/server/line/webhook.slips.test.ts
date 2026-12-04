@@ -36,6 +36,8 @@ const GROUP = "C00000000000000000000000000000000";
 const OTHER_GROUP = "C11111111111111111111111111111111";
 const OUTSIDER = "U44444444444444444444444444444444";
 const LIFF = "https://liff.line.me/1234567890-AbCdEfGh";
+/** SUC-26: the bot's 1:1 reply to a Left member's Slip. Names no Trip and no person. */
+const NO_SLIP = "คุณออกจากทริปนี้แล้ว จึงส่งสลิปในแชตนี้ไม่ได้ ถ้ายังต้องจ่าย จ่ายให้คนถือเงินโดยตรง แล้วคนถือเงินจะบันทึกให้";
 const accounts = new Map<string, Actor>([
   [TON, { userId: TON, name: "ต้น" }],
   [PRAE, { userId: PRAE, name: "แพร" }],
@@ -253,10 +255,35 @@ describe("in a 1:1 chat", () => {
     await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("กาย"), amount: "4,000", receivedDate: "2026-12-02", method: "cash" });
     await markMemberLeft.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
     await sendImage(await slipImage("REF1020"), { userId: GUY });
-    expect(last().messages).toEqual([{ type: "text", text: "คุณออกจากทริปนี้แล้ว ดูได้อย่างเดียว เงินที่คุณจ่ายและยอดของคุณยังอยู่ และยังนับตอนเคลียร์เงิน" }]);
+    expect(last().messages).toEqual([{ type: "text", text: NO_SLIP }]);
     expect(downloaded).toHaveLength(0);
     expect(slips()).toHaveLength(0);
     expect(picks()).toHaveLength(0);
+  });
+
+  it("gives a Left member the same reply for a Collection pick or 'send anyway' from before they left, and sends nothing", async () => {
+    const { tripId, collectionId } = await setup();
+    const second = await secondCollection(tripId);
+    await sendImage(await slipImage("REF1021"), { userId: GUY });
+    const pick = postbackFor(second);
+    await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("กาย"), amount: "4,000", receivedDate: "2026-12-02", method: "cash" });
+    await markMemberLeft.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
+
+    await tap(pick, { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: NO_SLIP }]);
+    expect(slips()).toHaveLength(0);
+  });
+
+  it("refuses 'send anyway' on an unreadable Slip once its sender has left", async () => {
+    const { tripId, collectionId } = await setup();
+    await sendImage(await slipImage(null), { userId: GUY });
+    const sendAnyway = postbackFor("slip_send_unchecked");
+    await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("กาย"), amount: "4,000", receivedDate: "2026-12-02", method: "cash" });
+    await markMemberLeft.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
+
+    await tap(sendAnyway, { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: NO_SLIP }]);
+    expect(slips()[0]!.status).toBe("draft");
   });
 
   it("with several open Trips, sends to the one nearest today and says which", async () => {

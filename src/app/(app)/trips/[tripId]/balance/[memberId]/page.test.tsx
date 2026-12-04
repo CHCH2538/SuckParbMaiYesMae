@@ -41,6 +41,7 @@ const view: BalanceView = {
     },
   ],
   phase: "pre-trip",
+  archived: false,
   moneyHolderName: "แพร",
 };
 

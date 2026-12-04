@@ -135,6 +135,31 @@ describe("Collection page (S08)", () => {
     expect(screen.queryByRole("link", { name: t.detail.viewSlip })).toBeNull();
   });
 
+  it("pins a pay note for a Left member who still owes, in place of the pay button: plain text, no account notice", async () => {
+    const leftRow = (overrides: Partial<CollectionMemberView>) =>
+      row({ memberId: "m2", displayName: "กาย", isViewer: true, isLeft: true, remainingSatang: 400000, status: "partial", ...overrides });
+    accountChanged.mockResolvedValue({ holderName: "แพร", changedOn: "2027-01-10" });
+    getCollectionFor.mockResolvedValueOnce(view({ canManage: false, members: [leftRow({})] }));
+    render(await CollectionPage(props()));
+    const note = screen.getByText("จ่ายให้แพรโดยตรง แล้วแพรจะบันทึกให้");
+    expect(note.closest("a, button")).toBeNull();
+    expect(note.parentElement?.className).toContain("sticky");
+    expect(screen.queryByText(/แพรเปลี่ยนบัญชีรับเงินเมื่อ/)).toBeNull();
+    accountChanged.mockReset();
+    accountChanged.mockResolvedValue(null);
+
+    for (const shown of [
+      view({ canManage: false, members: [leftRow({ status: "waiting" })] }),
+      view({ canManage: false, members: [leftRow({ status: "paid", remainingSatang: 0 })] }),
+      view({ canManage: false, holderName: null, members: [leftRow({})] }),
+    ]) {
+      cleanup();
+      getCollectionFor.mockResolvedValueOnce(shown);
+      render(await CollectionPage(props()));
+      expect(screen.queryByText(/โดยตรง|\{name\}/)).toBeNull();
+    }
+  });
+
   it("links a Member whose Slip waits to it, with no pay button", async () => {
     getCollectionFor.mockResolvedValueOnce(
       view({ canManage: false, members: [row({ memberId: "m2", displayName: "กาย", isViewer: true, remainingSatang: 400000, status: "waiting" })] }),
