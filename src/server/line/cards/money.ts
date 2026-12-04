@@ -311,14 +311,15 @@ function logRow(row: PoolLogRowGroup, satang: Satang | null): Flex {
 export function poolCard(input: PoolCardInput): LineMessage {
   const s = t().pool;
   const colors = resolveTripColors(input.trip.themeKey);
-  const shortfall = input.poolSatang < 0;
+  // Group rule: with fewer than 2 payers, any Pool amount is one Member's own payment (or follows from
+  // it with the spending shown), so the card gives the count instead.
+  const payers = input.audience === "group" && input.payerCount < 2 ? input.payerCount : null;
+  // Not even that there is a Shortfall then: it would say the one payer paid less than was spent.
+  const shortfall = input.poolSatang < 0 && payers === null;
   const spend = spendRows(input.spending ?? []);
   const hasSpending = spend.rows.length > 0;
   const label = shortfall ? s.now : hasSpending ? s.left : s.nowCollecting;
   const log = input.log.slice(0, 5);
-  // Group rule: with fewer than 2 payers, any Pool amount is one Member's own payment (or follows from
-  // it with the spending shown), so the card gives the count instead.
-  const payers = input.audience === "group" && input.payerCount < 2 ? input.payerCount : null;
   const payersWords = payers === null ? "" : payers === 0 ? s.payersNone : format(s.payersCount, { count: payers });
   const c: PoolCollect = payers !== null && input.collect.kind !== "none" ? { ...input.collect, collectedSatang: null } : input.collect;
 
@@ -380,7 +381,7 @@ export function poolCard(input: PoolCardInput): LineMessage {
               }),
               vbox(
                 [
-                  text(payers === null ? format(s.shortfallTitle, { amount: formatBaht(-input.poolSatang) }) : s.shortfallNoAmount, {
+                  text(format(s.shortfallTitle, { amount: formatBaht(-input.poolSatang) }), {
                     size: "15px",
                     weight: "bold",
                   }),
@@ -404,9 +405,7 @@ export function poolCard(input: PoolCardInput): LineMessage {
 
   const alt = [
     payers !== null
-      ? shortfall
-        ? s.altShortfallNoAmount
-        : format(s.altHeadCount, { name: input.trip.name, count: payersWords })
+      ? format(s.altHeadCount, { name: input.trip.name, count: payersWords })
       : shortfall
         ? format(s.altShortfall, { amount: formatBaht(-input.poolSatang) })
         : format(s.altHead, { name: input.trip.name, label, amount: formatBaht(input.poolSatang) }),

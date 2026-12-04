@@ -28,6 +28,10 @@ const receivingAccount = vi.fn(async (): Promise<{ kind: "phone"; masked: Masked
 vi.mock("@/server/data/pool-wallets", () => ({ getReceivingAccountFor: () => receivingAccount() }));
 const updateTripLookAction = vi.fn<(input: unknown) => Promise<ActionResult>>(async () => ({ ok: true, data: undefined }));
 vi.mock("../../actions", () => ({ updateTripLookAction: (input: unknown) => updateTripLookAction(input) }));
+const lifecycleAction = vi.fn(async () => ({ ok: true, data: undefined }) as ActionResult);
+vi.mock("./actions", () => ({ archiveTripAction: lifecycleAction, unarchiveTripAction: lifecycleAction, deleteTripAction: lifecycleAction }));
+const facts = vi.fn(async () => ({ memberCount: 4, poolSatang: 1_250_000, hasOpenBalance: true, hasMoney: true }));
+vi.mock("@/server/data/trip-lifecycle", () => ({ getDeleteTripFactsFor: () => facts() }));
 
 const { default: TripSettingsPage } = await import("./page");
 const strings = getStrings();
@@ -44,18 +48,69 @@ const trip: TripView = {
   phase: "pre-trip",
   group: "upcoming",
   closed: false,
+  archived: false,
   isCreator: true,
 };
 const open = (query: Record<string, string> = {}) =>
   TripSettingsPage({ params: Promise.resolve({ tripId: "t1" }), searchParams: Promise.resolve(query) } as PageProps<"/trips/[tripId]/settings">);
+const t = strings.tripLifecycle;
 
 describe("Trip settings (S17)", () => {
-  it("is not found for anyone but the Trip creator, and for a Closed Trip", async () => {
+  it("is not found for anyone but the Trip creator", async () => {
     await expect(open()).rejects.toThrow("NEXT_NOT_FOUND");
     getTrip.mockResolvedValueOnce({ ...trip, isCreator: false });
     await expect(open()).rejects.toThrow("NEXT_NOT_FOUND");
-    getTrip.mockResolvedValueOnce({ ...trip, closed: true, group: "closed" });
+    getTrip.mockResolvedValueOnce({ ...trip, isCreator: false, archived: true });
     await expect(open()).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("opens for a Closed or archived Trip with only archive and delete, no look or LINE group (SUC-46)", async () => {
+    for (const state of [{ closed: true, group: "closed" as const }, { archived: true }]) {
+      getTrip.mockResolvedValueOnce({ ...trip, ...state });
+      render(await open());
+      expect(screen.queryByLabelText(strings.createTrip.look.code)).toBeNull();
+      expect(screen.queryByRole("link", { name: strings.lineGroup.title })).toBeNull();
+      expect(screen.getByText(t.settings.delete)).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("offers archive on a live Trip and bring-back on an archived one", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    render(await open());
+    expect(screen.getByText(t.settings.archive)).toBeTruthy();
+    expect(screen.queryByText(t.settings.unarchive)).toBeNull();
+    cleanup();
+
+    getTrip.mockResolvedValueOnce({ ...trip, archived: true });
+    render(await open());
+    expect(screen.getByText(t.settings.unarchive)).toBeTruthy();
+  });
+
+  it("opens the archive sheet on ?archive=1, but not for a Trip already archived", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    render(await open({ archive: "1" }));
+    expect(screen.getByRole("dialog", { name: t.archive.title })).toBeTruthy();
+    cleanup();
+
+    getTrip.mockResolvedValueOnce({ ...trip, archived: true });
+    render(await open({ archive: "1" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the delete sheet on ?delete=1 with the Trip's real numbers", async () => {
+    getTrip.mockResolvedValueOnce(trip);
+    render(await open({ delete: "1" }));
+    const dialog = screen.getByRole("dialog", { name: t.delete.title });
+    expect(dialog.textContent).toContain("4");
+    expect(dialog.textContent).toContain("12,500");
+    expect(facts).toHaveBeenCalled();
+  });
+
+  it("says the Trip was archived or brought back", async () => {
+    getTrip.mockResolvedValueOnce({ ...trip, archived: true });
+    render(await open({ archived: "1" }));
+    expect(await screen.findByText(t.toast.archived)).toBeTruthy();
   });
 
   it("saves a new code, colour and sticker for the Trip, then goes back to it", async () => {

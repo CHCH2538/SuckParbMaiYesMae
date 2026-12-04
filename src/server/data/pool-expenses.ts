@@ -21,7 +21,7 @@ import { bahtAmount, choice, optionalName, requiredText, spentOn } from "./field
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { canAttachReceiptFor, receiptViewOf, type ReceiptView } from "./receipts";
 import { DATABASE_ID, TABLES } from "./schema";
-import { getTripRecord, rowId } from "./trips";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
  * Pool expenses (SUC-20): costs paid from the Pool wallet, each split equally across every Member or a
@@ -376,7 +376,7 @@ export async function getTopUpFor(ctx: Ctx, tripId: string): Promise<{ shortfall
 export async function isClosedTripFor(ctx: Ctx, tripId: string): Promise<boolean> {
   if (!ctx.actor || !rowId.safeParse(tripId).success) return false;
   const [me, trip] = await Promise.all([actorMemberRow(ctx, tripId), getTripRecord(ctx.db, tripId)]);
-  return me !== null && trip !== null && trip.closedAt !== null;
+  return me !== null && trip !== null && !acceptsChanges(trip);
 }
 
 // ---------------------------------------------------------------- mutations

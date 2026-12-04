@@ -15,7 +15,7 @@ export function fieldErrorText(t: Strings["createTrip"]["errors"], errors: Field
     case "code":
       return t.code;
     case "promptPayId":
-      return error === "required" ? t.promptPayRequired : t.promptPayInvalid;
+      return error === "required" ? t.promptPayRequired : error === "qr" ? t.promptPayQr : t.promptPayInvalid;
     default:
       return t[field];
   }

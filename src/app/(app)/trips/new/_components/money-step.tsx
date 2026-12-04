@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Plus, X } from "lucide-react";
 import { Amount, Avatar, Button, Field, IconButton, List, ListRow } from "@/components/tp";
 import { parseBaht } from "@/domain/money";
-import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
+import { parsePromptPayId } from "@/domain/promptpay-id";
 import { thaiDateLabel } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
+import type { PromptPayEntry, ReadQr } from "../../_components/promptpay-entry";
+import { PromptPayField } from "../../_components/promptpay-field";
 import type { CollectionDraft } from "./create-trip-steps";
 
 /** Where focus goes once the Collections list has re-rendered after an add or a remove. */
@@ -14,8 +16,10 @@ type FocusAfter = { kind: "amount" | "remove"; key: number } | { kind: "add" };
 
 type Props = {
   creatorName: string;
-  promptPayId: string;
-  onPromptPayIdChange: (value: string) => void;
+  promptPay: PromptPayEntry;
+  onPromptPayChange: (value: PromptPayEntry) => void;
+  /** Reads a picked QR picture in the browser (SUC-48). */
+  readQr: ReadQr;
   error?: string;
   collections: CollectionDraft[];
   onCollectionsChange: (collections: CollectionDraft[]) => void;
@@ -41,15 +45,14 @@ function perPersonTotal(collections: CollectionDraft[]) {
 }
 
 /**
- * S03 money step. The Money holder is the creator: nobody else has joined yet. The PromptPay ID shows
- * masked (last 4 digits) whenever the field isn't being edited. Collections (amount per person
+ * S03 money step. The Money holder is the creator: nobody else has joined yet. Their PromptPay is typed
+ * (masked to the last 4 digits whenever the field isn't being edited) or read from their own bank QR
+ * and confirmed (SUC-48). Collections (amount per person
  * and a due date) are optional; each becomes "เก็บเงินรอบที่ N" (SUC-10).
  */
-export function MoneyStep({ creatorName, promptPayId, onPromptPayIdChange, error, collections, onCollectionsChange, collectionError }: Props) {
+export function MoneyStep({ creatorName, promptPay, onPromptPayChange, readQr, error, collections, onCollectionsChange, collectionError }: Props) {
   const t = getStrings().createTrip.money;
-  const [editing, setEditing] = useState(false);
-  const parsed = parsePromptPayId(promptPayId);
-  const shown = editing || !parsed ? promptPayId : maskPromptPayId(parsed);
+  const typedId = promptPay.kind === "typed" ? parsePromptPayId(promptPay.text) : null;
   const total = collections.length > 0 ? perPersonTotal(collections) : null;
 
   const listRef = useRef<HTMLFieldSetElement>(null);
@@ -89,16 +92,13 @@ export function MoneyStep({ creatorName, promptPayId, onPromptPayIdChange, error
         </List>
         <p className="m-0 text-small text-ink-muted">{t.holderHelp}</p>
       </div>
-      <Field
+      <PromptPayField
+        value={promptPay}
+        onChange={onPromptPayChange}
+        readQr={readQr}
         label={t.promptPay}
-        value={shown}
-        onChange={(e) => onPromptPayIdChange(e.target.value)}
-        onFocus={() => setEditing(true)}
-        onBlur={() => setEditing(false)}
-        inputMode="numeric"
-        autoComplete="off"
         placeholder={t.promptPayPlaceholder}
-        help={parsed?.kind === "national-id" ? t.promptPayNationalId : t.promptPayHelp}
+        help={typedId?.kind === "national-id" ? t.promptPayNationalId : t.promptPayHelp}
         error={error}
       />
 

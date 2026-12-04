@@ -8,10 +8,7 @@ import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext
 import { hasConfirmedPayment } from "./payments";
 import { maskedAccountOf, receivingAccountFields, receivingAccountOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
-import { creatorOfOpenTrip, getTripRecord, rowId } from "./trips";
-
-/** An open Trip takes changes (SUC-46 adds archived to this rule). */
-const acceptsChanges = (trip: { closedAt: string | null }) => trip.closedAt === null;
+import { acceptsChanges, creatorOfOpenTrip, getTripRecord, rowId } from "./trips";
 
 /**
  * Pool wallets (SUC-9): who the Money holder is, and the PromptPay ID every QR pays into.
@@ -114,7 +111,7 @@ async function openRequestFor(ctx: Ctx, tripId: string) {
     getPoolWalletRow(ctx.db, tripId),
     getMemberByUser(ctx.db, tripId, ctx.actor.userId),
   ]);
-  if (!trip || trip.closedAt !== null || !wallet || !me || pendingOf(wallet) !== me.$id) return null;
+  if (!trip || !acceptsChanges(trip) || !wallet || !me || pendingOf(wallet) !== me.$id) return null;
   return { trip, wallet, me };
 }
 

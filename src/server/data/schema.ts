@@ -32,6 +32,7 @@ export const TABLES = {
   poolExpenses: "pool_expenses",
   poolExpenseShares: "pool_expense_shares",
   expenseCategories: "expense_categories",
+  deletedTrips: "deleted_trips",
 } as const;
 
 /**
@@ -85,8 +86,15 @@ export const SCHEMA: TableSpec[] = [
       { key: "sticker", type: "varchar", size: 48, required: true },
       { key: "creatorUserId", type: "varchar", size: ID_SIZE, required: true },
       { key: "closedAt", type: "datetime", required: false },
+      // SUC-46: put away by the Trip creator: read-only for every Member and the bot stays silent.
+      // Beside the phase, not a phase: un-archiving clears it and the Trip is as it was.
+      { key: "archivedAt", type: "datetime", required: false },
+      // SUC-46: the Trip creator deleted it. Set first, in one write, so the Trip is gone for everyone at
+      // once; the delete job then removes its rows and Slip files in batches and this row last.
+      { key: "deletingAt", type: "datetime", required: false },
     ],
-    indexes: [],
+    // The daily cron finishes any delete that was cut off.
+    indexes: [{ key: "deleting", type: "key", columns: ["deletingAt"] }],
   },
   {
     id: TABLES.members,
@@ -167,7 +175,11 @@ export const SCHEMA: TableSpec[] = [
       // This Member's own amount for the Collection, when it differs from the Collection's. 0 = exempt.
       { key: "amountSatang", type: "integer", required: true, min: 0, max: MAX_SATANG },
     ],
-    indexes: [{ key: "collection_member", type: "unique", columns: ["collectionId", "memberId"] }],
+    indexes: [
+      { key: "collection_member", type: "unique", columns: ["collectionId", "memberId"] },
+      // SUC-46: the delete job finds a Trip's rows by tripId.
+      { key: "trip", type: "key", columns: ["tripId"] },
+    ],
   },
   {
     id: TABLES.payments,
@@ -223,13 +235,15 @@ export const SCHEMA: TableSpec[] = [
           "pool_expense_created",
           "pool_expense_updated",
           "pool_expense_deleted",
+          "trip_archived",
+          "trip_unarchived",
           "promptpay_set",
           "promptpay_changed",
           "receipt_attached",
           "receipt_waived",
         ],
       },
-      // The Collection, payment or Pool expense that changed.
+      // The Collection, payment or Pool expense that changed; the Trip itself for trip_archived/unarchived.
       { key: "targetId", type: "varchar", size: ID_SIZE, required: true },
       // JSON per-field changes: [{ field, before?, after?, memberId? }]. Money in satang, dates YYYY-MM-DD.
       { key: "fields", type: "varchar", size: 4000, required: false },
@@ -361,7 +375,10 @@ export const SCHEMA: TableSpec[] = [
       // Empty while the push is under way. quota: skipped, the month's push quota would be passed.
       { key: "result", type: "enum", required: false, elements: ["sent", "quota", "no-group", "failed", "type-off"] },
     ],
-    indexes: [{ key: "collection_kind_date", type: "unique", columns: ["collectionId", "kind", "date"] }],
+    indexes: [
+      { key: "collection_kind_date", type: "unique", columns: ["collectionId", "kind", "date"] },
+      { key: "trip", type: "key", columns: ["tripId"] },
+    ],
   },
   {
     // SUC-45: every celebration card, written BEFORE the push. The row ID is fixed ("<collectionId>-paid",
@@ -379,7 +396,10 @@ export const SCHEMA: TableSpec[] = [
       // Empty while the push is under way.
       { key: "result", type: "enum", required: false, elements: ["sent", "quota", "no-group", "failed", "type-off"] },
     ],
-    indexes: [{ key: "payment", type: "key", columns: ["paymentId"] }],
+    indexes: [
+      { key: "payment", type: "key", columns: ["paymentId"] },
+      { key: "trip", type: "key", columns: ["tripId"] },
+    ],
   },
   {
     // SUC-17: a Slip image sent to the bot while the sender owes more than one open Collection, kept
@@ -394,7 +414,10 @@ export const SCHEMA: TableSpec[] = [
       // The Member who sent the image: the only one whose tap counts.
       { key: "memberId", type: "varchar", size: ID_SIZE, required: true },
     ],
-    indexes: [{ key: "member", type: "unique", columns: ["memberId"] }],
+    indexes: [
+      { key: "member", type: "unique", columns: ["memberId"] },
+      { key: "trip", type: "key", columns: ["tripId"] },
+    ],
   },
   {
     // A web sign-in attempt between /auth/line/start and /callback (sign-ins.ts). The row ID is a hash
@@ -478,5 +501,13 @@ export const SCHEMA: TableSpec[] = [
       { key: "nameKey", type: "varchar", size: 80, required: true },
     ],
     indexes: [{ key: "trip_name", type: "unique", columns: ["tripId", "nameKey"] }],
+  },
+  {
+    // SUC-46: a deleted Trip's tombstone, so an old link shows "this Trip was deleted" instead of an
+    // error. The row ID is the Trip's ID; nothing else of the Trip is kept (no name, Members or money).
+    id: TABLES.deletedTrips,
+    name: "Deleted trips",
+    columns: [{ key: "deletedAt", type: "datetime", required: true }],
+    indexes: [],
   },
 ];
