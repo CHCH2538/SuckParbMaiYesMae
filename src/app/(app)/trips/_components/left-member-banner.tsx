@@ -23,12 +23,19 @@ export type LeftMemberBannerProps = {
  * SUC-26: the top of every Trip screen for a Left member. Says the Trip is view-only for them and
  * that their money still counts, then their own Balance one tap away. Sun, like the Archived banner:
  * nothing is wrong and nothing is lost. Square, like every Banner. Not a live region: it is the
- * screen's state on arrival, not news.
+ * screen's state on arrival, not news. On their Balance screen (no `balanceHref`) the hero under it is
+ * sun already, so the banner is an ink outline instead: two sun blocks stacked read as one heavy slab.
  */
 export function LeftMemberBanner({ balanceSatang = null, hasShares = true, balanceHref, className }: LeftMemberBannerProps) {
   const b = getStrings().leftMember.banner;
   return (
-    <div className={cn("flex items-start gap-3 bg-sun px-4 py-3.5 text-on-sun", className)}>
+    <div
+      className={cn(
+        "flex items-start gap-3 px-4 py-3.5",
+        balanceHref ? "bg-sun text-on-sun" : "border-2 border-ink bg-surface-raised text-ink",
+        className,
+      )}
+    >
       <Icon icon={LogOut} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="m-0 text-[15px] leading-[1.35] font-bold">{b.title}</p>
