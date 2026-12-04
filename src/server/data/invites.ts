@@ -1,7 +1,7 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
+import { inviteToken, newInviteToken } from "./invite-token";
 import { defineMutation, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 import { creatorOfOpenTrip, rowId } from "./trips";
@@ -16,10 +16,7 @@ import { creatorOfOpenTrip, rowId } from "./trips";
 type Ctx = Pick<MutationContext, "actor" | "db">;
 type InviteRow = Models.Row & { tripId: string; token: string | null };
 
-/** 24 random bytes as base64url: 32 characters. */
-export const inviteToken = z.string().regex(/^[A-Za-z0-9_-]{32}$/);
-
-const newToken = () => randomBytes(24).toString("base64url");
+export { inviteToken };
 
 async function getInviteRow(db: Ctx["db"], tripId: string): Promise<InviteRow | null> {
   const { rows } = await db.listRows<InviteRow>({
@@ -63,7 +60,7 @@ export const createInviteLink = defineMutation({
   input: tripInput,
   authorize: async (ctx, input) => (await creatorOfOpenTrip(ctx, input.tripId)) !== null,
   run: async ({ db }, { tripId }) => {
-    const data = { tripId, token: newToken() };
+    const data = { tripId, token: newInviteToken() };
     const row = await getInviteRow(db, tripId);
     if (row) {
       await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.invites, rowId: row.$id, data });

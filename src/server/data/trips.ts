@@ -6,6 +6,7 @@ import { STICKERS } from "@/domain/stickers";
 import { isTripCode } from "@/domain/trip-code";
 import { bangkokToday, isCalendarDate, tripGroup, tripPhase, type TripGroup, type TripPhase } from "@/domain/trip-phase";
 import { TONES, TRIP_THEMES, type Tone } from "@/domain/trip-theme";
+import { newInviteToken } from "./invite-token";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 
@@ -247,7 +248,8 @@ export async function getTripFor(ctx: Ctx, tripId: string, today: string = bangk
 /**
  * Any signed-in person can create a Trip, up to MAX_OPEN_TRIPS that are not Closed (refused as the
  * issue `trip` / `too_many_trips`). In one transaction: the Trip, the creator as its first Member,
- * and its one Pool wallet with the creator as Money holder. All three rows exist, or none do.
+ * its one Pool wallet with the creator as Money holder, and its first Invite link. All four rows
+ * exist, or none do.
  */
 export const createTrip = defineMutation({
   name: "createTrip",
@@ -281,6 +283,14 @@ export const createTrip = defineMutation({
         tableId: TABLES.poolWallets,
         rowId: ID.unique(),
         data: { tripId, moneyHolderMemberId: memberId, promptPayId: input.promptPayId },
+        transactionId,
+      });
+      // The first Invite link, so S04 "just created" can offer it straight away (SUC-9).
+      await db.createRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.invites,
+        rowId: ID.unique(),
+        data: { tripId, token: newInviteToken() },
         transactionId,
       });
       await db.updateTransaction({ transactionId, commit: true });

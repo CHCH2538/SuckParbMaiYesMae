@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Copy, Link as LinkIcon, Lock, Share2 } from "lucide-react";
+import { Check, Copy, Link as LinkIcon, Lock, Share2 } from "lucide-react";
 import { Banner, Button, buttonVariants, Field, Icon, Toast } from "@/components/tp";
 import type { ActionResult } from "@/lib/action-result";
-import { getStrings } from "@/strings";
+import { format, getStrings } from "@/strings";
 import { createInviteLinkAction, turnOffInviteLinkAction } from "../actions";
 
 type Props = {
@@ -13,10 +13,12 @@ type Props = {
   link: { url: string; shareHref: string } | null;
   /** off: it was turned off. none: no link was ever made. */
   state: "on" | "off" | "none";
+  /** S04 "just created": the first view after S03 saved the Trip, with its first link. */
+  created?: { tripName: string; tripHref: string };
 };
 
 /** S04 for the Trip creator: copy or share the link, turn it off, make a new one. */
-export function InvitePanel({ tripId, link, state }: Props) {
+export function InvitePanel({ tripId, link, state, created }: Props) {
   const t = getStrings().members;
   const [toast, setToast] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +49,29 @@ export function InvitePanel({ tripId, link, state }: Props) {
   return (
     <>
       {error ? <Banner live="alert" title={error} className="mt-4" /> : null}
-      {state === "on" && link ? (
+      {created && state === "on" && link ? (
+        <>
+          <div className="mt-6 grid justify-items-center gap-2 text-center">
+            <span className="grid size-14 place-items-center rounded-full bg-sun text-on-sun">
+              <Icon icon={Check} />
+            </span>
+            <p className="m-0 text-heading">{t.invite.createdTitle}</p>
+            <p className="m-0 text-ink-muted">{format(t.invite.createdBody, { name: created.tripName })}</p>
+          </div>
+          <div className="mt-auto grid gap-3 pt-6">
+            <a href={link.shareHref} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "line" })}>
+              <Icon icon={Share2} />
+              <span>{t.invite.share}</span>
+            </a>
+            <Button variant="secondary" icon={Copy} onClick={copy}>
+              {t.invite.copy}
+            </Button>
+            <a href={created.tripHref} className={buttonVariants({ variant: "ghost" })}>
+              {t.invite.goToTrip}
+            </a>
+          </div>
+        </>
+      ) : state === "on" && link ? (
         <>
           <Field
             label={t.invite.link}

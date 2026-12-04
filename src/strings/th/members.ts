@@ -68,6 +68,9 @@ export const members = {
     create: "สร้างลิงก์เชิญ",
     renew: "สร้างลิงก์ใหม่",
     renewed: "สร้างลิงก์ใหม่แล้ว แชร์เข้ากลุ่มได้เลย",
+    createdTitle: "สร้างทริปแล้ว",
+    createdBody: "{name} พร้อมแล้ว ชวนเพื่อนในกลุ่มเข้ามาเลย",
+    goToTrip: "ไปหน้าทริป",
     toMembers: "ดูสมาชิก",
   },
   join: {

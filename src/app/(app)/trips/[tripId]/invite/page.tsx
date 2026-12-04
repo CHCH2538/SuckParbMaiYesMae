@@ -19,9 +19,10 @@ async function siteOrigin(): Promise<string> {
 }
 
 // S04 Invite: the Trip creator copies or shares the link, turns it off, or makes a new one.
-// Anyone else gets "not found": the link is a bearer secret.
-export default async function InvitePage({ params }: PageProps<"/trips/[tripId]/invite">) {
+// Anyone else gets "not found": the link is a bearer secret. `?created=1` is the first view after S03.
+export default async function InvitePage({ params, searchParams }: PageProps<"/trips/[tripId]/invite">) {
   const { tripId } = await params;
+  const justCreated = (await searchParams).created === "1";
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
   await requireActor(`${tripPath}/invite`);
   const ctx = await getDataContext();
@@ -38,13 +39,18 @@ export default async function InvitePage({ params }: PageProps<"/trips/[tripId]/
 
   return (
     <main className="flex flex-1 flex-col pb-8">
-      <TopBar title={t.title} backHref={`${tripPath}/members`} />
+      <TopBar title={t.title} backHref={justCreated ? tripPath : `${tripPath}/members`} />
       <TripLookCover look={trip.look} height={112} codeSize={84} className="mt-2" />
       <p className="m-0 mt-3 text-heading">{trip.name}</p>
       <p className="m-0 text-small text-ink-muted">
         {trip.destination} · {formatThaiDateRange(trip.startDate, trip.endDate)}
       </p>
-      <InvitePanel tripId={trip.id} state={invite.state} link={link} />
+      <InvitePanel
+        tripId={trip.id}
+        state={invite.state}
+        link={link}
+        created={justCreated ? { tripName: trip.name, tripHref: tripPath } : undefined}
+      />
     </main>
   );
 }

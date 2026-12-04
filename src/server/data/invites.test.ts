@@ -26,14 +26,22 @@ beforeEach(() => {
 });
 
 describe("createInviteLink", () => {
-  it("mints a random base64url token of at least 128 bits that finds the Trip", async () => {
+  it("a new Trip starts with a random base64url link of 192 bits that finds the Trip", async () => {
     const tripId = await newTrip();
+    const invite = await getInviteFor(creator(), tripId);
+    if (invite?.state !== "on") throw new Error("expected an active link");
+    expect(invite.token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(await findInviteTripId(fake.db, invite.token)).toBe(tripId);
+  });
+
+  it("makes a link for a Trip that has none (created before Trips came with one)", async () => {
+    const tripId = await newTrip();
+    fake.tables("invites").length = 0;
     expect(await getInviteFor(creator(), tripId)).toEqual({ state: "none" });
 
     await createInviteLink.execute(creator(), { tripId });
     const invite = await getInviteFor(creator(), tripId);
     if (invite?.state !== "on") throw new Error("expected an active link");
-    expect(invite.token).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(await findInviteTripId(fake.db, invite.token)).toBe(tripId);
   });
 
@@ -56,9 +64,10 @@ describe("createInviteLink", () => {
     await expect(createInviteLink.execute(other(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
     await expect(createInviteLink.execute(as(null), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
     await expect(createInviteLink.execute(creator(), { tripId: "../x" })).rejects.toBeInstanceOf(InvalidInputError);
+    const before = structuredClone(fake.tables("invites"));
     fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
     await expect(createInviteLink.execute(creator(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
-    expect(fake.tables("invites")).toEqual([]);
+    expect(fake.tables("invites")).toEqual(before);
   });
 });
 
