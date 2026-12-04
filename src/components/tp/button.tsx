@@ -1,5 +1,6 @@
-"use client";
-
+// No "use client": server components can render a Button with an `icon` (a component cannot cross
+// into a client component). An inert (busy or disabled) button renders as type="button", so it never
+// submits a form, even without JavaScript; the click guard only matters when there is an onClick.
 import type { ComponentProps, MouseEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import { getStrings } from "@/strings";
@@ -48,10 +49,10 @@ export function Button({
 
   const button = (
     <button
-      type={type}
+      type={inert ? "button" : type}
       aria-disabled={inert || undefined}
       aria-busy={busy || undefined}
-      onClick={handleClick}
+      onClick={onClick ? handleClick : undefined}
       className={cn(buttonVariants({ variant, size, block }), disabled && !busy && "opacity-45", busy && "cursor-progress", className)}
       {...props}
     >
