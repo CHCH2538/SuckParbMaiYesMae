@@ -86,7 +86,12 @@ export function deleteTripMutation(images: SlipImages) {
       await ctx.db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: input.tripId, data: { deletingAt: now } });
       // IDs only: no name, Members or amounts (the history goes with the Trip).
       console.info(`Trip deleted: trip=${input.tripId} creator=${ctx.actor!.userId}`);
-      await finishTripDeletion(ctx.db, images, input.tripId);
+      try {
+        await finishTripDeletion(ctx.db, images, input.tripId);
+      } catch (error) {
+        // Already gone for everyone; the daily cron finishes the rest. The creator sees it deleted.
+        console.error(`Trip delete unfinished, left for the cron: trip=${input.tripId}`, error instanceof Error ? error.name : "unknown error");
+      }
     },
   });
 }

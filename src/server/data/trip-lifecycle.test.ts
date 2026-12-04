@@ -94,6 +94,7 @@ async function othersTrip() {
 beforeEach(() => {
   resetSlipTrip();
   vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -222,7 +223,9 @@ describe("delete", () => {
       if ((params as unknown as { tableId: string }).tableId === "collections") throw Object.assign(new Error("timeout"), { code: 500 });
       return deleteRow(params as never);
     });
-    await expect(deleteTrip().execute(ton(), { tripId, name: TRIP_NAME })).rejects.toThrow("timeout");
+    // The creator's delete still succeeds: the Trip is gone for everyone, the rest is left for the cron.
+    await deleteTrip().execute(ton(), { tripId, name: TRIP_NAME });
+    expect(console.error).toHaveBeenCalledWith(`Trip delete unfinished, left for the cron: trip=${tripId}`, "Error");
 
     // Marked: nobody sees it, the bot's group is free, nothing more can be written.
     expect(await getTripFor(ton(), tripId)).toBeNull();
