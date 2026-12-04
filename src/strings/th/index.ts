@@ -11,6 +11,7 @@ import { lineGroup } from "./line-group";
 import { members } from "./members";
 import { pay } from "./pay";
 import { poolLog } from "./pool-log";
+import { share } from "./share";
 import { signIn } from "./sign-in";
 import { stickers } from "./stickers";
 import { tp } from "./tp";
@@ -34,4 +35,5 @@ export const th = {
   tripHome,
   bot,
   lineGroup,
+  share,
 } as const;

@@ -518,7 +518,7 @@ export default function PreviewPage() {
             <InvitePanel
               tripId="preview"
               state="on"
-              link={{ url: "https://trippuan.app/join/K7Q2", shareHref: "#result" }}
+              link={{ url: "https://trippuan.app/join/K7Q2", shareHref: "#result", messages: [] }}
               created={{ tripName: TRIP.name, tripHref: "#result" }}
             />
           </div>
