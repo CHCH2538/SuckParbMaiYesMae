@@ -89,9 +89,14 @@ function compact(title: string, lines: string[], footer?: Flex): Flex {
   });
 }
 
-export function tripColors(look: TripLook): TripColors {
+/** The stored colour key the card builders take ("tomato", "mix-200-sod"). */
+export function tripThemeKey(look: TripLook): string {
   const theme = look.theme;
-  return resolveTripColors(theme.kind === "preset" ? theme.id : mixKey(theme.hue, theme.tone));
+  return theme.kind === "preset" ? theme.id : mixKey(theme.hue, theme.tone);
+}
+
+export function tripColors(look: TripLook): TripColors {
+  return resolveTripColors(tripThemeKey(look));
 }
 
 // ---------------------------------------------------------------- E: group link
