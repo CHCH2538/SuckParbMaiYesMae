@@ -57,7 +57,7 @@ export function JoinForm({ token, inviterName, unclaimed, maxOpenTrips }: Props)
     <>
       {unclaimed.length > 0 ? (
         <section className="mt-space-5 border-t-2 border-ink pt-3">
-          <h2 id="claim-heading" className="m-0 text-[17px] leading-[1.35] font-bold">
+          <h2 id="claim-heading" className="m-0 text-section">
             {inviterName ? format(t.claimHeading, { name: inviterName }) : t.claimHeadingAnon}
           </h2>
           <p className="m-0 mt-2 mb-3 text-small text-ink-muted">{t.claimHelp}</p>

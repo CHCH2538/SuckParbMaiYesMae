@@ -128,6 +128,14 @@ describe("PoolHero", () => {
     expect(container.querySelector(".tp-amt")).toBeNull();
     expect(screen.getByText("ทุกคนเหลือ ฿0")).toBeTruthy();
   });
+
+  it("names its progress bar with the short label, not the line under it (C-24)", () => {
+    render(
+      <PoolHero label="กองกลาง" satang={0} progress={{ value: 67, label: "เก็บเงินเข้ากองกลาง" }} sub="เก็บแล้ว ฿40,000 จากเป้า ฿60,000" />,
+    );
+    expect(screen.getByRole("progressbar", { name: "เก็บเงินเข้ากองกลาง" }).getAttribute("aria-valuenow")).toBe("67");
+    expect(screen.getByText("เก็บแล้ว ฿40,000 จากเป้า ฿60,000")).toBeTruthy();
+  });
 });
 
 describe("RadioChoices segmented", () => {
@@ -219,10 +227,28 @@ describe("Banner", () => {
 
 describe("Section", () => {
   it("names its head link by its words, not its icon", () => {
-    render(<Section title="รอบเก็บเงิน" link={{ href: "/new", label: "เก็บเงินรอบใหม่", icon: Plus }} />);
+    render(<Section title="รอบเก็บเงิน" link={{ href: "/new", label: "เก็บเงินรอบใหม่", icon: Plus, named: true }} />);
     const link = screen.getByRole("link", { name: "เก็บเงินรอบใหม่" });
     expect(link.getAttribute("href")).toBe("/new");
     expect(link.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("adds its title to the link's name for screen readers, so two ดูทั้งหมด links differ (C-19)", () => {
+    render(
+      <>
+        <Section title="บันทึกกองกลาง" link={{ href: "/pool-log", label: "ดูทั้งหมด" }} />
+        <Section title="กำหนดการ" link={{ href: "/itinerary", label: "ดูทั้งหมด" }} />
+      </>,
+    );
+    expect(screen.getByRole("link", { name: "ดูทั้งหมด บันทึกกองกลาง" }).getAttribute("href")).toBe("/pool-log");
+    expect(screen.getByRole("link", { name: "ดูทั้งหมด กำหนดการ" }).getAttribute("href")).toBe("/itinerary");
+    // On screen it still reads ดูทั้งหมด: the title part is visually hidden.
+    expect(screen.getByRole("link", { name: "ดูทั้งหมด กำหนดการ" }).querySelector(".sr-only")?.textContent).toBe("กำหนดการ");
+  });
+
+  it("sets its title in the 17px section style", () => {
+    render(<Section title="บันทึกกองกลาง" />);
+    expect(screen.getByRole("heading", { level: 2 }).className).toContain("text-section");
   });
 });
 
@@ -237,6 +263,21 @@ describe("Toast", () => {
   it("atBottom sits 24px above the bottom edge and the safe area", () => {
     render(<Toast message="บันทึกแล้ว" atBottom />);
     expect(screen.getByRole("status").className).toContain("bottom-[calc(24px+env(safe-area-inset-bottom))]");
+  });
+
+  it("sits at the bottom, clear of the home indicator, by default (A-30)", () => {
+    render(<Toast message="บันทึกแล้ว" />);
+    const region = screen.getByRole("status");
+    expect(region.className).toContain("fixed");
+    expect(region.className).toContain("bottom-[calc(24px+env(safe-area-inset-bottom))]");
+    expect(region.className).not.toContain("bottom-6");
+  });
+
+  it("atBottom={false} leaves the position to className (inside a sheet)", () => {
+    render(<Toast message="บันทึกแล้ว" atBottom={false} className="absolute bottom-full" />);
+    const region = screen.getByRole("status");
+    expect(region.className).not.toContain("fixed");
+    expect(region.className).toContain("absolute bottom-full");
   });
 
   it("mounts its polite live region empty and puts a message that came with the page in after mount (C-6)", () => {

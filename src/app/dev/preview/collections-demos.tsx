@@ -251,7 +251,7 @@ function ShareDemo() {
       >
         แชร์ในกลุ่ม
       </Button>
-      <Toast message={message} onDismiss={() => setMessage("")} className="fixed inset-x-0 bottom-6 z-50" />
+      <Toast message={message} onDismiss={() => setMessage("")} />
     </>
   );
 }
@@ -369,6 +369,7 @@ export function CollectionsDemos() {
             recordHref={recordRestHref}
           />
           <Toast
+            atBottom={false}
             className="mt-4"
             message={format(t.record.doneLeft, { name: "กาย", amount: formatBaht(500_000), left: formatBaht(500_000) })}
           />

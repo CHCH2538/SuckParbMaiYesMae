@@ -19,7 +19,8 @@ describe("ResultState", () => {
       />,
     );
     expect(screen.getByRole("heading", { level: 1, name: "ลิงก์เชิญใช้ไม่ได้แล้ว" })).toBeTruthy();
-    expect(screen.getByText("ขอลิงก์ใหม่จากคนสร้างทริปในกลุ่ม LINE")).toBeTruthy();
+    // text-pretty: Thai body text never leaves one word alone on its last line (A-41).
+    expect(screen.getByText("ขอลิงก์ใหม่จากคนสร้างทริปในกลุ่ม LINE").className).toContain("text-pretty");
     expect(screen.getAllByRole("button")).toHaveLength(1);
     const glyph = container.querySelector("[aria-hidden=true]");
     expect(glyph?.querySelector("i")?.className).toContain("bg-tomato");

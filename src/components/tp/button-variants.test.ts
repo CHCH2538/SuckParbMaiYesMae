@@ -39,3 +39,27 @@ describe("primary focus ring", () => {
     expect(buttonVariants({ variant: "primary" })).toContain("focus-visible:outline-offset-[9px]");
   });
 });
+
+describe("danger (A-36, B-23)", () => {
+  it("is the primary's square in tomato with navy text, at least 4.5:1 in both themes", () => {
+    const classes = buttonVariants({ variant: "danger" });
+    expect(classes).toContain("rounded-0");
+    expect(classes).toContain("bg-tomato");
+    expect(classes).toContain("text-on-tomato");
+    expect(classes).not.toContain("bg-ink");
+    expect(contrastRatio(token("on-tomato"), token("tomato"))).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    const night = /\[data-theme="dark"\]\s*{[^}]*--tomato:\s*(#[0-9a-fA-F]{6});/.exec(css)?.[1];
+    expect(night).toBeDefined();
+    expect(contrastRatio(token("on-tomato"), night!.toUpperCase())).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+  });
+
+  it("slides into an ink block, so a Trip whose accent is tomato can't hide it", () => {
+    expect(buttonVariants({ variant: "danger" })).toContain("[--ac:var(--ink)]");
+    expect(buttonVariants({ variant: "danger" })).toContain("shadow-offset");
+  });
+
+  it("keeps the primary's focus ring clear of the block, and its small size", () => {
+    expect(buttonVariants({ variant: "danger" })).toContain("focus-visible:outline-offset-[9px]");
+    expect(buttonVariants({ variant: "danger", size: "sm" })).toContain("shadow-offset-sm");
+  });
+});

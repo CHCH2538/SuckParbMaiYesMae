@@ -183,10 +183,13 @@ function WhoPaid({ c, t }: { c: HomeCollection; t: Strings }) {
         {members.map((m) => (
           <li key={m.memberId} className="grid min-w-0 justify-items-center gap-1.5 text-[13px] leading-[1.25] font-semibold">
             <Avatar name={m.displayName} status={m.status === "paid" ? "paid" : "unpaid"} />
-            <span className="line-clamp-2 max-w-full [overflow-wrap:anywhere]">
-              {m.isViewer ? format(w.viewer, { name: m.displayName }) : m.displayName}
-              {m.status === "waiting" ? (
-                <span className="block font-medium text-ink-muted">{w.waiting}</span>
+            {/* Only the name is clamped to two lines: the status line under it always shows whole. */}
+            <span className="max-w-full">
+              <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                {m.isViewer ? format(w.viewer, { name: m.displayName }) : m.displayName}
+              </span>
+              {m.status === "waiting" || m.status === "partial" ? (
+                <span className="block font-medium text-ink-muted">{m.status === "waiting" ? w.waiting : w.partial}</span>
               ) : (
                 <span className="sr-only"> {status(m)}</span>
               )}
@@ -245,7 +248,7 @@ export function CollectionDues({
   empty = "start",
 }: CollectionDuesProps) {
   const t = getStrings().tripHome;
-  const newLink = canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus } : undefined;
+  const newLink = canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus, named: true } : undefined;
   if (collections.length === 0 && empty === "allPaid") {
     return (
       <Section title={t.collections.title} link={newLink}>

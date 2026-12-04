@@ -6,7 +6,6 @@ import { Banner, Button, Field, Section, Toast } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
 import { format, getStrings } from "@/strings";
 import { acceptMoneyHolderAction, declineMoneyHolderRequestAction } from "../actions";
-import { TOAST_REGION } from "./toast-region";
 
 type Props = {
   tripId: string;
@@ -96,7 +95,7 @@ export function HolderRequest({ tripId, request }: Props) {
           </div>
         </Section>
       ) : null}
-      <Toast message={toast} onDismiss={() => setToast("")} className={TOAST_REGION} />
+      <Toast message={toast} onDismiss={() => setToast("")} />
     </>
   );
 }

@@ -52,19 +52,30 @@ export function PoolLogScreen({ totals, entries, filters, filterOptions, match, 
         .join(" · ")
     : null;
   const found = (match?.count ?? entries.length) > 0;
+  // Only a search is on (no filter chip): its clear control says ล้างคำค้น, not ล้างตัวกรอง (C-12).
+  const searchOnly = Boolean(filters.q) && !isFiltered({ ...filters, q: undefined });
+  const clearLabel = searchOnly ? t.search.clear : t.match.clear;
+  const showSummary = filtered && found;
 
   return (
     <div>
-      {filtered ? (
-        <div className="flex items-center justify-between gap-3">
-          <p role="status" className="m-0 text-[14px] leading-[1.4] font-semibold">
-            {found && summary ? summary : t.match.none}
-          </p>
+      {/*
+        The result count is a live region that stays on the page from the first render, so a search
+        (a client navigation, PoolLogSearch) announces its new count (C-26). It shows only when
+        something matched: with no match, the block below says so, with the one clear control (C-12),
+        and the region still reads ไม่พบรายการ.
+      */}
+      <div className={showSummary ? "flex items-center justify-between gap-3" : undefined}>
+        <p role="status" className={showSummary ? "m-0 text-[14px] leading-[1.4] font-semibold" : "sr-only"}>
+          {filtered ? (found && summary ? summary : t.match.none) : ""}
+        </p>
+        {showSummary ? (
           <Link href={basePath} className={linkClass}>
-            {t.match.clear}
+            {clearLabel}
           </Link>
-        </div>
-      ) : (
+        ) : null}
+      </div>
+      {filtered ? null : (
         <>
           <PoolLogTotals totals={totals} />
           <p className="m-0 mt-1 flex justify-end">
@@ -85,15 +96,11 @@ export function PoolLogScreen({ totals, entries, filters, filterOptions, match, 
           {entries.length === 0 ? (
             <ResultBlock
               icon={SearchX}
-              title={
-                filters.q && !isFiltered({ ...filters, q: undefined })
-                  ? format(t.noMatch.titleSearch, { q: filters.q })
-                  : t.noMatch.title
-              }
-              body={t.noMatch.body}
+              title={searchOnly && filters.q ? format(t.noMatch.titleSearch, { q: filters.q }) : t.noMatch.title}
+              body={searchOnly ? t.noMatch.bodySearch : t.noMatch.body}
               action={
                 <Link href={basePath} className={cn(buttonVariants({ variant: "secondary" }))}>
-                  {t.noMatch.clear}
+                  {searchOnly ? t.search.clear : t.noMatch.clear}
                 </Link>
               }
             />

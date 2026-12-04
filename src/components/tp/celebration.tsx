@@ -51,7 +51,8 @@ export function Celebration({ stamp, confetti = true, still = false, className }
           {stamp}
         </span>
       ) : null}
-      {confetti && !still ? <canvas ref={canvas} className="pointer-events-none fixed inset-0 z-[60] size-full" /> : null}
+      {/* z-40: over the screen, under sheets, their scrim and toasts (z-50), so it never covers an open sheet (B-26). */}
+      {confetti && !still ? <canvas ref={canvas} className="pointer-events-none fixed inset-0 z-40 size-full" /> : null}
     </div>
   );
 }

@@ -259,7 +259,7 @@ export function BalanceBreakdown({
 
       <Section
         title={t.list.title}
-        link={{ href: hrefs.poolLog, label: t.list.poolLog }}
+        link={{ href: hrefs.poolLog, label: t.list.poolLog, named: true }}
       >
         {items.length === 0 ? (
           <ResultBlock

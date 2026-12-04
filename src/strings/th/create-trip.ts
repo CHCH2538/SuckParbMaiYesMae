@@ -36,6 +36,8 @@ export const createTrip = {
     mix: "ผสมสีเอง · 3 โทน ทุกเฉดสี",
     mixSwatch: "สีที่ผสมเอง {tone}",
     hue: "เฉดสี",
+    /** What the hue slider says instead of its number: "ฟ้า · สด". */
+    hueValue: "{hue} · {tone}",
     tone: "โทน",
     stickers: "สติกเกอร์ · {count} แบบ",
     stickerTabs: "หมวดสติกเกอร์",

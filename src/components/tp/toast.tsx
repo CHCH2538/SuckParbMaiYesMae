@@ -18,9 +18,13 @@ export type ToastProps = {
    * Without it the region sits where it is placed: position it with className.
    */
   aboveTabBar?: boolean;
-  /** Fixed 24px above the bottom edge and the safe area (a screen with no tab bar). */
+  /**
+   * Fixed 24px above the bottom edge and the safe area, clear of the iPhone home indicator (A-30).
+   * The default when `aboveTabBar` is off. Pass `atBottom={false}` to place the region yourself
+   * (inside a sheet, inline in a demo) with className.
+   */
   atBottom?: boolean;
-  /** Position the region (e.g. fixed at the bottom of a screen with no tab bar). */
+  /** Extra classes, or with `atBottom={false}`, the region's own position. */
   className?: string;
 };
 
@@ -38,7 +42,15 @@ const AT_BOTTOM = "fixed inset-x-0 z-50 bottom-[calc(24px+env(safe-area-inset-bo
 export const TOAST_ANNOUNCE_DELAY = 150;
 
 /** A short confirmation on round glass that leaves after 3 seconds. Keep the region mounted. */
-export function Toast({ message, icon = Check, duration = 3000, onDismiss, aboveTabBar, atBottom, className }: ToastProps) {
+export function Toast({
+  message,
+  icon = Check,
+  duration = 3000,
+  onDismiss,
+  aboveTabBar = false,
+  atBottom = !aboveTabBar,
+  className,
+}: ToastProps) {
   // A message that comes with the mount waits: the region goes in empty and the words follow (C-6).
   // One that arrives later shows at once, into a region that is already there.
   const [holding, setHolding] = useState(() => Boolean(message));
@@ -63,7 +75,7 @@ export function Toast({ message, icon = Check, duration = 3000, onDismiss, above
       className={cn(
         "pointer-events-none flex justify-center px-4",
         aboveTabBar && ABOVE_TAB_BAR,
-        atBottom && AT_BOTTOM,
+        atBottom && !aboveTabBar && AT_BOTTOM,
         className,
       )}
     >

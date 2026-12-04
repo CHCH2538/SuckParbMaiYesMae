@@ -26,7 +26,7 @@ Trip Puan (ทริปป่วน) is a shared-money app for group trips, open
 - `sun` means joy and money done. `tomato` means attention, always as a fill with `on-tomato` text.
 - `line-green` is LINE's and appears only on LINE buttons.
 
-**Type.** `display` (Unbounded 800) for codes and amounts only: `code-xl`, `amount-lg`, `amount-md`, `amount-sm`, with tabular figures and the `฿` set at half size, raised (`.tp-amt .cur`). Everything Thai and every label is `text` (Anuphan): `title`, `heading`, `body`, `label`, `small`. Body copy is 16px; nothing goes below `small` (13px). Load both from Google Fonts: `Anuphan:wght@400;500;600;700` and `Unbounded:wght@600;700;800;900`.
+**Type.** `display` (Unbounded 800) for codes and amounts only: `code-xl`, `amount-lg`, `amount-md`, `amount-sm`, with tabular figures and the `฿` set at half size, raised (`.tp-amt .cur`). Everything Thai and every label is `text` (Anuphan): `title`, `heading`, `section`, `body`, `label`, `small`. Body copy is 16px; nothing goes below `small` (13px). Load both from Google Fonts: `Anuphan:wght@400;500;600;700` and `Unbounded:wght@600;700;800;900`.
 
 **Shape.** Bauhaus, mixed: every area pairs straight and round, solid and outline, big and small, so no single shape takes over.
 - Straight (`radius-0`): the primary button, inputs, banners, trip tiles, square badges, step segments.

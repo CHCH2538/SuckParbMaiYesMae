@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CollectionDues, focusCollection, type CollectionDuesProps } from "./collection-dues";
-import { collection } from "./home-fixtures";
+import { NAMES, collection, whoPaid } from "./home-fixtures";
 
 afterEach(cleanup);
 
@@ -81,6 +81,23 @@ describe("CollectionDues", () => {
     expect(items).toContain("ต้น จ่ายแล้ว");
     expect(items).toContain("กาย ยังไม่จ่าย");
     expect(items).toContain("นุ่น (ฉัน) ยังไม่จ่าย");
+  });
+
+  it("shows partial and waiting payers in words under their names, not as unpaid (C-23)", () => {
+    const members = whoPaid(["ต้น"], NAMES, ["กาย"]).map((m) => (m.displayName === "บอม" ? { ...m, status: "partial" as const } : m));
+    renderDues({ collections: [collection(1, {}, { paidCount: 1, members })] });
+    const grid = screen.getByRole("heading", { name: "ใครจ่ายแล้ว · เก็บเงินรอบที่ 1" }).closest("section")!;
+    const line = within(grid).getByText("จ่ายบางส่วน");
+    expect(line.className).not.toContain("sr-only");
+    expect(line.closest("li")?.textContent).toBe("บอมจ่ายบางส่วน");
+    expect(within(grid).getByText("รอตรวจ").className).not.toContain("sr-only");
+    // The name alone is clamped, so a long name never pushes the status line out of sight.
+    expect(line.previousElementSibling?.className).toContain("line-clamp-2");
+  });
+
+  it("names its see-all link after the section, so it differs from the other ดูทั้งหมด links (C-19)", () => {
+    renderDues({ collections: [collection(1)] });
+    expect(screen.getByRole("link", { name: "ดูทั้งหมด ใครจ่ายแล้ว · เก็บเงินรอบที่ 1" })).toBeTruthy();
   });
 
   it("picks the last Collection when everyone has paid", () => {

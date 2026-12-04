@@ -8,8 +8,13 @@ export type SectionProps = Omit<ComponentProps<"section">, "title"> & {
   title: ReactNode;
   /** Heading level. h2 under a screen's h1. */
   as?: "h2" | "h3";
-  /** A link at the end of the head ("ดูทั้งหมด"), with an optional icon before the words ("+ เก็บเงินรอบใหม่"). */
-  link?: { href: string; label: string; icon?: LucideIcon };
+  /**
+   * A link at the end of the head ("ดูทั้งหมด"), with an optional icon before the words ("+ เก็บเงินรอบใหม่").
+   * Screen readers hear the section title after the words ("ดูทั้งหมด บันทึกกองกลาง"), so three
+   * "ดูทั้งหมด" links on one screen still have different names in a links list (C-19). Set `named`
+   * when the words already say where it goes ("บันทึกกองกลาง", "เก็บเงินรอบใหม่").
+   */
+  link?: { href: string; label: string; icon?: LucideIcon; named?: boolean };
   /** Or any other end-of-head content (meta text, a ghost button). */
   aside?: ReactNode;
 };
@@ -19,7 +24,7 @@ export function Section({ title, as: Heading = "h2", link, aside, className, chi
   return (
     <section className={cn("mt-space-5 border-t-2 border-ink pt-3", className)} {...props}>
       <div className="flex items-center justify-between gap-3">
-        <Heading className="m-0 text-[17px] leading-[1.35] font-bold">{title}</Heading>
+        <Heading className="m-0 text-section">{title}</Heading>
         {link ? (
           <Link
             href={link.href}
@@ -27,6 +32,12 @@ export function Section({ title, as: Heading = "h2", link, aside, className, chi
           >
             {link.icon ? <Icon icon={link.icon} size={18} /> : null}
             {link.label}
+            {link.named ? null : (
+              <>
+                {" "}
+                <span className="sr-only">{title}</span>
+              </>
+            )}
           </Link>
         ) : (
           aside

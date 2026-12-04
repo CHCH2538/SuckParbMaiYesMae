@@ -84,11 +84,15 @@ export function TripHomeDemos() {
       <State id="owe" label="you owe · Collection 2 payable early · recent Pool log · Itinerary">
         {Home({ recentPoolLog: RECENT_IN, itinerary: ITINERARY_TODAY.map((i) => ({ ...i, date: "2027-04-03", isToday: false })), hrefs: { ...homeProps().hrefs, itinerary: "#" } })}
       </State>
-      <State id="waiting" label="Slip waiting for the Money holder">
+      <State id="waiting" label="Slip waiting for the Money holder · กาย part paid (C-23)">
         {Home({
           recentPoolLog: RECENT_IN,
           collections: [
-            collection(1, { status: "waiting", slipSentOn: "2027-01-04" }, { members: whoPaid(["ต้น", "มิ้นท์", "บอม", "แพร"], undefined, ["นุ่น"]) }),
+            collection(1, { status: "waiting", slipSentOn: "2027-01-04" }, {
+              members: whoPaid(["ต้น", "มิ้นท์", "บอม", "แพร"], undefined, ["นุ่น"]).map((m) =>
+                m.displayName === "กาย" ? { ...m, status: "partial" as const } : m,
+              ),
+            }),
             C2_EARLY,
           ],
         })}
