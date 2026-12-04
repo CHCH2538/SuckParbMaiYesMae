@@ -109,7 +109,7 @@ describe("linking a group with the one-time code", () => {
 
     await handleLineEvents(deps(), [text(`  ผูกทริป ${code} `, { userId: CREATOR.userId, groupId: GROUP_A })]);
     expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(tripId);
-    expect(altText()).toContain("ผูกกลุ่มนี้กับทริปโตเกียว 5 วันแล้ว");
+    expect(altText()).toContain("ผูกกลุ่มนี้กับทริป “โตเกียว 5 วัน” แล้ว");
     expect(json()).toContain(`${LIFF}/trips/${tripId}`);
   });
 
@@ -196,7 +196,7 @@ describe("linking a group with the one-time code", () => {
 
     await handleLineEvents(deps(), [text(`ผูกทริป ${await codeFor(tokyo)}`, { userId: CREATOR.userId, groupId: GROUP_A })]);
     expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(khaoYai);
-    expect(altText()).toContain("กลุ่มนี้ผูกกับทริปเขาใหญ่ 2 วันอยู่แล้ว");
+    expect(altText()).toContain("กลุ่มนี้ผูกกับทริป “เขาใหญ่ 2 วัน” อยู่แล้ว");
   });
 });
 
@@ -208,7 +208,7 @@ describe("app link", () => {
 
     for (const word of ["แอป", " App "]) {
       await handleLineEvents(deps(), [text(word, { userId: MEMBER.userId, groupId: GROUP_A })]);
-      expect(altText()).toBe("เปิดทริปโตเกียว 5 วันในแอป (3–7 เม.ย. · 2 คน)");
+      expect(altText()).toBe("เปิดทริป “โตเกียว 5 วัน” ในแอป (3–7 เม.ย. · 2 คน)");
       expect(json()).toContain(`${LIFF}/trips/${tripId}`);
       expect(json()).toContain("ต้น"); // the Money holder
       expect(json()).not.toMatch(/฿|บาท/);
@@ -257,7 +257,7 @@ describe("app link", () => {
     const tokyo = await newTrip("โตเกียว 5 วัน");
     await handleLineEvents(deps(), [text("app", { userId: CREATOR.userId })]);
     expect(json()).toContain(`${LIFF}/trips/${tokyo}`);
-    expect(altText()).toContain("เปิดทริปโตเกียว 5 วันในแอป");
+    expect(altText()).toContain("เปิดทริป “โตเกียว 5 วัน” ในแอป");
 
     const khaoYai = await newTrip("เขาใหญ่ 2 วัน");
     await handleLineEvents(deps(), [text("แอป", { userId: CREATOR.userId })]);
@@ -274,6 +274,95 @@ describe("app link", () => {
   it("in a 1:1 chat, sends someone who never signed in the sign-in link", async () => {
     await handleLineEvents(deps(), [text("app", { userId: STRANGER_ID })]);
     expect(altText()).toContain("เข้าสู่ระบบ");
+  });
+});
+
+describe("help word (SUC-49)", () => {
+  const HELP_WORDS = ["ทริปป่วน", "ช่วยด้วย", "ทริปป่วนช่วยด้วย", "เมนู", "คำสั่ง", "วิธีใช้", "help", "menu"];
+  const helpAlt = "ทริปป่วนตอบคำเหล่านี้: กองกลาง, ใครจ่ายแล้ว, ยอดของฉัน, แอป · ส่งรูปสลิปแล้วบอทส่งให้คนถือเงินตรวจ";
+
+  async function linkedTrip() {
+    const tripId = await newTrip();
+    await addMember(tripId, MEMBER);
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(tripId), groupId: GROUP_A });
+    return tripId;
+  }
+
+  it("in a linked group, answers every help word, folded, with the help card that opens the Trip", async () => {
+    const tripId = await linkedTrip();
+    for (const word of [...HELP_WORDS, "  HELP ", "Menu"]) {
+      replies = [];
+      await handleLineEvents(deps(), [text(word, { userId: MEMBER.userId, groupId: GROUP_A })]);
+      expect(replies).toHaveLength(1);
+      expect(altText()).toBe(helpAlt);
+      expect(json()).toContain("ตอบในแชตส่วนตัวกับบอท");
+      expect(json()).toContain(`${LIFF}/trips/${tripId}`);
+    }
+  });
+
+  it("in a linked group, answers anyone, signed in or not, with no money, no Trip name and no Member's name", async () => {
+    await linkedTrip();
+    for (const userId of [OUTSIDER.userId, STRANGER_ID, undefined]) {
+      replies = [];
+      await handleLineEvents(deps(), [text("ทริปป่วน", { userId, groupId: GROUP_A })]);
+      expect(altText()).toBe(helpAlt);
+      expect(json()).not.toMatch(/฿|บาท|\d+\.\d{2}/);
+      for (const name of ["โตเกียว", CREATOR.name, MEMBER.name]) expect(json()).not.toContain(name);
+    }
+  });
+
+  it("in a group, stays silent on a sentence that only contains a help word", async () => {
+    await linkedTrip();
+    await handleLineEvents(deps(), [
+      text("ทริปป่วนช่วยด้วยหน่อย", { userId: MEMBER.userId, groupId: GROUP_A }),
+      text("help me", { userId: MEMBER.userId, groupId: GROUP_A }),
+      text("เมนูอาหาร", { userId: MEMBER.userId, groupId: GROUP_A }),
+    ]);
+    expect(replies).toHaveLength(0);
+  });
+
+  it("in a group that isn't linked, answers with the welcome card every time, not held back by the daily notice", async () => {
+    await handleLineEvents(deps(), [text("แอป", { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect(altText()).toContain("กลุ่มนี้ยังไม่ได้ผูกกับทริป");
+
+    for (const word of ["ทริปป่วน", "help"]) {
+      replies = [];
+      await handleLineEvents(deps(), [text(word, { userId: STRANGER_ID, groupId: GROUP_A })]);
+      expect(altText()).toContain("ทริปป่วนเข้ากลุ่มแล้ว");
+      expect(json()).toContain(`${LIFF}/trips/new`);
+      expect(json()).toContain(`${LIFF}/link-trip`);
+    }
+  });
+
+  it("in a group that isn't linked, doesn't use up the daily not-linked notice", async () => {
+    await handleLineEvents(deps(), [text("ทริปป่วน", { userId: CREATOR.userId, groupId: GROUP_A })]);
+    replies = [];
+    await handleLineEvents(deps(), [text("แอป", { userId: CREATOR.userId, groupId: GROUP_A })]);
+    expect(altText()).toContain("กลุ่มนี้ยังไม่ได้ผูกกับทริป");
+  });
+
+  it("in a 1:1 chat, answers every help word with the list, ยอดของฉัน answered here, and a link to the app", async () => {
+    await newTrip();
+    for (const word of HELP_WORDS) {
+      replies = [];
+      await handleLineEvents(deps(), [text(word, { userId: CREATOR.userId })]);
+      expect(altText()).toBe(helpAlt);
+      expect(json()).toContain("ดูยอดของตัวเอง ตอบในแชตนี้");
+      expect(json()).toContain(`"uri":"${LIFF}/"`);
+      expect(json()).not.toMatch(/฿|บาท|\d+\.\d{2}/);
+      expect(json()).not.toContain("โตเกียว");
+    }
+  });
+
+  it("in a 1:1 chat, sends someone who never signed in the sign-in link", async () => {
+    await handleLineEvents(deps(), [text("ทริปป่วน", { userId: STRANGER_ID })]);
+    expect(altText()).toContain("เข้าสู่ระบบ");
+  });
+
+  it("in a 1:1 chat, tells someone with no Trip yet how to get one", async () => {
+    await handleLineEvents(deps(), [text("ทริปป่วน", { userId: OUTSIDER.userId })]);
+    expect(json()).toContain("ยังไม่มีทริป สร้างทริปหรือกดลิงก์เชิญจากเพื่อนในแอป");
+    expect(json()).not.toContain(helpAlt);
   });
 });
 
