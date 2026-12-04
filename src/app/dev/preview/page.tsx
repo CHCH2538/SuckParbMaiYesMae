@@ -459,7 +459,7 @@ export default function PreviewPage() {
       <Block id="qr" name="PromptPayQR">
         <State label="fixed light frame; the QR svg comes from the server (sample pattern here)">
           <div className="flex justify-center">
-            <PromptPayQR svg={sampleQrSvg()} label="QR พร้อมเพย์ ฿10,000 ให้แพร (ตัวอย่าง)" satang={1000000} to="แพร · 08x-xxx-4821" />
+            <PromptPayQR svg={sampleQrSvg()} label="QR พร้อมเพย์ ฿10,000 ให้แพร (ตัวอย่าง)" satang={1000000} to="แพร · xxx-xxx-4821" />
           </div>
         </State>
       </Block>

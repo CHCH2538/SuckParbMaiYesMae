@@ -20,7 +20,7 @@ export type PaySheetProps = {
   collectionName?: string;           // a custom name from S07; leave out for the default "เก็บเงินรอบที่ {n}"
   dueDate: string;                   // "YYYY-MM-DD"
   isEarly: boolean;                  // paying a Collection that is not due yet (S09 early)
-  holder: { displayName: string; maskedPromptPayId: string };  // "08x-xxx-4821"; never the full ID
+  holder: { displayName: string; maskedPromptPayId: string };  // "xxx-xxx-4821" or "x-xxxx-xxxxx-x0-8"; never the full ID
   slipHref: string;                  // "โอนแล้ว ส่งสลิป" → the Slip upload (SUC-12)
   closeHref: string;
 };

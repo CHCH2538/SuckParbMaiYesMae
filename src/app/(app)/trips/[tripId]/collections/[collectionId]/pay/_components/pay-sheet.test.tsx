@@ -16,7 +16,7 @@ const base: PaySheetProps = {
   collectionNumber: 1,
   dueDate: "2027-01-15",
   isEarly: false,
-  holder: { displayName: "แพร", maskedPromptPayId: "08x-xxx-4821" },
+  holder: { displayName: "แพร", maskedPromptPayId: "xxx-xxx-4821" },
   slipHref: "/trips/t1/collections/c1/slip",
   closeHref: "/trips/t1",
 };
@@ -69,14 +69,14 @@ describe("PaySheet", () => {
     expect(sheet.textContent).toContain("฿10,000");
     expect(within(sheet).getByRole("img", { name: "QR พร้อมเพย์ ฿10,000 ให้แพร" })).toBeTruthy();
     expect(within(sheet).getByText("พร้อมเพย์ แพร (คนถือเงิน)")).toBeTruthy();
-    expect(within(sheet).getByText("08x-xxx-4821")).toBeTruthy();
+    expect(within(sheet).getByText("xxx-xxx-4821")).toBeTruthy();
     // Only the masked form ever reaches the page.
     expect(sheet.textContent).not.toMatch(/\d{9,}/);
   });
 
   it("keeps the long national-ID mask whole", () => {
-    const sheet = renderSheet({ holder: { displayName: "แพร", maskedPromptPayId: "x-xxxx-xxxxx-07-8" } });
-    const id = within(sheet).getByText("x-xxxx-xxxxx-07-8");
+    const sheet = renderSheet({ holder: { displayName: "แพร", maskedPromptPayId: "x-xxxx-xxxxx-x0-8" } });
+    const id = within(sheet).getByText("x-xxxx-xxxxx-x0-8");
     expect(id.className).toContain("whitespace-nowrap");
   });
 
