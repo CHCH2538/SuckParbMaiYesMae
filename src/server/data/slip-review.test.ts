@@ -182,6 +182,7 @@ describe("rejectSlip (S14 reject)", () => {
       status: "rejected",
       rejectedAt: "2026-12-03T06:00:00.000Z",
       reason: "ชื่อบัญชีคนรับไม่ใช่แพร",
+      byName: "แพร",
     });
     expect(await send(guy(), { tripId, collectionId, image: await slipImage("REF0400") })).toMatchObject({ outcome: "used" });
     expect((await send(guy(), { tripId, collectionId, image: await slipImage("REF0401") })).outcome).toBe("sent");

@@ -61,10 +61,12 @@ describe("Slip page (S09 upload, S10)", () => {
   });
 
   it("shows a rejection with its reason, and the picker with the reason after ส่งสลิปใหม่", async () => {
-    const rejected = view({ slip: { status: "rejected", rejectedAt: "2026-12-03T03:00:00.000Z", reason: "ยอดไม่ตรง" } });
+    // ต้น rejected it before แพร became the Money holder: S10 names ต้น.
+    const rejected = view({ slip: { status: "rejected", rejectedAt: "2026-12-03T03:00:00.000Z", reason: "ยอดไม่ตรง", byName: "ต้น" } });
     getSlipPageFor.mockResolvedValueOnce(rejected);
     render(await SlipPage(props()));
     expect(screen.getByRole("heading", { name: "สลิปไม่ผ่าน" })).toBeTruthy();
+    expect(screen.getByText("ต้นตรวจแล้ว ยังไม่นับว่าจ่ายรอบนี้")).toBeTruthy();
     expect(screen.getByRole("link", { name: "ส่งสลิปใหม่" }).getAttribute("href")).toBe("/trips/t1/collections/c1/slip?new=1");
     cleanup();
     getSlipPageFor.mockResolvedValueOnce(rejected);
