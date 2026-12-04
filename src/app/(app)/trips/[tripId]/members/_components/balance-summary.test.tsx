@@ -12,7 +12,7 @@ const renderSummary = (extra: Partial<BalanceSummaryProps> = {}) =>
 describe("BalanceSummary", () => {
   it("shows the help line", () => {
     renderSummary();
-    expect(screen.getByText("ยอดสุทธิ = จ่ายเข้า − ส่วนที่ต้องหาร · บวกคือได้คืน ลบคือต้องจ่าย")).toBeTruthy();
+    expect(screen.getByText("ยอดสุทธิ = เงินที่ออกไป − ส่วนที่ต้องหาร · บวกคือได้คืน ลบคือต้องจ่าย")).toBeTruthy();
   });
 
   it("every row: the signed Balance with a word, linking to that Member's breakdown", () => {
