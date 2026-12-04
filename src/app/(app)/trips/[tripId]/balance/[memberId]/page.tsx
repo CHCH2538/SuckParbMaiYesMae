@@ -13,12 +13,18 @@ export default async function BalancePage({ params }: PageProps<"/trips/[tripId]
   const view = await getBalanceFor(await getDataContext(), tripId, memberId);
   if (!view) notFound();
 
-  const items = view.items.map(
-    (item): BalanceItem =>
-      item.kind === "collectionPayment"
-        ? { ...item, href: `${tripPath}/collections/${encodeURIComponent(item.collection.collectionId)}` }
-        : { ...item, href: `${tripPath}/expenses/${encodeURIComponent(item.expense.expenseId)}` },
-  );
+  const items = view.items.map((item): BalanceItem => {
+    switch (item.kind) {
+      case "collectionPayment":
+        return { ...item, href: `${tripPath}/collections/${encodeURIComponent(item.collection.collectionId)}` };
+      case "poolPayment": {
+        const { slipId, ...rest } = item;
+        return slipId ? { ...rest, href: `/api/trips/${encodeURIComponent(tripId)}/slips/${encodeURIComponent(slipId)}/image` } : rest;
+      }
+      case "poolExpenseShare":
+        return { ...item, href: `${tripPath}/expenses/${encodeURIComponent(item.expense.expenseId)}` };
+    }
+  });
 
   return (
     <main className="flex flex-1 flex-col pb-8">

@@ -36,11 +36,17 @@ export function share(
   };
 }
 
-/** Day 4 of the Trip, newest first: three shares, then both Collections paid in January. */
+/** A Slip sent in chat while no Collection was open. */
+export function poolPayment(id: string, at: string, satang: number, receivedDate: string): BalanceItem {
+  return { kind: "poolPayment", itemId: id, at, satang, receivedDate, via: "slip", href: `/api/trips/t1/slips/${id}/image` };
+}
+
+/** Day 4 of the Trip, newest first: three shares, a Slip sent in chat, then both Collections paid in January. */
 export const ITEMS: BalanceItem[] = [
   share("e3", "2027-04-06T12:30:00Z", "อิซากายะคืนสุดท้าย", 1_380_000, 6, "อาหาร"),
   share("e2", "2027-04-06T03:10:00Z", "ของฝากที่ดองกิ", 216_000, 6, "ช้อปปิ้ง"),
   share("e1", "2027-04-04T05:00:00Z", "ราเมนอิจิรัน", 594_000, 6, "อาหาร"),
+  poolPayment("sl1", "2027-01-10T06:00:00Z", 300_000, "2027-01-10"),
   payment(2, "2027-01-10T04:00:00Z", 500_000),
   payment(1, "2027-01-03T08:15:00Z", 1_000_000),
 ];
@@ -53,7 +59,7 @@ export function breakdownProps(
   extra: Partial<BalanceBreakdownProps> = {},
 ): BalanceBreakdownProps {
   const items = extra.items ?? ITEMS;
-  const paidInSatang = sumOf("collectionPayment", items);
+  const paidInSatang = sumOf("collectionPayment", items) + sumOf("poolPayment", items);
   const sharesSatang = sumOf("poolExpenseShare", items);
   return {
     member: { memberId: "m2", displayName: "นุ่น" },
