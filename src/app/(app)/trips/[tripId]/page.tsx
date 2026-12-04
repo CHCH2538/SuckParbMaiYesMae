@@ -25,6 +25,9 @@ export default async function TripPage({ params }: PageProps<"/trips/[tripId]">)
         {trip.destination} · {formatThaiDateRange(trip.startDate, trip.endDate)}
       </p>
       <p className="text-base">{strings.trip.phase[trip.closed ? "closed" : trip.phase]}</p>
+      <Link href={`/trips/${encodeURIComponent(trip.id)}/members`} className="text-base underline">
+        {strings.trip.members}
+      </Link>
     </main>
   );
 }
