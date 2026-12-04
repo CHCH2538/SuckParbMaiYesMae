@@ -1,0 +1,105 @@
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { Amount, List, ListRow, RowIcon } from "@/components/tp";
+import { formatThaiDate } from "@/domain/thai-date";
+import { format, getStrings } from "@/strings";
+import { bangkokDay } from "./bangkok-time";
+import { DayHeading, groupByDay } from "./day-group";
+import { ENTRY_DIRECTION, type PoolLogEntry, type PoolLogMemberRef } from "./types";
+
+type Strings = ReturnType<typeof getStrings>;
+
+/** "นุ่น" or "นุ่น (ฉัน)". */
+export function memberName(member: PoolLogMemberRef, t: Strings["poolLog"] = getStrings().poolLog): string {
+  return member.isViewer ? format(t.viewer, { name: member.displayName }) : member.displayName;
+}
+
+/** A Collection's own name, only when it is not the default "เก็บเงินรอบที่ n". */
+export function customCollectionName(collection: { collectionNumber: number; name: string }): string | null {
+  const fallback = format(getStrings().collections.defaultName, { number: collection.collectionNumber });
+  return collection.name.trim() && collection.name !== fallback ? collection.name : null;
+}
+
+const join = (...parts: Array<string | null | false | undefined>) => parts.filter(Boolean).join(" · ");
+
+export type PoolLogRowProps = {
+  entry: PoolLogEntry;
+  /** Compact lists have no day headings, so the day leads the second line. */
+  showDay?: boolean;
+};
+
+/** One movement: tile (round in, square out), who and what, the signed amount and its direction in words. */
+export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
+  const t = getStrings().poolLog;
+  const direction = ENTRY_DIRECTION[entry.kind];
+  const day = showDay ? formatThaiDate(bangkokDay(entry.at)) : null;
+
+  let title: string;
+  let sub: string;
+  switch (entry.kind) {
+    case "collectionPayment": {
+      title = format(t.row.payment, { name: memberName(entry.member, t), number: entry.collection.collectionNumber });
+      const by =
+        entry.via === "slip"
+          ? format(t.row.slip, { name: entry.confirmedByName })
+          : join(format(t.row.manual, { name: entry.confirmedByName }), entry.method && t.method[entry.method]);
+      sub = join(day, customCollectionName(entry.collection), by, entry.isEdited && t.row.edited);
+      break;
+    }
+    default: {
+      // A new kind (Stage 2) must be rendered here before it compiles.
+      const unhandled: never = entry.kind;
+      throw new Error(`Unknown Pool log entry: ${String(unhandled)}`);
+    }
+  }
+
+  return (
+    <ListRow
+      href={entry.href}
+      chevron={Boolean(entry.href)}
+      lead={<RowIcon icon={direction === "in" ? ArrowDownLeft : ArrowUpRight} direction={direction} />}
+      title={title}
+      sub={sub}
+      end={
+        <>
+          <Amount satang={direction === "in" ? entry.satang : -entry.satang} plus={direction === "in"} size="sm" />
+          <span className="text-small text-ink-muted">{direction === "in" ? t.row.in : t.row.out}</span>
+        </>
+      }
+    />
+  );
+}
+
+export type PoolLogListProps = {
+  /** Newest first, as the server sorted them. */
+  entries: PoolLogEntry[];
+  /** "day": a heading per Bangkok day (the Pool log). "none": one list, the day in each row (compact). */
+  grouping?: "day" | "none";
+};
+
+/** The Pool log's rows. Renders nothing when there are none: the screen shows the empty state. */
+export function PoolLogList({ entries, grouping = "day" }: PoolLogListProps) {
+  if (entries.length === 0) return null;
+  if (grouping === "none") {
+    return (
+      <List>
+        {entries.map((entry) => (
+          <PoolLogRow key={entry.entryId} entry={entry} showDay />
+        ))}
+      </List>
+    );
+  }
+  return (
+    <div>
+      {groupByDay(entries).map((group) => (
+        <section key={group.day}>
+          <DayHeading day={group.day} />
+          <List>
+            {group.items.map((entry) => (
+              <PoolLogRow key={entry.entryId} entry={entry} />
+            ))}
+          </List>
+        </section>
+      ))}
+    </div>
+  );
+}

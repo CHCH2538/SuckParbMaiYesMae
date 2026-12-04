@@ -42,6 +42,12 @@ export type Mutation<Result> = {
   execute: (ctx: MutationContext, rawInput: unknown) => Promise<Result>;
 };
 
+/** zod's own code, or for a custom issue the code it names in `params: { code }` ("past", "required"). */
+function issueCode(issue: z.core.$ZodIssue): string {
+  const named = issue.code === "custom" ? issue.params?.code : undefined;
+  return typeof named === "string" ? named : issue.code;
+}
+
 /**
  * The only way to change data. Order is fixed: validate input, authorize, run.
  * `run` never sees unvalidated input and never runs for a refused actor.
@@ -57,7 +63,7 @@ export function defineMutation<Schema extends z.ZodType, Result>(
       if (!parsed.success) {
         throw new InvalidInputError(
           name,
-          parsed.error.issues.map((issue) => ({ path: issue.path.join("."), code: issue.code })),
+          parsed.error.issues.map((issue) => ({ path: issue.path.join("."), code: issueCode(issue) })),
         );
       }
       if (!(await authorize(ctx, parsed.data))) throw new ForbiddenError(name);

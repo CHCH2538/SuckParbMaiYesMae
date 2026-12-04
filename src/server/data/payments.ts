@@ -1,0 +1,229 @@
+import "server-only";
+import { ID, Query, type Models } from "node-appwrite";
+import { z } from "zod";
+import { isPayingEarly } from "@/domain/collections";
+import type { Satang } from "@/domain/money";
+import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
+import { promptPayPayload } from "@/domain/promptpay-qr";
+import { bangkokToday } from "@/domain/trip-phase";
+import { addChange } from "./change-history";
+import {
+  actorMemberRow,
+  creatorOrMoneyHolderOfOpenTrip,
+  getCollectionRow,
+  listMemberRows,
+  owedSatangOf,
+  poolWalletRoles,
+  standingOf,
+} from "./collections";
+import { bahtAmount, choice, receivedDate } from "./fields";
+import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
+import { DATABASE_ID, TABLES } from "./schema";
+import { rowId } from "./trips";
+
+/**
+ * Payments into the Pool wallet (SUC-10, SUC-11). A confirmed payment is money in: the Pool log's
+ * "เงินเข้า" entries are the confirmed payments (no separate table). An overpayment is recorded in
+ * full; the excess stays in the Member's Balance and never lowers another Collection.
+ */
+
+type Ctx = Pick<MutationContext, "actor" | "db">;
+type PaymentRow = Models.Row & {
+  tripId: string;
+  collectionId: string;
+  memberId: string;
+  amountSatang: number;
+  status: "waiting" | "confirmed";
+};
+type PoolWalletRow = Models.Row & {
+  tripId: string;
+  moneyHolderMemberId: string;
+  promptPayId: string;
+  pendingHolderMemberId?: string | null;
+};
+
+async function anyPayment(db: Ctx["db"], queries: string[]): Promise<boolean> {
+  const { rows } = await db.listRows<PaymentRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.payments,
+    queries: [...queries, Query.select(["$id"]), Query.limit(1)],
+    total: false,
+  });
+  return rows.length > 0;
+}
+
+/** True when any payment (waiting or confirmed) is recorded for the Member: they can't be removed. */
+export function hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean> {
+  return anyPayment(db, [Query.equal("tripId", tripId), Query.equal("memberId", memberId)]);
+}
+
+/** True once any payment into the Trip's Pool wallet is confirmed: the Money holder is then fixed. */
+export function hasConfirmedPayment(db: Ctx["db"], tripId: string): Promise<boolean> {
+  return anyPayment(db, [Query.equal("tripId", tripId), Query.equal("status", "confirmed")]);
+}
+
+// ---------------------------------------------------------------- reads
+
+export type PayView =
+  | {
+      state: "owes";
+      /** What the Member still owes for this Collection: the QR's exact amount. */
+      satang: Satang;
+      /** The PromptPay QR payload, built here from the stored PromptPay ID. Becomes the QR image only. */
+      payload: string;
+      holder: { displayName: string; maskedPromptPayId: MaskedPromptPayId };
+      collection: { number: number; name: string | null; dueDate: string };
+      isEarly: boolean;
+    }
+  /** Paid, exempt, or nothing left to pay. */
+  | { state: "nothing" }
+  /** A new Money holder is asked and hasn't answered: whose account the QR should pay is unknown, so no QR. */
+  | { state: "holder_changing" };
+
+/**
+ * S09: the viewer's own amount still owed for a Collection, and the QR to pay it. Members only (null
+ * otherwise). The amount comes from the records, never from the request; the raw PromptPay ID never
+ * leaves this function except inside the payload.
+ */
+export async function getPayFor(ctx: Ctx, tripId: string, collectionId: string, today: string = bangkokToday()): Promise<PayView | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(collectionId).success) return null;
+  const { db } = ctx;
+  const me = await actorMemberRow(ctx, tripId);
+  if (!me) return null;
+  const collection = await getCollectionRow(db, tripId, collectionId);
+  if (!collection) return null;
+
+  const [owedSatang, { rows: mine }] = await Promise.all([
+    owedSatangOf(db, collection, me.$id),
+    db.listRows<PaymentRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.payments,
+      queries: [Query.equal("collectionId", collectionId), Query.equal("memberId", me.$id), Query.limit(100)],
+      total: false,
+    }),
+  ]);
+  const { remainingSatang } = standingOf(owedSatang, mine);
+  if (remainingSatang === 0) return { state: "nothing" };
+
+  const [{ rows: wallets }, members, { rows: collections }] = await Promise.all([
+    db.listRows<PoolWalletRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.poolWallets,
+      queries: [Query.equal("tripId", tripId), Query.limit(1)],
+      total: false,
+    }),
+    listMemberRows(db, tripId),
+    db.listRows<Models.Row & { dueDate: string }>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.collections,
+      queries: [Query.equal("tripId", tripId), Query.select(["$id", "dueDate"]), Query.limit(100)],
+      total: false,
+    }),
+  ]);
+  const wallet = wallets[0];
+  if (wallet?.pendingHolderMemberId) return { state: "holder_changing" };
+  const promptPayId = wallet ? parsePromptPayId(wallet.promptPayId) : null;
+  const holder = wallet ? members.find((m) => m.$id === wallet.moneyHolderMemberId) : undefined;
+  if (!promptPayId || !holder) throw new Error("Pool wallet has no usable PromptPay ID");
+
+  return {
+    state: "owes",
+    satang: remainingSatang,
+    payload: promptPayPayload(promptPayId, remainingSatang),
+    holder: { displayName: holder.name, maskedPromptPayId: maskPromptPayId(promptPayId) },
+    collection: { number: collection.number, name: collection.name, dueDate: collection.dueDate },
+    isEarly: isPayingEarly({
+      dueDate: collection.dueDate,
+      otherDueDates: collections.filter((c) => c.$id !== collectionId).map((c) => c.dueDate),
+      today,
+    }),
+  };
+}
+
+// ---------------------------------------------------------------- mutations
+
+/**
+ * S08 record: the Trip creator or Money holder records a payment they received (cash, a transfer
+ * whose Slip never came, a name-only Member). Confirmed at once, as money into the Pool wallet, with
+ * who recorded it. Less than owed leaves the Member part paid; more stays in their Balance.
+ */
+export const recordPayment = defineMutation({
+  name: "recordPayment",
+  input: z.object({
+    tripId: rowId,
+    collectionId: rowId,
+    memberId: rowId,
+    amount: bahtAmount,
+    receivedDate,
+    method: choice(["transfer", "cash"]),
+    note: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .transform((note) => note || null),
+  }),
+  authorize: async (ctx, input) => {
+    if (!(await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId))) return false;
+    // While a new Money holder is asked, nobody knows whose account the money is in (security, SUC-9).
+    if ((await poolWalletRoles(ctx.db, input.tripId)).pendingHolderId !== null) return false;
+    if (!(await getCollectionRow(ctx.db, input.tripId, input.collectionId))) return false;
+    const members = await listMemberRows(ctx.db, input.tripId);
+    return members.some((m) => m.$id === input.memberId);
+  },
+  run: async (ctx, input): Promise<{ paymentId: string }> => {
+    const { db } = ctx;
+    // Re-read just before writing: since authorize, the Trip creator may have asked a new Money holder,
+    // the actor may have stopped being Money holder, or the Trip may have closed.
+    const [me, managerId, { pendingHolderId }] = await Promise.all([
+      actorMemberRow(ctx, input.tripId),
+      creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId),
+      poolWalletRoles(db, input.tripId),
+    ]);
+    if (!me || managerId === null || pendingHolderId !== null) throw new ForbiddenError("recordPayment");
+    const paymentId = ID.unique();
+    const { $id: transactionId } = await db.createTransaction();
+    try {
+      await db.createRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.payments,
+        rowId: paymentId,
+        data: {
+          tripId: input.tripId,
+          collectionId: input.collectionId,
+          memberId: input.memberId,
+          amountSatang: input.amount,
+          status: "confirmed",
+          via: "manual",
+          method: input.method,
+          receivedDate: input.receivedDate,
+          note: input.note,
+          recordedByMemberId: me.$id,
+          confirmedAt: new Date().toISOString(),
+        },
+        transactionId,
+      });
+      await addChange(
+        db,
+        {
+          tripId: input.tripId,
+          memberId: me.$id,
+          action: "payment_recorded",
+          targetId: paymentId,
+          fields: [
+            { field: "amountSatang", after: input.amount, memberId: input.memberId },
+            { field: "method", after: input.method },
+            { field: "receivedDate", after: input.receivedDate },
+            ...(input.note ? [{ field: "note", after: input.note }] : []),
+          ],
+        },
+        transactionId,
+      );
+      await db.updateTransaction({ transactionId, commit: true });
+    } catch (error) {
+      await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+      throw error;
+    }
+    return { paymentId };
+  },
+});

@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { maskPromptPayId } from "@/domain/promptpay-id";
+import { promptPayPayload } from "@/domain/promptpay-qr";
+import type { PayView } from "@/server/data/payments";
+
+class NotFound extends Error {}
+class Redirect extends Error {}
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new NotFound();
+  },
+  redirect: (to: string) => {
+    throw new Redirect(to);
+  },
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "กาย" })) }));
+vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
+const getPayFor = vi.fn(async (): Promise<PayView | null> => null);
+vi.mock("@/server/data/payments", () => ({ getPayFor: () => getPayFor() }));
+const qrSvg = vi.fn((payload: string) => `<svg xmlns="http://www.w3.org/2000/svg" data-payload-length="${payload.length}"/>`);
+vi.mock("@/server/qr-svg", () => ({ qrSvg: (payload: string) => qrSvg(payload) }));
+
+const { default: PayPage } = await import("./page");
+
+const RAW_ID = "0898765432";
+const props = {
+  params: Promise.resolve({ tripId: "t1", collectionId: "c1" }),
+  searchParams: Promise.resolve({ amount: "1" }),
+} as PageProps<"/trips/[tripId]/collections/[collectionId]/pay">;
+
+afterEach(cleanup);
+
+describe("Pay page (S09)", () => {
+  it("is not found for anyone who isn't a Member", async () => {
+    await expect(PayPage(props)).rejects.toBeInstanceOf(NotFound);
+  });
+
+  it("sends a Member who owes nothing back to the Collection", async () => {
+    getPayFor.mockResolvedValueOnce({ state: "nothing" });
+    await expect(PayPage(props)).rejects.toThrow("/trips/t1/collections/c1");
+  });
+
+  it("shows no QR while the Money holder is changing", async () => {
+    getPayFor.mockResolvedValueOnce({ state: "holder_changing" });
+    render(await PayPage(props));
+    expect(screen.getByText("กำลังเปลี่ยนคนถือเงิน")).toBeTruthy();
+    expect(qrSvg).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("shows the server's amount and QR, and only the masked PromptPay ID", async () => {
+    const id = { kind: "phone", value: RAW_ID } as const;
+    getPayFor.mockResolvedValueOnce({
+      state: "owes",
+      satang: 750000,
+      payload: promptPayPayload(id, 750000),
+      holder: { displayName: "แพร", maskedPromptPayId: maskPromptPayId(id) },
+      collection: { number: 1, name: null, dueDate: "2027-01-15" },
+      isEarly: false,
+    });
+    render(await PayPage(props));
+    expect(qrSvg).toHaveBeenCalledWith(promptPayPayload(id, 750000));
+    const sheet = screen.getByRole("dialog");
+    expect(sheet.textContent).toContain("฿7,500");
+    expect(sheet.textContent).toContain("xxx-xxx-5432");
+    expect(document.body.innerHTML).not.toContain(RAW_ID);
+  });
+});

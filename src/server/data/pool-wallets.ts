@@ -3,6 +3,7 @@ import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { parsePromptPayId } from "@/domain/promptpay-id";
 import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
+import { hasConfirmedPayment } from "./payments";
 import { DATABASE_ID, TABLES } from "./schema";
 import { creatorOfOpenTrip, getTripRecord, rowId } from "./trips";
 
@@ -61,19 +62,13 @@ export async function getPendingHolderMemberId(db: Ctx["db"], tripId: string): P
 
 /**
  * The Money holder is fixed once the first payment into the Pool wallet is confirmed.
- * Kept on an object so tests can stand in for the payments that don't exist yet.
+ * Kept on an object so tests can stand in for confirmed payments.
  */
 export const moneyHolderLock: {
-  /**
-   * True once any payment into the Pool wallet is confirmed. Always false today: there is nothing to
-   * pay yet. TODO(SUC-10): Collections must make this read its confirmed payments when it adds them
-   * (money-stubs.test.ts fails until it does).
-   */
+  /** True once any payment into the Pool wallet is confirmed (payments.ts, SUC-10). */
   hasConfirmedPayment(db: Ctx["db"], tripId: string): Promise<boolean>;
 } = {
-  async hasConfirmedPayment() {
-    return false;
-  },
+  hasConfirmedPayment: (db, tripId) => hasConfirmedPayment(db, tripId),
 };
 
 async function getMemberOfTrip(db: Ctx["db"], tripId: string, memberId: string): Promise<MemberRow | null> {
@@ -182,12 +177,24 @@ export const acceptMoneyHolder = defineMutation({
     // Re-read just before writing: the request may have been cancelled or the lock reached since.
     const request = await openRequestFor(ctx, input.tripId);
     if (!request || (await moneyHolderLock.hasConfirmedPayment(ctx.db, input.tripId))) throw new ForbiddenError("acceptMoneyHolder");
+    const { moneyHolderMemberId, promptPayId: oldPromptPayId } = request.wallet;
     await ctx.db.updateRow({
       databaseId: DATABASE_ID,
       tableId: TABLES.poolWallets,
       rowId: request.wallet.$id,
       data: { moneyHolderMemberId: request.me.$id, promptPayId: input.promptPayId, pendingHolderMemberId: null },
     });
+    // And once more after writing: a payment confirmed in the meantime went to the old Money holder,
+    // so the change is put back and refused.
+    if (await moneyHolderLock.hasConfirmedPayment(ctx.db, input.tripId)) {
+      await ctx.db.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.poolWallets,
+        rowId: request.wallet.$id,
+        data: { moneyHolderMemberId, promptPayId: oldPromptPayId, pendingHolderMemberId: null },
+      });
+      throw new ForbiddenError("acceptMoneyHolder");
+    }
   },
 });
 
