@@ -479,8 +479,7 @@ describe("recordAdvanceRepayment", () => {
   it("needs how it was paid, and a note of at most 200 characters", async () => {
     const { tripId } = await newTrip();
     const expenseId = await approvedAdvance(tripId);
-    const { method: _, ...noMethod } = repay(tripId, expenseId, "100");
-    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), { ...noMethod, version: versionNow(expenseId) }))).toContainEqual(expect.objectContaining({ path: "method" }));
+    expect(await issuesOf(recordAdvanceRepayment.execute(prae(), { ...repay(tripId, expenseId, "100"), method: undefined }))).toContainEqual(expect.objectContaining({ path: "method" }));
     expect(await issuesOf(recordAdvanceRepayment.execute(prae(), { ...repay(tripId, expenseId, "100"), method: "card" }))).toContainEqual(expect.objectContaining({ path: "method" }));
     expect(await issuesOf(recordAdvanceRepayment.execute(prae(), { ...repay(tripId, expenseId, "100"), note: "x".repeat(201) }))).toContainEqual(expect.objectContaining({ path: "note" }));
     expect(fake.tables("advance_repayments")).toHaveLength(0);
