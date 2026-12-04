@@ -6,7 +6,6 @@ import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { canRecordPoolExpenseFor, getNewPoolExpenseFor } from "@/server/data/pool-expenses";
 import { getPoolLogFor } from "@/server/data/pool-log";
-import { cn } from "@/lib/utils";
 import { getStrings } from "@/strings";
 import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { addExpenseCategoryAction, recordPoolExpenseAction } from "../expenses/actions";
@@ -49,11 +48,15 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
   return (
     <main className="flex flex-1 flex-col pb-8">
       <TopBar title={t.poolLog.title} backHref={tripPath} />
+      {/* A reading screen: adding an expense is a round secondary, as on the Trip home's Pool block, not
+          the full-width primary (no offset block to collide with the totals). Its own row, clear of both. */}
       {canRecord ? (
-        <Link href={addHref} scroll={false} className={cn(buttonVariants({ block: true }), "mt-space-2 mb-space-5")}>
-          <Icon icon={Plus} />
-          <span>{t.expenses.form.titleNew}</span>
-        </Link>
+        <p className="m-0 mt-space-2 mb-space-4">
+          <Link href={addHref} scroll={false} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Icon icon={Plus} />
+            <span>{t.expenses.form.titleNew}</span>
+          </Link>
+        </p>
       ) : null}
       <PoolLogScreen
         totals={view.totals}
