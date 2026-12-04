@@ -8,6 +8,7 @@ import { formatBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { bangkokDay, formatThaiDate } from "@/domain/thai-date";
+import { LeftPill } from "../../../../_components/left-pill";
 import { SavedToast } from "./saved-toast";
 import type { CollectionMemberRow, CollectionSummary, PaymentStatus } from "./types";
 
@@ -144,7 +145,17 @@ function MemberRow({
           status={member.status === "paid" ? "paid" : member.status === "exempt" ? undefined : "unpaid"}
         />
       }
-      title={rowTitle(member, t)}
+      title={
+        member.isLeft ? (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {rowTitle(member, t)}
+            {/* A space so a screen reader says the name and the pill as two words; flex hides it. */}{" "}
+            <LeftPill />
+          </span>
+        ) : (
+          rowTitle(member, t)
+        )
+      }
       sub={sub || undefined}
       end={end}
     />

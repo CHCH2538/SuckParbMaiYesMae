@@ -134,7 +134,11 @@ export function PoolLogFilterBar({ basePath, filters, options, className }: Pool
       strings: t.filters.member,
       options: options.members.map((m) => ({
         value: m.memberId,
-        label: m.isViewer ? format(t.viewer, { name: m.displayName }) : m.displayName,
+        label: m.isViewer
+          ? format(t.viewer, { name: m.displayName })
+          : m.isLeft
+            ? format(getStrings().leftMember.nameLeft, { name: m.displayName })
+            : m.displayName,
       })),
     },
     {

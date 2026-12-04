@@ -6,6 +6,8 @@ export type PoolLogMemberRef = {
   displayName: string;
   /** The signed-in person: "(ฉัน)" after the name. */
   isViewer?: boolean;
+  /** SUC-26: a Left member. The Member filter says so after the name. */
+  isLeft?: boolean;
 };
 
 export type PoolLogCollectionRef = {

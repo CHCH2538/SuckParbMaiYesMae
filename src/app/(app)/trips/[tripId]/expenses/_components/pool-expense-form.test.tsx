@@ -226,44 +226,59 @@ describe("PoolExpenseForm", () => {
     expect(data.get("spentOn")).toBe("2027-04-03");
   });
 
-  describe("a stored split with a Left member", () => {
-    // Trip order with บอม, who left after the expense was recorded.
+  describe("Left members (SUC-26)", () => {
+    // Trip order with บอม, who left the Trip.
     const withLeft = [...members.slice(0, 2), { memberId: "m5", displayName: "บอม", isLeft: true }, ...members.slice(2)];
-    const saved = { title: "แท็กซี่", satang: 500_000, spentOn: "2027-04-03", categoryId: "food", chargedTo: "all" as const };
+    const saved = { title: "แท็กซี่", satang: 500_000, spentOn: "2027-04-03", categoryId: "food" };
 
-    it("opens in เลือกคน with them ticked and marked, counts them in the split, and keeps them when saved", async () => {
-      const action = renderForm({ members: withLeft, initial: saved });
-      expect(screen.getByRole("radio", { name: "ทุกคน (4)" }).getAttribute("aria-checked")).toBe("false");
-      expect(screen.getByRole("radio", { name: "เลือกคน" }).getAttribute("aria-checked")).toBe("true");
-      const bom = screen.getByRole("checkbox", { name: "บอม ออกจากทริปแล้ว" });
+    it("leaves them out of ทุกคน, and says so under it", async () => {
+      const action = renderForm({ members: withLeft });
+      expect(screen.getByRole("radio", { name: "ทุกคน (4)" }).getAttribute("aria-checked")).toBe("true");
+      expect(screen.getByText("“ทุกคน” ไม่รวมบอม ที่ออกจากทริปแล้ว ถ้าจะหารด้วย กด “เลือก\u2060คน”")).toBeTruthy();
+      type("จำนวนเงิน", "500");
+      await submit();
+      const data = action.mock.calls[0]![1];
+      expect(data.get("chargedTo")).toBe("all");
+      expect(data.getAll("member")).toEqual([]);
+    });
+
+    it("lists them unticked in เลือกคน, marked in words, and a tick by hand charges them", async () => {
+      const action = renderForm({ members: withLeft });
+      fireEvent.click(screen.getByRole("radio", { name: "เลือกคน" }));
+      expect(screen.queryByText(/ไม่รวมบอม/)).toBeNull();
+      const group = screen.getByRole("group", { name: "คนที่ออกจากทริปแล้ว ไม่รวมใน “ทุกคน” ติ๊กเองถ้ารายการนี้ต้องหารด้วย" });
+      const bom = within(group).getByRole("checkbox", { name: "บอม ออกจากทริปแล้ว" });
+      expect(bom.getAttribute("aria-checked")).toBe("false");
+      expect(screen.getByText("เลือกแล้ว 4 จาก 5 คน")).toBeTruthy();
+      fireEvent.click(bom);
       expect(bom.getAttribute("aria-checked")).toBe("true");
-      expect(screen.getByText("คนที่ออกจากทริปแล้วยังหารรายการนี้อยู่ ถ้าเอาออก จะเลือกกลับมาไม่ได้อีก")).toBeTruthy();
-      expect(screen.getByText("หาร 5 คน · คนละ ฿1,000")).toBeTruthy();
       expect(screen.getByText("เลือกแล้ว 5 จาก 5 คน")).toBeTruthy();
+      type("จำนวนเงิน", "500");
+      expect(screen.getByText("หาร 5 คน · คนละ ฿100")).toBeTruthy();
       await submit();
       const data = action.mock.calls[0]![1];
       expect(data.get("chargedTo")).toBe("some");
+      // Trip order, Left members where they stand in it.
       expect(data.getAll("member")).toEqual(["m1", "m2", "m5", "m3", "m4"]);
     });
 
-    it("drops them from the list once unticked, moves focus to the next Member, and saves without them", async () => {
+    it("opens a stored split with them in เลือกคน, ticked, and they can be unticked and ticked again", async () => {
       const action = renderForm({ members: withLeft, initial: { ...saved, chargedTo: ["m2", "m5", "m3"] } });
-      expect(screen.getAllByRole("checkbox")).toHaveLength(5);
-      const bom = screen.getByRole("checkbox", { name: /บอม/ });
-      bom.focus();
+      expect(screen.getByRole("radio", { name: "เลือกคน" }).getAttribute("aria-checked")).toBe("true");
+      const bom = screen.getByRole("checkbox", { name: "บอม ออกจากทริปแล้ว" });
+      expect(bom.getAttribute("aria-checked")).toBe("true");
+      expect(screen.getByText(/^หาร 3 คน/)).toBeTruthy();
       fireEvent.click(bom);
-      expect(screen.queryByRole("checkbox", { name: /บอม/ })).toBeNull();
-      expect(screen.getAllByRole("checkbox")).toHaveLength(4);
-      expect(document.activeElement).toBe(screen.getByRole("checkbox", { name: "นุ่น (ฉัน)" }));
-      expect(screen.queryByText(/ยังหารรายการนี้อยู่/)).toBeNull();
-      expect(screen.getByText("หาร 2 คน · คนละ ฿2,500")).toBeTruthy();
-      expect(screen.getByText("เลือกแล้ว 2 จาก 4 คน")).toBeTruthy();
+      // Unticked, they stay in the list: no row vanishes from under the finger.
+      expect(screen.getByRole("checkbox", { name: "บอม ออกจากทริปแล้ว" }).getAttribute("aria-checked")).toBe("false");
+      expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+      expect(screen.getByText("เลือกแล้ว 2 จาก 5 คน")).toBeTruthy();
       await submit();
       expect(action.mock.calls[0]![1].getAll("member")).toEqual(["m2", "m3"]);
     });
 
-    it("leaves them out of ทุกคน when that is chosen instead", async () => {
-      const action = renderForm({ members: withLeft, initial: saved });
+    it("leaves them out when ทุกคน is chosen instead", async () => {
+      const action = renderForm({ members: withLeft, initial: { ...saved, chargedTo: ["m1", "m2", "m5", "m3", "m4"] } });
       fireEvent.click(screen.getByRole("radio", { name: "ทุกคน (4)" }));
       expect(screen.getByText("หาร 4 คน · คนละ ฿1,250")).toBeTruthy();
       await submit();

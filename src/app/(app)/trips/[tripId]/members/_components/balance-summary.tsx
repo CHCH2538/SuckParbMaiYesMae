@@ -1,8 +1,9 @@
 // A server component (client leaves only: Avatar). Presentational only: the Members page passes the rows.
-import { LogOut, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { Amount, Avatar, Icon, List, ListRow, Pill } from "@/components/tp";
 import type { Satang } from "@/domain/money";
 import { format, getStrings } from "@/strings";
+import { LeftPill } from "../../../_components/left-pill";
 import { balanceWord } from "../../balance/[memberId]/_components/balance-word";
 
 export type BalanceSummaryRow = {
@@ -49,7 +50,6 @@ const hasRole = (row: BalanceSummaryRow) =>
 
 function Roles({ row }: { row: BalanceSummaryRow }) {
   const t = getStrings().members.list;
-  const b = getStrings().balance.summary;
   const pills = [
     row.isMoneyHolder ? (
       <Pill key="holder" variant="paid" icon={null}>
@@ -71,11 +71,7 @@ function Roles({ row }: { row: BalanceSummaryRow }) {
         {t.nameOnly}
       </Pill>
     ) : null,
-    row.isLeft ? (
-      <Pill key="left" icon={LogOut}>
-        {b.left}
-      </Pill>
-    ) : null,
+    row.isLeft ? <LeftPill key="left" /> : null,
   ];
   return <span className="mt-1 flex flex-wrap gap-1.5 text-ink">{pills}</span>;
 }

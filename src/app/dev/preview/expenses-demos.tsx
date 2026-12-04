@@ -93,6 +93,7 @@ type SheetState =
   | "duplicate"
   | "edit"
   | "edit-left"
+  | "new-left"
   | "delete"
   | "delete-forbidden"
   | "delete-closed";
@@ -107,7 +108,8 @@ const LABELS: Record<SheetState, string> = {
   "add-category": "S11 add category (Trip creator): the name field opens in place; try “ช้อปปิ้ง” or “ลองไม่ผ่าน”",
   duplicate: "S11 duplicate category: “ อาหาร ” is already there, so it is chosen instead",
   edit: "S11 edit: a saved expense split with 4 Members",
-  "edit-left": "S11 edit, a Left member in the split: opens in เลือกคน with บอม ticked and marked; untick to take him out for good",
+  "edit-left": "S11 edit, a Left member in the split: opens in เลือกคน with บอม ticked and marked; untick and tick again freely (SUC-26)",
+  "new-left": "S11 new, the Trip has a Left member: ทุกคน (5) says it leaves บอม out; in เลือกคน he is unticked, tick by hand (SUC-26)",
   delete: "S13 delete: the confirm step",
   "delete-forbidden": "S13 delete, no longer allowed (submits on open)",
   "delete-closed": "S13 delete, Trip Closed (submits on open)",
@@ -123,7 +125,7 @@ const formBase: Omit<PoolExpenseFormProps, "action"> = {
   closeHref: CLOSE,
 };
 
-// บอม left the Trip after the train was split across everyone: the server passes him back, marked.
+// บอม is a Left member: the server passes him marked, always (SUC-26). A stored split with him in it comes as a list.
 const MEMBERS_WITH_LEFT = MEMBERS.map((m) => (m.memberId === "m5" ? { ...m, isLeft: true } : m));
 
 /** Fills the open sheet for each state, after the drawer has mounted. */
@@ -230,10 +232,10 @@ function SheetFromQuery() {
       {...formBase}
       action={action}
       addCategory={creator ? addCategory : undefined}
-      members={state === "edit-left" ? MEMBERS_WITH_LEFT : formBase.members}
+      members={state === "edit-left" || state === "new-left" ? MEMBERS_WITH_LEFT : formBase.members}
       initial={
         state === "edit-left"
-          ? { title: "รถไฟ Skyliner", satang: 780_000, spentOn: "2027-04-03", categoryId: "transport", chargedTo: "all" }
+          ? { title: "รถไฟ Skyliner", satang: 780_000, spentOn: "2027-04-03", categoryId: "transport", chargedTo: ["m1", "m2", "m3", "m4", "m5", "m6"] }
           : state === "edit"
             ? {
                 title: "แท็กซี่ไปชิบูย่า",
