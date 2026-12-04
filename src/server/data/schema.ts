@@ -110,7 +110,8 @@ export const SCHEMA: TableSpec[] = [
       { key: "userId", type: "varchar", size: ID_SIZE, required: true },
       // The claimant's LINE display name, so the Trip creator knows who is asking.
       { key: "name", type: "varchar", size: 80, required: true },
-      { key: "status", type: "enum", required: true, elements: ["pending", "done"] },
+      // pending: waits for the Trip creator. binding: being bound now. done: the Member is bound.
+      { key: "status", type: "enum", required: true, elements: ["pending", "binding", "done"] },
     ],
     indexes: [
       { key: "member", type: "unique", columns: ["memberId"] },
