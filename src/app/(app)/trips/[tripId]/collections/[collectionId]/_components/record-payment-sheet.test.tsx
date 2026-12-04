@@ -29,9 +29,10 @@ afterEach(cleanup);
 
 const ok: FormAction = async () => ({ ok: true, data: undefined });
 
-function renderSheet(action = vi.fn(ok)) {
+function renderSheet(action = vi.fn(ok), holderName?: string) {
   render(
     <RecordPaymentSheet
+      holderName={holderName}
       member={{ memberId: "m2", displayName: "กาย" }}
       owedSatang={1_000_000}
       today="2027-01-16"
@@ -106,5 +107,24 @@ describe("RecordPaymentSheet", () => {
     expect(group).toBeTruthy();
     expect(screen.getByRole("radio", { name: "โอนเข้าบัญชี" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "เงินสด" })).toBeTruthy();
+  });
+
+  it("names the Money holder's account when holderName is given", () => {
+    renderSheet(vi.fn(ok), "แพร");
+    expect(screen.getByRole("radio", { name: "โอนเข้าบัญชีแพร" })).toBeTruthy();
+  });
+
+  it("starts at what is left for a part payment (the page passes remainingSatang)", () => {
+    render(
+      <RecordPaymentSheet
+        member={{ memberId: "m2", displayName: "กาย" }}
+        owedSatang={500_000}
+        today="2027-01-16"
+        action={vi.fn(ok)}
+        closeHref="/c1"
+      />,
+    );
+    expect(amountInput().value).toBe("5,000");
+    expect(screen.getByText("ครบยอด กายจะเป็นจ่ายแล้ว")).toBeTruthy();
   });
 });

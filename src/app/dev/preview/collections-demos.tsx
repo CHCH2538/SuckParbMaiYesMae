@@ -118,10 +118,10 @@ const paid = (memberId: string, displayName: string, day: string, extra: Partial
 const MEMBER_VIEW: CollectionMemberRow[] = [
   paid("m1", "ต้น", "2027-01-03"),
   owes("m2", "กาย"),
-  owes("m3", "นุ่น"),
+  { ...owes("m3", "นุ่น"), isViewer: true },
   paid("m4", "มิ้นท์", "2027-01-03"),
   paid("m5", "บอม", "2027-01-05", { paidSatang: 1_200_000 }),
-  paid("m6", "แพร", "2027-01-03", { paidVia: "manual", method: "cash", recordedByName: "แพร" }),
+  paid("m6", "แพร", "2027-01-03", { paidVia: "manual", method: "cash", recordedByName: "แพร", isMoneyHolder: true }),
 ];
 
 const HOLDER_VIEW: CollectionMemberRow[] = [
@@ -130,7 +130,7 @@ const HOLDER_VIEW: CollectionMemberRow[] = [
   owes("m3", "นุ่น"),
   { ...owes("m4", "มิ้นท์"), status: "waiting" },
   paid("m5", "บอม", "2027-01-05"),
-  paid("m6", "แพร", "2027-01-03"),
+  paid("m6", "แพร", "2027-01-03", { isViewer: true, isMoneyHolder: true }),
   { ...owes("m7", "ชิน"), status: "exempt", owedSatang: 0, remainingSatang: 0 },
 ];
 
@@ -150,6 +150,8 @@ const RECORDED_VIEW: CollectionMemberRow[] = HOLDER_VIEW.map((m) =>
 );
 
 const recordHref = (memberId: string) => `${HERE}?record=${memberId}#collections`;
+/** The recorded view: กาย is part paid, so the sheet starts at what is left. */
+const recordRestHref = (memberId: string) => `${HERE}?record=${memberId}&view=recorded#collections`;
 
 /** A stand-in for dev's LIFF ShareToGroupButton: each press shows the next result's toast. */
 function ShareDemo() {
@@ -192,17 +194,20 @@ function Screen({ children }: { children: ReactNode }) {
 
 /** Opens the record sheet from `?record=<memberId>`, the way a route or query would. */
 function RecordFromQuery() {
-  const memberId = useSearchParams().get("record");
-  const member = HOLDER_VIEW.find((m) => m.memberId === memberId);
+  const params = useSearchParams();
+  const memberId = params.get("record");
+  const rows = params.get("view") === "recorded" ? RECORDED_VIEW : HOLDER_VIEW;
+  const member = rows.find((m) => m.memberId === memberId);
   if (!member) return null;
   return (
     <RecordPaymentSheet
-      key={member.memberId}
+      key={`${member.memberId}-${member.status}`}
       member={member}
       owedSatang={member.remainingSatang}
       today="2027-01-16"
       action={saveAction}
       closeHref={`${HERE}#collections`}
+      holderName="แพร"
     />
   );
 }
@@ -259,7 +264,7 @@ export function CollectionsDemos() {
             summary={{ ...summary, collectedSatang: 4_500_000, paidCount: 3 }}
             members={RECORDED_VIEW}
             canRecord
-            recordHref={recordHref}
+            recordHref={recordRestHref}
           />
           <Toast
             className="mt-4"

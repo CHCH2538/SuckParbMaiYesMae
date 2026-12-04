@@ -14,7 +14,7 @@ export type CollectionDetailProps = {
   summary: CollectionSummary;
   /** In Trip order. Shown grouped: unpaid, partial, waiting, paid, then exempt. */
   members: CollectionMemberRow[];
-  /** Trip creator or Money holder: shows "บันทึกเอง" on unpaid rows. */
+  /** Trip creator or Money holder: shows "บันทึกเอง" on unpaid and partial rows. */
   canRecord: boolean;
   /** S08 created: shows the share prompt around `shareSlot`. */
   justCreated?: boolean;
@@ -40,6 +40,14 @@ function confirmedLine(member: CollectionMemberRow, t: Strings): string | null {
   return null;
 }
 
+/** "นุ่น (ฉัน)", "แพร · คนถือเงิน", as in ui-v1 S08. */
+function rowTitle(member: CollectionMemberRow, t: Strings): string {
+  let title = member.displayName;
+  if (member.isViewer) title = format(t.viewer, { name: title });
+  if (member.isMoneyHolder) title = format(t.moneyHolder, { name: title });
+  return title;
+}
+
 const join = (...parts: Array<string | null | false>) => parts.filter(Boolean).join(" · ");
 
 function MemberRow({
@@ -56,20 +64,22 @@ function MemberRow({
   const owes = formatBaht(member.remainingSatang);
   let sub: string | null = null;
   let end: ReactNode = null;
+  // "บันทึกเอง": only on rows that still owe and have no Slip waiting (unpaid, partial).
+  const record = recordHref ? (
+    <Link
+      href={recordHref(member.memberId)}
+      aria-label={format(t.recordFor, { name: member.displayName })}
+      className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+    >
+      {t.record}
+    </Link>
+  ) : null;
 
   switch (member.status) {
     case "unpaid":
-      if (recordHref) {
+      if (record) {
         sub = format(isOverdue ? t.sub.overdueOwes : t.sub.unpaidOwes, { amount: owes });
-        end = (
-          <Link
-            href={recordHref(member.memberId)}
-            aria-label={format(t.recordFor, { name: member.displayName })}
-            className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-          >
-            {t.record}
-          </Link>
-        );
+        end = record;
       } else {
         sub = isOverdue ? t.sub.overdue : t.sub.unpaid;
         end = <Pill variant={isOverdue ? "alert" : "unpaid"}>{format(t.pill.owes, { amount: owes })}</Pill>;
@@ -77,7 +87,13 @@ function MemberRow({
       break;
     case "partial":
       sub = join(format(t.sub.received, { amount: formatBaht(member.paidSatang) }), confirmedLine(member, t));
-      end = <Pill variant="unpaid">{format(t.pill.left, { amount: owes })}</Pill>;
+      // The pill stays, with the button under it: the Money holder records the rest.
+      end = (
+        <>
+          <Pill variant="unpaid">{format(t.pill.left, { amount: owes })}</Pill>
+          {record}
+        </>
+      );
       break;
     case "waiting":
       sub = join(member.paidSatang > 0 && format(t.sub.received, { amount: formatBaht(member.paidSatang) }), t.sub.waiting);
@@ -102,7 +118,7 @@ function MemberRow({
           status={member.status === "paid" ? "paid" : member.status === "exempt" ? undefined : "unpaid"}
         />
       }
-      title={member.displayName}
+      title={rowTitle(member, t)}
       sub={sub || undefined}
       end={end}
     />

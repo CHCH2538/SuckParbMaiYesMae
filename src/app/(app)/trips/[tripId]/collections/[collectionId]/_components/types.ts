@@ -42,4 +42,8 @@ export type CollectionMemberRow = {
   recordedByName?: string;
   /** ISO timestamp. */
   confirmedAt?: string;
+  /** The signed-in person's own row: "(ฉัน)". */
+  isViewer?: boolean;
+  /** The Trip's Money holder: "· คนถือเงิน". */
+  isMoneyHolder?: boolean;
 };

@@ -75,8 +75,14 @@ describe("CollectionDetail", () => {
     expect(screen.getByText("ต้องจ่าย ฿10,000").className).toContain("border-dashed");
   });
 
-  it("shows บันทึกเอง on unpaid rows only when canRecord", () => {
-    const members = [row("นุ่น", "unpaid"), row("กาย", "partial", { paidSatang: 1, remainingSatang: 999_999 }), row("ต้น", "paid")];
+  it("shows บันทึกเอง on unpaid and partial rows only when canRecord, never on waiting, paid or exempt", () => {
+    const members = [
+      row("นุ่น", "unpaid"),
+      row("กาย", "partial", { paidSatang: 500_000, remainingSatang: 500_000 }),
+      row("มิ้นท์", "waiting"),
+      row("ต้น", "paid"),
+      row("ชิน", "exempt", { owedSatang: 0, remainingSatang: 0 }),
+    ];
     const recordHref = (id: string) => `/record?member=${id}`;
 
     renderDetail({ members, canRecord: false, recordHref });
@@ -85,12 +91,28 @@ describe("CollectionDetail", () => {
 
     renderDetail({ members, canRecord: true, recordHref });
     const links = screen.getAllByRole("link", { name: /บันทึกเอง/ });
-    expect(links).toHaveLength(1);
-    expect(links[0]!.getAttribute("href")).toBe("/record?member=นุ่น");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/record?member=นุ่น", "/record?member=กาย"]);
     expect(links[0]!.getAttribute("aria-label")).toBe("บันทึกเองว่านุ่นจ่าย");
-    // The amount moves into the row's second line, so it is still said.
-    expect(screen.getByText("ต้องจ่าย ฿10,000").tagName).toBe("SPAN");
     expect(links[0]!.className).not.toContain("border-transparent");
+    // Unpaid: the amount moves into the row's second line, so it is still said.
+    expect(screen.getByText("ต้องจ่าย ฿10,000").tagName).toBe("SPAN");
+    // Partial: the "เหลือ" pill stays next to the button.
+    expect(screen.getByText("เหลือ ฿5,000")).toBeTruthy();
+  });
+
+  it("marks the viewer's row and the Money holder's row", () => {
+    renderDetail({
+      members: [
+        row("นุ่น", "unpaid", { isViewer: true }),
+        row("แพร", "paid", { isMoneyHolder: true }),
+        row("ต้น", "paid", { isViewer: true, isMoneyHolder: true }),
+        row("กาย", "unpaid"),
+      ],
+    });
+    expect(screen.getByText("นุ่น (ฉัน)")).toBeTruthy();
+    expect(screen.getByText("แพร · คนถือเงิน")).toBeTruthy();
+    expect(screen.getByText("ต้น (ฉัน) · คนถือเงิน")).toBeTruthy();
+    expect(screen.getByText("กาย")).toBeTruthy();
   });
 
   it("shows an overpaid Member as paid, with the excess kept in their Balance", () => {

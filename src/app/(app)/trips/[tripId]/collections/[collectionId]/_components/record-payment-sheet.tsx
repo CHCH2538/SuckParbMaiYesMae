@@ -11,7 +11,10 @@ import type { FormAction } from "../../_components/types";
 
 export type RecordPaymentSheetProps = {
   member: { memberId: string; displayName: string };
-  /** What they owe: the default amount. */
+  /**
+   * The default amount in the box, and what the status line compares against. For a partial row
+   * the page passes the Member's remainingSatang (what is still owed), not the Collection amount.
+   */
   owedSatang: Satang;
   /** "YYYY-MM-DD" from the server: the default received date and the latest allowed. */
   today: string;
@@ -22,12 +25,14 @@ export type RecordPaymentSheetProps = {
   action: FormAction;
   /** Where closing the sheet goes (the Collection). */
   closeHref: string;
+  /** The Money holder's name: the transfer choice reads "โอนเข้าบัญชี<name>". Without it, "โอนเข้าบัญชี". */
+  holderName?: string;
 };
 
 const NOTE_MAX = 200;
 
 /** S08 record: the Trip creator or Money holder records a payment by hand (cash, a lost Slip, a part payment). */
-export function RecordPaymentSheet({ member, owedSatang, today, action, closeHref }: RecordPaymentSheetProps) {
+export function RecordPaymentSheet({ member, owedSatang, today, action, closeHref, holderName }: RecordPaymentSheetProps) {
   const t = getStrings().collections;
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, null);
@@ -125,7 +130,10 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
             value={method}
             onValueChange={setMethod}
             options={[
-              { value: "transfer", label: t.record.transfer },
+              {
+                value: "transfer",
+                label: holderName ? format(t.record.transferTo, { name: holderName }) : t.record.transfer,
+              },
               { value: "cash", label: t.record.cash },
             ]}
           />
