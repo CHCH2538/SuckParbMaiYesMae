@@ -7,8 +7,8 @@ Approved 2026-12-04. From [v1-flows.md](v1-flows.md). "Both" means the same scre
 | # | Screen | Surface | Flow | States |
 |---|---|---|---|---|
 | S01 | Sign in | website only | 1 | default, signing in, sign-in failed |
-| S02 | All trips (also the trip switcher) | both | 2 | first time (empty, with a Create trip call to action), list grouped as current / upcoming / closed, loading |
-| S03 | Create trip | both | 2 | details step (name, destination, dates), money step (Money holder, PromptPay ID), field errors, saving |
+| S02 | All trips (also the trip switcher) | both | 2 | first time (empty, with a Create trip call to action), tiles grouped as current / upcoming / closed, loading |
+| S03 | Create trip | both | 2 | details step (name, destination, dates), look step (3-letter code that follows the destination's main airport, e.g. Mumbai → BOM, until the creator types their own, with a link back to the suggestion; 36 colour themes in 6 families plus a hue-and-tone mixer; 84 stickers in 6 tabs; shuffle; live preview), money step (Money holder, PromptPay ID, Collection rounds per person with amount and due date, per-person total), field errors, saving |
 | S04 | Invite | both | 3 | share to LINE, copy link, just created (first view) |
 | S05 | Join trip (preview) | both | 3 | preview with Join, already a Member (goes to Trip home), invite invalid, Trip closed |
 
@@ -40,7 +40,7 @@ Approved 2026-12-04. From [v1-flows.md](v1-flows.md). "Both" means the same scre
 | # | Screen | Surface | Flow | States |
 |---|---|---|---|---|
 | S16 | Members | both | 3, 8 | list with Balance and role, Money holder marked |
-| S17 | Trip settings (Trip creator) | both | 2 | edit name, destination, dates, Money holder and PromptPay ID |
+| S17 | Trip settings (Trip creator) | both | 2 | edit name, destination, dates, look (code, colour, sticker), Money holder and PromptPay ID |
 | S18 | Account | website only | 1 | profile from LINE, sign out |
 
 ## Shared states
