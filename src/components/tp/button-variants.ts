@@ -1,11 +1,12 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
 
 /**
  * Button styles. One primary per screen: square, ink, with a flat offset block in the Trip's accent
  * (else sun) that it slides into when pressed. Secondary actions are round.
  * Use buttonVariants() on a <Link> for buttons that navigate.
  */
-export const buttonVariants = cva(
+const variants = cva(
   [
     "relative inline-flex min-h-[52px] items-center justify-center gap-2 border-2 border-transparent px-[22px]",
     "font-sans text-[16px] leading-[1.2] font-bold no-underline select-none",
@@ -49,4 +50,12 @@ export const buttonVariants = cva(
   },
 );
 
-export type ButtonVariants = VariantProps<typeof buttonVariants>;
+export type ButtonVariants = VariantProps<typeof variants>;
+
+/**
+ * The class list, merged: the base border-transparent must give way to a variant's border colour
+ * (secondary's border-current), or a secondary <Link> renders with no outline.
+ */
+export function buttonVariants(props?: Parameters<typeof variants>[0]): string {
+  return cn(variants(props));
+}
