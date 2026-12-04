@@ -18,8 +18,8 @@ All in `docs/brand/assets/`.
 | `trip-puan-lockup.svg`, `-on-dark.svg` | Mark and wordmark together |
 | `line-profile-640.png` | LINE Official Account profile picture (640 × 640) |
 | `line-profile.svg` | Source of the profile picture |
-| `line-cover-1080x878.png`, `line-cover-1500x952.png` | LINE Official Account cover image, in the two shapes LINE's pages mention |
-| `line-cover.svg`, `line-cover-wide.svg` | Sources of the cover image |
+| `line-cover-1920x960.png` | LINE Official Account cover image (2:1) |
+| `line-cover.svg` | Source of the cover image |
 | `app-icon.svg`, `app-icon-512.png`, `app-icon-192.png`, `apple-touch-icon.png` | App icon and favicon, ready but not wired into the app yet |
 
 ## The mark
@@ -95,11 +95,11 @@ If step 2 shows no picture field, look under the profile (Home) menu instead: LI
 
 ## LINE cover image and status
 
-Cover image (รูปพื้นหลัง): the gang peeks up from the bottom edge on a sun field, with the wordmark and the line "เรื่องเงินในทริป เราช่วยจดให้". The middle of the bottom edge is left empty, because LINE lays the profile picture over the cover there.
+Cover image (รูปพื้นหลัง): three friends on each side peek up from the bottom edge on a sun field, with the wordmark and the line "เรื่องเงินในทริป เราช่วยจดให้". The middle of the bottom edge is left empty, because LINE lays the profile picture over the cover there.
 
-- LINE's pages disagree on the size (checked 5 Dec 2026), so there are two files. The setup manual says 1080 × 878 px: https://lineforbusiness.com/th/helpcenter/line-oa/manual/setup. The media specification says 375 × 238 px for the profile page cover: https://lineforbusiness.com/th/helpcenter/line-oa/manual/mediaspecification. `line-cover-1500x952.png` is that second shape at four times the size.
-- Start with `line-cover-1080x878.png`. If the upload dialog crops the friends or the wordmark, use `line-cover-1500x952.png`.
-- The upload box in LINE Official Account Manager accepts up to 10 MB. Both files are under 0.1 MB. The cover can be changed once per hour.
+- File: `line-cover-1920x960.png`. The crop frame in LINE Official Account Manager is 2:1 (seen in the upload dialog on 5 Dec 2026), so the file is 2:1 and needs no cropping: leave the zoom slider at its lowest and the frame centred.
+- LINE's help pages are out of date here. They give 1080 × 878 px and 375 × 238 px, and neither matches the dialog.
+- The upload box accepts up to 10 MB; the file is under 0.1 MB. The cover can be changed once per hour.
 
 Status (สถานะ, up to 60 characters in the Manager, one change per hour):
 
