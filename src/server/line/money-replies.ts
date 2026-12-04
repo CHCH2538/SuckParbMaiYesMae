@@ -140,7 +140,13 @@ function balance(deps: Deps, home: TripHomeView, audience: Audience): LineMessag
     collections: mine.map((c) =>
       c.viewer.status === "paid"
         ? { label: c.name, dueDate: c.dueDate, state: "paid", satang: c.viewer.owedSatang }
-        : { label: c.name, dueDate: c.dueDate, state: "unpaid", satang: c.viewer.remainingSatang },
+        : {
+            label: c.name,
+            dueDate: c.dueDate,
+            // A Slip sent and not yet confirmed: not asked to pay again.
+            state: c.viewer.status === "waiting" ? "waiting" : "unpaid",
+            satang: c.viewer.remainingSatang,
+          },
     ),
     links: { member: deps.links.trip(tripId), ...(next && { pay: deps.links.pay(tripId, next.collectionId) }) },
   });

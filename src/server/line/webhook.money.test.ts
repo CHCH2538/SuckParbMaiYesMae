@@ -317,6 +317,14 @@ describe("in a 1:1 chat", () => {
     expect(altText()).toContain("รอต้นตรวจ กาย");
   });
 
+  it("balance shows a Collection with a Slip waiting as waiting, with no Pay button for it", async () => {
+    const { tripId, collectionId } = await newTrip();
+    slipWaiting(tripId, collectionId, "กาย");
+    await say("ยอดของฉัน", { userId: GUY.userId });
+    expect(altText()).toContain("ส่งสลิปแล้ว รอตรวจ");
+    expect(json()).not.toContain(`/collections/${collectionId}/pay`);
+  });
+
   it("balance shows what the sender paid in and still owes, with a Pay button", async () => {
     const { tripId, collectionId } = await newTrip();
     await pay(tripId, collectionId, "กาย", "345");
