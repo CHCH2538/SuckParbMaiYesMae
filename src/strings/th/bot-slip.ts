@@ -95,12 +95,13 @@ export const botSlip = {
   },
 
   // 5. The bot can't place the sender. Generic: no Trip, no names, no amounts.
+  /** Unlinked group: any Slip or keyword (สถานะ, กองกลาง, ยอดของฉัน), so the wording is not Slip-only. */
   notLinked: {
-    alt: "กลุ่มนี้ยังไม่ได้ผูกกับทริป บอทเลยรับสลิปนี้ไม่ได้ ส่งสลิปในแอปแทนได้ หรือให้คนสร้างทริปผูกกลุ่มก่อน",
+    alt: "กลุ่มนี้ยังไม่ได้ผูกกับทริป บอทเลยยังตอบในกลุ่มนี้ไม่ได้ ส่งสลิปหรือดูสถานะในแอปแทนได้ หรือให้คนสร้างทริปผูกกลุ่มก่อน",
     title: "กลุ่มนี้ยังไม่ได้ผูกกับทริป",
-    body: "บอทเลยไม่รู้ว่าสลิปนี้เป็นของทริปไหน ส่งสลิปในแอปแทนได้",
+    body: "บอทเลยยังไม่รู้ว่ากลุ่มนี้เป็นของทริปไหน ส่งสลิปหรือดูสถานะในแอปแทนได้",
     /** Followed by bot.join.step1 and step2, so the steps read the same as the in-app link flow. */
-    howTo: "ผูกกลุ่มนี้กับทริปก่อน บอทถึงจะรับสลิปได้",
+    howTo: "ผูกกลุ่มนี้กับทริปก่อน บอทถึงจะรับสลิปและตอบเรื่องเงินในกลุ่มได้",
     step: "{number}. {text}",
   },
   queuedUnknown: {

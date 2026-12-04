@@ -469,6 +469,23 @@ describe("balanceReply", () => {
     expect(buttonUris(message)).toEqual([balancePre.links.pay]);
   });
 
+  it("Stage 1 with a Slip waiting for the Money holder: says รอตรวจสลิป, never ต้องจ่าย or a due date, and no Pay", () => {
+    const withWaiting: BalanceUserInput = {
+      ...balancePre,
+      collections: [
+        { label: "เก็บเงินรอบที่ 1", dueDate: "2027-01-15", state: "paid", satang: baht(10_000) },
+        { label: "เก็บเงินรอบที่ 2", dueDate: "2027-03-01", state: "waiting", satang: baht(5_000) },
+      ],
+    };
+    const message = balanceReply(withWaiting);
+    const text = visibleText(message);
+    expect(text).toContain("รอตรวจสลิป");
+    expect(text).not.toContain("ต้องจ่าย ฿5,000");
+    expect(text).not.toContain("1 มี.ค.");
+    expect(message.altText).toContain("เก็บเงินรอบที่ 2 ส่งสลิปแล้ว รอตรวจ");
+    expect(buttonUris(message)).toEqual([withWaiting.links.member]);
+  });
+
   it("Stage 1 with their own rejected Slip: says สลิปไม่ผ่าน and opens S10, Pay steps down to a link", () => {
     const withRejected: BalanceUserInput = {
       ...balancePre,
