@@ -115,4 +115,46 @@ describe("TripHome", () => {
     expect(home.textContent).toContain("2 รายการรออนุมัติ");
     expect(within(nav).getByRole("link", { name: "กองกลาง" }).getAttribute("href")).toBe("/trips/t1/pool-log");
   });
+
+  it("a Money holder request is one sun Banner under the hero that links to the request", () => {
+    renderHome({
+      moneyHolderRequest: { requestedBy: "ต้น", href: "/trips/t1/members#holder-request" },
+      collections: [collection(1, { status: "waiting" })],
+    });
+    const link = screen.getByRole("link", { name: /ต้นขอให้คุณเป็นคนถือเงิน/ });
+    expect(link.getAttribute("href")).toBe("/trips/t1/members#holder-request");
+    expect(link.textContent).toContain("ดูคำขอ แล้วเลือกรับหรือไม่รับ");
+    // It takes the waiting banner's place: one banner per screen.
+    expect(screen.queryByText("สลิปรอคนถือเงินตรวจ")).toBeNull();
+    // It comes before the Collections.
+    const collections = screen.getByRole("heading", { name: "รอบเก็บเงิน" });
+    expect(link.compareDocumentPosition(collections) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("closed: no Money holder request", () => {
+    renderHome({
+      phaseInfo: { phase: "closed", closedOn: "2027-04-12" },
+      moneyHolderRequest: { requestedBy: "ต้น", href: "/x" },
+    });
+    expect(screen.queryByRole("link", { name: /ขอให้คุณเป็นคนถือเงิน/ })).toBeNull();
+  });
+
+  it("the Trip creator or Money holder starts another Collection from the Collections head", () => {
+    renderHome({ viewer: { memberId: "m0", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true } });
+    const head = screen.getByRole("heading", { name: "รอบเก็บเงิน" }).closest("section")!;
+    expect(within(head).getByRole("link", { name: "เก็บเงินรอบใหม่" }).getAttribute("href")).toBe(homeProps().hrefs.newCollection);
+    // The empty state's "เริ่มเก็บเงิน" is not shown once a Collection exists.
+    expect(screen.queryByRole("link", { name: "เริ่มเก็บเงิน" })).toBeNull();
+  });
+
+  it("no Collection yet: the empty state's button, and no section link", () => {
+    renderHome({ viewer: { memberId: "m0", displayName: "ต้น", isCreator: true, isMoneyHolder: false, canCreateCollection: true }, collections: [] });
+    expect(screen.getByRole("link", { name: "เริ่มเก็บเงิน" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeNull();
+  });
+
+  it("a plain Member gets no new Collection link", () => {
+    renderHome();
+    expect(screen.queryByRole("link", { name: "เก็บเงินรอบใหม่" })).toBeNull();
+  });
 });

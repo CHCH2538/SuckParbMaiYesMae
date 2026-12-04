@@ -1,6 +1,6 @@
 // A server component (client leaves only: Avatar). Slots are rendered by the page.
 import type { ReactNode } from "react";
-import { Clock, Home, List as ListIcon, Lock, Users, Wallet } from "lucide-react";
+import { Clock, Home, List as ListIcon, Lock, UserRoundCheck, Users, Wallet } from "lucide-react";
 import { Amount, Banner, Icon, List, ListRow, RowIcon, Section, TabBar } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { format, getStrings } from "@/strings";
@@ -83,18 +83,30 @@ function ClosedBody({ props, t }: { props: TripHomeProps; t: Strings }) {
  * Settling: my Balance and Settlement. Closed: a read-only summary.
  */
 export function TripHome(props: TripHomeProps) {
-  const t = getStrings().tripHome;
+  const strings = getStrings();
+  const t = strings.tripHome;
   const { trip, phaseInfo, viewer, pool, collections, balance, itinerary, hrefs, moneyHolderName } = props;
   const phase = phaseInfo.phase;
   const open = phase !== "closed";
 
   const waiting = collections.some((c) => c.viewer.status === "waiting");
   const shortfall = phase === "trip" && pool.shortfallSatang > 0;
-  // One banner per screen: a Shortfall beats a waiting Slip.
+  const request = open ? props.moneyHolderRequest : undefined;
+  // One banner per screen: a Shortfall, then a Money holder request (the viewer's to answer), then a
+  // waiting Slip (its Collection's pill still says so).
   const banner = shortfall ? (
     <Banner
       title={format(t.banner.shortfallTitle, { amount: formatBaht(pool.shortfallSatang) })}
       body={format(t.banner.shortfallBody, { holder: moneyHolderName })}
+      className="mt-4"
+    />
+  ) : request ? (
+    <Banner
+      variant="info"
+      icon={UserRoundCheck}
+      href={request.href}
+      title={format(strings.members.request.title, { name: request.requestedBy })}
+      body={strings.members.request.tripHomeBody}
       className="mt-4"
     />
   ) : waiting && (phase === "pre-trip" || phase === "trip") ? (
@@ -174,7 +186,7 @@ export function TripHome(props: TripHomeProps) {
       {banner}
       {body}
       <TabBar
-        className="fixed inset-x-0 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 mx-auto w-[min(398px,calc(100%-32px))]"
+        className="fixed inset-x-0 bottom-[calc(var(--tab-bar-gap)+env(safe-area-inset-bottom))] z-20 mx-auto w-[min(398px,calc(100%-32px))]"
         items={[
           { href: `/trips/${encodeURIComponent(trip.tripId)}`, label: t.tabs.home, icon: Home, current: true, count: props.approvalsCount },
           { href: hrefs.poolLog, label: t.tabs.poolLog, icon: Wallet },

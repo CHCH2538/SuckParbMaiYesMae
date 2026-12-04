@@ -13,12 +13,21 @@ export type ToastProps = {
   /** Milliseconds before onDismiss. 3 seconds by default. */
   duration?: number;
   onDismiss?: () => void;
-  /** Position the region (e.g. fixed above the tab bar). */
+  /**
+   * Fixed to the bottom of the screen, clear of the Trip's TabBar and the safe area (Trip home).
+   * Without it the region sits where it is placed: position it with className.
+   */
+  aboveTabBar?: boolean;
+  /** Position the region (e.g. fixed at the bottom of a screen with no tab bar). */
   className?: string;
 };
 
+/** The TabBar's gap and height (globals.css), plus one more gap between the toast and the bar. */
+const ABOVE_TAB_BAR =
+  "fixed inset-x-0 z-50 bottom-[calc(var(--tab-bar-gap)*2+var(--tab-bar-height)+env(safe-area-inset-bottom))]";
+
 /** A short confirmation on round glass that leaves after 3 seconds. Keep the region mounted. */
-export function Toast({ message, icon = Check, duration = 3000, onDismiss, className }: ToastProps) {
+export function Toast({ message, icon = Check, duration = 3000, onDismiss, aboveTabBar, className }: ToastProps) {
   useEffect(() => {
     if (!message || !onDismiss) return;
     const timer = setTimeout(onDismiss, duration);
@@ -26,7 +35,7 @@ export function Toast({ message, icon = Check, duration = 3000, onDismiss, class
   }, [message, duration, onDismiss]);
 
   return (
-    <div role="status" className={cn("pointer-events-none flex justify-center px-4", className)}>
+    <div role="status" className={cn("pointer-events-none flex justify-center px-4", aboveTabBar && ABOVE_TAB_BAR, className)}>
       {message ? (
         <Glass
           dense

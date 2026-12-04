@@ -36,6 +36,8 @@ export const tripHome = {
 
   collections: {
     title: "รอบเก็บเงิน",
+    /** The Collections head link for the Trip creator and the Money holder, once a Collection exists. */
+    newRound: "เก็บเงินรอบใหม่",
     due: "ภายใน {date}",
     mine: "ของฉัน",
     pill: {

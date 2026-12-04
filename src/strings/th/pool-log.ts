@@ -61,12 +61,6 @@ export const poolLog = {
     cash: "เงินสด",
   },
 
-  recent: {
-    title: "บันทึกกองกลางล่าสุด",
-    all: "ดูทั้งหมด",
-    empty: "ยังไม่มีเงินเข้าออก",
-  },
-
   history: {
     title: "ประวัติการแก้ไข",
     note: "ทุกการเพิ่ม แก้ไข และลบรายการเงินในทริปนี้ ทุกคนเห็นเหมือนกัน และแก้ไขหรือลบไม่ได้",
@@ -109,6 +103,6 @@ export const poolLog = {
     },
     reasonFrom: "เหตุผลจาก{name}",
     /** Who made a change, when that Member has since been removed from the Trip. */
-    formerMember: "สมาชิกที่ออกจากทริปแล้ว",
+    formerMember: "อดีตสมาชิก",
   },
 } as const;

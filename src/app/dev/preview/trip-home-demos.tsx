@@ -2,11 +2,13 @@
 // A server component, like TripHome. Each demo sits in a phone frame whose transform pins the
 // fixed tab bar inside it.
 import type { ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { Amount, Banner, List, ListRow, RowIcon, Section } from "@/components/tp";
+import { ArrowUpRight } from "lucide-react";
+import { Amount, Banner, List, ListRow, RowIcon, Section, Toast } from "@/components/tp";
 import { TripHome } from "@/app/(app)/trips/[tripId]/_components/trip-home";
+import { PoolLogList } from "@/app/(app)/trips/[tripId]/pool-log/_components/pool-log-list";
 import { collection, homeProps, whoPaid } from "@/app/(app)/trips/[tripId]/_components/home-fixtures";
 import type { HomePool, TripHomeProps } from "@/app/(app)/trips/[tripId]/_components/types";
+import { POOL_ENTRIES } from "./pool-log-fixtures";
 
 function State({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
@@ -21,14 +23,9 @@ function State({ id, label, children }: { id: string; label: string; children: R
 
 const Home = (extra: Partial<TripHomeProps>) => <TripHome {...homeProps(extra)} />;
 
-/** Stands in for SUC-14's RecentPoolLog. */
-const RECENT_IN = (
-  <List>
-    <ListRow lead={<RowIcon icon={ArrowDownLeft} direction="in" />} title="มิ้นท์ จ่ายรอบที่ 1" sub="ยืนยันสลิป · 4 ม.ค." end={<Amount satang={1_000_000} size="sm" plus />} />
-    <ListRow lead={<RowIcon icon={ArrowDownLeft} direction="in" />} title="บอม จ่ายรอบที่ 1" sub="แพรบันทึกเอง · 3 ม.ค. · เงินสด" end={<Amount satang={1_000_000} size="sm" plus />} />
-    <ListRow lead={<RowIcon icon={ArrowDownLeft} direction="in" />} title="ต้น จ่ายรอบที่ 1" sub="ยืนยันสลิป · 2 ม.ค." end={<Amount satang={1_000_000} size="sm" plus />} />
-  </List>
-);
+/** What the page renders: SUC-14's PoolLogList with no day headings, the day in each row. */
+const RECENT_IN = <PoolLogList entries={POOL_ENTRIES.slice(0, 3)} grouping="none" />;
+/** Stands in for Stage 2 expense rows. */
 const RECENT_OUT = (
   <List>
     <ListRow lead={<RowIcon icon={ArrowUpRight} />} title="ของฝากที่ดองกิ" sub="ช้อปปิ้ง · หาร 6 คน · ต้น" end={<Amount satang={-216_000} size="sm" />} />
@@ -74,7 +71,7 @@ export function TripHomeDemos() {
   return (
     <>
       <p className="m-0 mt-2 text-small text-ink-muted" lang="en">
-        TripHome from trips/[tripId]/_components. Slots (Pool log, spending, Settlement, approvals) hold stand-ins.
+        TripHome from trips/[tripId]/_components. The Pool log slot holds the real PoolLogList (grouping none); spending, Settlement, approvals and expense rows are stand-ins.
       </p>
 
       <h3 className="m-0 mt-6 text-[15px] font-bold" lang="en">Pre-trip (S06a)</h3>
@@ -117,6 +114,17 @@ export function TripHomeDemos() {
             collection(2, { status: "paid", owedSatang: 500_000, paidSatang: 600_000, remainingSatang: 0, paidVia: "manual", confirmedByName: "แพร", confirmedOn: "2027-01-10" }, { paidCount: 3, members: whoPaid(["ต้น", "นุ่น", "แพร"]) }),
           ],
         })}
+      </State>
+      <State id="request" label="asked to become Money holder: the whole sun Banner links to the request (beats the waiting banner)">
+        {Home({
+          moneyHolderRequest: { requestedBy: "ต้น", href: "#home-request" },
+          recentPoolLog: RECENT_IN,
+          collections: [collection(1, { status: "waiting", slipSentOn: "2027-01-04" }), C2_EARLY],
+        })}
+      </State>
+      <State id="new-round" label="Trip creator, a Collection exists: เก็บเงินรอบใหม่ in the Collections head · deleted toast above the tab bar">
+        {Home({ viewer: CREATOR, recentPoolLog: RECENT_IN, collections: [collection(1), C2_EARLY] })}
+        <Toast aboveTabBar message="ลบเก็บเงินรอบที่ 3 แล้ว" />
       </State>
       <State id="exempt" label="exempt from one Collection">
         {Home({ collections: [collection(1), collection(2, { status: "exempt", owedSatang: 0, remainingSatang: 0 }, { paidCount: 2, memberCount: 5 })] })}

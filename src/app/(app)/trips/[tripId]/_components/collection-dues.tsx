@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Check, ChevronRight, Clock, X } from "lucide-react";
+import { Check, ChevronRight, Clock, Plus, X } from "lucide-react";
 import { Avatar, DueBlock, Icon, Pill, Reason, Section, Sticker, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiDate } from "@/domain/thai-date";
@@ -12,7 +12,10 @@ export type CollectionDuesProps = {
   /** Sorted by dueDate. Empty shows the no-Collection state. */
   collections: HomeCollection[];
   moneyHolderName: string;
-  /** Trip creator or Money holder: the empty state offers "เริ่มเก็บเงิน" and "ชวนเพื่อน". */
+  /**
+   * Trip creator or Money holder: the empty state offers "เริ่มเก็บเงิน" and "ชวนเพื่อน"; once there is a
+   * Collection, the section head links to "เก็บเงินรอบใหม่".
+   */
   canCreateCollection: boolean;
   newCollectionHref: string;
   inviteHref: string;
@@ -244,7 +247,10 @@ export function CollectionDues({
   const focus = focusCollection(collections);
   return (
     <>
-      <Section title={t.collections.title}>
+      <Section
+        title={t.collections.title}
+        link={canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus } : undefined}
+      >
         <ul className="m-0 list-none p-0">
           {collections.map((c) => (
             <Due key={c.collectionId} c={c} primary={c.collectionId === primaryId} holder={moneyHolderName} t={t} />
