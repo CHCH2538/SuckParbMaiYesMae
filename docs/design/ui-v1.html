@@ -1302,18 +1302,18 @@ def('S04', {name:'Invite', group:'setup', surface:'both', flows:[3], as:'ต้�
   states:[
   {k:'created', label:'Just created (first view)', n:'Confirms the Trip exists and points straight at the next job: invite the group.',
    r:() => scr(`${cover('tokyo', 168, 118, 'bleed')}${result({ring:'solid', icon:'check', title:'สร้างทริปแล้ว', body:`${TRIP.name} พร้อมแล้ว ชวนเพื่อนในกลุ่มเข้ามาเลย`}).replace('class="res"', 'class="res" style="padding-top:22px"')}
-     <div style="display:grid;gap:12px;margin-top:22px">${btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})}${btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'})}${btn('ไปหน้าทริป', 'S06a/none', 'g')}</div>`)},
+     <div style="display:grid;gap:12px;margin-top:22px">${btn('แชร์ในกลุ่ม', 'S04/share', 'l', {icon:'share'})}${btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'})}${btn('ไปหน้าทริป', 'S06a/none', 'g')}</div>`)},
   {k:'share', label:'Share to LINE', n:'LINE\'s own share target picker (system UI, shown for context). Sending posts card C1 in the group.',
    r:() => sharePick('S04/created', 'C1/card')},
   {k:'copy', label:'Copy link', n:'Toast confirms the copy; the share button stays the primary action.',
-   r:() => scr(inviteBody(), btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})), false, {toast:toast('คัดลอกลิงก์แล้ว วางในแชทไหนก็ได้')})},
+   r:() => scr(inviteBody(), btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์ในกลุ่ม', 'S04/share', 'l', {icon:'share'})), false, {toast:toast('คัดลอกลิงก์แล้ว วางในแชทไหนก็ได้')})},
   {k:'manage', label:'Manage the link (Trip creator)', n:'New (SUC-9). Opened from Members (S16) or Trip settings later in the Trip. The help line says what the link does: anyone with it joins at once, no approval. "ปิดลิงก์นี้" is a quiet text action under the field, so it is never hit by mistake instead of Share.',
-   r:() => scr(`${inviteBody('K7Q2', {back:'S16/creator', help:'ใครมีลิงก์นี้กดเข้าร่วมได้ทันที ถ้าส่งผิดกลุ่ม ปิดลิงก์แล้วสร้างใหม่ได้'})}<div style="margin-top:6px">${btn('ปิดลิงก์นี้', 'S04/off', 'g', {icon:'lock', inline:true, sm:true})}</div>`, btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})))},
+   r:() => scr(`${inviteBody('K7Q2', {back:'S16/creator', help:'ใครมีลิงก์นี้กดเข้าร่วมได้ทันที ถ้าส่งผิดกลุ่ม ปิดลิงก์แล้วสร้างใหม่ได้'})}<div style="margin-top:6px">${btn('ปิดลิงก์นี้', 'S04/off', 'g', {icon:'lock', inline:true, sm:true})}</div>`, btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์ในกลุ่ม', 'S04/share', 'l', {icon:'share'})))},
   {k:'off', label:'Link turned off', n:'New (SUC-9). The old link stops working at once: whoever opens it sees S05 "Invite invalid". Members already in stay. The one action is to make a new link; until then there is no link to copy or share.',
    r:() => scr(`${topbar('ชวนเพื่อน', 'S16/creator')}${cover('tokyo', 112, 84)}<p class="ttl" style="margin-top:12px">${TRIP.name}</p><p class="eyebrow">${TRIP.route} · ${TRIP.dates}</p>
      <div style="margin-top:16px">${banner('ปิดลิงก์เชิญแล้ว', 'ลิงก์ …/j/K7Q2 เปิดไม่ได้แล้ว คนที่กดจะเห็นว่าลิงก์ใช้ไม่ได้ สมาชิกที่เข้ามาแล้วยังอยู่ครบ', {info:true, icon:'lock', m:'0'})}</div>${annos(auto('S05/invalid', 'old link opened → S05 Invite invalid'))}`, btn('สร้างลิงก์ใหม่', 'S04/renewed', 'p', {icon:'link'}))},
   {k:'renewed', label:'New link made', n:'New (SUC-9). A new code replaces the old one; share it into the group again.',
-   r:() => scr(inviteBody('M9X4', {back:'S16/creator', help:'ลิงก์ใหม่ ลิงก์เก่า …/j/K7Q2 ใช้ไม่ได้แล้ว'}), btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'l', {icon:'share'})), false, {toast:toast('สร้างลิงก์ใหม่แล้ว แชร์เข้ากลุ่มได้เลย')})}
+   r:() => scr(inviteBody('M9X4', {back:'S16/creator', help:'ลิงก์ใหม่ ลิงก์เก่า …/j/K7Q2 ใช้ไม่ได้แล้ว'}), btnrow(btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'}), btn('แชร์ในกลุ่ม', 'S04/share', 'l', {icon:'share'})), false, {toast:toast('สร้างลิงก์ใหม่แล้ว แชร์ในกลุ่มได้เลย')})}
 ]});
 
 /* ---------- S05 Join trip ---------- */
@@ -1353,7 +1353,7 @@ def('S06a', {name:'Trip home · Pre-trip', group:'home', surface:'both', flows:[
   states:[
   {k:'none', label:'No Collection yet', as:'ต้น (Trip creator)', n:'Trip creator / Money holder view: the one action is starting the first Collection. Gear opens Trip settings (creator only).',
    r:() => scr(`${tripHero({chip:PRE_CHIP, gear:true, label:'กองกลาง', amt:0, sub:'ยังไม่มีเงินเข้า'})}
-     <div class="res" style="padding-top:28px">${comp('money_with_wings', 180, 116)}<h3 style="font-size:19px">ยังไม่มีรอบเก็บเงิน</h3><p>เริ่มเก็บเงินเข้ากองกลาง แล้วแชร์เข้ากลุ่ม LINE ให้ทุกคนกดจ่ายได้เลย</p></div>
+     <div class="res" style="padding-top:28px">${comp('money_with_wings', 180, 116)}<h3 style="font-size:19px">ยังไม่มีรอบเก็บเงิน</h3><p>เริ่มเก็บเงินเข้ากองกลาง แล้วแชร์ในกลุ่ม LINE ให้ทุกคนกดจ่ายได้เลย</p></div>
      <div style="display:grid;gap:12px;margin-top:20px">${btn('เริ่มเก็บเงิน', 'S07/amount', 'p', {icon:'plus'})}${btn('ชวนเพื่อน', 'S04/copy', 's')}</div>`, tnav('home', 'S06a/none'), true)},
   {k:'open', label:'Open Collections, who has paid', n:'A Trip can have several open Collections (decision). Each round is a DueBlock with my status; the who-paid strip follows the round that is due first.',
    r:() => scr(`${tripHero({chip:PRE_CHIP, label:'เข้ากองกลางแล้ว', amt:46400, sub:'จาก 2 รอบเก็บเงินที่เปิดอยู่'})}
@@ -1505,7 +1505,7 @@ def('S08', {name:'Collection detail', group:'money', surface:'both', flows:[4,5]
    r:() => scr(s08holder(true), '', false, {toast:toast(`บันทึกแล้ว กายจ่าย ${B(5000)} เหลือ ${B(5000)}`)})},
   {k:'created', label:'Collection created: share to the group', as:'ต้น (Trip creator)', n:'New (decided 4 Dec 2026). Where S07 lands after saving. Nobody has paid yet, so all six are unpaid. The one action is "แชร์ในกลุ่ม" (LINE green, share icon): it opens LIFF shareTargetPicker and sends C2 as ต้น\'s own message, so the bot sends nothing and uses no quota. Back (top left) skips sharing; the bot\'s reminders (C3) still go out before the due date.',
    r:() => scr(`${topbar('เก็บเงินรอบที่ 1', 'S06a/open')}${colHero(`${B(10000)} ต่อคน · ภายใน 15 ม.ค.`, `เข้ากองกลางแล้ว จาก ${B(60000)} · 0 จาก 6 คน`, 0, 0)}
-     <div style="margin-top:16px">${banner('เริ่มเก็บเงินรอบที่ 1 แล้ว', 'แชร์เข้ากลุ่ม LINE ให้ทุกคนเห็นยอดและกดจ่ายได้เลย ข้อความจะส่งในชื่อต้น', {info:true, icon:'check', m:'0'})}</div>
+     <div style="margin-top:16px">${banner('เริ่มเก็บเงินรอบที่ 1 แล้ว', 'แชร์ในกลุ่ม LINE ให้ทุกคนเห็นยอดและกดจ่ายได้เลย ข้อความจะส่งในชื่อต้น', {info:true, icon:'check', m:'0'})}</div>
      ${sec('ยังไม่จ่าย (6)', '', list(['ต้น','กาย','นุ่น','มิ้นท์','บอม','แพร'].map(n => row({lead:av(n, {mark:'no'}), title:n + (n === 'ต้น' ? ' (ฉัน)' : n === 'แพร' ? ' · คนถือเงิน' : ''), sub:'ยังไม่ส่งสลิป', trail:UNPAID()}))))}
      ${annos(auto('S08/share', 'แชร์ในกลุ่ม → share picker'), auto('C2/card', 'sent → C2 in the group'))}`, shareBtn('S08/share'))},
   {k:'share', label:'Share picker (sends C2)', as:'ต้น (Trip creator)', n:'New (decided 4 Dec 2026). LINE\'s own shareTargetPicker (system UI, shown for context), the same one as S04 share. ต้น picks the Trip\'s group; LINE sends C2 as ต้น\'s message. Then the app is back on S08.',

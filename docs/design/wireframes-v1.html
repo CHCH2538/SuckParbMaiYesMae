@@ -551,7 +551,7 @@ def('S04', {name:'Invite', group:'setup', surface:'both', flows:[3], as:'ต้�
   states:[
   {k:'created', label:'Just created (first view)', n:'Confirms the Trip exists and points straight at the next job: invite the group.',
    r:() => scr(`${result({ring:'solid', icon:'check', title:'สร้างทริปแล้ว', body:`${TRIP.name} พร้อมแล้ว ชวนเพื่อนในกลุ่มเข้ามาเลย`})}
-     <div class="stack" style="margin-top:24px">${btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'p', {icon:'share'})}${btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'})}${btn('ไปหน้าทริป', 'S06a/none', 'g')}</div>`)},
+     <div class="stack" style="margin-top:24px">${btn('แชร์ในกลุ่ม', 'S04/share', 'p', {icon:'share'})}${btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'})}${btn('ไปหน้าทริป', 'S06a/none', 'g')}</div>`)},
   {k:'share', label:'Share to LINE', n:'LINE\'s own share target picker (system UI, shown for context). Sending posts card C1 in the group.',
    r:() => scr(`<p class="small muted" style="margin:0 0 6px">${I('send','i-sm')} LINE share target picker</p>${topbar('ส่งให้', 'S04/created')}
      ${field('', '', {ph:'ค้นหาเพื่อนหรือกลุ่ม', icon:'search'})}
@@ -560,7 +560,7 @@ def('S04', {name:'Invite', group:'setup', surface:'both', flows:[3], as:'ต้�
        row({lead:'<span class="box"></span>', title:'ครอบครัว', sub:'4 คน'}),
        row({lead:'<span class="box"></span>', title:'ทีมงาน', sub:'12 คน'})])}`, btn('ส่ง (1)', 'C1/card'))},
   {k:'copy', label:'Copy link', n:'Toast confirms the copy; the share button stays the primary action.',
-   r:() => scr(inviteBody(true), `${btn('แชร์เข้ากลุ่ม LINE', 'S04/share', 'p', {icon:'share'})}${btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'})}`)}
+   r:() => scr(inviteBody(true), `${btn('แชร์ในกลุ่ม', 'S04/share', 'p', {icon:'share'})}${btn('คัดลอกลิงก์', 'S04/copy', 's', {icon:'copy'})}`)}
 ]});
 
 /* ---------- S05 Join trip ---------- */

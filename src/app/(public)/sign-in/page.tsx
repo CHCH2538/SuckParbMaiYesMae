@@ -31,13 +31,13 @@ function DepartureBoard() {
       <Sticker id="airplane" size={62} priority className="absolute top-4 right-5" />
       <p className="text-[13px] leading-[1.2] font-bold">{s.boardLabel}</p>
       <p className="mt-3.5 flex items-center gap-2 font-display text-[20px] leading-none font-extrabold tracking-[-0.02em]">
-        BKK
+        {s.boardFrom}
         <ArrowRight className="size-5" strokeWidth={2.5} />
       </p>
       <div className="mt-2.5 flex gap-1.5">
-        {[..."HND"].map((letter) => (
+        {[...s.boardCode].map((letter, index) => (
           <span
-            key={letter}
+            key={`${index}-${letter}`}
             className="relative grid h-[76px] w-[62px] place-items-center bg-navy font-display text-[52px] leading-none font-extrabold text-cream after:absolute after:inset-x-0 after:top-1/2 after:h-0.5 after:bg-trip"
           >
             {letter}
