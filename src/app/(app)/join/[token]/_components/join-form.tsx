@@ -14,13 +14,14 @@ type Props = {
   inviterName: string | null;
   /** Name-only Members nobody has claimed. With none, the form is just the Join button. */
   unclaimed: Array<{ id: string; name: string }>;
+  maxOpenTrips: number;
 };
 
 /**
  * S05: Join, or (when the Trip has unclaimed name-only Members) pick your name first. Joining as
  * someone new is always a choice and is the default, so nobody takes a name by accident.
  */
-export function JoinForm({ token, inviterName, unclaimed }: Props) {
+export function JoinForm({ token, inviterName, unclaimed, maxOpenTrips }: Props) {
   const t = getStrings().members.join;
   const router = useRouter();
   const [choice, setChoice] = useState(NEW_PERSON);
@@ -31,8 +32,13 @@ export function JoinForm({ token, inviterName, unclaimed }: Props) {
   const join = () => {
     startTransition(async () => {
       const result = await joinTripAction(claimed ? { token, claimMemberId: claimed.id } : { token });
-      // Only failures come back (success redirects): the link died or the name was just taken.
-      setError(result.ok ? null : getStrings().members.errors[result.error === "failed" ? "failed" : "forbidden"]);
+      // Only failures come back (success redirects): too many open Trips, the link died, or the name was just taken.
+      if (result.ok) return;
+      if (result.error === "invalid" && result.issues.some((i) => i.code === "too_many_trips")) {
+        setError(format(t.tooManyTrips, { max: maxOpenTrips }));
+        return;
+      }
+      setError(getStrings().members.errors[result.error === "failed" ? "failed" : "forbidden"]);
       router.refresh();
     });
   };

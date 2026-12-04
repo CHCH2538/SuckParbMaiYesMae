@@ -4,7 +4,7 @@ import { createInviteLink, getInviteFor, turnOffInviteLink } from "./invites";
 import * as members from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { changeMoneyHolder } from "./pool-wallets";
-import { createTrip, getTripFor } from "./trips";
+import { createTrip, getTripFor, MAX_OPEN_TRIPS } from "./trips";
 
 const { addNameOnlyMember, getJoinPreview, joinTrip, listMembersFor, removeMember } = members;
 
@@ -103,6 +103,17 @@ describe("joinTrip", () => {
     await addNameOnlyMember.execute(ton(), { tripId: otherTrip, name: "เอ็ม" });
     await expect(joinTrip.execute(guy(), { token, claimMemberId: memberIdOf("เอ็ม") })).rejects.toBeInstanceOf(ForbiddenError);
     expect(fake.tables("members").filter((m) => m.userId === GUY)).toEqual([]);
+  });
+
+  it("refuses a person already in MAX_OPEN_TRIPS Trips that are not Closed", async () => {
+    const { token } = await tripWithLink();
+    for (let i = 0; i < MAX_OPEN_TRIPS; i++) {
+      fake.tables("trips").push({ $id: `open${i}`, closedAt: null });
+      fake.tables("members").push({ $id: `mp${i}`, tripId: `open${i}`, userId: PRAE, name: "แพร" });
+    }
+    await expect(joinTrip.execute(prae(), { token })).rejects.toMatchObject({
+      issues: [{ path: "trip", code: "too_many_trips" }],
+    });
   });
 
   it("does not let a Member claim a second name", async () => {

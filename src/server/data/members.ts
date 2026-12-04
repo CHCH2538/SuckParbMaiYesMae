@@ -2,10 +2,10 @@ import "server-only";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { findInviteTripId, inviteToken } from "./invites";
-import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { getMoneyHolderMemberId, moneyHolderLock } from "./pool-wallets";
 import { DATABASE_ID, TABLES } from "./schema";
-import { creatorOfOpenTrip, getTripRecord, isMember, rowId, type TripLook } from "./trips";
+import { countOpenTrips, creatorOfOpenTrip, getTripRecord, isMember, MAX_OPEN_TRIPS, rowId, type TripLook } from "./trips";
 
 /**
  * Members (SUC-9): the Members screen, name-only Members, joining by the invite link (with a claim
@@ -160,6 +160,10 @@ export const joinTrip = defineMutation({
     const { userId, name } = actor!;
     const tripId = (await findInviteTripId(db, input.token))!;
     if (await isMember(db, tripId, userId)) return { tripId };
+    // The same cap as creating a Trip (SUC-8): at most MAX_OPEN_TRIPS Trips that are not Closed.
+    if ((await countOpenTrips(db, userId)) >= MAX_OPEN_TRIPS) {
+      throw new InvalidInputError(joinTrip.name, [{ path: "trip", code: "too_many_trips" }]);
+    }
     try {
       if (input.claimMemberId !== undefined) {
         // Narrows (doesn't close) the window where two people claim the same name at once.

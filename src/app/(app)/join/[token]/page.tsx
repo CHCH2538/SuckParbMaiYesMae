@@ -7,6 +7,7 @@ import { formatThaiDateRange } from "@/domain/thai-date";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getJoinPreview } from "@/server/data/members";
+import { MAX_OPEN_TRIPS } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
 import { TripLookCover } from "../../_components/trip-look-cover";
 import { JoinForm } from "./_components/join-form";
@@ -52,7 +53,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
           <p className="m-0 mt-4 text-small text-ink-muted">{t.whatYouSee}</p>
         </section>
       ) : null}
-      <JoinForm token={token} inviterName={inviterName} unclaimed={unclaimed} />
+      <JoinForm token={token} inviterName={inviterName} unclaimed={unclaimed} maxOpenTrips={MAX_OPEN_TRIPS} />
     </main>
   );
 }
