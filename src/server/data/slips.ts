@@ -12,7 +12,7 @@ import { actorMemberRow, getCollectionRow, listMemberRows, owedSatangOf, standin
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 import type { SlipImages } from "./slip-images";
-import { getTripRecord, rowId } from "./trips";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
  * Slips (SUC-12, SUC-13; ADR 0001). A Member sends a Slip for a Collection, or with no Collection open
@@ -139,7 +139,7 @@ async function sendingFacts(db: Db, mutation: string, { tripId, collectionId, me
     collectionId === null ? null : getCollectionRow(db, tripId, collectionId),
     getWalletRow(db, tripId),
   ]);
-  if (!trip || trip.closedAt !== null || !me || (collectionId !== null && !collection) || !wallet) throw new ForbiddenError(mutation);
+  if (!trip || !acceptsChanges(trip) || !me || (collectionId !== null && !collection) || !wallet) throw new ForbiddenError(mutation);
   // Whose account the QR paid is unknown while a new Money holder is asked (security, SUC-9).
   if (wallet.pendingHolderMemberId) throw invalid(mutation, "slip", "holder_changing");
   if (!collection) {
@@ -302,7 +302,7 @@ const memberOfOpenTripCollection = async (ctx: MutationContext, input: { tripId:
     actorMemberRow(ctx, input.tripId),
     input.collectionId === null ? null : getCollectionRow(ctx.db, input.tripId, input.collectionId),
   ]);
-  return trip !== null && trip.closedAt === null && me !== null && (input.collectionId === null || collection !== null);
+  return trip !== null && acceptsChanges(trip) && me !== null && (input.collectionId === null || collection !== null);
 };
 
 /** The app's send (S09): the signed-in Member's Slip for a Collection, through `receiveSlip`. */

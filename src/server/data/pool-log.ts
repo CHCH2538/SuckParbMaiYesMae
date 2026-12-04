@@ -427,7 +427,7 @@ export type ChangeHistoryView = {
   hasMore: boolean;
 };
 
-/** The actions the Pool log shows; others (the receiving account, SUC-48) are not Pool records. */
+/** The actions the Pool log shows; others (Trip archive, SUC-46; the receiving account, SUC-48) are not Pool records. */
 const ACTIONS: Partial<Record<StoredAction, ChangeEntry["action"]>> = {
   collection_created: "create",
   collection_updated: "edit",

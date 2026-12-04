@@ -152,6 +152,10 @@ describe("recordAdvance", () => {
     const { tripId } = await newTrip();
     await expect(recordAdvance.execute(stranger(), advance(tripId))).rejects.toBeInstanceOf(ForbiddenError);
     await expect(recordAdvance.execute(as(null), advance(tripId))).rejects.toBeInstanceOf(ForbiddenError);
+    // Archived (SUC-46): read-only like a Closed Trip.
+    fake.tables("trips")[0]!.archivedAt = "2027-05-01T00:00:00.000Z";
+    await expect(recordAdvance.execute(guy(), advance(tripId))).rejects.toBeInstanceOf(ForbiddenError);
+    fake.tables("trips")[0]!.archivedAt = null;
     closeTrip();
     await expect(recordAdvance.execute(guy(), advance(tripId))).rejects.toBeInstanceOf(ForbiddenError);
     expect(fake.tables("pool_expenses")).toEqual([]);
@@ -186,7 +190,7 @@ const withReceipt = (expenseId: string) => {
   advanceRow(expenseId).receiptFileId = "receipt-file-1";
 };
 const withWaiver = (expenseId: string) => {
-  advanceRow(expenseId).receiptWaived = true;
+  advanceRow(expenseId).receiptWaivedAt = "2027-01-03T02:00:00.000Z";
 };
 
 /** Guy's ฿500 Advance, split across all 5 Members, with a Receipt, waiting. */

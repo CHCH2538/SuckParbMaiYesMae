@@ -16,6 +16,8 @@ export type PromptPayFieldProps = {
   label: ReactNode;
   /** Help under the typed field. */
   help?: ReactNode;
+  /** Shown in the empty typed field. */
+  placeholder?: string;
   /** The server's message for the typed field. */
   error?: ReactNode;
   /**
@@ -51,13 +53,14 @@ export function PromptPayTo({ id, template = "to" }: { id: PromptPayId; template
  * picture is read in the browser and confirmed before it counts: the kind of ID and its masked value.
  * Each refusal says why, and that typing still works.
  */
-export function PromptPayField({ value, onChange, readQr, label, help, error, names, className }: PromptPayFieldProps) {
+export function PromptPayField({ value, onChange, readQr, label, help, placeholder, error, names, className }: PromptPayFieldProps) {
   const t = getStrings().receivingAccount;
   const [editing, setEditing] = useState(false);
   const [read, setRead] = useState<Read>({ state: "idle" });
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLHeadingElement>(null);
+  const changeRef = useRef<HTMLButtonElement>(null);
   const ids = { upload: useId(), confirm: useId() };
 
   const pick = () => fileRef.current?.click();
@@ -76,6 +79,8 @@ export function PromptPayField({ value, onChange, readQr, label, help, error, na
   const use = (result: Extract<QrReadResult, { ok: true }>) => {
     onChange({ kind: "qr", payload: result.payload, id: result.id, hadAmount: result.hadAmount });
     setRead({ state: "idle" });
+    // The confirm box goes away: focus moves to the account now set, on its เปลี่ยน button.
+    requestAnimationFrame(() => changeRef.current?.focus());
   };
   const clear = () => {
     onChange({ kind: "typed", text: "" });
@@ -96,7 +101,7 @@ export function PromptPayField({ value, onChange, readQr, label, help, error, na
               {t.kind[value.id.kind]} · {t.fromQr}
             </span>
           </span>
-          <Button variant="ghost" size="sm" onClick={clear}>
+          <Button ref={changeRef} variant="ghost" size="sm" onClick={clear}>
             {t.clear}
           </Button>
         </div>
@@ -118,6 +123,7 @@ export function PromptPayField({ value, onChange, readQr, label, help, error, na
         onBlur={() => setEditing(false)}
         inputMode="numeric"
         autoComplete="off"
+        placeholder={placeholder}
         help={help}
         error={error}
       />

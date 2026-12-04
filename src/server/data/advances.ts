@@ -36,7 +36,7 @@ import {
   type ShareRow,
 } from "./pool-expenses";
 import { DATABASE_ID, TABLES } from "./schema";
-import { getTripRecord, rowId } from "./trips";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
  * Advances (SUC-22): a Pool expense a Member paid with their own money, which the Pool wallet owes back
@@ -68,16 +68,15 @@ export type AdvanceRow = ExpenseRow & {
   decidedByName?: string | null;
   decidedAt?: string | null;
   rejectReason?: string | null;
-  // TODO(SUC-21): assumed names of the Receipt columns SUC-21 adds to pool_expenses. Align when the
-  // branches meet: `receiptFileId` (the Receipt photo's file ID) and `receiptWaived` (true when the
-  // Receipt was waived). Read only by hasReceiptOrWaiver.
+  // SUC-21's Receipt columns on pool_expenses (#126): the Receipt photo's file ID, and when it was
+  // waived. Read here only by hasReceiptOrWaiver.
   receiptFileId?: string | null;
-  receiptWaived?: boolean | null;
+  receiptWaivedAt?: string | null;
 };
 
 /** PM decision (SUC-22): an Advance is approved, and so ever counts, only with a Receipt or a waiver. */
-export const hasReceiptOrWaiver = (row: Pick<AdvanceRow, "receiptFileId" | "receiptWaived">): boolean =>
-  Boolean(row.receiptFileId) || row.receiptWaived === true;
+export const hasReceiptOrWaiver = (row: Pick<AdvanceRow, "receiptFileId" | "receiptWaivedAt">): boolean =>
+  Boolean(row.receiptFileId) || Boolean(row.receiptWaivedAt);
 
 const asAdvance = (row: ExpenseRow): AdvanceRow | null => (isAdvanceRow(row) ? (row as AdvanceRow) : null);
 
@@ -105,11 +104,11 @@ type Standing = {
   isHolder: boolean;
 };
 
-/** The actor in an open Trip they belong to, or null. Read in `authorize` and again in `run`. */
+/** The actor in a Trip they belong to that takes changes (not Closed, not archived), or null. Read in `authorize` and again in `run`. */
 async function standingIn(ctx: Ctx, tripId: string): Promise<Standing | null> {
   if (!ctx.actor) return null;
   const [trip, me, { holderId }] = await Promise.all([getTripRecord(ctx.db, tripId), actorMemberRow(ctx, tripId), poolWalletRoles(ctx.db, tripId)]);
-  if (!trip || trip.closedAt !== null || !me) return null;
+  if (!trip || !acceptsChanges(trip) || !me) return null;
   const isHolder = me.$id === holderId;
   return { me, isHolder, isManager: isHolder || me.userId === trip.creatorUserId };
 }
@@ -179,7 +178,7 @@ export const recordAdvance = defineMutation({
       paidByMemberId: now.me.$id,
       advanceStatus: "pending",
     };
-    // TODO(SUC-21): attach the Receipt here once SUC-21 adds Receipt storage and its pool_expenses columns.
+    // The Receipt is attached afterwards, on the expense, through SUC-21's attachReceipt.
     await inTransaction(db, async (transactionId) => {
       await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.poolExpenses, rowId: expenseId, data, transactionId });
       await stageShares(db, { tripId: input.tripId, expenseId }, shares, [], transactionId);

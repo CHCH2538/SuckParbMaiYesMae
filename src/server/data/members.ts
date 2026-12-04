@@ -8,7 +8,8 @@ import { hasMoneyRecorded as hasPaymentRecorded } from "./payments";
 import { hasAdvancePaid, hasExpenseShare } from "./pool-expenses";
 import { clearPendingHolderIf, getMoneyHolderMemberId, getPendingHolderMemberId, moneyHolderLock } from "./pool-wallets";
 import { DATABASE_ID, TABLES } from "./schema";
-import { countOpenTrips, creatorOfOpenTrip, getTripRecord, isMember, MAX_OPEN_TRIPS, rowId, type TripLook } from "./trips";
+import { hasSideExpenseRecord } from "./side-expenses";
+import { acceptsChanges, countOpenTrips, creatorOfOpenTrip, getTripRecord, isMember, MAX_OPEN_TRIPS, rowId, type TripLook } from "./trips";
 
 /**
  * Members (SUC-9): the Members screen, Name-only Members, joining by the Invite link (with a claim
@@ -53,16 +54,17 @@ export async function countMembers(db: Ctx["db"], tripId: string): Promise<numbe
 export const moneyRecords: {
   /**
    * True when anything is recorded for the Member: a payment, an expense share or an Advance. Such a
-   * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments (SUC-10)
-   * and Pool expense shares (SUC-20, Advances' shares included), and Advances paid (SUC-22). A
-   * repayment goes only to an Advance's payer, so it needs no check of its own.
+   * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments (SUC-10),
+   * Pool expense shares (SUC-20, Advances' shares included), Advances paid (SUC-22) and Side expenses
+   * paid or shared (SUC-23). A repayment goes only to an Advance's payer, so it needs no check of its own.
    */
   hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean>;
 } = {
   hasMoneyRecorded: async (db, tripId, memberId) =>
     (await hasPaymentRecorded(db, tripId, memberId)) ||
     (await hasExpenseShare(db, tripId, memberId)) ||
-    (await hasAdvancePaid(db, tripId, memberId)),
+    (await hasAdvancePaid(db, tripId, memberId)) ||
+    (await hasSideExpenseRecord(db, tripId, memberId)),
 };
 
 // ---------------------------------------------------------------- reads
@@ -123,7 +125,7 @@ export async function listMembersFor(ctx: Ctx, tripId: string): Promise<MembersP
   const pendingClaims = isViewerCreator
     ? claims.map((c) => ({ id: c.id, memberId: c.memberId, memberName: nameOf.get(c.memberId) ?? "", claimantName: c.name }))
     : [];
-  return { isViewerCreator, isMoneyHolderLocked, closed: trip.closedAt !== null, members, pendingClaims };
+  return { isViewerCreator, isMoneyHolderLocked, closed: !acceptsChanges(trip), members, pendingClaims };
 }
 
 /** S05 Join: what an Invite link shows the signed-in person. Never the Trip's ID unless they are already in. */
@@ -131,6 +133,7 @@ export type JoinPreview =
   | { state: "invalid" }
   | { state: "member"; tripId: string }
   | { state: "closed"; tripName: string }
+  | { state: "archived"; tripName: string }
   /** The person claimed a Name-only Member that has money recorded: waiting for the Trip creator. */
   | { state: "claim-pending"; tripName: string; memberName: string }
   | {
@@ -153,7 +156,8 @@ export async function getJoinPreview(ctx: Ctx, token: string): Promise<JoinPrevi
   const trip = tripId ? await getTripRecord(ctx.db, tripId) : null;
   if (!tripId || !trip) return { state: "invalid" };
   if (await isMember(ctx.db, tripId, userId)) return { state: "member", tripId };
-  if (trip.closedAt !== null) return { state: "closed", tripName: trip.name };
+  if (trip.archivedAt) return { state: "archived", tripName: trip.name };
+  if (!acceptsChanges(trip)) return { state: "closed", tripName: trip.name };
   const [rows, claims] = await Promise.all([listMemberRows(ctx.db, tripId), listPendingClaims(ctx.db, tripId)]);
   const mine = claims.find((c) => c.userId === userId);
   if (mine) return { state: "claim-pending", tripName: trip.name, memberName: rows.find((r) => r.$id === mine.memberId)?.name ?? "" };
@@ -193,7 +197,7 @@ export const joinTrip = defineMutation({
     if (!tripId) return false;
     if (await isMember(ctx.db, tripId, userId)) return true;
     const trip = await getTripRecord(ctx.db, tripId);
-    if (!trip || trip.closedAt !== null) return false;
+    if (!trip || !acceptsChanges(trip)) return false;
     // One way in at a time: not while a claim of theirs waits for the Trip creator.
     if ((await listPendingClaims(ctx.db, tripId)).some((c) => c.userId === userId)) return false;
     if (input.claimMemberId === undefined) return true;

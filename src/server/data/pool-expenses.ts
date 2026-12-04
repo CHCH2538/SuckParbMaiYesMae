@@ -21,7 +21,7 @@ import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWal
 import { bahtAmount, choice, optionalName, requiredText, spentOn } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
-import { getTripRecord, rowId } from "./trips";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
  * Pool expenses (SUC-20): costs paid from the Pool wallet, each split equally across every Member or a
@@ -270,7 +270,7 @@ export function isChargedToAll(shares: readonly Pick<ShareRow, "memberId">[], me
 
 // ---------------------------------------------------------------- reads
 
-function memberRef(memberId: string, members: readonly MemberRow[], viewerId: string): ExpenseMember {
+export function memberRef(memberId: string, members: readonly MemberRow[], viewerId: string): ExpenseMember {
   const row = members.find((m) => m.$id === memberId);
   if (!row) return { memberId, displayName: getStrings().poolLog.history.formerMember, isLeft: true };
   return { memberId, displayName: row.name, ...(memberId === viewerId && { isViewer: true }) };
@@ -398,13 +398,13 @@ export async function getTopUpFor(ctx: Ctx, tripId: string): Promise<{ shortfall
 export async function isClosedTripFor(ctx: Ctx, tripId: string): Promise<boolean> {
   if (!ctx.actor || !rowId.safeParse(tripId).success) return false;
   const [me, trip] = await Promise.all([actorMemberRow(ctx, tripId), getTripRecord(ctx.db, tripId)]);
-  return me !== null && trip !== null && trip.closedAt !== null;
+  return me !== null && trip !== null && !acceptsChanges(trip);
 }
 
 // ---------------------------------------------------------------- mutations
 
 /** A category: one of the six default keys or a row ID (checked against the Trip in `run`). */
-const categoryIdField = z.string().transform((text, ctx) => {
+export const categoryIdField = z.string().transform((text, ctx) => {
   if (!rowId.safeParse(text).success) {
     ctx.addIssue({ code: "custom", message: "invalid", params: { code: "invalid" } });
     return z.NEVER;
@@ -453,7 +453,7 @@ export function mustFitOneTransaction(mutation: string, operations: number): voi
  * Who the expense is split with, in Trip order. "all": every Member now. "some": the chosen ones, each a
  * Member of this Trip, or (when editing) already in the stored split after they Left. Never twice.
  */
-export function chargedMemberIds(mutation: string, input: ExpenseInput, members: readonly MemberRow[], storedSplit: readonly string[] = []): string[] {
+export function chargedMemberIds(mutation: string, input: Pick<ExpenseInput, "chargedTo" | "member">, members: readonly MemberRow[], storedSplit: readonly string[] = []): string[] {
   if (input.chargedTo === "all") return members.map((m) => m.$id);
   const chosen = new Set(input.member);
   if (chosen.size !== input.member.length) throw invalid(mutation, "member");

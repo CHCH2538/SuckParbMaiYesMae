@@ -3,6 +3,7 @@
 // SUC-8 screens for the design system preview (dev only): S02 loading and the S03 Create trip steps.
 import { useEffect, useRef, type ReactNode } from "react";
 import { MyTripsSkeleton } from "@/app/(app)/(my-trips)/_components/my-trips-skeleton";
+import type { ReadQr } from "@/app/(app)/trips/_components/promptpay-entry";
 import { CreateTripForm } from "@/app/(app)/trips/new/_components/create-trip-form";
 import { getStrings } from "@/strings";
 
@@ -12,6 +13,12 @@ function fill(input: HTMLInputElement | null | undefined, value: string) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
+
+/** Stands in for the on-device QR reader: any picked picture reads as an example phone QR. */
+const exampleReadQr: ReadQr = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  return { ok: true, payload: "example-phone-payload", id: { kind: "phone", value: "0812345678" }, hadAmount: false };
+};
 
 function State({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -80,7 +87,7 @@ function CreateTripDemo({ step, collections }: { step: 0 | 1 | 2; collections?: 
   }, [step, collections]);
   return (
     <div ref={ref} className="border-2 border-dashed border-line px-3">
-      <CreateTripForm creatorName="ต้น" maxOpenTrips={20} />
+      <CreateTripForm creatorName="ต้น" maxOpenTrips={20} readQr={exampleReadQr} />
     </div>
   );
 }

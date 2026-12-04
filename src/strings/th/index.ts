@@ -20,14 +20,17 @@ import { members } from "./members";
 import { pay } from "./pay";
 import { poolLog } from "./pool-log";
 import { share } from "./share";
+import { sideExpenses } from "./side-expenses";
 import { signIn } from "./sign-in";
 import { slip } from "./slip";
+import { spending } from "./spending";
 import { stickers } from "./stickers";
 import { tp } from "./tp";
 import { trip } from "./trip";
 import { tripHome } from "./trip-home";
 import { tripLifecycle } from "./trip-lifecycle";
 import { receivingAccount } from "./receiving-account";
+import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
 
 export const th = {
@@ -46,9 +49,12 @@ export const th = {
   approvals,
   poolLog,
   expenses,
+  sideExpenses,
   tripHome,
+  spending,
   tripLifecycle,
   receivingAccount,
+  receipts,
   balance,
   bot,
   botMoney,
