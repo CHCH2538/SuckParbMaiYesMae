@@ -7,6 +7,9 @@ export const approvals = {
   tripLink: "รออนุมัติ {count} รายการ",
   homeRow: "สลิปของ{name}",
   homeReview: "ตรวจสลิป",
+  /** The same button when only Advances are waiting (SUC-22), and when both kinds are. */
+  homeReviewAdvances: "ตรวจสำรองจ่าย",
+  homeReviewAll: "ตรวจทั้งหมด",
   clearTitle: "ไม่มีรายการรออนุมัติ",
   clearBody: "รายการใหม่จะขึ้นที่นี่ และมีตัวเลขบอกในหน้าทริป",
   backToTrip: "กลับหน้าทริป",
