@@ -1,0 +1,75 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Link as LinkIcon, Lock, type LucideIcon } from "lucide-react";
+import { Avatar, buttonVariants, Icon } from "@/components/tp";
+import { formatThaiDateRange } from "@/domain/thai-date";
+import { requireActor } from "@/server/auth/session";
+import { getDataContext } from "@/server/data";
+import { getJoinPreview } from "@/server/data/members";
+import { MAX_OPEN_TRIPS } from "@/server/data/trips";
+import { format, getStrings } from "@/strings";
+import { TripLookCover } from "../../_components/trip-look-cover";
+import { JoinForm } from "./_components/join-form";
+
+// The token is a bearer secret: keep the page out of search engines. next.config.ts also sends
+// Referrer-Policy: no-referrer on /join/*, so the token never leaves in a Referer header.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+// S05 Join trip. The link is /join/<token>. Signed-out visitors are sent through LINE sign-in by the
+// proxy and come back here (returnTo).
+export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
+  const { token } = await params;
+  await requireActor(`/join/${encodeURIComponent(token)}`);
+  const preview = await getJoinPreview(await getDataContext(), token);
+  const t = getStrings().members.join;
+
+  if (preview.state === "member") redirect(`/trips/${encodeURIComponent(preview.tripId)}`);
+  if (preview.state === "invalid") return <Result icon={LinkIcon} title={t.invalidTitle} body={t.invalidBody} />;
+  if (preview.state === "closed") {
+    return <Result icon={Lock} title={t.closedTitle} body={format(t.closedBody, { name: preview.tripName })} />;
+  }
+
+  const { trip, inviterName, memberNames, unclaimed } = preview;
+  return (
+    <main className="flex flex-1 flex-col pb-8">
+      <TripLookCover look={trip.look} height={unclaimed.length > 0 ? 120 : 176} codeSize={unclaimed.length > 0 ? 92 : 124} bleed className="-mx-4" />
+      <p className="m-0 mt-4 text-small text-ink-muted">{inviterName ? format(t.invitedBy, { name: inviterName }) : t.invited}</p>
+      <h1 className="m-0 text-heading">{trip.name}</h1>
+      <p className="m-0 text-small text-ink-muted">
+        {trip.destination} · {formatThaiDateRange(trip.startDate, trip.endDate)}
+      </p>
+      {unclaimed.length === 0 ? (
+        <section className="mt-space-5 border-t-2 border-ink pt-3">
+          <h2 className="m-0 text-[17px] leading-[1.35] font-bold">{format(t.membersNow, { count: memberNames.length })}</h2>
+          <ul className="m-0 mt-3 flex list-none flex-wrap gap-3 p-0">
+            {memberNames.map((name, i) => (
+              <li key={i} className="flex w-14 flex-col items-center gap-1 text-center text-small">
+                <Avatar name={name} still />
+                <span className="w-full truncate">{name}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 mt-4 text-small text-ink-muted">{t.whatYouSee}</p>
+        </section>
+      ) : null}
+      <JoinForm token={token} inviterName={inviterName} unclaimed={unclaimed} maxOpenTrips={MAX_OPEN_TRIPS} />
+    </main>
+  );
+}
+
+function Result({ icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
+  const t = getStrings().members.join;
+  return (
+    <main className="flex flex-1 flex-col items-center gap-1.5 px-2 pt-9 pb-8 text-center">
+      <span aria-hidden="true" className="grid size-[76px] place-items-center border-2 border-ink bg-surface">
+        <Icon icon={icon} size={36} strokeWidth={2.5} />
+      </span>
+      <h1 className="m-0 mt-2.5 text-[22px] leading-[1.3] font-bold">{title}</h1>
+      <p className="m-0 max-w-[30ch] text-body text-ink-muted">{body}</p>
+      <Link href="/" className={buttonVariants({ block: true, className: "mt-auto" })}>
+        {t.toMyTrips}
+      </Link>
+    </main>
+  );
+}

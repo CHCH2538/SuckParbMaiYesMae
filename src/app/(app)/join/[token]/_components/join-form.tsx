@@ -1,0 +1,74 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { LogIn, Plus } from "lucide-react";
+import { Avatar, Banner, Button, RadioChoices, RowIcon } from "@/components/tp";
+import { format, getStrings } from "@/strings";
+import { joinTripAction } from "../actions";
+
+const NEW_PERSON = "new";
+
+type Props = {
+  token: string;
+  inviterName: string | null;
+  /** Name-only Members nobody has claimed. With none, the form is just the Join button. */
+  unclaimed: Array<{ id: string; name: string }>;
+  maxOpenTrips: number;
+};
+
+/**
+ * S05: Join, or (when the Trip has unclaimed name-only Members) pick your name first. Joining as
+ * someone new is always a choice and is the default, so nobody takes a name by accident.
+ */
+export function JoinForm({ token, inviterName, unclaimed, maxOpenTrips }: Props) {
+  const t = getStrings().members.join;
+  const router = useRouter();
+  const [choice, setChoice] = useState(NEW_PERSON);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const claimed = unclaimed.find((m) => m.id === choice);
+
+  const join = () => {
+    startTransition(async () => {
+      const result = await joinTripAction(claimed ? { token, claimMemberId: claimed.id } : { token });
+      // Only failures come back (success redirects): too many open Trips, the link died, or the name was just taken.
+      if (result.ok) return;
+      if (result.error === "invalid" && result.issues.some((i) => i.code === "too_many_trips")) {
+        setError(format(t.tooManyTrips, { max: maxOpenTrips }));
+        return;
+      }
+      setError(getStrings().members.errors[result.error === "failed" ? "failed" : "forbidden"]);
+      router.refresh();
+    });
+  };
+
+  return (
+    <>
+      {unclaimed.length > 0 ? (
+        <section className="mt-space-5 border-t-2 border-ink pt-3">
+          <h2 id="claim-heading" className="m-0 text-[17px] leading-[1.35] font-bold">
+            {inviterName ? format(t.claimHeading, { name: inviterName }) : t.claimHeadingAnon}
+          </h2>
+          <p className="m-0 mt-2 mb-3 text-small text-ink-muted">{t.claimHelp}</p>
+          <RadioChoices
+            layout="list"
+            labelledBy="claim-heading"
+            value={choice}
+            onValueChange={setChoice}
+            options={[
+              ...unclaimed.map((m) => ({ value: m.id, label: m.name, sub: t.claimAddedBy, lead: <Avatar name={m.name} size="sm" still /> })),
+              { value: NEW_PERSON, label: t.newPerson, sub: t.newPersonSub, lead: <RowIcon icon={Plus} direction="in" /> },
+            ]}
+          />
+        </section>
+      ) : null}
+      {error ? <Banner live="alert" title={error} className="mt-4" /> : null}
+      <div className="mt-auto pt-6">
+        <Button block icon={LogIn} busy={pending} onClick={join}>
+          {claimed ? format(t.joinAs, { name: claimed.name }) : t.join}
+        </Button>
+      </div>
+    </>
+  );
+}

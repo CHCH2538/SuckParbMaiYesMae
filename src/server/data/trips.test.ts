@@ -66,13 +66,13 @@ describe("createTrip", () => {
     expect(fake.tables("pool_wallets")).toEqual([
       expect.objectContaining({ tripId, moneyHolderMemberId: member.$id, promptPayId: "0812345678" }),
     ]);
+    expect(fake.tables("invites")).toEqual([expect.objectContaining({ tripId, token: expect.stringMatching(/^[A-Za-z0-9_-]{32}$/) })]);
   });
 
-  it("leaves nothing behind when a row fails", async () => {
-    fake = fakeTablesDb({ failOnCreate: (table) => table === "pool_wallets" });
+  it.each(["pool_wallets", "invites"])("leaves nothing behind when the %s row fails", async (failing) => {
+    fake = fakeTablesDb({ failOnCreate: (table) => table === failing });
     await expect(createTrip.execute(creator(), newTrip())).rejects.toThrow("boom");
-    expect(fake.tables("trips")).toEqual([]);
-    expect(fake.tables("members")).toEqual([]);
+    for (const table of ["trips", "members", "pool_wallets", "invites"]) expect(fake.tables(table)).toEqual([]);
     expect(fake.openTransactions()).toBe(0);
   });
 

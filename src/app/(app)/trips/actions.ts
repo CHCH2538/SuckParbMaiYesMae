@@ -6,11 +6,11 @@ import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/server/data";
 import { createTrip, updateTripLook } from "@/server/data/trips";
 
-/** S03 Create trip: saves, then opens the new Trip. Returns only when saving failed. */
+/** S03 Create trip: saves, then opens S04 "just created" with the first Invite link. Returns only when saving failed. */
 export async function createTripAction(input: unknown): Promise<ActionResult<never>> {
   const result = await runAction(createTrip, input);
   if (!result.ok && result.error === "forbidden") redirect("/sign-in");
-  if (result.ok) redirect(`/trips/${result.data.tripId}`);
+  if (result.ok) redirect(`/trips/${result.data.tripId}/invite?created=1`);
   return result;
 }
 

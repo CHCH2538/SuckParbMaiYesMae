@@ -15,7 +15,11 @@ const nextConfig: NextConfig = {
   // AGENTS.md is written by the team; stop `next dev` from adding its own block on every start.
   agentRules: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The invite token is in the path: never send it on in a Referer header (the later rule wins).
+      { source: "/join/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+    ];
   },
 };
 

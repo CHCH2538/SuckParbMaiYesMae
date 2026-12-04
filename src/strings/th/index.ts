@@ -5,6 +5,7 @@
 import { app } from "./app";
 import { createTrip } from "./create-trip";
 import { home } from "./home";
+import { members } from "./members";
 import { pay } from "./pay";
 import { signIn } from "./sign-in";
 import { stickers } from "./stickers";
@@ -16,6 +17,7 @@ export const th = {
   app,
   home,
   trip,
+  members,
   createTrip,
   signIn,
   tp,

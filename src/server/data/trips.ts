@@ -6,6 +6,7 @@ import { STICKERS } from "@/domain/stickers";
 import { isTripCode } from "@/domain/trip-code";
 import { bangkokToday, isCalendarDate, tripGroup, tripPhase, type TripGroup, type TripPhase } from "@/domain/trip-phase";
 import { TONES, TRIP_THEMES, type Tone } from "@/domain/trip-theme";
+import { newInviteToken } from "./invite-token";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 
@@ -22,7 +23,7 @@ type Ctx = Pick<MutationContext, "actor" | "db">;
 const themeId = z.enum(TRIP_THEMES.map((t) => t.id));
 const tone = z.enum(Object.keys(TONES) as Tone[]);
 const stickerId = z.enum(STICKERS.map((s) => s.id));
-const rowId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/);
+export const rowId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/);
 
 /** A Trip's look: its 3-letter code, one theme or a mixed colour, and one sticker. */
 export const tripLookInput = z.object({
@@ -77,7 +78,7 @@ type TripRow = Models.Row & {
 
 type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
 
-type TripRecord = {
+export type TripRecord = {
   id: string;
   name: string;
   destination: string;
@@ -116,7 +117,7 @@ function toRecord(row: TripRow): TripRecord {
   };
 }
 
-async function getTripRecord(db: Ctx["db"], tripId: string): Promise<TripRecord | null> {
+export async function getTripRecord(db: Ctx["db"], tripId: string): Promise<TripRecord | null> {
   try {
     return toRecord(await db.getRow<TripRow>({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: tripId }));
   } catch (error) {
@@ -125,7 +126,7 @@ async function getTripRecord(db: Ctx["db"], tripId: string): Promise<TripRecord 
   }
 }
 
-async function isMember(db: Ctx["db"], tripId: string, userId: string): Promise<boolean> {
+export async function isMember(db: Ctx["db"], tripId: string, userId: string): Promise<boolean> {
   const { rows } = await db.listRows<MemberRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.members,
@@ -135,10 +136,17 @@ async function isMember(db: Ctx["db"], tripId: string, userId: string): Promise<
   return rows.length > 0;
 }
 
+/** The Trip, when the actor is its Trip creator and it is not Closed (SUC-9 authorize rules). */
+export async function creatorOfOpenTrip(ctx: Ctx, tripId: string): Promise<TripRecord | null> {
+  if (!ctx.actor) return null;
+  const trip = await getTripRecord(ctx.db, tripId);
+  return trip && trip.creatorUserId === ctx.actor.userId && trip.closedAt === null ? trip : null;
+}
+
 /** A person can be a Member of at most this many Trips that are not Closed. */
 export const MAX_OPEN_TRIPS = 20;
 
-async function countOpenTrips(db: Ctx["db"], userId: string): Promise<number> {
+export async function countOpenTrips(db: Ctx["db"], userId: string): Promise<number> {
   const { rows: memberships } = await db.listRows<MemberRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.members,
@@ -240,7 +248,8 @@ export async function getTripFor(ctx: Ctx, tripId: string, today: string = bangk
 /**
  * Any signed-in person can create a Trip, up to MAX_OPEN_TRIPS that are not Closed (refused as the
  * issue `trip` / `too_many_trips`). In one transaction: the Trip, the creator as its first Member,
- * and its one Pool wallet with the creator as Money holder. All three rows exist, or none do.
+ * its one Pool wallet with the creator as Money holder, and its first Invite link. All four rows
+ * exist, or none do.
  */
 export const createTrip = defineMutation({
   name: "createTrip",
@@ -274,6 +283,14 @@ export const createTrip = defineMutation({
         tableId: TABLES.poolWallets,
         rowId: ID.unique(),
         data: { tripId, moneyHolderMemberId: memberId, promptPayId: input.promptPayId },
+        transactionId,
+      });
+      // The first Invite link, so S04 "just created" can offer it straight away (SUC-9).
+      await db.createRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.invites,
+        rowId: ID.unique(),
+        data: { tripId, token: newInviteToken() },
         transactionId,
       });
       await db.updateTransaction({ transactionId, commit: true });
