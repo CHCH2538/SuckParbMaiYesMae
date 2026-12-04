@@ -28,6 +28,7 @@ import { trip } from "./trip";
 import { tripHome } from "./trip-home";
 import { tripLifecycle } from "./trip-lifecycle";
 import { receivingAccount } from "./receiving-account";
+import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
 
 export const th = {
@@ -49,6 +50,7 @@ export const th = {
   tripHome,
   tripLifecycle,
   receivingAccount,
+  receipts,
   balance,
   bot,
   botMoney,

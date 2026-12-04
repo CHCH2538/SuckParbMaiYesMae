@@ -51,6 +51,7 @@ import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
 import { TripLifecycleDemos } from "./trip-lifecycle-demos";
 import { ReceivingAccountDemos } from "./receiving-account-demos";
+import { ReceiptsDemos } from "./receipts-demos";
 import { LinkTripPicker } from "@/app/(app)/link-trip/_components/link-trip-picker";
 import { TripsCascadeDemo } from "./trips-cascade-demo";
 import {
@@ -136,6 +137,7 @@ const BLOCKS = [
   ["approvals", "Approvals (SUC-13, S14)"],
   ["poollog", "Pool log + change history (SUC-14)"],
   ["expenses", "Pool expenses (SUC-20)"],
+  ["receipts", "Receipts (SUC-21)"],
   ["triphome", "Trip home (SUC-15)"],
   ["create-trip", "Create trip (SUC-8)"],
   ["themes", "Trip themes"],
@@ -589,6 +591,10 @@ export default function PreviewPage() {
 
       <Block id="expenses" name="Pool expenses (SUC-20)">
         <ExpensesDemos />
+      </Block>
+
+      <Block id="receipts" name="Receipts (SUC-21)">
+        <ReceiptsDemos />
       </Block>
 
       <Block id="triphome" name="Trip home (SUC-15)">
