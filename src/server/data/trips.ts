@@ -540,6 +540,9 @@ export const createTrip = defineMutation({
       await db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+      // The slot ID was taken: another create of theirs landed first, or a deleted Trip's rows are still
+      // going. Refused as `trip` / `busy`, which the form shows as its "try again" message.
+      if ((error as { code?: number }).code === 409) throw new InvalidInputError("createTrip", [{ path: "trip", code: "busy" }]);
       throw error;
     }
     return { tripId };

@@ -143,6 +143,8 @@ describe("createTrip", () => {
     }
     const results = await Promise.allSettled([createTrip.execute(creator(), newTrip()), createTrip.execute(creator(), newTrip())]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    // The loser gets a refusal the form shows as "try again", not an error (security, #153).
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: { issues: [{ path: "trip", code: "busy" }] } });
     expect(fake.tables("trips")).toHaveLength(20);
     expect(fake.tables("members")).toHaveLength(20);
     expect(fake.tables("pool_wallets")).toHaveLength(1);
