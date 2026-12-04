@@ -10,7 +10,7 @@ export type PromptPayQRProps = {
   svg: string;
   /** What the QR is, for screen readers: "QR พร้อมเพย์ ฿10,000 ให้แพร". */
   label: string;
-  /** The receiver's name and masked ID: "แพร · 08x-xxx-4821". */
+  /** The receiver's name and masked ID: "แพร · xxx-xxx-4821". */
   to?: string;
   /** The amount baked into the QR, in integer satang. */
   satang?: number;
