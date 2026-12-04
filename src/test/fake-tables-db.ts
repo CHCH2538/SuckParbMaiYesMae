@@ -24,7 +24,8 @@ const UNIQUE: Record<string, string[][]> = {
 
 /**
  * An in-memory stand-in for the TablesDB calls the data layer uses. It understands the Query
- * strings node-appwrite builds (equal, lessThan, isNull and isNotNull filter; limit, select and order are ignored),
+ * strings node-appwrite builds (equal, lessThan, greaterThan, isNull and isNotNull filter; limit and cursorAfter
+ * page, in the order rows were created; select and order are ignored),
  * stages rows in transactions, stamps `$createdAt` from the clock, and refuses a row that breaks a
  * unique index (on create and on update) like the real database.
  */
@@ -41,6 +42,7 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       .every((q) => {
         if (q.method === "equal") return (q.values ?? []).includes(row[q.attribute!]);
         if (q.method === "lessThan") return (row[q.attribute!] as string | number) < (q.values![0] as string | number);
+        if (q.method === "greaterThan") return (row[q.attribute!] as string | number) > (q.values![0] as string | number);
         if (q.method === "isNull") return row[q.attribute!] === null || row[q.attribute!] === undefined;
         if (q.method === "isNotNull") return row[q.attribute!] !== null && row[q.attribute!] !== undefined;
         return true;
@@ -79,9 +81,13 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       else table(tableId).push(row);
       return row;
     },
-    async listRows({ tableId, queries }: { tableId: string; queries?: string[] }) {
-      const rows = table(tableId).filter((r) => matches(r, queries));
-      return { total: rows.length, rows };
+    async listRows({ tableId, queries = [] }: { tableId: string; queries?: string[] }) {
+      const matching = table(tableId).filter((r) => matches(r, queries));
+      const paging = queries.map((q) => JSON.parse(q) as { method: string; values?: unknown[] });
+      const after = paging.find((q) => q.method === "cursorAfter")?.values?.[0];
+      const limit = paging.find((q) => q.method === "limit")?.values?.[0] as number | undefined;
+      const start = after === undefined ? 0 : matching.findIndex((r) => r.$id === after) + 1;
+      return { total: matching.length, rows: matching.slice(start, limit === undefined ? undefined : start + limit) };
     },
     async getRow({ tableId, rowId }: { tableId: string; rowId: string }) {
       const row = table(tableId).find((r) => r.$id === rowId);

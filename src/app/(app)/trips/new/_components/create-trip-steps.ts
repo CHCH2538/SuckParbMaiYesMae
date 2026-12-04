@@ -98,15 +98,20 @@ function fieldError(path: string, code: string): [FieldName, FieldError] | null 
   }
 }
 
+/** Why the server refused a new Trip as a whole: the open-Trip cap, or the hourly limit (SUC-40). */
+export type TripRefusal = "tooManyTrips" | "rateLimited";
+
+const TRIP_REFUSALS: Readonly<Record<string, TripRefusal>> = { too_many_trips: "tooManyTrips", rate_limited: "rateLimited" };
+
 /**
  * Turns the server's issues (paths and codes only) into field errors, and picks the earliest step
- * that has one. `trip` / `too_many_trips` is the open-Trip cap. Anything else leaves `errors` empty,
+ * that has one. On the path `trip`, the code is a TripRefusal. Anything else leaves `errors` empty,
  * and the form shows its generic error.
  */
 export function errorsFromIssues(issues: ReadonlyArray<ActionIssue>): {
   step: Step;
   errors: FieldErrors;
-  tooManyTrips: boolean;
+  tripRefusal: TripRefusal | null;
 } {
   const errors: FieldErrors = {};
   for (const issue of issues) {
@@ -114,6 +119,6 @@ export function errorsFromIssues(issues: ReadonlyArray<ActionIssue>): {
     if (found && !errors[found[0]]) errors[found[0]] = found[1];
   }
   const steps = (Object.keys(errors) as FieldName[]).map((field) => STEPS.indexOf(stepOf(field)));
-  const tooManyTrips = issues.some((i) => i.path === "trip" && i.code === "too_many_trips");
-  return { step: STEPS[steps.length > 0 ? Math.min(...steps) : STEPS.length - 1]!, errors, tooManyTrips };
+  const tripRefusal = issues.flatMap((i) => (i.path === "trip" && TRIP_REFUSALS[i.code] ? [TRIP_REFUSALS[i.code]!] : []))[0] ?? null;
+  return { step: STEPS[steps.length > 0 ? Math.min(...steps) : STEPS.length - 1]!, errors, tripRefusal };
 }
