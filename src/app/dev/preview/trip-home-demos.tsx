@@ -159,6 +159,15 @@ export function TripHomeDemos() {
           hrefs: { ...homeProps().hrefs, itinerary: "#" },
         })}
       </State>
+      <State id="trip-all-paid" label="everyone paid · Trip creator: the Collections head keeps เก็บเงินรอบใหม่ over จ่ายครบทุกรอบแล้ว">
+        {Home({
+          phaseInfo: { phase: "trip", day: 2, days: 5 },
+          viewer: CREATOR,
+          pool: { ...FULL, walletSatang: 1_842_000, spentSatang: 4_158_000 },
+          collections: [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 })],
+          recentPoolLog: RECENT_OUT,
+        })}
+      </State>
       <State id="trip-shortfall" label="Shortfall banner">
         {Home({
           phaseInfo: { phase: "trip", day: 4, days: 5 },
@@ -176,6 +185,9 @@ export function TripHomeDemos() {
       </State>
       <State id="settle-owed" label="my Balance: owed money">
         {Home({ phaseInfo: { phase: "settling" }, pool: { ...FULL, walletSatang: 0, spentSatang: 6_000_000 }, balance: { satang: 108_000, hasShares: true }, settlementSlot: SETTLEMENT, recentPoolLog: RECENT_OUT })}
+      </State>
+      <State id="settle-creator" label="Trip creator: Settlement, then the Collections head with เก็บเงินรอบใหม่">
+        {Home({ phaseInfo: { phase: "settling" }, viewer: CREATOR, pool: { ...FULL, walletSatang: 0, spentSatang: 6_000_000 }, balance: { satang: 108_000, hasShares: true }, settlementSlot: SETTLEMENT, recentPoolLog: RECENT_OUT, collections: [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 })] })}
       </State>
       <State id="settle-null" label="Balance null (Stage 1): Pool wallet hero fallback, empty Pool log">
         {Home({ phaseInfo: { phase: "settling" }, pool: FULL, collections: [collection(1, { status: "paid", paidSatang: 1_000_000, remainingSatang: 0 }, { paidCount: 6 })] })}

@@ -119,9 +119,10 @@ export function TripHome(props: TripHomeProps) {
     />
   ) : null;
 
-  const dues = (list: typeof collections) => (
+  const dues = (list: typeof collections, empty?: "allPaid") => (
     <CollectionDues
       collections={list}
+      empty={empty}
       moneyHolderName={moneyHolderName}
       canCreateCollection={viewer.canCreateCollection}
       newCollectionHref={hrefs.newCollection}
@@ -133,6 +134,11 @@ export function TripHome(props: TripHomeProps) {
   const itineraryNext = itinerary ? <ItineraryNext items={itinerary} href={hrefs.itinerary} /> : null;
   // During the Trip, only Collections someone still owes stay on the home.
   const stillOwed = collections.filter((c) => c.paidCount < c.memberCount);
+  // The Trip creator and the Money holder always keep a way into a new Collection (the section head
+  // link), in every open phase; with nothing left to pay, the head stands over "จ่ายครบทุกรอบแล้ว".
+  // Everyone else sees the section only while a Collection is still owed (Trip) or never (Settling).
+  const owedOrNew = (owed: typeof collections) =>
+    owed.length > 0 ? dues(owed) : viewer.canCreateCollection ? dues([], "allPaid") : null;
 
   let body: ReactNode;
   switch (phase) {
@@ -150,7 +156,7 @@ export function TripHome(props: TripHomeProps) {
       body = (
         <>
           {balanceRow}
-          {stillOwed.length > 0 ? dues(stillOwed) : null}
+          {owedOrNew(stillOwed)}
           {props.spendingSlot}
           {poolLog}
           {itineraryNext}
@@ -161,6 +167,7 @@ export function TripHome(props: TripHomeProps) {
       body = (
         <>
           {props.settlementSlot}
+          {viewer.canCreateCollection ? owedOrNew(stillOwed) : null}
           {poolLog}
         </>
       );

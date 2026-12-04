@@ -38,6 +38,8 @@ export const tripHome = {
     title: "รอบเก็บเงิน",
     /** The Collections head link for the Trip creator and the Money holder, once a Collection exists. */
     newRound: "เก็บเงินรอบใหม่",
+    /** Under the Collections head when no Collection is left to pay (Trip creator and Money holder only). */
+    allPaid: "จ่ายครบทุกรอบแล้ว",
     due: "ภายใน {date}",
     mine: "ของฉัน",
     pill: {

@@ -19,6 +19,12 @@ export type CollectionDuesProps = {
   canCreateCollection: boolean;
   newCollectionHref: string;
   inviteHref: string;
+  /**
+   * What an empty list means. "start" (default): no Collection yet, so the empty state with
+   * "เริ่มเก็บเงิน". "allPaid": every Collection is paid, so the head (with its new-Collection link)
+   * over one muted line. Only for a viewer who can create a Collection.
+   */
+  empty?: "start" | "allPaid";
 };
 
 type Strings = ReturnType<typeof getStrings>["tripHome"];
@@ -236,8 +242,17 @@ export function CollectionDues({
   canCreateCollection,
   newCollectionHref,
   inviteHref,
+  empty = "start",
 }: CollectionDuesProps) {
   const t = getStrings().tripHome;
+  const newLink = canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus } : undefined;
+  if (collections.length === 0 && empty === "allPaid") {
+    return (
+      <Section title={t.collections.title} link={newLink}>
+        <p className="m-0 mt-1 text-[15px] leading-[1.5] text-ink-muted">{t.collections.allPaid}</p>
+      </Section>
+    );
+  }
   if (collections.length === 0) {
     return <Empty canCreate={canCreateCollection} newCollectionHref={newCollectionHref} inviteHref={inviteHref} t={t} />;
   }
@@ -247,10 +262,7 @@ export function CollectionDues({
   const focus = focusCollection(collections);
   return (
     <>
-      <Section
-        title={t.collections.title}
-        link={canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus } : undefined}
-      >
+      <Section title={t.collections.title} link={newLink}>
         <ul className="m-0 list-none p-0">
           {collections.map((c) => (
             <Due key={c.collectionId} c={c} primary={c.collectionId === primaryId} holder={moneyHolderName} t={t} />
