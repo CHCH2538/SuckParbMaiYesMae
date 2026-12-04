@@ -22,10 +22,18 @@ export function parsePromptPayId(input: string): PromptPayId | null {
   return null;
 }
 
+/**
+ * A PromptPay ID with all but its last 4 digits hidden: the only form of another person's ID that may
+ * reach the browser. Branded, so a raw ID string can't be passed where a masked one is expected.
+ */
+export type MaskedPromptPayId = string & { readonly __brand: "MaskedPromptPayId" };
+
 /** How a PromptPay ID is shown once entered: only the last 4 digits ("xxx-xxx-5678", "x-xxxx-xxxx0-70-8"). */
-export function maskPromptPayId(id: PromptPayId): string {
+export function maskPromptPayId(id: PromptPayId): MaskedPromptPayId {
   const masked = "x".repeat(id.value.length - 4) + id.value.slice(-4);
-  return id.kind === "phone"
-    ? `${masked.slice(0, 3)}-${masked.slice(3, 6)}-${masked.slice(6)}`
-    : `${masked.slice(0, 1)}-${masked.slice(1, 5)}-${masked.slice(5, 10)}-${masked.slice(10, 12)}-${masked.slice(12)}`;
+  return (
+    id.kind === "phone"
+      ? `${masked.slice(0, 3)}-${masked.slice(3, 6)}-${masked.slice(6)}`
+      : `${masked.slice(0, 1)}-${masked.slice(1, 5)}-${masked.slice(5, 10)}-${masked.slice(10, 12)}-${masked.slice(12)}`
+  ) as MaskedPromptPayId;
 }

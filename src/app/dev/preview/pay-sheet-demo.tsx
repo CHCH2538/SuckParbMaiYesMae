@@ -4,7 +4,11 @@
 import { useState } from "react";
 import { Button } from "@/components/tp";
 import { PaySheet, type PaySheetProps } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/pay/_components/pay-sheet";
+import { maskPromptPayId } from "@/domain/promptpay-id";
 import { sampleQrSvg } from "./fixtures";
+
+const PHONE_MASK = maskPromptPayId({ kind: "phone", value: "0812344821" });
+const NATIONAL_ID_MASK = maskPromptPayId({ kind: "national-id", value: "1101700230708" });
 
 const STATES: Array<{ id: string; label: string; props: PaySheetProps }> = [
   {
@@ -16,7 +20,7 @@ const STATES: Array<{ id: string; label: string; props: PaySheetProps }> = [
       collectionNumber: 1,
       dueDate: "2027-01-15",
       isEarly: false,
-      holder: { displayName: "แพร", maskedPromptPayId: "xxx-xxx-4821" },
+      holder: { displayName: "แพร", maskedPromptPayId: PHONE_MASK },
       slipHref: "#paysheet",
       closeHref: "/dev/preview#paysheet",
     },
@@ -30,7 +34,7 @@ const STATES: Array<{ id: string; label: string; props: PaySheetProps }> = [
       collectionNumber: 2,
       dueDate: "2027-03-01",
       isEarly: true,
-      holder: { displayName: "แพร", maskedPromptPayId: "xxx-xxx-4821" },
+      holder: { displayName: "แพร", maskedPromptPayId: PHONE_MASK },
       slipHref: "#paysheet",
       closeHref: "/dev/preview#paysheet",
     },
@@ -45,7 +49,7 @@ const STATES: Array<{ id: string; label: string; props: PaySheetProps }> = [
       collectionName: "ค่ามัดจำที่พักเกียวโต",
       dueDate: "2027-03-20",
       isEarly: false,
-      holder: { displayName: "ต้นกล้า", maskedPromptPayId: "x-xxxx-xxxxx-x0-8" },
+      holder: { displayName: "ต้นกล้า", maskedPromptPayId: NATIONAL_ID_MASK },
       slipHref: "#paysheet",
       closeHref: "/dev/preview#paysheet",
     },

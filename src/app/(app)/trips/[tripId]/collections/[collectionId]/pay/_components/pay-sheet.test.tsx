@@ -3,6 +3,10 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PaySheet, type PaySheetProps } from "./pay-sheet";
 import { formatThaiDate } from "@/domain/thai-date";
+import { maskPromptPayId } from "@/domain/promptpay-id";
+
+const PHONE_MASK = maskPromptPayId({ kind: "phone", value: "0812344821" }); // "xxx-xxx-4821"
+const NATIONAL_ID_MASK = maskPromptPayId({ kind: "national-id", value: "1101700230708" }); // "x-xxxx-xxxx0-70-8"
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn(), back: vi.fn() }) }));
@@ -16,7 +20,7 @@ const base: PaySheetProps = {
   collectionNumber: 1,
   dueDate: "2027-01-15",
   isEarly: false,
-  holder: { displayName: "แพร", maskedPromptPayId: "xxx-xxx-4821" },
+  holder: { displayName: "แพร", maskedPromptPayId: PHONE_MASK },
   slipHref: "/trips/t1/collections/c1/slip",
   closeHref: "/trips/t1",
 };
@@ -75,8 +79,8 @@ describe("PaySheet", () => {
   });
 
   it("keeps the long national-ID mask whole", () => {
-    const sheet = renderSheet({ holder: { displayName: "แพร", maskedPromptPayId: "x-xxxx-xxxxx-x0-8" } });
-    const id = within(sheet).getByText("x-xxxx-xxxxx-x0-8");
+    const sheet = renderSheet({ holder: { displayName: "แพร", maskedPromptPayId: NATIONAL_ID_MASK } });
+    const id = within(sheet).getByText(NATIONAL_ID_MASK);
     expect(id.className).toContain("whitespace-nowrap");
   });
 

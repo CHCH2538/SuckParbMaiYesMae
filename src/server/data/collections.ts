@@ -1,0 +1,393 @@
+import "server-only";
+import { ID, Query, type Models } from "node-appwrite";
+import { z } from "zod";
+import { collectionTotals, memberStanding, nextCollectionNumber, type CollectionTotals, type PaymentStatus } from "@/domain/collections";
+import type { Satang } from "@/domain/money";
+import { bangkokToday } from "@/domain/trip-phase";
+import { addChange } from "./change-history";
+import { bahtAmount, dueDate, memberBahtAmount, optionalName } from "./fields";
+import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
+import { DATABASE_ID, TABLES } from "./schema";
+import { getTripRecord, isMember, rowId, type TripRecord } from "./trips";
+
+/**
+ * Collections (SUC-10): asking every Member to pay an amount into the Pool wallet by a due date. A
+ * Member's amount is the Collection's, unless collection_amounts holds their own (0 = exempt), so a
+ * Member who joins later owes the Collection's amount. Payments live in payments.ts.
+ */
+
+type Ctx = Pick<MutationContext, "actor" | "db">;
+type MemberRow = Models.Row & { tripId: string; userId: string | null; name: string };
+type CollectionRow = Models.Row & { tripId: string; number: number; name: string | null; dueDate: string; amountSatang: number };
+type AmountRow = Models.Row & { tripId: string; collectionId: string; memberId: string; amountSatang: number };
+type PaymentRow = Models.Row & {
+  tripId: string;
+  collectionId: string;
+  memberId: string;
+  amountSatang: number;
+  status: "waiting" | "confirmed";
+  via: "manual" | "slip";
+  method: "transfer" | "cash" | null;
+  recordedByMemberId: string | null;
+  confirmedAt: string | null;
+};
+
+/** Enough for any Trip in v1 (the same cap as the Members screen). */
+const MEMBER_LIMIT = 200;
+const COLLECTION_LIMIT = 100;
+const PAYMENT_LIMIT = 5000;
+
+// ---------------------------------------------------------------- rows
+
+export async function listMemberRows(db: Ctx["db"], tripId: string): Promise<MemberRow[]> {
+  const { rows } = await db.listRows<MemberRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.members,
+    queries: [Query.equal("tripId", tripId), Query.limit(MEMBER_LIMIT)],
+    total: false,
+  });
+  return rows;
+}
+
+async function listCollectionRows(db: Ctx["db"], tripId: string): Promise<CollectionRow[]> {
+  const { rows } = await db.listRows<CollectionRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.collections,
+    queries: [Query.equal("tripId", tripId), Query.limit(COLLECTION_LIMIT)],
+    total: false,
+  });
+  return rows.toSorted((a, b) => a.number - b.number);
+}
+
+/** A Collection of this Trip, or null (also for a Collection of another Trip). */
+export async function getCollectionRow(db: Ctx["db"], tripId: string, collectionId: string): Promise<CollectionRow | null> {
+  try {
+    const row = await db.getRow<CollectionRow>({ databaseId: DATABASE_ID, tableId: TABLES.collections, rowId: collectionId });
+    return row.tripId === tripId ? row : null;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+}
+
+async function listAmountRows(db: Ctx["db"], collectionId: string): Promise<AmountRow[]> {
+  const { rows } = await db.listRows<AmountRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.collectionAmounts,
+    queries: [Query.equal("collectionId", collectionId), Query.limit(MEMBER_LIMIT)],
+    total: false,
+  });
+  return rows;
+}
+
+async function listPaymentRows(db: Ctx["db"], collectionId: string): Promise<PaymentRow[]> {
+  const { rows } = await db.listRows<PaymentRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.payments,
+    queries: [Query.equal("collectionId", collectionId), Query.limit(PAYMENT_LIMIT)],
+    total: false,
+  });
+  return rows;
+}
+
+/** What one Member owes in a Collection: their own amount, or the Collection's. */
+export async function owedSatangOf(db: Ctx["db"], collection: CollectionRow, memberId: string): Promise<Satang> {
+  const own = (await listAmountRows(db, collection.$id)).find((a) => a.memberId === memberId);
+  return own?.amountSatang ?? collection.amountSatang;
+}
+
+/** What a Member stands at in a Collection, from its payment rows. */
+export function standingOf(owedSatang: Satang, payments: ReadonlyArray<Pick<PaymentRow, "status" | "amountSatang">>) {
+  const paidSatang = payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0);
+  const isWaiting = payments.some((p) => p.status === "waiting");
+  return { paidSatang, ...memberStanding({ owedSatang, paidSatang, isWaiting }) };
+}
+
+// ---------------------------------------------------------------- who may change money
+
+/** The actor's own Member row in a Trip, or null. */
+export async function actorMemberRow(ctx: Ctx, tripId: string): Promise<MemberRow | null> {
+  if (!ctx.actor) return null;
+  const { rows } = await ctx.db.listRows<MemberRow>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.members,
+    queries: [Query.equal("tripId", tripId), Query.equal("userId", ctx.actor.userId), Query.limit(1)],
+    total: false,
+  });
+  return rows[0] ?? null;
+}
+
+async function moneyHolderMemberId(db: Ctx["db"], tripId: string): Promise<string | null> {
+  const { rows } = await db.listRows<Models.Row & { moneyHolderMemberId: string }>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.poolWallets,
+    queries: [Query.equal("tripId", tripId), Query.limit(1)],
+    total: false,
+  });
+  return rows[0]?.moneyHolderMemberId ?? null;
+}
+
+/** True when the Member may run the Trip's money: they are the Trip creator or the Money holder. */
+function canManageMoney(trip: TripRecord, me: MemberRow, holderId: string | null): boolean {
+  return me.userId === trip.creatorUserId || me.$id === holderId;
+}
+
+/**
+ * The actor's Member ID when they are the Trip creator or the Money holder of a Trip that is not
+ * Closed. Null otherwise. Every Collection and manual payment change requires it.
+ */
+export async function creatorOrMoneyHolderOfOpenTrip(ctx: Ctx, tripId: string): Promise<string | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
+  const [trip, me, holderId] = await Promise.all([
+    getTripRecord(ctx.db, tripId),
+    actorMemberRow(ctx, tripId),
+    moneyHolderMemberId(ctx.db, tripId),
+  ]);
+  if (!trip || trip.closedAt !== null || !me) return null;
+  return canManageMoney(trip, me, holderId) ? me.$id : null;
+}
+
+// ---------------------------------------------------------------- reads
+
+export type CollectionListItem = { id: string; number: number; name: string | null; dueDate: string };
+
+/** A Trip's Collections in order, for its Members only (null otherwise), and whether the viewer can add one. */
+export async function listCollectionsFor(
+  ctx: Ctx,
+  tripId: string,
+): Promise<{ collections: CollectionListItem[]; canManage: boolean } | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
+  if (!(await isMember(ctx.db, tripId, ctx.actor.userId))) return null;
+  const [rows, managerId] = await Promise.all([listCollectionRows(ctx.db, tripId), creatorOrMoneyHolderOfOpenTrip(ctx, tripId)]);
+  return {
+    collections: rows.map((r) => ({ id: r.$id, number: r.number, name: r.name, dueDate: r.dueDate })),
+    canManage: managerId !== null,
+  };
+}
+
+/** S07: what the New Collection form needs. Only for the Trip creator or Money holder of an open Trip. */
+export async function getNewCollectionFor(
+  ctx: Ctx,
+  tripId: string,
+): Promise<{ members: Array<{ memberId: string; displayName: string }>; collectionNumber: number } | null> {
+  if (!(await creatorOrMoneyHolderOfOpenTrip(ctx, tripId))) return null;
+  const [members, collections] = await Promise.all([listMemberRows(ctx.db, tripId), listCollectionRows(ctx.db, tripId)]);
+  return {
+    members: members.map((m) => ({ memberId: m.$id, displayName: m.name })),
+    collectionNumber: nextCollectionNumber(collections.map((c) => c.number)),
+  };
+}
+
+/** One Member's row on S08. No LINE user IDs: the viewer and Money holder are flags. */
+export type CollectionMemberView = {
+  memberId: string;
+  displayName: string;
+  status: PaymentStatus;
+  owedSatang: Satang;
+  paidSatang: Satang;
+  remainingSatang: Satang;
+  /** From the latest confirmed payment. */
+  paidVia?: "slip" | "manual";
+  method?: "transfer" | "cash";
+  recordedByName?: string;
+  confirmedAt?: string;
+  isViewer: boolean;
+  isMoneyHolder: boolean;
+};
+
+export type CollectionView = {
+  id: string;
+  number: number;
+  /** Null: the default name, "เก็บเงินรอบที่ {number}". */
+  name: string | null;
+  dueDate: string;
+  isOverdue: boolean;
+  totals: CollectionTotals;
+  members: CollectionMemberView[];
+  /** The viewer is the Trip creator or Money holder and the Trip is not Closed. */
+  canManage: boolean;
+  /** Nothing is paid or waiting against it yet. */
+  canDelete: boolean;
+  holderName: string | null;
+};
+
+/** S08: a Collection with every Member's standing, for the Trip's Members only. Null otherwise. */
+export async function getCollectionFor(
+  ctx: Ctx,
+  tripId: string,
+  collectionId: string,
+  today: string = bangkokToday(),
+): Promise<CollectionView | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(collectionId).success) return null;
+  const { db } = ctx;
+  const me = await actorMemberRow(ctx, tripId);
+  if (!me) return null;
+  const [trip, collection, members, holderId] = await Promise.all([
+    getTripRecord(db, tripId),
+    getCollectionRow(db, tripId, collectionId),
+    listMemberRows(db, tripId),
+    moneyHolderMemberId(db, tripId),
+  ]);
+  if (!trip || !collection) return null;
+  const [amounts, payments] = await Promise.all([listAmountRows(db, collectionId), listPaymentRows(db, collectionId)]);
+
+  const ownAmount = new Map(amounts.map((a) => [a.memberId, a.amountSatang]));
+  const nameOf = new Map(members.map((m) => [m.$id, m.name]));
+  const rows = members.map((member): CollectionMemberView => {
+    const mine = payments.filter((p) => p.memberId === member.$id);
+    const owedSatang = ownAmount.get(member.$id) ?? collection.amountSatang;
+    const { paidSatang, status, remainingSatang } = standingOf(owedSatang, mine);
+    const latest = mine
+      .filter((p) => p.status === "confirmed" && p.confirmedAt)
+      .reduce<PaymentRow | undefined>((last, p) => (!last || p.confirmedAt! > last.confirmedAt! ? p : last), undefined);
+    return {
+      memberId: member.$id,
+      displayName: member.name,
+      status,
+      owedSatang,
+      paidSatang,
+      remainingSatang,
+      ...(latest && {
+        paidVia: latest.via,
+        method: latest.method ?? undefined,
+        recordedByName: latest.via === "manual" && latest.recordedByMemberId ? nameOf.get(latest.recordedByMemberId) : undefined,
+        confirmedAt: latest.confirmedAt ?? undefined,
+      }),
+      isViewer: member.$id === me.$id,
+      isMoneyHolder: member.$id === holderId,
+    };
+  });
+
+  return {
+    id: collection.$id,
+    number: collection.number,
+    name: collection.name,
+    dueDate: collection.dueDate,
+    isOverdue: today > collection.dueDate,
+    totals: collectionTotals(rows),
+    members: rows,
+    canManage: trip.closedAt === null && canManageMoney(trip, me, holderId),
+    canDelete: payments.length === 0,
+    holderName: holderId ? (nameOf.get(holderId) ?? null) : null,
+  };
+}
+
+// ---------------------------------------------------------------- mutations
+
+const collectionFields = {
+  name: optionalName(60),
+  amount: bahtAmount,
+  dueDate,
+  /** Members whose amount differs from `amount`, by Member ID. */
+  amounts: z.record(rowId, memberBahtAmount).default({}),
+};
+
+/**
+ * S07: the Trip creator or Money holder asks every Member for an amount by a due date. Members can
+ * each have their own amount (0 = exempt). Numbered after the Trip's last Collection.
+ */
+export const createCollection = defineMutation({
+  name: "createCollection",
+  input: z.object({ tripId: rowId, ...collectionFields }),
+  authorize: async (ctx, input) => (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null,
+  run: async (ctx, input): Promise<{ collectionId: string }> => {
+    const { db } = ctx;
+    const [me, members, collections] = await Promise.all([
+      actorMemberRow(ctx, input.tripId),
+      listMemberRows(db, input.tripId),
+      listCollectionRows(db, input.tripId),
+    ]);
+    const memberIds = new Set(members.map((m) => m.$id));
+    const strangers = Object.keys(input.amounts).filter((id) => !memberIds.has(id));
+    if (strangers.length > 0) {
+      throw new InvalidInputError("createCollection", strangers.map((id) => ({ path: `amounts.${id}`, code: "invalid" })));
+    }
+
+    const collectionId = ID.unique();
+    const { $id: transactionId } = await db.createTransaction();
+    try {
+      await db.createRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.collections,
+        rowId: collectionId,
+        data: {
+          tripId: input.tripId,
+          number: nextCollectionNumber(collections.map((c) => c.number)),
+          name: input.name,
+          dueDate: input.dueDate,
+          amountSatang: input.amount,
+        },
+        transactionId,
+      });
+      for (const [memberId, amountSatang] of Object.entries(input.amounts)) {
+        if (amountSatang === input.amount) continue;
+        await db.createRow({
+          databaseId: DATABASE_ID,
+          tableId: TABLES.collectionAmounts,
+          rowId: ID.unique(),
+          data: { tripId: input.tripId, collectionId, memberId, amountSatang },
+          transactionId,
+        });
+      }
+      await addChange(db, { tripId: input.tripId, memberId: me!.$id, action: "collection_created", targetId: collectionId }, transactionId);
+      await db.updateTransaction({ transactionId, commit: true });
+    } catch (error) {
+      await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+      throw error;
+    }
+    return { collectionId };
+  },
+});
+
+/** The Trip creator or Money holder renames a Collection or moves its due date. */
+export const updateCollection = defineMutation({
+  name: "updateCollection",
+  input: z.object({ tripId: rowId, collectionId: rowId, name: collectionFields.name, dueDate }),
+  authorize: async (ctx, input) =>
+    (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null &&
+    (await getCollectionRow(ctx.db, input.tripId, input.collectionId)) !== null,
+  run: async (ctx, input) => {
+    const me = (await actorMemberRow(ctx, input.tripId))!;
+    const { $id: transactionId } = await ctx.db.createTransaction();
+    try {
+      await ctx.db.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.collections,
+        rowId: input.collectionId,
+        data: { name: input.name, dueDate: input.dueDate },
+        transactionId,
+      });
+      await addChange(ctx.db, { tripId: input.tripId, memberId: me.$id, action: "collection_updated", targetId: input.collectionId }, transactionId);
+      await ctx.db.updateTransaction({ transactionId, commit: true });
+    } catch (error) {
+      await ctx.db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+      throw error;
+    }
+  },
+});
+
+/** The Trip creator or Money holder deletes a Collection, only while nothing is paid or waiting against it. */
+export const deleteCollection = defineMutation({
+  name: "deleteCollection",
+  input: z.object({ tripId: rowId, collectionId: rowId }),
+  authorize: async (ctx, input) =>
+    (await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId)) !== null &&
+    (await getCollectionRow(ctx.db, input.tripId, input.collectionId)) !== null &&
+    (await listPaymentRows(ctx.db, input.collectionId)).length === 0,
+  run: async (ctx, input) => {
+    const { db } = ctx;
+    const [me, amounts] = await Promise.all([actorMemberRow(ctx, input.tripId), listAmountRows(db, input.collectionId)]);
+    const { $id: transactionId } = await db.createTransaction();
+    try {
+      for (const row of amounts) {
+        await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.collectionAmounts, rowId: row.$id, transactionId });
+      }
+      await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.collections, rowId: input.collectionId, transactionId });
+      await addChange(db, { tripId: input.tripId, memberId: me!.$id, action: "collection_deleted", targetId: input.collectionId }, transactionId);
+      await db.updateTransaction({ transactionId, commit: true });
+    } catch (error) {
+      await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+      throw error;
+    }
+  },
+});

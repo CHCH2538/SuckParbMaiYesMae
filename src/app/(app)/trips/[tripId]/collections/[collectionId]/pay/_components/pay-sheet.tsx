@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarClock, Download, TriangleAlert } from "lucide-react";
 import { Amount, Button, Icon, Pill, PromptPayQR, Sheet, Toast, buttonVariants } from "@/components/tp";
 import { formatBaht, type Satang } from "@/domain/money";
+import type { MaskedPromptPayId } from "@/domain/promptpay-id";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { formatThaiDate } from "@/domain/thai-date";
@@ -20,7 +21,7 @@ export type PaySheetProps = {
   collectionName?: string;           // a custom name from S07; leave out for the default "เก็บเงินรอบที่ {n}"
   dueDate: string;                   // "YYYY-MM-DD"
   isEarly: boolean;                  // paying a Collection that is not due yet (S09 early)
-  holder: { displayName: string; maskedPromptPayId: string };  // "xxx-xxx-4821" or "x-xxxx-xxxxx-x0-8"; never the full ID
+  holder: { displayName: string; maskedPromptPayId: MaskedPromptPayId };  // "xxx-xxx-4821" or "x-xxxx-xxxx0-70-8"; never the full ID (maskPromptPayId)
   slipHref: string;                  // "โอนแล้ว ส่งสลิป" → the Slip upload (SUC-12)
   closeHref: string;
 };
