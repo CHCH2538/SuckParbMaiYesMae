@@ -98,6 +98,15 @@ describe("LIFF share", () => {
     neverTouchesTokens();
   });
 
+  it("inside LINE but opened by the endpoint URL (not logged in to LIFF): unavailable", async () => {
+    sdk.isInClient.mockReturnValue(true);
+    sdk.isLoggedIn.mockReturnValue(false);
+    const liff = await load();
+    expect(await liff.canShareToLine()).toBe(false);
+    expect(await liff.shareToLine(messages)).toBe("unavailable");
+    expect(sdk.shareTargetPicker).not.toHaveBeenCalled();
+  });
+
   it("outside LINE but already logged in to LIFF: can share", async () => {
     sdk.isInClient.mockReturnValue(false);
     const liff = await load();

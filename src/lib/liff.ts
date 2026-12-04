@@ -31,7 +31,9 @@ function loadLiff(): Promise<Liff | null> {
 
 function canShare(liff: Liff): boolean {
   try {
-    return (liff.isInClient() || liff.isLoggedIn()) && liff.isApiAvailable("shareTargetPicker");
+    // Logged in only when the page was opened through the liff.line.me URL (or the person logged in
+    // to LIFF before); the endpoint URL opened directly in LINE's browser is not, even in the client.
+    return liff.isLoggedIn() && liff.isApiAvailable("shareTargetPicker");
   } catch {
     return false;
   }

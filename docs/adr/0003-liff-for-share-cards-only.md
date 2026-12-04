@@ -18,3 +18,4 @@ Collection started (C2), Settlement started (C6) and Settlement progress (C7) ar
 - `@line/liff` is a browser dependency, pinned to an exact version.
 - The LIFF app needs `shareTargetPicker` turned on in the LINE Developers console, and its endpoint must cover the pages that share.
 - Outside LINE, people share a text message with the link instead of the card.
+- The picker needs `liff.isLoggedIn()` as well as `isApiAvailable("shareTargetPicker")`. LIFF signs people in by itself only when the page is opened through the `https://liff.line.me/<LIFF ID>/…` URL, not when the endpoint URL is opened directly in LINE's in-app browser. So pages that share must be reached through the LIFF URL (bot links, the C1 card); reached any other way, they quietly fall back to the share URL.
