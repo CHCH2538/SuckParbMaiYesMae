@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { parsePromptPayId } from "@/domain/promptpay-id";
@@ -31,6 +31,7 @@ const look = { code: "PUA", theme: { kind: "mix", hue: 200, tone: "pastel" }, st
 beforeEach(() => {
   fake = fakeTablesDb();
 });
+afterEach(() => vi.useRealTimers());
 
 describe("createTripInput", () => {
   it("trims names and normalizes the PromptPay ID", () => {
@@ -105,7 +106,12 @@ describe("createTrip", () => {
   });
 
   it("refuses a 21st Trip that is not Closed, as an invalid-input issue on the trip", async () => {
-    for (let i = 0; i < 20; i++) await createTrip.execute(creator(), newTrip({ name: `ทริป ${i}` }));
+    // One every 15 minutes: under the hourly limit (SUC-40), which has its own tests.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    for (let i = 0; i < 20; i++) {
+      vi.setSystemTime(new Date(Date.UTC(2026, 0, 5, 0, 15 * i)));
+      await createTrip.execute(creator(), newTrip({ name: `ทริป ${i}` }));
+    }
     const refused = createTrip.execute(creator(), newTrip({ name: "ทริปที่ 21" }));
     await expect(refused).rejects.toBeInstanceOf(InvalidInputError);
     await expect(refused).rejects.toMatchObject({ issues: [{ path: "trip", code: "too_many_trips" }] });
@@ -115,6 +121,37 @@ describe("createTrip", () => {
     fake.tables("trips")[0]!.closedAt = "2027-02-01T00:00:00.000Z";
     await createTrip.execute(creator(), newTrip({ name: "ปิดไปหนึ่ง สร้างได้อีกหนึ่ง" }));
     expect(fake.tables("trips")).toHaveLength(22);
+  });
+
+  it("counts every open Trip, also past the first 100 Trips the person is in (SUC-40)", async () => {
+    // 100 Closed Trips first, then 20 open ones: a count of the first 100 alone would find none open.
+    for (let i = 0; i < 120; i++) {
+      fake.tables("trips").push({ $id: `t${i}`, closedAt: i < 100 ? "2026-01-01T00:00:00.000Z" : null, archivedAt: null, deletingAt: null });
+      fake.tables("members").push({ $id: `m${i}`, tripId: `t${i}`, userId: LINE_ID, name: "ต้น" });
+    }
+    await expect(createTrip.execute(creator(), newTrip())).rejects.toMatchObject({ issues: [{ path: "trip", code: "too_many_trips" }] });
+    // Archived and being-deleted Trips don't count, as before.
+    fake.tables("trips")[100]!.archivedAt = "2026-02-01T00:00:00.000Z";
+    await createTrip.execute(creator(), newTrip());
+    expect(fake.tables("trips")).toHaveLength(121);
+  });
+
+  it("lets only one of two creates at the same moment take the last open slot, leaving nothing of the other (SUC-40)", async () => {
+    for (let i = 0; i < 19; i++) {
+      fake.tables("trips").push({ $id: `t${i}`, closedAt: null, archivedAt: null, deletingAt: null });
+      fake.tables("members").push({ $id: `m${i}`, tripId: `t${i}`, userId: LINE_ID, name: "ต้น" });
+    }
+    const results = await Promise.allSettled([createTrip.execute(creator(), newTrip()), createTrip.execute(creator(), newTrip())]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(fake.tables("trips")).toHaveLength(20);
+    expect(fake.tables("members")).toHaveLength(20);
+    expect(fake.tables("pool_wallets")).toHaveLength(1);
+    expect(fake.tables("invites")).toHaveLength(1);
+    expect(fake.openTransactions()).toBe(0);
+    // The person who lost the race sees why when they try again.
+    await expect(createTrip.execute(creator(), newTrip())).rejects.toMatchObject({ issues: [{ path: "trip", code: "too_many_trips" }] });
+    // Someone else, starting from the same nothing, is not held up by it.
+    await Promise.all([createTrip.execute(other(), newTrip()), createTrip.execute(as({ userId: "Uaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", name: "จูน" }), newTrip())]);
   });
 
   it("saves the planned collections as Collections 1, 2… with the default name, in the same transaction", async () => {
@@ -174,6 +211,42 @@ describe("createTrip", () => {
     await expect(createTrip.execute(signedOut(), newTrip())).rejects.toBeInstanceOf(ForbiddenError);
     await expect(createTrip.execute(creator(), newTrip({ promptPayId: "nope" }))).rejects.toBeInstanceOf(InvalidInputError);
     expect(fake.tables("trips")).toEqual([]);
+  });
+});
+
+describe("createTrip: at most 5 new Trips an hour per person (SUC-40)", () => {
+  const at = (iso: string) => vi.setSystemTime(new Date(iso));
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  it("refuses the 6th within an hour, as an invalid-input issue on the trip, and allows it once the 1st is an hour old", async () => {
+    for (const minute of ["00", "10", "20", "30", "40"]) {
+      at(`2026-12-05T10:${minute}:00.000Z`);
+      await createTrip.execute(creator(), newTrip());
+    }
+    at("2026-12-05T10:59:59.999Z");
+    const refused = createTrip.execute(creator(), newTrip());
+    await expect(refused).rejects.toBeInstanceOf(InvalidInputError);
+    await expect(refused).rejects.toMatchObject({ issues: [{ path: "trip", code: "rate_limited" }] });
+    expect(fake.tables("trips")).toHaveLength(5);
+    // Only theirs: someone else creates freely.
+    await createTrip.execute(other(), newTrip());
+
+    at("2026-12-05T11:00:00.000Z");
+    await createTrip.execute(creator(), newTrip());
+    await expect(createTrip.execute(creator(), newTrip())).rejects.toMatchObject({ issues: [{ path: "trip", code: "rate_limited" }] });
+  });
+
+  it("still counts a Trip created this hour after it is Closed, archived or deleted", async () => {
+    at("2026-12-05T10:00:00.000Z");
+    for (let i = 0; i < 5; i++) await createTrip.execute(creator(), newTrip());
+    const [a, b, c] = fake.tables("trips");
+    a!.closedAt = "2026-12-05T10:01:00.000Z";
+    b!.archivedAt = "2026-12-05T10:01:00.000Z";
+    c!.deletingAt = "2026-12-05T10:01:00.000Z";
+    at("2026-12-05T10:30:00.000Z");
+    await expect(createTrip.execute(creator(), newTrip())).rejects.toMatchObject({ issues: [{ path: "trip", code: "rate_limited" }] });
   });
 });
 

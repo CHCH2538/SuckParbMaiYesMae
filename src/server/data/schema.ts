@@ -99,8 +99,12 @@ export const SCHEMA: TableSpec[] = [
       // once; the delete job then removes its rows and Slip files in batches and this row last.
       { key: "deletingAt", type: "datetime", required: false },
     ],
-    // The daily cron finishes any delete that was cut off.
-    indexes: [{ key: "deleting", type: "key", columns: ["deletingAt"] }],
+    indexes: [
+      // The daily cron finishes any delete that was cut off.
+      { key: "deleting", type: "key", columns: ["deletingAt"] },
+      // SUC-40: the Trips a person created in the last hour (at most 5 an hour).
+      { key: "creator", type: "key", columns: ["creatorUserId"] },
+    ],
   },
   {
     id: TABLES.members,

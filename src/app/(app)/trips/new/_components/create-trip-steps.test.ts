@@ -77,11 +77,11 @@ describe("errorsFromIssues", () => {
         { path: "details.endDate", code: "custom" },
         { path: "details.name", code: "too_big" },
       ]),
-    ).toEqual({ step: "details", errors: { promptPayId: "invalid", endDate: "beforeStart", name: "required" }, tooManyTrips: false });
+    ).toEqual({ step: "details", errors: { promptPayId: "invalid", endDate: "beforeStart", name: "required" }, tripRefusal: null });
     expect(errorsFromIssues([{ path: "look.code", code: "custom" }])).toEqual({
       step: "look",
       errors: { code: "invalid" },
-      tooManyTrips: false,
+      tripRefusal: null,
     });
   });
 
@@ -95,15 +95,20 @@ describe("errorsFromIssues", () => {
     ).toEqual({
       step: "money",
       errors: { "collections.1.dueDate": "past", "collections.0.amount": "too_small", "collections.0.dueDate": "invalid" },
-      tooManyTrips: false,
+      tripRefusal: null,
     });
   });
 
-  it("reports the open-Trip cap on the money step", () => {
+  it("reports the open-Trip cap and the hourly limit (SUC-40) on the money step", () => {
     expect(errorsFromIssues([{ path: "trip", code: "too_many_trips" }])).toEqual({
       step: "money",
       errors: {},
-      tooManyTrips: true,
+      tripRefusal: "tooManyTrips",
+    });
+    expect(errorsFromIssues([{ path: "trip", code: "rate_limited" }])).toEqual({
+      step: "money",
+      errors: {},
+      tripRefusal: "rateLimited",
     });
   });
 });
