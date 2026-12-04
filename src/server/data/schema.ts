@@ -37,12 +37,14 @@ export const TABLES = {
 /**
  * Storage buckets. `slips` holds Slip images: no permissions and file security off, so no browser can
  * read or list them; only the server API key can (SUC-12). The image route decides who may see one.
+ * `receipts` holds Receipt photos the same way (SUC-21); every Member of the expense's Trip may see one.
  */
-export const BUCKETS = { slips: "slips" } as const;
+export const BUCKETS = { slips: "slips", receipts: "receipts" } as const;
 
-/** Slips are re-encoded on the server to a JPEG of at most 2000 px, so 3 MB is more than any needs. */
+/** Slips and Receipts are re-encoded on the server to a JPEG of at most 2000 px, so 3 MB is more than any needs. */
 export const BUCKET_SPECS = [
   { id: BUCKETS.slips, name: "Slips", maximumFileSize: 3 * 1024 * 1024, allowedFileExtensions: ["jpg"] },
+  { id: BUCKETS.receipts, name: "Receipts", maximumFileSize: 3 * 1024 * 1024, allowedFileExtensions: ["jpg"] },
 ];
 
 export type ColumnSpec =
@@ -223,6 +225,8 @@ export const SCHEMA: TableSpec[] = [
           "pool_expense_deleted",
           "promptpay_set",
           "promptpay_changed",
+          "receipt_attached",
+          "receipt_waived",
         ],
       },
       // The Collection, payment or Pool expense that changed.
@@ -435,6 +439,14 @@ export const SCHEMA: TableSpec[] = [
       { key: "note", type: "varchar", size: 200, required: false },
       // The Trip creator or Money holder who recorded it. Every Member of the Trip sees who.
       { key: "recordedByMemberId", type: "varchar", size: ID_SIZE, required: true },
+      // SUC-21 Receipts. The Receipt photo: a file in the private `receipts` bucket. Empty: none yet.
+      { key: "receiptFileId", type: "varchar", size: ID_SIZE, required: false },
+      // The Trip creator or Money holder who waived the Receipt, their name then (so it still names
+      // them after they leave), and when. Empty: not waived. With neither a Receipt nor a waiver the
+      // expense is incomplete.
+      { key: "receiptWaivedByMemberId", type: "varchar", size: ID_SIZE, required: false },
+      { key: "receiptWaivedByName", type: "varchar", size: 80, required: false },
+      { key: "receiptWaivedAt", type: "datetime", required: false },
     ],
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },

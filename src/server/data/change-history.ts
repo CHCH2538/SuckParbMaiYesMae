@@ -20,7 +20,10 @@ export type ChangeAction =
   | "pool_expense_deleted"
   /** SUC-48: the Money holder's receiving account, set at create-Trip and changed later. Masked values only. */
   | "promptpay_set"
-  | "promptpay_changed";
+  | "promptpay_changed"
+  /** SUC-21: a Pool expense's Receipt attached (or replaced), or waived. No fields; the target is the expense. */
+  | "receipt_attached"
+  | "receipt_waived";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.

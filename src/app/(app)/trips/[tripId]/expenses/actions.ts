@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
 import { getDataContext, runAction } from "@/server/data";
 import { addExpenseCategory, deletePoolExpense, isClosedTripFor, recordPoolExpense, updatePoolExpense } from "@/server/data/pool-expenses";
+import { appwriteReceiptImages } from "@/server/data/receipt-images";
+import { attachReceipt, waiveReceipt } from "@/server/data/receipts";
+import { SLIP_MAX_BYTES } from "@/server/slip-image";
 import type { AddCategoryResult, ExpenseActionResult } from "./_components/types";
 import { poolExpenseInput } from "./form-data";
 
@@ -46,6 +49,8 @@ export async function updatePoolExpenseAction(
 export async function deletePoolExpenseAction(tripId: string, expenseId: string): Promise<ExpenseActionResult> {
   const result = await runAction(deletePoolExpense, { tripId, expenseId });
   if (!result.ok) return withClosed(tripId, result);
+  // SUC-21: the Receipt photo goes once the delete is saved. A failure leaves a private file nothing points to.
+  if (result.data.receiptFileId) await appwriteReceiptImages().remove(result.data.receiptFileId).catch(() => undefined);
   revalidatePath("/trips/[tripId]", "layout");
   redirect(`${tripPath(tripId)}/pool-log?deletedExpense=1`);
 }
@@ -57,4 +62,34 @@ export async function addExpenseCategoryAction(tripId: string, name: string): Pr
   if ("duplicateOf" in result.data) return { ok: false, error: "duplicate", existingId: result.data.duplicateOf };
   revalidatePath("/trips/[tripId]", "layout");
   return { ok: true, data: result.data.category };
+}
+
+/**
+ * SUC-21: attach (or replace) the expense's Receipt photo. Bound to (tripId, expenseId); the form sends
+ * `receipt`, the photo File, after the browser shrinks it (like prepareSlipImage). Refusals: `invalid`
+ * with `receipt` required, too_big or not_image; `forbidden`; `closed`.
+ */
+export async function attachReceiptAction(
+  tripId: string,
+  expenseId: string,
+  _state: ExpenseActionResult | null,
+  formData: FormData,
+): Promise<ExpenseActionResult> {
+  const file = formData.get("receipt");
+  const refuse = (code: string): ExpenseActionResult => ({ ok: false, error: "invalid", issues: [{ path: "receipt", code }] });
+  if (!(file instanceof File) || file.size === 0) return refuse("required");
+  if (file.size > SLIP_MAX_BYTES) return refuse("too_big");
+  const image = new Uint8Array(await file.arrayBuffer());
+  const result = await runAction(attachReceipt({ images: appwriteReceiptImages() }), { tripId, expenseId, image });
+  if (!result.ok) return withClosed(tripId, result);
+  revalidatePath("/trips/[tripId]", "layout");
+  return { ok: true, data: undefined };
+}
+
+/** SUC-21: the Trip creator or Money holder waives the Receipt. Bound to (tripId, expenseId); the form sends nothing. */
+export async function waiveReceiptAction(tripId: string, expenseId: string): Promise<ExpenseActionResult> {
+  const result = await runAction(waiveReceipt, { tripId, expenseId });
+  if (!result.ok) return withClosed(tripId, result);
+  revalidatePath("/trips/[tripId]", "layout");
+  return { ok: true, data: undefined };
 }
