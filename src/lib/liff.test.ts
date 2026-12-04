@@ -27,7 +27,12 @@ const load = async () => {
   return import("./liff");
 };
 
+/** How LINE's LIFF transition opens a page: its tokens in the URL fragment. */
+const OPENED_BY_LIFF = "/trips/t1/invite#access_token=at&context_token=ct&feature_token=ft";
+
 beforeEach(() => {
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "", OPENED_BY_LIFF);
   vi.stubEnv("NEXT_PUBLIC_LIFF_ID", LIFF_ID);
   sdk.init.mockResolvedValue(undefined);
   sdk.isInClient.mockReturnValue(true);
@@ -131,6 +136,63 @@ describe("LIFF share", () => {
     sdk.shareTargetPicker.mockRejectedValue(new Error("EXCEPTION_IN_SUBWINDOW"));
     const liff = await load();
     expect(await liff.shareToLine(messages)).toBe("unavailable");
+  });
+
+  describe("never reloads the page (the LIFF browser's login loop)", () => {
+    // What the real SDK does in the LIFF browser without LINE's tokens: liff.login(), a full-page hop
+    // to LINE's "Logging in" and back, and init never resolves on this page.
+    beforeEach(() => {
+      sdk.init.mockImplementation(() => {
+        const fragment = new URLSearchParams(window.location.hash.slice(1));
+        if (sdk.isInClient() && !(fragment.has("access_token") && fragment.has("feature_token"))) {
+          sdk.login();
+          return new Promise(() => {});
+        }
+        return Promise.resolve();
+      });
+    });
+
+    it("inside LINE on a page LINE didn't open with its tokens: no init, no login, the share link instead", async () => {
+      for (const url of ["/trips/t1/invite", "/trips/t1/invite#access_token=at", "/trips/t1/invite?liff.hback=2"]) {
+        window.history.replaceState(null, "", url);
+        const liff = await load();
+        expect(await liff.canShareToLine()).toBe(false);
+        expect(await liff.shareToLine(messages)).toBe("unavailable");
+      }
+      expect(sdk.init).not.toHaveBeenCalled();
+      expect(sdk.login).not.toHaveBeenCalled();
+    });
+
+    it("an init that left the page is never started again in this tab, so it can't loop", async () => {
+      // Load 1: init starts and the page goes away before it finishes (here: a login hop anyway).
+      sdk.init.mockImplementation(() => {
+        sdk.login();
+        return new Promise(() => {});
+      });
+      void (await load()).canShareToLine();
+      await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledTimes(1));
+
+      // Load 2, the same tab, even with LINE's tokens: LIFF stays off and the share link is used.
+      const again = await load();
+      expect(await again.canShareToLine()).toBe(false);
+      expect(sdk.init).toHaveBeenCalledTimes(1);
+      expect(sdk.login).toHaveBeenCalledTimes(1);
+    });
+
+    it("an init that finished leaves nothing behind: the next page load can share", async () => {
+      expect(await (await load()).canShareToLine()).toBe(true);
+      expect(await (await load()).canShareToLine()).toBe(true);
+      expect(sdk.init).toHaveBeenCalledTimes(2);
+      expect(sdk.login).not.toHaveBeenCalled();
+    });
+
+    it("outside LINE, init never logs in, so it runs without LINE's tokens", async () => {
+      sdk.isInClient.mockReturnValue(false);
+      window.history.replaceState(null, "", "/trips/t1/invite");
+      expect(await (await load()).canShareToLine()).toBe(true);
+      expect(sdk.init).toHaveBeenCalledTimes(1);
+      expect(sdk.login).not.toHaveBeenCalled();
+    });
   });
 
   it("a check that throws counts as unavailable", async () => {
