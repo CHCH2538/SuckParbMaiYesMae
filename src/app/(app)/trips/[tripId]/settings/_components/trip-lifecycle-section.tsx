@@ -7,12 +7,13 @@ import { UnarchiveButton } from "../../../_components/unarchive-button";
 import type { FormAction } from "../../collections/_components/types";
 
 export type TripLifecycleSectionProps = {
+  tripId: string;
   archived: boolean;
   /** Opens the archive sheet (`?archive=1`). */
   archiveHref: string;
   /** Opens the delete sheet (`?delete=1`). */
   deleteHref: string;
-  /** Bound to the Trip. Shown instead of "เก็บทริป" while the Trip is archived. */
+  /** Shown instead of "เก็บทริป" while the Trip is archived. */
   unarchiveAction: FormAction;
 };
 
@@ -33,13 +34,13 @@ function Row({ action, help }: { action: ReactNode; help: string }) {
  * Both open a confirm sheet; bringing it back is one press. Delete sits last, an outline like the
  * rest: its destructive style waits for the confirm sheet.
  */
-export function TripLifecycleSection({ archived, archiveHref, deleteHref, unarchiveAction }: TripLifecycleSectionProps) {
+export function TripLifecycleSection({ tripId, archived, archiveHref, deleteHref, unarchiveAction }: TripLifecycleSectionProps) {
   const t = getStrings().tripLifecycle.settings;
   return (
     <Section title={t.title} className="mb-8">
       <ul className="m-0 mt-3 grid list-none gap-space-5 p-0">
         {archived ? (
-          <Row action={<UnarchiveButton action={unarchiveAction} />} help={t.unarchiveHelp} />
+          <Row action={<UnarchiveButton tripId={tripId} action={unarchiveAction} />} help={t.unarchiveHelp} />
         ) : (
           <Row
             action={

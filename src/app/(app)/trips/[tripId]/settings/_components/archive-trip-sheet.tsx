@@ -11,9 +11,11 @@ import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 
 export type ArchiveTripSheetProps = {
+  /** Sent as the form's hidden `tripId`. */
+  tripId: string;
   /**
-   * The Server Action, already bound to the Trip: the form sends no fields. Trip creator only
-   * (`forbidden` otherwise); on success it redirects to the Trip home with the "เก็บทริปแล้ว" toast.
+   * The Server Action. Trip creator only (`forbidden` otherwise); on success it redirects to Trip
+   * settings with `?archived=1`, the "เก็บทริปแล้ว" toast.
    */
   action: FormAction;
   /** Where closing or cancelling goes (Trip settings). */
@@ -26,7 +28,7 @@ export type ArchiveTripSheetProps = {
  * Archive a Trip: one step, nothing to type. Says what changes for everyone, and that it can be undone.
  * Not a destructive style: nothing is lost.
  */
-export function ArchiveTripSheet({ action, closeHref, openerId }: ArchiveTripSheetProps) {
+export function ArchiveTripSheet({ tripId, action, closeHref, openerId }: ArchiveTripSheetProps) {
   const t = getStrings().tripLifecycle;
   const router = useRouter();
   useReturnFocus(openerId);
@@ -65,6 +67,7 @@ export function ArchiveTripSheet({ action, closeHref, openerId }: ArchiveTripShe
       }
     >
       <form id={formId} action={formAction}>
+        <input type="hidden" name="tripId" value={tripId} />
         {forbidden ? <Banner live="alert" title={t.forbidden} className="mt-2" /> : null}
         {failed ? <Banner live="alert" title={t.archive.failed} className="mt-2" /> : null}
         <ul className="m-0 mt-2 grid list-none gap-2.5 p-0 text-body">

@@ -42,11 +42,12 @@ function State({ label, children }: { label: string; children: ReactNode }) {
 function SheetFromQuery() {
   const sheet = useSearchParams().get("lifecycle");
   if (sheet === "archive") {
-    return <ArchiveTripSheet action={okAction} closeHref={HERE} openerId={lifecycleOpenerIds.archive} />;
+    return <ArchiveTripSheet tripId="t1" action={okAction} closeHref={HERE} openerId={lifecycleOpenerIds.archive} />;
   }
   if (sheet === "delete" || sheet === "delete-even" || sheet === "delete-failed") {
     return (
       <DeleteTripSheet
+        tripId="t1"
         key={sheet}
         tripName="เชียงใหม่ ปีใหม่"
         memberCount={sheet === "delete-even" ? 2 : 6}
@@ -63,6 +64,7 @@ function SheetFromQuery() {
   if (sheet === "delete-forbidden") {
     return (
       <DeleteTripSheet
+        tripId="t1"
         tripName="ทริป"
         memberCount={3}
         poolSatang={0}
@@ -83,6 +85,7 @@ export function TripLifecycleDemos() {
     <>
       <State label="Trip settings, last section (Trip creator only): open Trip">
         <TripLifecycleSection
+          tripId="t1"
           archived={false}
           archiveHref={sheetHref("archive")}
           deleteHref={sheetHref("delete")}
@@ -90,7 +93,7 @@ export function TripLifecycleDemos() {
         />
       </State>
       <State label="… archived Trip: bring it back in one press">
-        <TripLifecycleSection archived archiveHref={sheetHref("archive")} deleteHref={sheetHref("delete")} unarchiveAction={okAction} />
+        <TripLifecycleSection tripId="t1" archived archiveHref={sheetHref("archive")} deleteHref={sheetHref("delete")} unarchiveAction={okAction} />
       </State>
       <State label="other sheets">
         <div className="flex flex-wrap gap-2">
@@ -107,10 +110,10 @@ export function TripLifecycleDemos() {
       </State>
 
       <State label="ArchivedBanner: a Member">
-        <ArchivedBanner isCreator={false} />
+        <ArchivedBanner tripId="t1" isCreator={false} />
       </State>
       <State label="ArchivedBanner: the Trip creator">
-        <ArchivedBanner isCreator unarchiveAction={okAction} />
+        <ArchivedBanner tripId="t1" isCreator unarchiveAction={okAction} />
       </State>
 
       <State label="My Trips: the archived group, last">

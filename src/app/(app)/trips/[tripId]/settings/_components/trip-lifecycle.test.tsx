@@ -34,7 +34,7 @@ const noop = vi.fn<FormAction>(async () => ({ ok: true, data: undefined }));
 
 describe("TripLifecycleSection", () => {
   it("offers เก็บทริป and ลบทริป, each opening its sheet", () => {
-    render(<TripLifecycleSection archived={false} archiveHref="?archive=1" deleteHref="?delete=1" unarchiveAction={noop} />);
+    render(<TripLifecycleSection tripId="t1" archived={false} archiveHref="?archive=1" deleteHref="?delete=1" unarchiveAction={noop} />);
     expect(screen.getByRole("heading", { name: "เก็บหรือลบทริป" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "เก็บทริป" }).getAttribute("href")).toBe("?archive=1");
     expect(screen.getByRole("link", { name: "ลบทริป" }).getAttribute("href")).toBe("?delete=1");
@@ -42,21 +42,21 @@ describe("TripLifecycleSection", () => {
   });
 
   it("swaps เก็บทริป for เอาทริปกลับมา while archived", () => {
-    render(<TripLifecycleSection archived archiveHref="?archive=1" deleteHref="?delete=1" unarchiveAction={noop} />);
+    render(<TripLifecycleSection tripId="t1" archived archiveHref="?archive=1" deleteHref="?delete=1" unarchiveAction={noop} />);
     expect(screen.queryByRole("link", { name: "เก็บทริป" })).toBeNull();
     expect(screen.getByRole("button", { name: "เอาทริปกลับมา" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "ลบทริป" })).toBeTruthy();
   });
 
   it("keeps the destructive style for the confirm sheet", () => {
-    render(<TripLifecycleSection archived={false} archiveHref="?archive=1" deleteHref="?delete=1" unarchiveAction={noop} />);
+    render(<TripLifecycleSection tripId="t1" archived={false} archiveHref="?archive=1" deleteHref="?delete=1" unarchiveAction={noop} />);
     expect(screen.getByRole("link", { name: "ลบทริป" }).className).not.toContain("bg-tomato");
   });
 });
 
 describe("ArchiveTripSheet", () => {
   it("says it can be undone and that the bot goes quiet, with nothing to type", () => {
-    render(<ArchiveTripSheet action={noop} closeHref="/trips/t1/settings" />);
+    render(<ArchiveTripSheet tripId="t1" action={noop} closeHref="/trips/t1/settings" />);
     expect(screen.getByRole("heading", { name: "เก็บทริปนี้?" })).toBeTruthy();
     expect(screen.getByText("บอทจะหยุดเตือนและไม่รับสลิปของทริปนี้")).toBeTruthy();
     expect(screen.getByText("เอาทริปกลับมาได้ทุกเมื่อ ทุกอย่างจะอยู่เหมือนเดิม")).toBeTruthy();
@@ -67,7 +67,7 @@ describe("ArchiveTripSheet", () => {
   });
 
   it("says only the Trip creator can, and drops the confirm", async () => {
-    render(<ArchiveTripSheet action={async () => ({ ok: false, error: "forbidden" })} closeHref="/s" />);
+    render(<ArchiveTripSheet tripId="t1" action={async () => ({ ok: false, error: "forbidden" })} closeHref="/s" />);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "เก็บทริป" }));
     });
@@ -77,6 +77,7 @@ describe("ArchiveTripSheet", () => {
 });
 
 const base: DeleteTripSheetProps = {
+  tripId: "t1",
   tripName: "เชียงใหม่ ปีใหม่",
   memberCount: 6,
   poolSatang: 1_250_000,
@@ -140,7 +141,9 @@ describe("DeleteTripSheet", () => {
       fireEvent.click(screen.getByRole("button", { name: "ลบทริปถาวร" }));
     });
     expect(action).toHaveBeenCalledOnce();
-    expect((action.mock.calls[0]?.[1] as FormData).get("name")).toBe("เชียงใหม่ ปีใหม่");
+    const sent = action.mock.calls[0]?.[1] as FormData;
+    expect(sent.get("name")).toBe("เชียงใหม่ ปีใหม่");
+    expect(sent.get("tripId")).toBe("t1");
   });
 
   it("says the delete failed and keeps the sheet", async () => {
@@ -162,14 +165,14 @@ describe("DeleteTripSheet", () => {
 
 describe("ArchivedBanner", () => {
   it("tells a Member the Trip is read-only, with no action", () => {
-    render(<ArchivedBanner isCreator={false} />);
+    render(<ArchivedBanner tripId="t1" isCreator={false} />);
     expect(screen.getByText("ทริปนี้ถูกเก็บไว้")).toBeTruthy();
     expect(screen.getByText("คนสร้างทริปเก็บทริปนี้ไว้ ดูได้อย่างเดียว")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("gives the Trip creator the way back", () => {
-    render(<ArchivedBanner isCreator unarchiveAction={noop} />);
+    render(<ArchivedBanner tripId="t1" isCreator unarchiveAction={noop} />);
     expect(screen.getByRole("button", { name: "เอาทริปกลับมา" })).toBeTruthy();
   });
 });

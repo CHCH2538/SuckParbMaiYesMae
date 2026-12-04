@@ -12,6 +12,8 @@ import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 
 export type DeleteTripSheetProps = {
+  /** Sent as the form's hidden `tripId`. */
+  tripId: string;
   tripName: string;
   memberCount: number;
   /** What the Pool wallet holds now. */
@@ -23,9 +25,9 @@ export type DeleteTripSheetProps = {
   /** The archive sheet, for "เก็บทริปแทน". */
   archiveHref: string;
   /**
-   * The Server Action, already bound to the Trip. The form sends `name`, which the action checks
-   * again (trimmed, NFC). `invalid` with path "name" when it does not match; `forbidden` for anyone
-   * but the Trip creator. On success it redirects to My Trips with the "ลบทริปแล้ว" toast.
+   * The Server Action. The form sends `tripId` and `name`, which the action checks again (trimmed,
+   * NFC). `invalid` with path "name" when it does not match; `forbidden` for anyone but the Trip
+   * creator. On success it redirects to My Trips with `?deletedTrip=1`, the "ลบทริปแล้ว" toast.
    */
   action: FormAction;
   /** Where closing or cancelling goes (Trip settings). */
@@ -50,6 +52,7 @@ function Loss({ icon, children }: { icon: LucideIcon; children: string }) {
  * when money is recorded, and the Trip's name typed before the button wakes up. Calm, not alarming.
  */
 export function DeleteTripSheet({
+  tripId,
   tripName,
   memberCount,
   poolSatang,
@@ -119,6 +122,7 @@ export function DeleteTripSheet({
           if (!matches) e.preventDefault();
         }}
       >
+        <input type="hidden" name="tripId" value={tripId} />
         {forbidden ? <Banner live="alert" title={t.forbidden} className="mt-2" /> : null}
         {failed ? <Banner live="alert" title={d.failed} className="mt-2" /> : null}
         <p className="m-0 mt-2 text-body font-semibold">{d.lead}</p>

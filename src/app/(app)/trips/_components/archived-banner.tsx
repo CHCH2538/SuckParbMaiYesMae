@@ -6,9 +6,10 @@ import type { FormAction } from "../[tripId]/collections/_components/types";
 import { UnarchiveButton } from "./unarchive-button";
 
 export type ArchivedBannerProps = {
+  tripId: string;
   /** The Trip creator gets "เอาทริปกลับมา" in the banner. */
   isCreator: boolean;
-  /** Bound to the Trip. Needed when isCreator. */
+  /** Needed when isCreator. */
   unarchiveAction?: FormAction;
   className?: string;
 };
@@ -17,7 +18,7 @@ export type ArchivedBannerProps = {
  * The top of every screen of an Archived Trip: it is read-only, and why. Sun, like a wait: nothing is
  * wrong, nothing is lost. Not a live region: it is the screen's state on arrival, not news.
  */
-export function ArchivedBanner({ isCreator, unarchiveAction, className }: ArchivedBannerProps) {
+export function ArchivedBanner({ tripId, isCreator, unarchiveAction, className }: ArchivedBannerProps) {
   const t = getStrings().tripLifecycle.archived;
   const withAction = isCreator && unarchiveAction;
   return (
@@ -26,7 +27,7 @@ export function ArchivedBanner({ isCreator, unarchiveAction, className }: Archiv
       <div className="min-w-0 flex-1">
         <p className="m-0 text-[15px] leading-[1.35] font-bold">{t.title}</p>
         <p className="m-0 text-[14px] leading-[1.45] font-medium">{isCreator ? t.bodyCreator : t.bodyMember}</p>
-        {withAction ? <UnarchiveButton action={unarchiveAction} className="mt-2.5" /> : null}
+        {withAction ? <UnarchiveButton tripId={tripId} action={unarchiveAction} className="mt-2.5" /> : null}
       </div>
     </div>
   );
