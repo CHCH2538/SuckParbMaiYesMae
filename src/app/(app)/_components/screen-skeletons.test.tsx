@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import type { ComponentType } from "react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { getStrings } from "@/strings";
+import TripHomeLoading from "@/app/(app)/trips/[tripId]/loading";
+import PoolLogLoading from "@/app/(app)/trips/[tripId]/pool-log/loading";
+import ChangeHistoryLoading from "@/app/(app)/trips/[tripId]/pool-log/history/loading";
+import CollectionLoading from "@/app/(app)/trips/[tripId]/collections/[collectionId]/loading";
+import PayLoading from "@/app/(app)/trips/[tripId]/collections/[collectionId]/pay/loading";
+import NewCollectionLoading from "@/app/(app)/trips/[tripId]/collections/new/loading";
+import MembersLoading from "@/app/(app)/trips/[tripId]/members/loading";
+import InviteLoading from "@/app/(app)/trips/[tripId]/invite/loading";
+import SettingsLoading from "@/app/(app)/trips/[tripId]/settings/loading";
+import LineGroupLoading from "@/app/(app)/trips/[tripId]/line-group/loading";
+import JoinLoading from "@/app/(app)/join/[token]/loading";
+import NewTripLoading from "@/app/(app)/trips/new/loading";
+
+const s = getStrings();
+
+afterEach(cleanup);
+
+// [name, loading.tsx, the real title it shows (null when the title is data)]
+const SCREENS: [string, ComponentType, string | null][] = [
+  ["S06 Trip home", TripHomeLoading, null],
+  ["S12 Pool log", PoolLogLoading, s.poolLog.title],
+  ["S12 Change history", ChangeHistoryLoading, s.poolLog.history.title],
+  ["S08 Collection", CollectionLoading, null],
+  ["S09 Pay", PayLoading, s.pay.title],
+  ["S07 New Collection", NewCollectionLoading, s.collections.new.title],
+  ["S16 Members", MembersLoading, null],
+  ["S04 Invite", InviteLoading, s.members.invite.title],
+  ["Trip settings", SettingsLoading, s.trip.settings.title],
+  ["LINE group", LineGroupLoading, s.lineGroup.title],
+  ["S05 Join", JoinLoading, null],
+  ["S03 Create trip", NewTripLoading, s.createTrip.title],
+];
+
+describe.each(SCREENS)("%s loading", (_name, Loading, title) => {
+  it("announces one loading status and hides every bone", () => {
+    const { container } = render(<Loading />);
+    const main = screen.getByRole("main");
+    const status = within(main).getByRole("status", { name: s.errors.loading });
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(status.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+    expect(status.querySelectorAll("[data-slot=skeleton]").length).toBeGreaterThan(2);
+    // Nothing to tab to while loading: no route params, so no live links.
+    expect(container.querySelector("a, button, input, [tabindex]")).toBeNull();
+  });
+
+  it(title ? "keeps the real title as the h1" : "has no made-up title", () => {
+    render(<Loading />);
+    if (title) expect(screen.getByRole("heading", { level: 1, name: title })).toBeTruthy();
+    else expect(screen.queryByRole("heading")).toBeNull();
+  });
+});

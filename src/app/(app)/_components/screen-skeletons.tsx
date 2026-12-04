@@ -1,0 +1,275 @@
+// Loading screens (loading.tsx) for the signed-in app: each keeps the rough shape of the screen that
+// is on its way, so nothing jumps when it arrives. Built from the tp Skeleton; a loading.tsx gets no
+// route params and no data, so Trip colours and names show as plain bones. Titles that don't depend on
+// data are real text, outside the status.
+import type { ReactNode } from "react";
+import { Skeleton, SkeletonStatus, SkeletonTopBar } from "@/components/tp";
+import { cn } from "@/lib/utils";
+import { getStrings } from "@/strings";
+
+/** ListRow shape: a lead (avatar or icon square), two lines, an amount at the end. */
+function Rows({ count, lead = "round", end = true }: { count: number; lead?: "round" | "square"; end?: boolean }) {
+  return (
+    <ul className="m-0 list-none p-0">
+      {Array.from({ length: count }, (_, i) => (
+        <li key={i} className="flex min-h-[60px] items-center gap-3 border-b border-line py-2">
+          <Skeleton shape={lead === "round" ? "round" : "block"} className="size-11 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <Skeleton className={cn("h-3.5", i % 2 ? "w-[45%]" : "w-[60%]")} />
+            <Skeleton className="mt-2 h-3 w-[35%]" />
+          </span>
+          {end ? <Skeleton className="h-4 w-14 shrink-0" /> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Section shape: the rule on top, a title bone, then its content. */
+function SectionBone({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("mt-space-5 border-t-2 border-line pt-3", className)}>
+      <Skeleton className="h-4 w-28" />
+      {children}
+    </div>
+  );
+}
+
+/** DueBlock shape: Collection and amount on the left, the paid or unpaid pill on the right. */
+function DueBone() {
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3 border-2 border-line px-4 py-3.5">
+      <span className="min-w-0 flex-1">
+        <Skeleton className="h-3 w-28" />
+        <Skeleton className="mt-2 h-7 w-32" />
+      </span>
+      <Skeleton shape="round" className="h-8 w-20 shrink-0" />
+    </div>
+  );
+}
+
+/** Field shape: the label, then the input. */
+function FieldBone({ className }: { className?: string }) {
+  return (
+    <div className={cn("mt-5", className)}>
+      <Skeleton className="h-3.5 w-24" />
+      <Skeleton className="mt-2 h-12" />
+    </div>
+  );
+}
+
+/** The screen's main button. */
+function ButtonBone({ className }: { className?: string }) {
+  return <Skeleton className={cn("mt-8 h-12", className)} />;
+}
+
+/** S06 Trip home: the hero (Trip colour unknown yet), two Collections, then the Pool log rows. */
+export function TripHomeSkeleton() {
+  return (
+    <SkeletonStatus className="pb-28">
+      <Skeleton className="-mx-4 h-[330px]" />
+      <SectionBone>
+        <DueBone />
+        <DueBone />
+      </SectionBone>
+      <SectionBone>
+        <Rows count={3} lead="square" />
+      </SectionBone>
+    </SkeletonStatus>
+  );
+}
+
+/** S12 Pool log: the three totals, the history link, search, filter chips, then a day of rows. */
+export function PoolLogSkeleton() {
+  return (
+    <>
+      <SkeletonTopBar title={getStrings().poolLog.title} />
+      <SkeletonStatus>
+        <div className="grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-[67px]" />
+          ))}
+        </div>
+        <Skeleton className="mt-3 ml-auto h-4 w-32" />
+        <Skeleton className="mt-3 h-12" />
+        <div className="mt-3 flex gap-2">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} shape="round" className="h-9 w-[84px]" />
+          ))}
+        </div>
+        <Skeleton className="mt-5 h-3 w-24" />
+        <Rows count={4} />
+      </SkeletonStatus>
+    </>
+  );
+}
+
+/** S12 Change history: a list of who changed what. */
+export function ChangeHistorySkeleton() {
+  return (
+    <>
+      <SkeletonTopBar title={getStrings().poolLog.history.title} />
+      <SkeletonStatus>
+        <Skeleton className="mt-3 h-3 w-24" />
+        <Rows count={5} end={false} />
+      </SkeletonStatus>
+    </>
+  );
+}
+
+/** S08 Collection: its name (a bone), the Pool-coloured hero, then who has and hasn't paid. */
+export function CollectionSkeleton() {
+  return (
+    <>
+      <SkeletonTopBar />
+      <SkeletonStatus>
+        <Skeleton className="mt-2 h-[166px]" />
+        <SectionBone>
+          <Rows count={4} />
+        </SectionBone>
+      </SkeletonStatus>
+    </>
+  );
+}
+
+/** S09 Pay: the amount, the PromptPay QR, then the main button. */
+export function PaySkeleton() {
+  return (
+    <>
+      <SkeletonTopBar title={getStrings().pay.title} />
+      <SkeletonStatus>
+        <Skeleton className="mt-3 h-3 w-32" />
+        <Skeleton className="mt-2 h-9 w-40" />
+        <Skeleton className="mx-auto mt-6 size-[220px]" />
+        <ButtonBone />
+      </SkeletonStatus>
+    </>
+  );
+}
+
+/** S07 New Collection: its fields, then the main button. */
+export function NewCollectionSkeleton() {
+  return (
+    <>
+      <SkeletonTopBar title={getStrings().collections.new.title} />
+      <SkeletonStatus>
+        <FieldBone />
+        <FieldBone />
+        <FieldBone />
+        <ButtonBone />
+      </SkeletonStatus>
+    </>
+  );
+}
+
+/** S16 Members: the count is data, so the title is a bone; then the help line and Member rows. */
+export function MembersSkeleton() {
+  return (
+    <>
+      <SkeletonTopBar />
+      <SkeletonStatus>
+        <Skeleton className="mb-1.5 h-3 w-[80%]" />
+        <Rows count={5} end={false} />
+      </SkeletonStatus>
+    </>
+  );
+}
+
+/** S04 Invite: the Trip's cover and name, the Invite link field, then the share buttons. */
+export function InviteSkeleton() {
+  return (
+    <>
+      <SkeletonTopBar title={getStrings().members.invite.title} />
+      <SkeletonStatus>
+        <Skeleton className="mt-2 h-[112px]" />
+        <Skeleton className="mt-3 h-6 w-[55%]" />
+        <Skeleton className="mt-2 h-3 w-[45%]" />
+        <FieldBone />
+        <ButtonBone />
+        <Skeleton className="mt-3 h-12" />
+      </SkeletonStatus>
+    </>
+  );
+}
+
+/** S05 Join: the full-bleed cover, who invited, the Trip name, who is in it, then the join button. */
+export function JoinSkeleton() {
+  return (
+    <SkeletonStatus>
+      <Skeleton className="-mx-4 h-[176px]" />
+      <Skeleton className="mt-4 h-3 w-40" />
+      <Skeleton className="mt-2 h-7 w-[60%]" />
+      <Skeleton className="mt-2 h-3 w-[50%]" />
+      <SectionBone>
+        <div className="mt-3 flex gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="flex w-14 flex-col items-center gap-1">
+              <Skeleton shape="round" className="size-11" />
+              <Skeleton className="h-3 w-10" />
+            </span>
+          ))}
+        </div>
+      </SectionBone>
+      <ButtonBone />
+    </SkeletonStatus>
+  );
+}
+
+/** S03 Create trip, step 1: the title and step bar, the detail fields, then ต่อไป. */
+export function NewTripSkeleton() {
+  return (
+    <div className="py-2">
+      <SkeletonTopBar title={getStrings().createTrip.title} />
+      <SkeletonStatus>
+        <div className="flex gap-1.5">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-1.5 flex-1" />
+          ))}
+        </div>
+        <Skeleton className="mt-2 h-3 w-32" />
+        <FieldBone />
+        <FieldBone />
+        <div className="grid grid-cols-2 gap-3">
+          <FieldBone />
+          <FieldBone />
+        </div>
+        <ButtonBone />
+      </SkeletonStatus>
+    </div>
+  );
+}
+
+/** S06c Trip settings: the look preview, then its rows. */
+export function SettingsSkeleton() {
+  return (
+    <>
+      <SkeletonTopBar title={getStrings().trip.settings.title} />
+      <SkeletonStatus>
+        <Skeleton className="mt-2 h-[112px]" />
+        <div className="mt-4 flex gap-2">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} shape="round" className="size-11" />
+          ))}
+        </div>
+        <SectionBone>
+          <Rows count={1} lead="square" end={false} />
+        </SectionBone>
+      </SkeletonStatus>
+    </>
+  );
+}
+
+/** LINE group link: the explanation, then the main button. */
+export function LineGroupSkeleton() {
+  return (
+    <>
+      <SkeletonTopBar title={getStrings().lineGroup.title} />
+      <SkeletonStatus>
+        <Skeleton className="mt-3 h-3.5 w-[85%]" />
+        <Skeleton className="mt-2 h-3.5 w-[60%]" />
+        <Skeleton className="mt-5 h-[120px]" />
+        <ButtonBone />
+      </SkeletonStatus>
+    </>
+  );
+}

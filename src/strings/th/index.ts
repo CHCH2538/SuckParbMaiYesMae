@@ -10,6 +10,7 @@ import { botReminder } from "./bot-reminder";
 import { botSlip } from "./bot-slip";
 import { collections } from "./collections";
 import { createTrip } from "./create-trip";
+import { errors } from "./errors";
 import { home } from "./home";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
@@ -46,4 +47,5 @@ export const th = {
   botReminder,
   lineGroup,
   share,
+  errors,
 } as const;
