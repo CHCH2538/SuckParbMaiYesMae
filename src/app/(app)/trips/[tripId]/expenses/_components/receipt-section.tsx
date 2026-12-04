@@ -21,7 +21,10 @@ export type ExpenseReceiptProps = {
    * WaiveReceiptSheet (`?waive=1`). Shown only while the Receipt is missing.
    */
   waive?: { href: string; openerId: string };
-  /** Same people: undo a waiver. Shown only while waived. */
+  /**
+   * Same people: undo a waiver. Shown only while waived. Not offered in SUC-21 (the data layer has no
+   * undo, and the waive sheet says so): leave it out.
+   */
   undo?: UndoReceiptWaiverProps;
 };
 
