@@ -1,0 +1,132 @@
+// SUC-14 Pool log and change history for the design system preview (dev only): every state.
+// The live screen with working filters is at /dev/preview/pool-log.
+import type { ReactNode } from "react";
+import { Section, TopBar } from "@/components/tp";
+import { tripStyle } from "@/components/tp/trip-style";
+import { PoolLogScreen } from "@/app/(app)/trips/[tripId]/pool-log/_components/pool-log-screen";
+import { poolLogMoreHref } from "@/app/(app)/trips/[tripId]/pool-log/_components/pool-log-href";
+import { RecentPoolLog } from "@/app/(app)/trips/[tripId]/pool-log/_components/recent-pool-log";
+import type { PoolLogFilters } from "@/app/(app)/trips/[tripId]/pool-log/_components/types";
+import { ChangeHistory } from "@/app/(app)/trips/[tripId]/pool-log/history/_components/change-history";
+import { CHANGES, POOL_ENTRIES, POOL_OPTIONS, POOL_TOTALS, filterPoolLog } from "./pool-log-fixtures";
+
+const BASE = "/dev/preview/pool-log";
+const HISTORY = `${BASE}/history`;
+
+function State({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="mt-6">
+      <p className="m-0 mb-2 text-small text-ink-muted" lang="en">
+        {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function Screen({ title, back, children }: { title: string; back: string; children: ReactNode }) {
+  return (
+    <div className="border-2 border-dashed border-line px-3 pb-4" style={tripStyle("tomato")}>
+      <TopBar as="h2" title={title} backHref={back} />
+      {children}
+    </div>
+  );
+}
+
+function Log({ filters = {}, more }: { filters?: PoolLogFilters; more?: boolean }) {
+  const { entries, match } = filterPoolLog(filters);
+  return (
+    <Screen title="บันทึกกองกลาง" back="#poollog">
+      <PoolLogScreen
+        totals={POOL_TOTALS}
+        entries={more ? entries.slice(0, 4) : entries}
+        filters={filters}
+        filterOptions={POOL_OPTIONS}
+        match={match}
+        basePath={BASE}
+        historyHref={HISTORY}
+        moreHref={more ? poolLogMoreHref(BASE, filters) : undefined}
+      />
+    </Screen>
+  );
+}
+
+export function PoolLogDemos() {
+  return (
+    <>
+      <State label="S12 list: totals, history link, search, filters, by day; Collection 2 has a custom name; กาย recorded by hand">
+        <Log />
+      </State>
+      <State label="S12 list, first page: ดูเพิ่ม adds 30 (?limit=60)">
+        <Log more />
+      </State>
+      <State label="S12 empty: totals at ฿0, no search or filters, history link stays">
+        <Screen title="บันทึกกองกลาง" back="#poollog">
+          <PoolLogScreen
+            totals={{ inSatang: 0, outSatang: 0, poolSatang: 0, shortfallSatang: 0 }}
+            entries={[]}
+            filters={{}}
+            filterOptions={{ members: POOL_OPTIONS.members, collections: [], days: [] }}
+            basePath={BASE}
+            historyHref={HISTORY}
+          />
+        </Screen>
+      </State>
+      <State label="S12 filtered by Member (นุ่น, the viewer): count and total replace the totals">
+        <Log filters={{ member: "m3" }} />
+      </State>
+      <State label="S12 search + Collection filter">
+        <Log filters={{ q: "ก", collection: "c1" }} />
+      </State>
+      <State label="S12 filtered-empty: two filters, nothing matches">
+        <Log filters={{ member: "m4", collection: "c2" }} />
+      </State>
+      <State label="S12 search-empty: names the search">
+        <Log filters={{ q: "บอล" }} />
+      </State>
+      <State label="Stage 2 look-ahead: Shortfall in the totals (ขาด, tomato, alert icon)">
+        <Screen title="บันทึกกองกลาง" back="#poollog">
+          <PoolLogScreen
+            totals={{ inSatang: 6_000_000, outSatang: 6_324_000, poolSatang: 0, shortfallSatang: 324_000 }}
+            entries={POOL_ENTRIES.slice(0, 2)}
+            filters={{}}
+            filterOptions={POOL_OPTIONS}
+            basePath={BASE}
+            historyHref={HISTORY}
+          />
+        </Screen>
+      </State>
+
+      <State label="RecentPoolLog: the Trip home slot (SUC-15), 3 rows with the day">
+        <div className="px-3 pb-4">
+          <RecentPoolLog entries={POOL_ENTRIES} allHref={BASE} />
+        </div>
+      </State>
+      <State label="RecentPoolLog empty">
+        <div className="px-3 pb-4">
+          <RecentPoolLog entries={[]} allHref={BASE} />
+        </div>
+      </State>
+
+      <State label="Change history: create (slip, manual, Collection), edit (amount, one Member, due date, name), delete with reason">
+        <Screen title="ประวัติการแก้ไข" back="#poollog">
+          <ChangeHistory changes={CHANGES} moreHref={`${HISTORY}?limit=60`} />
+        </Screen>
+      </State>
+      <State label="Change history: one record (?record=c2)">
+        <Screen title="ประวัติการแก้ไข" back="#poollog">
+          <ChangeHistory
+            changes={CHANGES.filter((c) => c.subject.recordId === "c2")}
+            recordFilter={{ subject: CHANGES[2]!.subject, clearHref: HISTORY }}
+          />
+        </Screen>
+      </State>
+      <State label="Change history empty">
+        <Screen title="ประวัติการแก้ไข" back="#poollog">
+          <ChangeHistory changes={[]} />
+        </Screen>
+      </State>
+      <Section title="Live screen" as="h3" link={{ href: BASE, label: "เปิด /dev/preview/pool-log" }} />
+    </>
+  );
+}

@@ -1,0 +1,123 @@
+// Trip home (SUC-15, ui-v1 S06a–S06d): the Pool wallet, my Collections, who has paid, my Balance.
+// Thai terms: กองกลาง = Pool wallet, บันทึกกองกลาง = Pool log, รอบเก็บเงิน = Collection, ยอดของฉัน = my Balance.
+export const tripHome = {
+  switcher: "สลับทริป ตอนนี้: {name}",
+  meta: "{destination} · {dates} · {count} คน",
+  chip: {
+    preTrip: "ก่อนเดินทาง · อีก {days} วัน",
+    preTripTomorrow: "ก่อนเดินทาง · พรุ่งนี้",
+    trip: "ระหว่างทริป · วันที่ {day} จาก {days}",
+    settling: "ช่วงเคลียร์เงิน",
+    closed: "ปิดทริปแล้ว",
+  },
+  moneyHolder: "คนถือเงิน",
+
+  hero: {
+    pool: "กองกลาง",
+    poolLeft: "กองกลางเหลือ",
+    myBalance: "ยอดของฉัน",
+    closed: "ปิดทริปแล้ว {date}",
+    closedValue: "ทุกคนเหลือ {amount}",
+    collected: "เก็บแล้ว {collected} จากเป้า {target}",
+    noMoney: "ยังไม่มีเงินเข้า",
+    spent: "ใช้ไป {spent} จาก {collected}",
+    shortfall: "ขาด {amount}",
+    owes: "ต้องจ่าย",
+    owed: "ได้คืน",
+    even: "เคลียร์แล้ว",
+  },
+
+  banner: {
+    waitingTitle: "สลิปรอคนถือเงินตรวจ",
+    waitingBody: "{holder}จะเช็กยอดในบัญชีแล้วยืนยัน ผลจะขึ้นที่หน้านี้ ไม่ต้องจ่ายซ้ำ",
+    shortfallTitle: "เงินกองกลางขาด {amount}",
+    shortfallBody: "ใช้ไปมากกว่าที่เก็บ {holder} (คนถือเงิน) ออกเงินตัวเองไปก่อน จะเคลียร์ตอนจบทริป",
+  },
+
+  collections: {
+    title: "รอบเก็บเงิน",
+    due: "ภายใน {date}",
+    mine: "ของฉัน",
+    pill: {
+      unpaid: "ยังไม่จ่าย",
+      overdue: "เลยกำหนด",
+      rejected: "สลิปไม่ผ่าน",
+      left: "เหลือ {amount}",
+      waiting: "รอคนถือเงินตรวจ",
+      paid: "จ่ายแล้ว",
+    },
+    note: {
+      partial: "จ่ายแล้ว {amount}",
+      waiting: "ส่งสลิปแล้ว {date} · {holder}เป็นคนตรวจ",
+      slip: "{name}ยืนยันแล้ว {date}",
+      manual: "{name}บันทึกเอง {date}",
+      over: "เกินมา {amount} เก็บไว้ในยอด",
+    },
+    pay: "จ่าย {amount}",
+    payEarly: "จ่ายรอบที่ {number} ก่อน {amount}",
+    payRest: "จ่ายที่เหลือ {amount}",
+    resend: "ส่งสลิปใหม่",
+    exempt: "ไม่ต้องจ่ายรอบนี้",
+    paidCount: "จ่ายแล้ว {paid} จาก {count} คน",
+    empty: {
+      title: "ยังไม่มีรอบเก็บเงิน",
+      body: "เริ่มเก็บเงินเข้ากองกลาง แล้วแชร์ในกลุ่ม LINE ให้ทุกคนกดจ่ายได้เลย",
+      start: "เริ่มเก็บเงิน",
+      invite: "ชวนเพื่อน",
+      wait: "รอคนสร้างทริปหรือคนถือเงินเริ่มเก็บเงิน แล้วจะเห็นยอดที่ต้องจ่ายที่นี่",
+    },
+  },
+
+  whoPaid: {
+    title: "ใครจ่ายแล้ว · {name}",
+    count: "จ่ายแล้ว {paid} จาก {count} คน",
+    all: "ดูทั้งหมด",
+    viewer: "{name} (ฉัน)",
+    waiting: "รอตรวจ",
+    status: {
+      paid: "จ่ายแล้ว",
+      unpaid: "ยังไม่จ่าย",
+      partial: "จ่ายบางส่วน",
+      waiting: "รอคนถือเงินตรวจ",
+    },
+  },
+
+  balance: {
+    title: "ยอดของฉัน",
+    sub: "จ่ายเข้า − ส่วนที่ต้องหาร",
+    subNoShares: "จ่ายเข้าแล้ว · ยังไม่มีรายจ่ายให้หาร",
+    owed: "ได้คืน",
+    owes: "ต้องจ่าย",
+    even: "ไม่ค้าง",
+  },
+
+  poolLog: {
+    title: "บันทึกกองกลาง",
+    all: "ดูทั้งหมด",
+    emptyPreTrip: "ยังไม่มีเงินเข้า พอมีคนจ่าย รายการจะขึ้นที่นี่",
+    empty: "ยังไม่มีรายการในกองกลาง",
+  },
+
+  itinerary: {
+    title: "แผนเที่ยว",
+    all: "ดูทั้งหมด",
+    empty: "ยังไม่มีแผนเที่ยว",
+    today: "วันนี้",
+  },
+
+  closed: {
+    collected: "เก็บเข้ากองกลาง",
+    spent: "ใช้ไปทั้งหมด",
+    poolLog: "บันทึกกองกลาง",
+    poolLogSub: "ดูได้อย่างเดียว",
+    members: "สมาชิกและยอด",
+    membersSub: "{count} คน",
+    locked: "ทริปปิดแล้ว แก้ไขข้อมูลไม่ได้",
+  },
+
+  tabs: {
+    home: "หน้าทริป",
+    poolLog: "กองกลาง",
+    members: "สมาชิก",
+  },
+};

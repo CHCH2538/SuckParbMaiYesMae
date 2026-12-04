@@ -281,6 +281,25 @@ describe("updateCollection and deleteCollection", () => {
     ]);
   });
 
+  it("refuses to delete when a payment lands between authorize and the write", async () => {
+    const tripId = await newTrip();
+    const { collectionId } = await createCollection.execute(ton(), input(tripId));
+    const listRows = fake.db.listRows.bind(fake.db);
+    let paymentReads = 0;
+    vi.spyOn(fake.db, "listRows").mockImplementation(async (params) => {
+      const result = await listRows(params as never);
+      // Right after authorize saw no payments, a Slip arrives.
+      if ((params as unknown as { tableId: string }).tableId === "payments" && ++paymentReads === 1) {
+        fake.tables("payments").push({ $id: "p1", tripId, collectionId, memberId: memberIdOf("น้อง"), amountSatang: 100, status: "waiting" });
+      }
+      return result as never;
+    });
+    await expect(deleteCollection.execute(ton(), { tripId, collectionId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(paymentReads).toBe(2);
+    expect(fake.tables("collections")).toHaveLength(1);
+    expect(fake.tables("change_history").map((c) => c.action)).toEqual(["collection_created"]);
+  });
+
   it("refuses to delete a Collection once anything is paid against it, or on a Closed Trip", async () => {
     const tripId = await newTrip();
     const { collectionId } = await createCollection.execute(ton(), input(tripId));

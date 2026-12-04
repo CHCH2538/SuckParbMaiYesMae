@@ -64,6 +64,10 @@ _Avoid_: Pool, kitty, fund
 The dated list of every movement of money into and out of the Pool wallet.
 _Avoid_: Ledger, transactions, history
 
+**Change history**:
+The read-only record of every create, edit and delete of a money record, with who made it, when, and the values before and after. Every Member of the Trip can see it.
+_Avoid_: Audit log, activity, edit log
+
 **Balance**:
 A Member's running position in a Trip: what they paid in and paid on others' behalf, minus their share of costs. Positive means they are owed money, negative means they owe.
 _Avoid_: Own wallet, credit, debt
@@ -75,6 +79,10 @@ _Avoid_: Settle-up, payout, refund
 **Collection**:
 A request for every Member to pay a stated amount into the Pool wallet by a due date. A Trip can have several, and the amount can differ per Member.
 _Avoid_: Round, fundraising, call for money
+
+**Payment**:
+Money a Member sends into the Pool wallet against a Collection. It counts once it is confirmed, from a checked Slip or by the Money holder recording it.
+_Avoid_: Contribution, deposit, top-up
 
 **Pool expense**:
 A cost charged to the Pool wallet and shared by all Members or a chosen subset of them.

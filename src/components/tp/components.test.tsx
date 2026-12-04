@@ -6,6 +6,7 @@ import { Button } from "./button";
 import { RadioChoices } from "./choice";
 import { Field, TextAreaField } from "./field";
 import { Pill } from "./pill";
+import { PoolHero } from "./pool-hero";
 import { TopBar } from "./top-bar";
 
 // Radix radio groups measure themselves; jsdom has no ResizeObserver.
@@ -112,6 +113,16 @@ describe("Amount", () => {
     expect(small.textContent).toBe("−฿770");
     expect(small.textContent!.charCodeAt(0)).toBe(0x2212);
     expect(big.querySelector(".tp-cur")?.textContent).toBe("฿");
+  });
+});
+
+describe("PoolHero", () => {
+  it("shows a signed amount with plus, or words in place of the amount with value", () => {
+    const { container, rerender } = render(<PoolHero label="ยอดของฉัน" satang={108000} plus />);
+    expect(container.querySelector(".tp-amt")?.textContent).toBe("+฿1,080");
+    rerender(<PoolHero label="ปิดทริปแล้ว 12 เม.ย." satang={0} value="ทุกคนเหลือ ฿0" />);
+    expect(container.querySelector(".tp-amt")).toBeNull();
+    expect(screen.getByText("ทุกคนเหลือ ฿0")).toBeTruthy();
   });
 });
 

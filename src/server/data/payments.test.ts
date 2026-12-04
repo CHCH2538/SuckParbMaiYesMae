@@ -121,6 +121,21 @@ describe("recordPayment: who may record", () => {
     await expect(mutation).rejects.toBeInstanceOf(ForbiddenError);
     expect(fake.tables("payments")).toEqual([]);
   });
+
+  it("refuses when the Trip closes between authorize and the write", async () => {
+    const { tripId, collectionId } = await setup();
+    const getRow = fake.db.getRow.bind(fake.db);
+    let tripReads = 0;
+    vi.spyOn(fake.db, "getRow").mockImplementation(async (params) => {
+      const row = { ...(await getRow(params as never)) };
+      // authorize read an open Trip; the Trip creator closes it before the write.
+      if ((params as unknown as { tableId: string }).tableId === "trips" && ++tripReads === 1) fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
+      return row as never;
+    });
+    await expect(recordPayment.execute(prae(), payment(tripId, collectionId))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(tripReads).toBe(2);
+    expect(fake.tables("payments")).toEqual([]);
+  });
 });
 
 describe("acceptMoneyHolder against a payment confirmed at the same time", () => {
@@ -273,6 +288,13 @@ describe("getPayFor", () => {
     await recordPayment.execute(prae(), payment(tripId, collectionId, { amount: "11,000" }));
     expect(await getPayFor(guy(), tripId, collectionId)).toEqual({ state: "nothing" });
     expect(await getPayFor(ton(), tripId, collectionId)).toEqual({ state: "nothing" });
+  });
+
+  it("shows no QR while a new Money holder is asked and hasn't answered", async () => {
+    const { tripId, collectionId } = await setup();
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
+    expect(await getPayFor(guy(), tripId, collectionId)).toEqual({ state: "holder_changing" });
+    expect(await getPayFor(prae(), tripId, collectionId)).toEqual({ state: "holder_changing" });
   });
 
   it("works for the Money holder paying their own share", async () => {

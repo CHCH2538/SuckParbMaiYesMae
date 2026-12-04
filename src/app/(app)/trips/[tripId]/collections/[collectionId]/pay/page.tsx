@@ -1,13 +1,16 @@
 import { notFound, redirect } from "next/navigation";
+import { Banner, TopBar } from "@/components/tp";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getPayFor } from "@/server/data/payments";
 import { qrSvg } from "@/server/qr-svg";
+import { getStrings } from "@/strings";
 import { PaySheet } from "./_components/pay-sheet";
 
 // S09 Pay: the viewer's own amount still owed for this Collection, as a PromptPay QR to the Money
 // holder. Members only ("not found" otherwise). The amount and the QR come from the server's records;
 // nothing in the URL sets them. Nothing left to pay (paid or exempt) goes back to the Collection.
+// While a new Money holder is asked, there is no QR: nobody knows yet whose account to pay.
 export default async function PayPage({ params }: PageProps<"/trips/[tripId]/collections/[collectionId]/pay">) {
   const { tripId, collectionId } = await params;
   const collectionPath = `/trips/${encodeURIComponent(tripId)}/collections/${encodeURIComponent(collectionId)}`;
@@ -15,6 +18,15 @@ export default async function PayPage({ params }: PageProps<"/trips/[tripId]/col
   const view = await getPayFor(await getDataContext(), tripId, collectionId);
   if (!view) notFound();
   if (view.state === "nothing") redirect(collectionPath);
+  if (view.state === "holder_changing") {
+    const t = getStrings().pay;
+    return (
+      <main className="flex flex-1 flex-col">
+        <TopBar title={t.title} backHref={collectionPath} />
+        <Banner variant="info" title={t.holderChangingTitle} body={t.holderChangingBody} className="mt-2" />
+      </main>
+    );
+  }
 
   return (
     <main className="flex flex-1 flex-col">
