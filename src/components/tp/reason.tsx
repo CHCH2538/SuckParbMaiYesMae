@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { cn } from "@/lib/utils";
 import { Avatar, type AvatarHead } from "./avatar";
+import { useStrings } from "@/strings/use-strings";
 
 export type ReasonProps = Omit<ComponentProps<"div">, "children"> & {
   /** The Money holder who wrote it. Blank when nobody is known: then no avatar is drawn. */
@@ -28,7 +29,7 @@ export function Reason({ name, head, text, heading, className, ...props }: Reaso
     >
       {hasName ? <Avatar name={name} head={head} size="sm" className="row-span-2" /> : null}
       <p className="m-0 text-[14px] leading-[1.4] font-bold">
-        {heading ?? format(getStrings().tp.reasonFrom, { name })}
+        {heading ?? format(useStrings().tp.reasonFrom, { name })}
       </p>
       <p className="m-0 text-[15px] leading-[1.5] font-medium [overflow-wrap:anywhere]">“{text}”</p>
     </div>

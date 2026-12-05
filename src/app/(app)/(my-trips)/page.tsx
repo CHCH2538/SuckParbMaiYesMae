@@ -8,12 +8,13 @@ import type { TripPhase } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { listTripsFor, type TripCard } from "@/server/data/trips";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { isInsideLine } from "@/lib/inside-line";
 import { themeKey } from "../trips/_components/look-draft";
 import { signOut } from "../actions";
 import { SavedToast } from "../trips/[tripId]/collections/[collectionId]/_components/saved-toast";
 import { dealt } from "./_components/deal";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 /** My Trips sections: each Trip's phase from the server, or closed; archived Trips last (SUC-46). */
 type Section = TripPhase | "closed" | "archived";
@@ -24,9 +25,10 @@ const sectionOf = (trip: TripCard): Section => (trip.archived ? "archived" : tri
 // settling, closed). A Trip in its Trip phase gets a wide tile; Create trip is the dashed tile among
 // the Pre-trip ones. The tiles deal in one after another when the screen opens (deal.ts).
 export default async function HomePage({ searchParams }: PageProps<"/">) {
+  await getLocale();
   await requireActor("/");
   const deletedTrip = (await searchParams).deletedTrip === "1";
-  const strings = getStrings();
+  const strings = getRequestStrings();
   const trips = await listTripsFor(await getDataContext());
   // Sign-out belongs to the website (S18). Inside LINE it would log the person out of a screen they
   // reach from their group chat.
@@ -95,7 +97,7 @@ function dealSections(trips: TripCard[]) {
 }
 
 function tileProps(trip: TripCard): TripTileProps {
-  const strings = getStrings();
+  const strings = getRequestStrings();
   const meta = `${formatThaiDateRange(trip.startDate, trip.endDate)} · ${format(strings.home.members, { count: trip.memberCount })}`;
   // The section heading names the phase; the pill is for what the viewer must do (A-5) and for closed,
   // which is a word plus the lock. Owed leaves out what waiting Slips cover; when they cover it all,

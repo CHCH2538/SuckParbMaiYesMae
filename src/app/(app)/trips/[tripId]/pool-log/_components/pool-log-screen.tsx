@@ -3,7 +3,7 @@ import { History, List as ListIcon, SearchX } from "lucide-react";
 import { Icon, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { ResultBlock } from "./day-group";
 import { PoolLogFilterBar } from "./pool-log-filter-bar";
 import { isFiltered } from "./pool-log-href";
@@ -11,6 +11,7 @@ import { PoolLogList } from "./pool-log-list";
 import { PoolLogSearch } from "./pool-log-search";
 import { PoolLogTotals } from "./pool-log-totals";
 import type { PoolLogEntry, PoolLogFilterOptions, PoolLogFilters, PoolLogMatch, PoolLogTotals as Totals } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type PoolLogScreenProps = {
   /** The whole Trip, never filtered. */
@@ -38,7 +39,7 @@ const linkClass =
  * matched), search, filters, then the entries by day. Read-only for every Member.
  */
 export function PoolLogScreen({ totals, entries, filters, filterOptions, match, basePath, historyHref, moreHref }: PoolLogScreenProps) {
-  const t = getStrings().poolLog;
+  const t = useStrings().poolLog;
   const filtered = isFiltered(filters);
   const nothingYet = !filtered && entries.length === 0;
 

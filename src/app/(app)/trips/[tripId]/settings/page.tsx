@@ -6,7 +6,6 @@ import { getDataContext } from "@/server/data";
 import { getReceivingAccountFor } from "@/server/data/pool-wallets";
 import { getDeleteTripFactsFor } from "@/server/data/trip-lifecycle";
 import { getTripFor } from "@/server/data/trips";
-import { getStrings } from "@/strings";
 import { ReceivingAccountRow } from "../../_components/receiving-account";
 import { SavedToast } from "../collections/[collectionId]/_components/saved-toast";
 import { ArchiveTripSheet } from "./_components/archive-trip-sheet";
@@ -14,12 +13,14 @@ import { DeleteTripSheet } from "./_components/delete-trip-sheet";
 import { LookEditor } from "./_components/look-editor";
 import { lifecycleOpenerIds, TripLifecycleSection } from "./_components/trip-lifecycle-section";
 import { archiveTripAction, deleteTripAction, unarchiveTripAction } from "./actions";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 // S17 Trip settings: the Trip creator only. Anyone else gets "not found", the same as a Trip they can't
 // see. The look only while the Trip accepts changes; the LINE group link (SUC-16) on a Closed Trip too,
 // so it can let the group go (SUC-28), never on an archived one; archive, bring back and delete
 // (SUC-46) in every phase, Closed or archived too.
 export default async function TripSettingsPage({ params, searchParams }: PageProps<"/trips/[tripId]/settings">) {
+  await getLocale();
   const { tripId } = await params;
   const query = await searchParams;
   await requireActor(`/trips/${encodeURIComponent(tripId)}/settings`);
@@ -28,7 +29,7 @@ export default async function TripSettingsPage({ params, searchParams }: PagePro
   const [trip, account] = await Promise.all([getTripFor(ctx, tripId), getReceivingAccountFor(ctx, tripId)]);
   if (!trip || !trip.isCreator) notFound();
 
-  const strings = getStrings();
+  const strings = getRequestStrings();
   const here = `/trips/${trip.id}/settings`;
   const sheetHref = (sheet: "archive" | "delete") => `${here}?${sheet}=1`;
   const editable = !trip.closed && !trip.archived;

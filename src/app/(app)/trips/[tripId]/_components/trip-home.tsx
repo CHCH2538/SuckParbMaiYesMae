@@ -10,6 +10,7 @@ import { CollectionDues } from "./collection-dues";
 import { ItineraryNext } from "./itinerary-next";
 import { TripHomeHero } from "./trip-home-hero";
 import type { HomePhase, TripHomeProps } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type { TripHomeProps } from "./types";
 
@@ -42,7 +43,7 @@ function PoolLogSection({
 
 function ClosedBody({ props, t }: { props: TripHomeProps; t: Strings }) {
   const c = t.closed;
-  const cs = getStrings().closeTrip.closed;
+  const cs = useStrings().closeTrip.closed;
   const settled = props.closedSettlement;
   const stat = (label: string, satang: number) => (
     <div className="border-t-2 border-ink pt-2 pb-3">
@@ -99,7 +100,7 @@ function ClosedBody({ props, t }: { props: TripHomeProps; t: Strings }) {
  * Settling: my Balance and Settlement. Closed: a read-only summary.
  */
 export function TripHome(props: TripHomeProps) {
-  const strings = getStrings();
+  const strings = useStrings();
   const t = strings.tripHome;
   const { trip, phaseInfo, viewer, pool, collections, balance, itinerary, hrefs, moneyHolderName } = props;
   const phase = phaseInfo.phase;

@@ -8,6 +8,7 @@ import { HiddenOnPath } from "../_components/hidden-on-path";
 import { LeftMemberBanner } from "../_components/left-member-banner";
 import { TripDeletedScreen } from "../_components/trip-deleted-screen";
 import { unarchiveTripAction } from "./settings/actions";
+import { getLocale } from "@/server/locale";
 
 // Every Trip screen's browser tab reads "<Trip name> · ทริปป่วน" (the root layout's template). Only a
 // Member gets the name; anyone else keeps the app name, so a shared link never leaks it.
@@ -25,6 +26,7 @@ export async function generateMetadata({ params }: LayoutProps<"/trips/[tripId]"
 // Balance one tap away. Not on their own Balance screen, which shows the banner itself, and not on an
 // Archived Trip: one banner per screen, and the Trip home's Balance row still shows their Balance.
 export default async function TripLayout({ children, params }: LayoutProps<"/trips/[tripId]">) {
+  await getLocale();
   const { tripId } = await params;
   const ctx = await getDataContext();
   const [trip, left] = await Promise.all([getTripFor(ctx, tripId), getLeftViewerFor(ctx, tripId)]);

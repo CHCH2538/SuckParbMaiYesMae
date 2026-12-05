@@ -4,9 +4,9 @@ import { useId } from "react";
 import { Search, X } from "lucide-react";
 import { Icon, buttonVariants } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
 import { poolLogHref } from "./pool-log-href";
 import type { PoolLogFilters } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type PoolLogSearchProps = {
   /** "/trips/<tripId>/pool-log". */
@@ -23,7 +23,7 @@ export type PoolLogSearchProps = {
  * what it matches.
  */
 export function PoolLogSearch({ basePath, filters, className }: PoolLogSearchProps) {
-  const t = getStrings().poolLog.search;
+  const t = useStrings().poolLog.search;
   const id = useId();
   return (
     <Form action={basePath} scroll={false} role="search" className={cn("flex items-stretch gap-2", className)}>

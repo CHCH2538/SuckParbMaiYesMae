@@ -6,6 +6,7 @@ import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
 import { resolveTripColors, switcherLens } from "@/domain/trip-theme";
 import { format, getStrings } from "@/strings";
 import type { HomeBalance, HomePool, HomeTrip, PhaseInfo } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type TripHomeHeroProps = {
   trip: HomeTrip;
@@ -80,7 +81,7 @@ function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | nul
       satang: 0,
       value:
         closedUnsettled > 0
-          ? format(getStrings().closeTrip.closed.heroUnsettled, { left: closedUnsettled })
+          ? format(useStrings().closeTrip.closed.heroUnsettled, { left: closedUnsettled })
           : format(t.hero.closedValue, { amount: b(0) }),
     };
   }
@@ -133,7 +134,7 @@ export function TripHomeHero({
   addExpenseHref,
   closedUnsettled = 0,
 }: TripHomeHeroProps) {
-  const t = getStrings().tripHome;
+  const t = useStrings().tripHome;
   const figures = poolFigures(phaseInfo, pool, balance, t, closedUnsettled);
   // The switcher's lens: white over light Trip colours, navy smoke over dark ones, in light and dark mode
   // alike, so it only ever adds contrast to the name on it (trip-theme.test.ts checks every colour).
@@ -182,7 +183,7 @@ export function TripHomeHero({
             href={settingsHref}
             icon={Settings}
             pendingTurn="notch"
-            label={getStrings().trip.settings.title}
+            label={useStrings().trip.settings.title}
             className="ml-auto bg-trip hover:bg-trip focus-visible:outline-offset-[-3px]"
           />
         ) : null}
@@ -203,7 +204,7 @@ export function TripHomeHero({
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {archived ? (
             <Pill variant="paid" icon={Archive} className={onTripSolid}>
-              {getStrings().tripLifecycle.archived.pill}
+              {useStrings().tripLifecycle.archived.pill}
             </Pill>
           ) : (
             <PhaseChip info={phaseInfo} t={t} />
@@ -226,7 +227,7 @@ export function TripHomeHero({
           addExpenseHref ? (
             <Link href={addExpenseHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
               <Icon icon={Plus} />
-              <span>{getStrings().expenses.form.titleNew}</span>
+              <span>{useStrings().expenses.form.titleNew}</span>
             </Link>
           ) : undefined
         }

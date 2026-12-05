@@ -7,7 +7,6 @@ import { getDataContext } from "@/server/data";
 import { getNewAdvanceFor } from "@/server/data/advances";
 import { canRecordPoolExpenseFor, getNewPoolExpenseFor } from "@/server/data/pool-expenses";
 import { getPoolLogFor } from "@/server/data/pool-log";
-import { getStrings } from "@/strings";
 import { recordAdvanceAction } from "../advances/actions";
 import { AdvanceForm } from "../advances/_components/advance-form";
 import { PaidBySwitch } from "../advances/_components/advance-row";
@@ -17,6 +16,7 @@ import { addExpenseCategoryAction, recordPoolExpenseAction } from "../expenses/a
 import { PoolExpenseForm } from "../expenses/_components/pool-expense-form";
 import { POOL_LOG_LIMIT, poolLogHref, poolLogMoreHref, readPoolLogFilters } from "./_components/pool-log-href";
 import { PoolLogScreen } from "./_components/pool-log-screen";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 // S12 Pool log: every Member of the Trip sees the same list; anyone else gets "not found". Search,
 // filters and paging come in the URL; the data layer drops a Member, Collection or category not in the
@@ -24,6 +24,7 @@ import { PoolLogScreen } from "./_components/pool-log-screen";
 // SUC-22: any Member of an open Trip records an Advance (`?advance=new`): through the Trip home's
 // "สำรองจ่ายของฉัน" (every Member), or S11's "who paid" switch (the Trip creator and Money holder).
 export default async function PoolLogPage({ params, searchParams }: PageProps<"/trips/[tripId]/pool-log">) {
+  await getLocale();
   const { tripId } = await params;
   const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -52,7 +53,7 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
         },
   );
   const canShowMore = view.hasMore && (view.filters.limit ?? POOL_LOG_LIMIT.start) < POOL_LOG_LIMIT.max;
-  const t = getStrings();
+  const t = getRequestStrings();
   // The search and filters stay on while S11 is open and after it closes.
   const here = poolLogHref(basePath, view.filters);
   const addHref = `${here}${here.includes("?") ? "&" : "?"}expense=new`;

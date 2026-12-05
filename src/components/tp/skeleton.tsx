@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
+import { useStrings } from "@/strings/use-strings";
 
 export type SkeletonProps = {
   /** block: a square-cornered bone (text lines, covers, cards). round: avatars and chips. */
@@ -42,7 +42,7 @@ export type SkeletonStatusProps = {
  */
 export function SkeletonStatus({ label, className, children }: SkeletonStatusProps) {
   const id = useId();
-  const text = label ?? getStrings().errors.loading;
+  const text = label ?? useStrings().errors.loading;
   return (
     <div role="status" aria-labelledby={id} className={className}>
       <div aria-hidden="true">{children}</div>

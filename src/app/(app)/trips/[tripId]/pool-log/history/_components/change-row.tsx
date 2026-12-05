@@ -6,6 +6,7 @@ import { bangkokDay, formatThaiDate, formatThaiTime } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
 import { customCollectionName, memberName } from "../../_components/pool-log-list";
 import type { ChangeEntry, ChangeField, ChangeSubject } from "../../_components/types";
+import { useStrings } from "@/strings/use-strings";
 
 type Strings = ReturnType<typeof getStrings>["poolLog"];
 
@@ -16,7 +17,7 @@ const collectionLabel = (subject: CollectionSubject, t: Strings) =>
   format(t.history.collection, { number: subject.collection.collectionNumber });
 
 /** "แพร ยืนยันสลิปของนุ่น", "ต้น แก้ไขเก็บเงินรอบที่ 2": who, the verb, and what. */
-export function changeTitle(change: ChangeEntry, t: Strings = getStrings().poolLog): string {
+export function changeTitle(change: ChangeEntry, t: Strings = useStrings().poolLog): string {
   const actor = memberName(change.actor, t);
   const { subject } = change;
   switch (subject.kind) {
@@ -38,7 +39,7 @@ export function changeTitle(change: ChangeEntry, t: Strings = getStrings().poolL
 }
 
 /** "การจ่ายของกาย · เก็บเงินรอบที่ 1" or "เก็บเงินรอบที่ 2": what one record's history is about. */
-export function subjectLabel(subject: ChangeSubject, t: Strings = getStrings().poolLog): string {
+export function subjectLabel(subject: ChangeSubject, t: Strings = useStrings().poolLog): string {
   switch (subject.kind) {
     case "collectionPayment":
       return format(t.history.payment.subject, { member: memberName(subject.member, t), collection: collectionLabel(subject, t) });
@@ -151,7 +152,7 @@ export type ChangeRowProps = {
  * carries a "ลบแล้ว" pill; create and edit say it in the verb. Nothing here can be pressed.
  */
 export function ChangeRow({ change, day }: ChangeRowProps) {
-  const t = getStrings().poolLog;
+  const t = useStrings().poolLog;
   const custom = "collection" in change.subject ? customCollectionName(change.subject.collection) : null;
   const sub = [custom, formatThaiTime(change.at, day ?? bangkokDay(change.at))].filter(Boolean).join(" · ");
 

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { ComponentProps, CSSProperties } from "react";
 import { Lock, Plus, type LucideIcon } from "lucide-react";
-import { getStrings } from "@/strings";
 import type { StickerId } from "@/domain/stickers";
 import { cn } from "@/lib/utils";
 import { Icon } from "./icon";
 import { Pill, type PillVariant } from "./pill";
 import { Sticker } from "./sticker";
 import { tripStyle, type TripThemeProp } from "./trip-style";
+import { useStrings } from "@/strings/use-strings";
 
 /** Two tiles per row; a wide tile (the Trip in progress) takes the full row. */
 export function TripTiles({ className, ...props }: ComponentProps<"ul">) {
@@ -122,7 +122,7 @@ export function AddTripTile({
         <span className="grid size-14 place-items-center rounded-full bg-sun text-on-sun">
           <Icon icon={Plus} size={26} strokeWidth={2.75} />
         </span>
-        <span>{label ?? getStrings().tp.addTrip}</span>
+        <span>{label ?? useStrings().tp.addTrip}</span>
       </Link>
     </li>
   );

@@ -10,7 +10,7 @@ import { getDataContext } from "@/server/data";
 import { getCollectionFor } from "@/server/data/collections";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { getTripFor } from "@/server/data/trips";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { leftPayNote } from "../../../_components/left-pill";
 import { themeKey } from "../../../_components/look-draft";
 import { AccountChangedNotice } from "../../../_components/receiving-account";
@@ -24,6 +24,7 @@ import { EditCollectionSheet } from "./_components/edit-collection-sheet";
 import { PayBar } from "./_components/pay-bar";
 import { RecordPaymentSheet } from "./_components/record-payment-sheet";
 import { collectionShareText, samePerMember } from "./_components/share-text";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 /** Whole days from one "YYYY-MM-DD" to a later one (both Bangkok calendar days). */
 function daysBetween(from: string, to: string): number {
@@ -36,6 +37,7 @@ function daysBetween(from: string, to: string): number {
 // while nothing is paid), and `?recorded=<id>` shows the "saved" toast once after recording, with
 // `&payment=<id>` offering the celebration card to share when the bot couldn't push it (SUC-45).
 export default async function CollectionPage({ params, searchParams }: PageProps<"/trips/[tripId]/collections/[collectionId]">) {
+  await getLocale();
   const { tripId, collectionId } = await params;
   const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -46,7 +48,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   const [view, trip] = await Promise.all([getCollectionFor(ctx, tripId, collectionId, today), getTripFor(ctx, tripId)]);
   if (!view || !trip) notFound();
 
-  const t = getStrings().collections;
+  const t = getRequestStrings().collections;
   const name = view.name ?? format(t.defaultName, { number: view.number });
   // While a new Money holder is asked, nothing can be recorded (the server refuses too).
   const canRecord = view.canManage && !view.isHolderChangePending;

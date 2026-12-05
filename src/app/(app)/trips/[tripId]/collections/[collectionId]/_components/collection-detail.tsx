@@ -11,6 +11,7 @@ import { bangkokDay, formatThaiDate } from "@/domain/thai-date";
 import { LeftPill } from "../../../../_components/left-pill";
 import { SavedToast } from "./saved-toast";
 import type { CollectionMemberRow, CollectionSummary, PaymentStatus } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type CollectionDetailProps = {
   summary: CollectionSummary;
@@ -205,8 +206,8 @@ export function CollectionDetail({
   recordedToast,
   hasPayBar,
 }: CollectionDetailProps) {
-  const t = getStrings().collections.detail;
-  const recordT = getStrings().collections.record;
+  const t = useStrings().collections.detail;
+  const recordT = useStrings().collections.record;
   const due = formatThaiDate(summary.dueDate);
   const unpaidCount = summary.memberCount - summary.paidCount;
 

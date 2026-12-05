@@ -6,17 +6,18 @@ import { format, getStrings } from "@/strings";
 import { ReceiptMarkedTitle } from "../../expenses/_components/receipt-mark";
 import { DayHeading, groupByDay } from "./day-group";
 import { ENTRY_DIRECTION, type PoolLogEntry, type PoolLogMemberRef } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 type Strings = ReturnType<typeof getStrings>;
 
 /** "นุ่น" or "นุ่น (ฉัน)". */
-export function memberName(member: PoolLogMemberRef, t: Strings["poolLog"] = getStrings().poolLog): string {
+export function memberName(member: PoolLogMemberRef, t: Strings["poolLog"] = useStrings().poolLog): string {
   return member.isViewer ? format(t.viewer, { name: member.displayName }) : member.displayName;
 }
 
 /** A Collection's own name, only when it is not the default "เก็บเงินรอบที่ n". */
 export function customCollectionName(collection: { collectionNumber: number; name: string }): string | null {
-  const fallback = format(getStrings().collections.defaultName, { number: collection.collectionNumber });
+  const fallback = format(useStrings().collections.defaultName, { number: collection.collectionNumber });
   return collection.name.trim() && collection.name !== fallback ? collection.name : null;
 }
 
@@ -30,7 +31,7 @@ export type PoolLogRowProps = {
 
 /** One movement: tile (round in, square out), who and what, the signed amount and its direction in words. */
 export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
-  const t = getStrings().poolLog;
+  const t = useStrings().poolLog;
   const direction = ENTRY_DIRECTION[entry.kind];
   const day = showDay ? formatThaiDate(bangkokDay(entry.at)) : null;
 

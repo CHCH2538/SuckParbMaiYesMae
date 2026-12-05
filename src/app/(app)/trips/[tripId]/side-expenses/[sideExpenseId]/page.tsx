@@ -2,19 +2,20 @@ import { notFound } from "next/navigation";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getSideExpenseFor } from "@/server/data/side-expenses";
-import { getStrings } from "@/strings";
 import { SavedToast } from "../../collections/[collectionId]/_components/saved-toast";
 import { deleteSideExpenseAction, updateSideExpenseAction } from "../actions";
 import { DeleteSideExpenseSheet } from "../_components/delete-side-expense-sheet";
 import { SIDE_DELETE_ID, SIDE_EDIT_ID, SideExpenseDetail } from "../_components/side-expense-detail";
 import { SideExpenseForm } from "../_components/side-expense-form";
 import { sideExpensesPath } from "../row-data";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 // SUC-23 Side expense detail: every Member of the Trip sees it; anyone else (or another Trip's) gets
 // "not found". Only the Member who recorded it, while the Trip accepts changes, gets `?edit=1` (the form)
 // and `?delete=1` (the confirm step); the server checks again on save. `?from=home` sends Back to the
 // Trip home (else the list); `?edited=1` shows the one-time "saved" toast.
 export default async function SideExpensePage({ params, searchParams }: PageProps<"/trips/[tripId]/side-expenses/[sideExpenseId]">) {
+  await getLocale();
   const { tripId, sideExpenseId } = await params;
   const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -65,7 +66,7 @@ export default async function SideExpensePage({ params, searchParams }: PageProp
           openerId={SIDE_DELETE_ID}
         />
       ) : null}
-      {query.edited === "1" ? <SavedToast message={getStrings().sideExpenses.toast.edited} clearHref={withFrom()} /> : null}
+      {query.edited === "1" ? <SavedToast message={getRequestStrings().sideExpenses.toast.edited} clearHref={withFrom()} /> : null}
     </main>
   );
 }

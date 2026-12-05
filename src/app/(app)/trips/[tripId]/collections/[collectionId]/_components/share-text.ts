@@ -1,6 +1,7 @@
 import { formatBaht, type Satang } from "@/domain/money";
 import { formatThaiDate } from "@/domain/thai-date";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
+import { getRequestStrings } from "@/server/locale";
 
 /**
  * The Collection notice for the LINE group (C2): name, due date, the pay link, and the amount per
@@ -18,7 +19,7 @@ export function collectionShareText({
   owedSatang: readonly Satang[];
   payUrl: string;
 }): string {
-  const t = getStrings().collections.share;
+  const t = getRequestStrings().collections.share;
   const same = samePerMember(owedSatang);
   const values = { name, date: formatThaiDate(dueDate), url: payUrl };
   return same === undefined ? format(t.textNoAmount, values) : format(t.text, { ...values, amount: formatBaht(same) });

@@ -4,11 +4,12 @@ import Link from "next/link";
 import { Check, Clock, ScanLine, X } from "lucide-react";
 import { Amount, Icon, Pill, Reason, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { CelebrateOnce } from "./celebrate-once";
 import { formatThaiTime } from "@/domain/thai-date";
 import { SlipDetails, SlipGlyph, SlipResult, SlipThumb, safeSlipSrc } from "./slip-result";
 import type { SlipContext, SlipState } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type SlipStatusProps = SlipContext & {
   slip: Exclude<SlipState, { status: "none" }>;
@@ -19,11 +20,11 @@ export type SlipStatusProps = SlipContext & {
 };
 
 export function collectionLabel(collectionNumber: number, collectionName?: string): string {
-  return collectionName?.trim() || format(getStrings().slip.collection, { number: collectionNumber });
+  return collectionName?.trim() || format(useStrings().slip.collection, { number: collectionNumber });
 }
 
 export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: SlipStatusProps) {
-  const t = getStrings().slip;
+  const t = useStrings().slip;
   const holder = context.holder.displayName;
   const collection = collectionLabel(context.collectionNumber, context.collectionName);
   const backToTrip = (primary: boolean) => (

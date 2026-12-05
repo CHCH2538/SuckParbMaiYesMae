@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { leftPayNote } from "../../_components/left-pill";
 import type { HomeCollection, WhoPaidMember } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type CollectionDuesProps = {
   /** Sorted by dueDate. Empty shows the no-Collection state. */
@@ -76,7 +77,7 @@ function Due({ c, primary, viewOnly, holder, t }: { c: HomeCollection; primary: 
         // As S10: someone other than the Money holder now (or who has left) is named as such; with no
         // name known, nobody is named.
         const by = v.rejection.byName.trim();
-        const slipT = getStrings().slip;
+        const slipT = useStrings().slip;
         const heading = !by ? slipT.reasonNoName : by === holder ? undefined : format(slipT.reasonFromEarlier, { name: by });
         after = <Reason name={by} heading={heading} text={v.rejection.reason} className="mt-3" />;
         action = { label: s.resend, href: c.slipHref ?? c.payHref };
@@ -271,7 +272,7 @@ export function CollectionDues({
   empty = "start",
   viewOnly = false,
 }: CollectionDuesProps) {
-  const t = getStrings().tripHome;
+  const t = useStrings().tripHome;
   const newLink = canCreateCollection ? { href: newCollectionHref, label: t.collections.newRound, icon: Plus, named: true } : undefined;
   if (collections.length === 0 && empty === "allPaid") {
     return (
