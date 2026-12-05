@@ -68,10 +68,46 @@ export const receivingAccount = {
     forbidden: "เฉพาะคนถือเงินเปลี่ยนบัญชีรับเงินได้",
     failed: "เปลี่ยนไม่สำเร็จ ลองอีกครั้ง",
     invalid: "ใช้เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน 13 หลัก ที่ผูกพร้อมเพย์",
-    toast: "เปลี่ยนพร้อมเพย์รับเงินแล้ว",
+    /** SUC-62 (designer 12208 §4f): changed with no wait (nothing paid yet). */
+    toast: "เปลี่ยนแล้ว แจ้งสมาชิกทุกคนแล้ว",
     /** SUC-62 (designer 12208 §4f): saved, and it waits. `{when}`: the day and Bangkok time. */
-    toastWaiting: "บันทึกแล้ว บัญชีใหม่เริ่มใช้ {when}",
+    toastWaiting: "บันทึกแล้ว บัญชีใหม่เริ่มใช้ {when} แจ้งสมาชิกทุกคนแล้ว",
   },
+  /**
+   * SUC-62 (designer 12208 §4): a new account waiting its 12 hours. Info tone, on the change screen, Trip
+   * home, the Collection screens and Trip settings. `{when}`, `{requestedAt}`: the day and Bangkok time.
+   */
+  pending: {
+    /** §4a: the Money holder and the Trip creator, who can cancel. */
+    title: "กำลังจะเปลี่ยนบัญชีรับเงิน",
+    body: "บัญชีใหม่ลงท้าย {last4} จะเริ่มใช้ {when} ระหว่างนี้ทุกคนยังโอนเข้าบัญชีเดิมลงท้าย {oldLast4}",
+    by: "{name}ขอเปลี่ยนเมื่อ {requestedAt}",
+    why: "รอ 12 ชั่วโมงเพื่อให้ทุกคนเห็นก่อน ถ้าไม่ได้ขอเปลี่ยน กดยกเลิกได้เลย",
+    cancel: "ยกเลิกการเปลี่ยน",
+    /** §4b: every other Member. */
+    member: {
+      title: "บัญชีรับเงินกำลังจะเปลี่ยน",
+      body: "ตอนนี้ยังไม่มีอะไรเปลี่ยน โอนเข้าบัญชีเดิมลงท้าย {oldLast4} ได้ตามปกติ บัญชีใหม่ลงท้าย {last4} เริ่มใช้ {when}",
+      ask: "ถ้าดูไม่ถูก บอก{holder}หรือ{creator}ให้กดยกเลิก",
+    },
+    /** §4c: one line above the pay QR, which stays the old account's. */
+    payLine: "โอนเข้าบัญชีนี้ได้ตามปกติ จะเปลี่ยนเป็นบัญชีลงท้าย {last4} {when}",
+    /** §4d: Trip settings' receiving-account row. */
+    settingsSub: "ลงท้าย {oldLast4} · กำลังเปลี่ยนเป็น {last4} เริ่ม {when}",
+    /** The cancel confirm sheet, and the toast after. */
+    sheet: {
+      title: "ยกเลิกการเปลี่ยนบัญชี?",
+      body: "บัญชีเดิมลงท้าย {oldLast4} ใช้ต่อ สมาชิกทุกคนจะเห็นว่ายกเลิกแล้ว",
+      confirm: "ยกเลิกการเปลี่ยน",
+      keep: "ไม่ยกเลิก",
+      busy: "กำลังยกเลิก…",
+    },
+    cancelled: "ยกเลิกแล้ว บัญชีเดิมใช้ต่อ",
+    /** Not in 12208: draft, designer to review. Already taken effect or cancelled by the other one. */
+    cancelFailed: "ยกเลิกไม่สำเร็จ ลองอีกครั้ง",
+  },
+  /** SUC-62 §4g: every Member, for 24 hours after a change that took effect. */
+  changedBanner: "{name}เปลี่ยนบัญชีรับเงินเป็นบัญชีลงท้าย {last4} เมื่อ {when}",
   /** The 7-day notice on the pay screen (S09) and the Collection screen. */
   notice: {
     title: "{name}เปลี่ยนบัญชีรับเงินเมื่อ {date}",

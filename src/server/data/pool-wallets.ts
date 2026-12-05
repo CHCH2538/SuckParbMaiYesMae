@@ -582,3 +582,88 @@ export async function getAccountChangedNotice(db: Ctx["db"], tripId: string, now
   if (!latest || now - Date.parse(latest.$createdAt) >= ACCOUNT_CHANGED_NOTICE_MS) return null;
   return { holderName: latest.memberName ? shownName(latest.memberName) : "", changedOn: bangkokDay(latest.$createdAt) };
 }
+
+// ---------------------------------------------------------------- SUC-62: notices
+
+/** How long every Member sees a receiving account changed with no wait (designer 12208 §4g). */
+export const ACCOUNT_CHANGED_BANNER_MS = 24 * 60 * 60_000;
+
+/**
+ * The latest change of the receiving account while it is under 24 hours old, for the banner on the
+ * Trip's money screens (SUC-62 §4g): who changed it, the new account's last 4 digits (from the masked
+ * value the history row keeps) and when. A Member only; null otherwise.
+ */
+export async function getRecentReceivingAccountChangeFor(
+  ctx: Ctx,
+  tripId: string,
+  now = Date.now(),
+): Promise<RecentReceivingAccountChange | null> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
+  const me = await getMemberByUser(ctx.db, tripId, ctx.actor.userId);
+  if (!me) return null;
+  const { rows } = await ctx.db.listRows<ChangeRow & { fields: string | null }>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.changeHistory,
+    queries: [Query.equal("tripId", tripId), Query.equal("action", "promptpay_changed"), Query.orderDesc("$createdAt"), Query.limit(1)],
+    total: false,
+  });
+  const latest = rows[0];
+  if (!latest || now - Date.parse(latest.$createdAt) >= ACCOUNT_CHANGED_BANNER_MS) return null;
+  let after: unknown;
+  try {
+    after = (JSON.parse(latest.fields ?? "[]") as { field?: string; after?: unknown }[]).find((f) => f.field === "promptPayId")?.after;
+  } catch {
+    return null;
+  }
+  const last4 = typeof after === "string" ? after.replace(/\D/g, "").slice(-4) : "";
+  if (last4.length !== 4) return null;
+  return { name: latest.memberName ? shownName(latest.memberName) : "", last4, changedAt: new Date(latest.$createdAt).toISOString() };
+}
+
+/** A recent change of the receiving account, for SUC-62 §4g's banner. */
+export type RecentReceivingAccountChange = { name: string; last4: string; changedAt: string };
+
+/**
+ * What a Trip's money screens say about its receiving account (SUC-62 §4): a waiting change if there is
+ * one, else a change from the last 24 hours, else nothing. Never both: while a new account waits, the
+ * banner about it is the one that matters. Members only.
+ */
+export async function getReceivingAccountStatusFor(
+  ctx: Ctx,
+  tripId: string,
+  now = Date.now(),
+): Promise<{ waiting: WaitingReceivingAccount | null; recent: RecentReceivingAccountChange | null }> {
+  const waiting = await getWaitingReceivingAccountFor(ctx, tripId);
+  return { waiting, recent: waiting ? null : await getRecentReceivingAccountChangeFor(ctx, tripId, now) };
+}
+
+/** What the bot's notices about the receiving account say (SUC-62 PR C). Last 4 digits only, and the LINE user IDs to send to. */
+export type ReceivingAccountNoticeFacts = {
+  trip: TripRecord;
+  holder: { memberId: string; name: string; userId: string | null };
+  creator: { name: string; userId: string };
+  /** The account in use now: its last 4 digits. */
+  last4: string | null;
+  waiting: { last4: string; oldLast4: string; effectiveAt: string } | null;
+};
+
+/** Read after a change is committed, for its notices. Null when the Trip or its wallet is gone, or it is Closed or archived. */
+export async function receivingAccountNoticeFacts(db: Ctx["db"], tripId: string): Promise<ReceivingAccountNoticeFacts | null> {
+  if (!rowId.safeParse(tripId).success) return null;
+  const trip = await getTripRecord(db, tripId);
+  if (!trip || !acceptsChanges(trip)) return null;
+  const wallet = await walletNow(db, tripId, trip);
+  if (!wallet) return null;
+  const [holder, creator] = await Promise.all([getMemberOfTrip(db, tripId, wallet.moneyHolderMemberId), getMemberByUser(db, tripId, trip.creatorUserId)]);
+  const inUse = tripPromptPayIdOf(wallet.promptPayId);
+  const waiting = waitingAccountOf(wallet, trip);
+  const next = waiting && !isDue(waiting) ? parseStoredPromptPayId(openPromptPayId("pool_wallets.pendingPromptPayId", waiting.sealed)) : null;
+  return {
+    trip,
+    holder: { memberId: wallet.moneyHolderMemberId, name: holder ? shownName(holder.name) : "", userId: holder?.userId ?? null },
+    creator: { name: creator ? shownName(creator.name) : "", userId: trip.creatorUserId },
+    last4: inUse ? inUse.value.slice(-4) : null,
+    waiting:
+      waiting && next && inUse ? { last4: next.value.slice(-4), oldLast4: inUse.value.slice(-4), effectiveAt: new Date(waiting.effectiveAt).toISOString() } : null,
+  };
+}

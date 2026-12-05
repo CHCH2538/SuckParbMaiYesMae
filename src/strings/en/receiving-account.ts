@@ -67,10 +67,46 @@ export const receivingAccount = {
     forbidden: "Only the Money holder can change the receiving account.",
     failed: "Couldn't change it. Try again.",
     invalid: "Use a 10-digit mobile number or 13-digit national ID number linked to PromptPay",
-    toast: "Receiving PromptPay changed",
+    /** SUC-62 (designer 12208 §4f): changed with no wait (nothing paid yet). */
+    toast: "Changed. Every Member has been told.",
     /** SUC-62 (designer 12208 §4f): saved, and it waits. `{when}`: the day and Bangkok time. */
-    toastWaiting: "Saved. The new account starts {when}.",
+    toastWaiting: "Saved. The new account starts {when}. Every Member has been told.",
   },
+  /**
+   * SUC-62 (designer 12208 §4): a new account waiting its 12 hours. Info tone, on the change screen, Trip
+   * home, the Collection screens and Trip settings. `{when}`, `{requestedAt}`: the day and Bangkok time.
+   */
+  pending: {
+    /** §4a: the Money holder and the Trip creator, who can cancel. */
+    title: "Receiving account change pending",
+    body: "The new account ending {last4} starts {when}. Until then, everyone still pays into the old account ending {oldLast4}.",
+    by: "{name} asked for it {requestedAt}.",
+    why: "There's a 12-hour wait so everyone sees it first. If you didn't ask for this, cancel it now.",
+    cancel: "Cancel the change",
+    /** §4b: every other Member. */
+    member: {
+      title: "The receiving account is about to change",
+      body: "Nothing has changed yet: keep paying into the old account ending {oldLast4}. The new account ending {last4} starts {when}.",
+      ask: "If this looks wrong, ask {holder} or {creator} to cancel it.",
+    },
+    /** §4c: one line above the pay QR, which stays the old account's. */
+    payLine: "Pay into this account as usual. It changes to the account ending {last4} {when}.",
+    /** §4d: Trip settings' receiving-account row. */
+    settingsSub: "Ending {oldLast4} · changing to {last4} at {when}",
+    /** The cancel confirm sheet, and the toast after. */
+    sheet: {
+      title: "Cancel the account change?",
+      body: "The old account ending {oldLast4} stays. Every Member sees that it was cancelled.",
+      confirm: "Cancel the change",
+      keep: "Don't cancel",
+      busy: "Cancelling…",
+    },
+    cancelled: "Cancelled. The old account stays.",
+    /** Not in 12208: draft, designer to review. Already taken effect or cancelled by the other one. */
+    cancelFailed: "Couldn't cancel. Try again.",
+  },
+  /** SUC-62 §4g: every Member, for 24 hours after a change that took effect. */
+  changedBanner: "{name} changed the receiving account to the one ending {last4} at {when}.",
   /** The 7-day notice on the pay screen (S09) and the Collection screen. */
   notice: {
     title: "{name} changed the receiving account on {date}",
