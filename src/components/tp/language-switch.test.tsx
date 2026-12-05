@@ -25,4 +25,16 @@ describe("LanguageSwitch (SUC-30)", () => {
     expect(english.getAttribute("name")).toBe("locale");
     expect(english.getAttribute("value")).toBe("en");
   });
+
+  it("on a dark backdrop: cream outline and text, the current one cream with navy text, a sun focus ring", () => {
+    render(<LanguageSwitch current="th" action={() => {}} tone="onDark" />);
+    const thai = screen.getByRole("button", { name: "ไทย" });
+    const english = screen.getByRole("button", { name: "English" });
+    expect(thai.className).toContain("bg-cream");
+    expect(thai.className).toContain("text-navy");
+    expect(english.className).toContain("text-cream");
+    expect(english.className).toContain("focus-visible:outline-sun");
+    expect(english.className).not.toContain("text-ink");
+    expect(english.parentElement!.className).toContain("border-cream");
+  });
 });
