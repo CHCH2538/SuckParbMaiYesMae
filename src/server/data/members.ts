@@ -258,17 +258,25 @@ export const joinTrip = defineMutation({
   },
 });
 
-/** The Trip creator adds a Name-only Member (a child, or someone who won't sign in). */
+/** The Trip creator adds a Name-only Member (a child, or someone who won't sign in). Change history: member_added. */
 export const addNameOnlyMember = defineMutation({
   name: "addNameOnlyMember",
   input: z.object({ tripId: rowId, name: z.string().trim().min(1).max(80) }),
   authorize: async (ctx, input) => (await creatorOfOpenTrip(ctx, input.tripId)) !== null,
-  run: async ({ db }, input) => {
-    await db.createRow({
-      databaseId: DATABASE_ID,
-      tableId: TABLES.members,
-      rowId: ID.unique(),
-      data: { tripId: input.tripId, userId: null, name: input.name },
+  run: async (ctx, input) => {
+    const { db } = ctx;
+    const me = await actorMemberRow(ctx, input.tripId);
+    if (!me) throw new ForbiddenError("addNameOnlyMember");
+    const memberId = ID.unique();
+    await inTransaction(db, async (transactionId) => {
+      await db.createRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.members,
+        rowId: memberId,
+        data: { tripId: input.tripId, userId: null, name: input.name },
+        transactionId,
+      });
+      await addChange(db, { tripId: input.tripId, memberId: me.$id, memberName: me.name, action: "member_added", targetId: memberId }, transactionId);
     });
   },
 });
@@ -276,6 +284,7 @@ export const addNameOnlyMember = defineMutation({
 /**
  * The Trip creator removes a Member who has nothing recorded. Never the Trip creator themself, never
  * the current Money holder. An open Money holder request to them and any claim on them go too.
+ * Change history: member_removed, keeping their name, since their row goes.
  */
 export const removeMember = defineMutation({
   name: "removeMember",
@@ -284,8 +293,23 @@ export const removeMember = defineMutation({
   run: async (ctx, input) => {
     const { db } = ctx;
     // Read again: a payment or a Slip may have been recorded since `authorize` (SUC-56 M3).
-    if (!(await removableNow(ctx, input.tripId, input.memberId))) throw new ForbiddenError("removeMember");
-    await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: input.memberId });
+    const [member, me] = await Promise.all([removableNow(ctx, input.tripId, input.memberId), actorMemberRow(ctx, input.tripId)]);
+    if (!member || !me) throw new ForbiddenError("removeMember");
+    await inTransaction(db, async (transactionId) => {
+      await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: member.$id, transactionId });
+      await addChange(
+        db,
+        {
+          tripId: input.tripId,
+          memberId: me.$id,
+          memberName: me.name,
+          action: "member_removed",
+          targetId: member.$id,
+          fields: [{ field: "memberName", before: member.name }],
+        },
+        transactionId,
+      );
+    });
     await Promise.all([clearPendingHolderIf(db, input.tripId, input.memberId), deleteClaimsOn(db, input.memberId)]);
   },
 });

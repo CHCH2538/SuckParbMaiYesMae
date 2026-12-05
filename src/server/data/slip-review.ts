@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import type { Satang } from "@/domain/money";
@@ -125,6 +126,9 @@ export const confirmSlip = defineMutation({
   },
 });
 
+/** The Change history row of a Slip's reject: one per Slip, named by a hash so the row never holds the Slip's ID. */
+const rejectChangeId = (slipId: string) => createHash("sha256").update(`${slipId}|reject`).digest("hex").slice(0, 36);
+
 const rejectReason = z.string().transform((text, ctx) => {
   const reason = text.trim();
   const code = !reason ? "required" : reason.length > 200 ? "too_long" : null;
@@ -135,9 +139,9 @@ const rejectReason = z.string().transform((text, ctx) => {
 
 /**
  * S14 reject: the Money holder says no, with a reason (1–200 characters) only the sender sees. Nothing
- * is counted: the waiting payment goes, so everyone else sees the Member as unpaid, never "rejected"
- * (no change history row either: the Slip itself keeps who, when and why). The Slip keeps its QR, so
- * the same transfer can't be sent again.
+ * is counted: the waiting payment goes. The Slip itself keeps who, when and why; the Change history
+ * (SUC-61) gets slip_rejected with who rejected whose Slip, never the reason nor the Slip's ID (its
+ * image's file ID). The Slip keeps its QR, so the same transfer can't be sent again.
  */
 export const rejectSlip = defineMutation({
   name: "rejectSlip",
@@ -165,9 +169,16 @@ export const rejectSlip = defineMutation({
         },
         transactionId,
       });
+      // One reject per Slip: a second at the same moment reuses this row ID, fails and rolls back.
+      await addChange(
+        db,
+        { rowId: rejectChangeId(slip.$id), tripId: input.tripId, memberId: me.$id, memberName: me.name, action: "slip_rejected", targetId: slip.memberId },
+        transactionId,
+      );
       await db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+      if (isConflict(error)) throw new ForbiddenError("rejectSlip");
       throw error;
     }
     return { memberId: slip.memberId };

@@ -11,8 +11,8 @@ import { getStrings } from "@/strings";
 import { getRequestStrings } from "@/strings/use-strings";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
 import type { ChangeAction as StoredAction } from "./change-history";
-import { keptName } from "./member-name";
-import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows } from "./collections";
+import { keptName, shownName } from "./member-name";
+import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows, poolWalletRoles } from "./collections";
 import type { MutationContext } from "./mutation";
 import {
   everyoneOf,
@@ -426,7 +426,15 @@ export type ChangeSubject =
   | { kind: "collectionPayment"; recordId: string; member: PoolLogMemberRef; collection: PoolLogCollectionRef; via: "slip" | "manual" }
   | { kind: "collection"; recordId: string; collection: PoolLogCollectionRef }
   /** By its title now; a deleted one by its title when deleted. */
-  | { kind: "poolExpense"; recordId: string; title: string };
+  | { kind: "poolExpense"; recordId: string; title: string }
+  /** SUC-61: a Member added or removed; a removed one by the name the remove row kept. */
+  | { kind: "member"; recordId: string; member: PoolLogMemberRef }
+  /** SUC-61: the Invite link made (create) or turned off (edit). recordId: the Trip. */
+  | { kind: "inviteLink"; recordId: string }
+  /** SUC-61: a Slip rejected (edit), by its sender. recordId: the sender; no Slip ID, no reason. */
+  | { kind: "slip"; recordId: string; member: PoolLogMemberRef }
+  /** SUC-61: a Settlement transfer the payer marked sent (create), by its receiver. */
+  | { kind: "settlementTransfer"; recordId: string; member: PoolLogMemberRef };
 
 export type ChangeField =
   | { field: "amount"; before?: Satang; after?: Satang }
@@ -469,6 +477,13 @@ const ACTIONS: Partial<Record<StoredAction, ChangeEntry["action"]>> = {
   pool_expense_updated: "edit",
   pool_expense_deleted: "delete",
   payment_voided: "void",
+  // SUC-61: not money records, but shown so nothing about the Trip's people, link or Slips goes untraced.
+  member_added: "create",
+  member_removed: "delete",
+  invite_link_created: "create",
+  invite_link_turned_off: "edit",
+  slip_rejected: "edit",
+  settlement_transfer_sent: "create",
 };
 
 const value = z.union([z.string(), z.number(), z.array(z.string()), z.null()]).optional();
@@ -547,6 +562,14 @@ function toChangeFields(json: string | null, subject: ChangeSubject, refs: Refs,
 }
 
 /**
+ * PM (SUC-61, option b): a rejected Slip is shown only to its sender (targetId), whoever rejected it
+ * (memberId) and the Money holder now. Everyone else's history leaves it out, with no gap.
+ */
+function isShownTo(row: ChangeRow, viewerId: string, holderId: string | null): boolean {
+  return row.action !== "slip_rejected" || viewerId === row.targetId || viewerId === row.memberId || viewerId === holderId;
+}
+
+/**
  * The Trip's Change history: every create, edit and delete of a Collection, payment or Pool expense,
  * newest first, with who did it and each field before and after. `record` narrows it to one record.
  */
@@ -558,14 +581,17 @@ export async function getChangeHistoryFor(
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const [refs, payments, rows, memberRows, expenses, categories] = await Promise.all([
+  const [refs, payments, everyRow, memberRows, expenses, categories, { holderId }] = await Promise.all([
     loadRefs(ctx.db, tripId, me.$id),
     listPaymentRowsOfTrip(ctx.db, tripId, undefined, { withVoided: true }),
     listChangeRows(ctx.db, tripId),
     listMemberRows(ctx.db, tripId),
     listExpenseRows(ctx.db, tripId),
     listCategories(ctx.db, tripId),
+    poolWalletRoles(ctx.db, tripId),
   ]);
+  // Before anything is named, counted or paged: a row the viewer may not see leaves no trace.
+  const rows = everyRow.filter((row) => isShownTo(row, me.$id, holderId));
   const paymentById = new Map(payments.map((p) => [p.$id, p]));
   const names: ExpenseNames = {
     // "everyone" is the Members who haven't left (SUC-26).
@@ -591,11 +617,33 @@ export async function getChangeHistoryFor(
   }
   const { formerMember } = getStrings().account;
 
+  // A removed Member is named from their remove record (SUC-61), which keeps their name.
+  const removedNames = new Map<string, string>();
+  for (const row of rows.filter((r) => r.action === "member_removed")) {
+    const name = parseFields(row.fields).find((f) => f.field === "memberName")?.before;
+    if (isText(name) && !removedNames.has(row.targetId)) removedNames.set(row.targetId, name);
+  }
+  const memberRef = (memberId: string): PoolLogMemberRef => {
+    const removed = removedNames.get(memberId);
+    return refs.members.get(memberId) ?? { memberId, displayName: removed ? shownName(removed) : formerMember, isViewer: false };
+  };
+  const counterpartOf = (row: ChangeRow) => parseFields(row.fields).find((f) => f.memberId)?.memberId;
+
   const changes = rows.flatMap((row): ChangeEntry[] => {
     const action = ACTIONS[row.action];
     if (!action) return [];
     let subject: ChangeSubject;
-    if (row.action.startsWith("collection_")) {
+    if (row.action === "member_added" || row.action === "member_removed") {
+      subject = { kind: "member", recordId: row.targetId, member: memberRef(row.targetId) };
+    } else if (row.action === "invite_link_created" || row.action === "invite_link_turned_off") {
+      subject = { kind: "inviteLink", recordId: row.targetId };
+    } else if (row.action === "slip_rejected") {
+      subject = { kind: "slip", recordId: row.targetId, member: memberRef(row.targetId) };
+    } else if (row.action === "settlement_transfer_sent") {
+      const to = counterpartOf(row);
+      if (!to) return [];
+      subject = { kind: "settlementTransfer", recordId: row.targetId, member: memberRef(to) };
+    } else if (row.action.startsWith("collection_")) {
       const collection = collections.get(row.targetId);
       if (!collection) return [];
       subject = { kind: "collection", recordId: row.targetId, collection };
