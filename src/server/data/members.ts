@@ -1,7 +1,8 @@
 import "server-only";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
-import { addChange } from "./change-history";
+import { accountRefOf } from "./account-ref";
+import { addChange, stampAccountRef } from "./change-history";
 import { AlreadyClaimedError, bindClaim, createClaim, deleteClaimsOn, listPendingClaims } from "./claims";
 import { actorMemberRow, isLeftMember, poolWalletRoles } from "./collections";
 import { findInviteTripId, inviteToken } from "./invites";
@@ -296,6 +297,10 @@ export const removeMember = defineMutation({
     // Read again: a payment or a Slip may have been recorded since `authorize` (SUC-56 M3).
     const [member, me] = await Promise.all([removableNow(ctx, input.tripId, input.memberId), actorMemberRow(ctx, input.tripId)]);
     if (!member || !me) throw new ForbiddenError("removeMember");
+    // SUC-54: rows naming someone with an account carry their account reference, so deleting the account
+    // later still finds them once this row is gone. Stamped first: a stamp left by a failed remove is harmless.
+    const accountRef = member.userId !== null && !isDeletedAccount(member) ? await accountRefOf(member.userId) : null;
+    if (accountRef) await stampAccountRef(db, input.tripId, member.$id, accountRef);
     await inTransaction(db, async (transactionId) => {
       await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: member.$id, transactionId });
       await addChange(
@@ -307,6 +312,7 @@ export const removeMember = defineMutation({
           action: "member_removed",
           targetId: member.$id,
           fields: [{ field: "memberName", before: member.name }],
+          accountRef,
         },
         transactionId,
       );

@@ -1,5 +1,7 @@
 import "server-only";
-import { ID, type Models } from "node-appwrite";
+import { ID, Query, type Models } from "node-appwrite";
+import { listEvery } from "./account-rows";
+import { FORMER_MEMBER } from "./member-name";
 import type { MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 
@@ -109,10 +111,12 @@ export async function addChange(
     targetId: string;
     fields?: FieldChange[];
     reason?: string;
+    /** SUC-54: the removed Member's account reference, on their member_removed row (account-ref.ts). */
+    accountRef?: string | null;
   },
   transactionId: string,
 ): Promise<void> {
-  const { fields = [], reason, memberName, rowId = ID.unique(), ...rest } = change;
+  const { fields = [], reason, memberName, rowId = ID.unique(), accountRef, ...rest } = change;
   const name = memberName ?? (await memberNameOf(db, change.memberId));
   let kept = fields;
   let json = JSON.stringify(kept);
@@ -125,9 +129,67 @@ export async function addChange(
     databaseId: DATABASE_ID,
     tableId: TABLES.changeHistory,
     rowId,
-    data: { ...rest, memberName: name ? name.slice(0, NAME_MAX) : null, fields: fields.length > 0 ? json : null, reason: reason ?? null },
+    data: {
+      ...rest,
+      memberName: name ? name.slice(0, NAME_MAX) : null,
+      fields: fields.length > 0 ? json : null,
+      reason: reason ?? null,
+      // Only when set: rows of a Name-only Member, and of anyone not removed, never carry the column.
+      ...(accountRef && { accountRef }),
+    },
     transactionId,
   });
+}
+
+// ---------------------------------------------------------------- SUC-54: names of removed Members
+
+/**
+ * Which name a row's `accountRef` stands for: a member_removed row's is the removed Member, kept in its
+ * fields; any other row's is who made the change (`memberName`). The one rule for the functions below.
+ */
+const namesRemovedMember = (action: string) => action === "member_removed";
+
+type RefRow = Models.Row & { action: string; fields: string | null; accountRef?: string | null };
+
+/**
+ * Marks every row of the Trip made by this Member with their account reference, as they are removed
+ * (their member_removed row gets it from addChange). Their name in those rows can then be found once
+ * their account is deleted, when no Member row of theirs is left to find them by.
+ */
+export async function stampAccountRef(db: MutationContext["db"], tripId: string, memberId: string, accountRef: string): Promise<void> {
+  const rows = await listEvery<RefRow>(db, TABLES.changeHistory, [Query.equal("tripId", tripId), Query.equal("memberId", memberId)]);
+  for (const row of rows) {
+    if (namesRemovedMember(row.action) || row.accountRef === accountRef) continue;
+    await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.changeHistory, rowId: row.$id, data: { accountRef } });
+  }
+}
+
+/**
+ * Once the account is deleted: every row carrying its reference keeps the FORMER_MEMBER marker in
+ * place of the name, and loses the reference, so nothing links those rows any more. `extra` adds what
+ * else a row of that action drops (account-delete.ts: a receiving account's masked number).
+ */
+export async function forgetAccountRef(
+  db: MutationContext["db"],
+  accountRef: string,
+  extra: (row: RefRow) => Record<string, unknown>,
+): Promise<void> {
+  for (const row of await listEvery<RefRow>(db, TABLES.changeHistory, [Query.equal("accountRef", accountRef)])) {
+    const data = namesRemovedMember(row.action) ? { fields: withRemovedNameForgotten(row.fields) } : { memberName: FORMER_MEMBER, ...extra(row) };
+    await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.changeHistory, rowId: row.$id, data: { ...data, accountRef: null } });
+  }
+}
+
+/** A member_removed row's fields with the removed Member's name replaced by the marker. */
+function withRemovedNameForgotten(json: string | null): string {
+  let fields: unknown;
+  try {
+    fields = JSON.parse(json ?? "[]");
+  } catch {
+    fields = [];
+  }
+  const kept = (Array.isArray(fields) ? (fields as FieldChange[]) : []).filter((f) => f.field !== "memberName");
+  return JSON.stringify([...kept, { field: "memberName", before: FORMER_MEMBER }]);
 }
 
 async function memberNameOf(db: MutationContext["db"], memberId: string): Promise<string | null> {

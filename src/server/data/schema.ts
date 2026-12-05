@@ -314,8 +314,16 @@ export const SCHEMA: TableSpec[] = [
       { key: "reason", type: "varchar", size: 200, required: false },
       // SUC-29: made through a Claude connection. Null: the app or the bot. Set only by withChangeSource.
       { key: "via", type: "enum", required: false, elements: ["claude"] },
+      // SUC-54: set when the Member a row names (a member_removed row: the removed Member; any other row:
+      // who made the change) is removed from the Trip while they have an account. A random ID kept as
+      // an Appwrite label of theirs, never their user ID, so deleting the account finds the row and replaces the
+      // name. Cleared then. Never read out to a page, Claude or an export (account-ref.ts).
+      { key: "accountRef", type: "varchar", size: 32, required: false },
     ],
-    indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
+    indexes: [
+      { key: "trip", type: "key", columns: ["tripId"] },
+      { key: "accountRef", type: "key", columns: ["accountRef"] },
+    ],
   },
   {
     // SUC-16: the LINE group chat a Trip is linked to, and the one-time code that links it. One row
