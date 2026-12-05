@@ -27,6 +27,7 @@ import { poolLog } from "./pool-log";
 import { share } from "./share";
 import { sideExpenses } from "./side-expenses";
 import { signIn } from "./sign-in";
+import { reauth } from "./reauth";
 import { slip } from "./slip";
 import { spending } from "./spending";
 import { stickers } from "./stickers";
@@ -48,6 +49,7 @@ export const th = {
   leftMember,
   createTrip,
   signIn,
+  reauth,
   tp,
   tripThemes,
   stickers,
