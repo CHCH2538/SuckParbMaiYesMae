@@ -1,5 +1,6 @@
 import "server-only";
 import type { PaymentStatus } from "@/domain/collections";
+import { groupMayShowPerPersonAmount } from "@/domain/group-disclosure";
 import type { Satang } from "@/domain/money";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
@@ -73,7 +74,7 @@ function stateOf(status: PaymentStatus, isOwnRejection: boolean): StatusMemberSt
 
 /** A Collection is open while someone who owes on it hasn't paid it in full. */
 const isOpen = (c: HomeCollectionView) => c.paidCount < c.memberCount;
-const latestCollection = (home: TripHomeView) => home.collections.toSorted((a, b) => b.collectionNumber - a.collectionNumber)[0];
+const latestCollection = (home: Pick<TripHomeView, "collections">) => home.collections.toSorted((a, b) => b.collectionNumber - a.collectionNumber)[0];
 const tripOf = (home: TripHomeView) => ({ name: home.trip.name, themeKey: tripThemeKey(home.trip.look) });
 
 /**
@@ -86,9 +87,16 @@ async function countPayers(db: Deps["db"], tripId: string): Promise<number> {
   return new Set((await listPaymentRowsOfTrip(db, tripId, "confirmed")).map((p) => p.memberId)).size;
 }
 
-function groupCollected(c: { sharedAmountSatang: Satang | null; paidCount: number }): Satang | null {
-  return c.sharedAmountSatang === null ? null : c.paidCount * c.sharedAmountSatang;
+function groupCollected(c: { sharedAmountSatang: Satang | null; paidCount: number; memberCount: number }): Satang | null {
+  // SUC-55 (H1): with one Member owing, the shared amount is that Member's own.
+  return c.sharedAmountSatang === null || !groupMayShowPerPersonAmount(c.memberCount) ? null : c.paidCount * c.sharedAmountSatang;
 }
+
+/**
+ * SUC-55 (H1): a group's status leaves out a Collection only one Member owes. Its amount would be
+ * theirs, and so would their name as unpaid; the status card has no form that hides both.
+ */
+const groupMayList = (c: HomeCollectionView) => groupMayShowPerPersonAmount(c.memberCount);
 
 async function status(
   deps: Deps,
@@ -98,7 +106,8 @@ async function status(
   isRejected: (c: HomeCollectionView) => boolean,
 ): Promise<LineMessage> {
   const tripId = home.trip.tripId;
-  const collections = home.collections.filter(isOpen).map(
+  const listed = audience === "group" ? home.collections.filter(groupMayList) : home.collections;
+  const collections = listed.filter(isOpen).map(
     (c): StatusCollection => ({
       label: c.name,
       perPersonSatang: c.sharedAmountSatang,
@@ -118,7 +127,7 @@ async function status(
       url: deps.links.collection(tripId, c.collectionId),
     }),
   );
-  const last = latestCollection(home);
+  const last = latestCollection({ collections: listed });
   const base = {
     trip: tripOf(home),
     moneyHolderName: home.moneyHolderName,

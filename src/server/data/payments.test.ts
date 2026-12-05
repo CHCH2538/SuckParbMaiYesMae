@@ -152,7 +152,7 @@ describe("acceptMoneyHolder against a payment confirmed at the same time", () =>
     const { tripId } = await setup();
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
     // Not locked at authorize or at the pre-write check; locked by the time the write lands.
-    vi.spyOn(moneyHolderLock, "hasConfirmedPayment").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
+    vi.spyOn(moneyHolderLock, "hasMoneyMoved").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
     await expect(acceptMoneyHolder.execute(guy(), { tripId, promptPayId: "0811112222" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(await getMoneyHolderMemberId(fake.db, tripId)).toBe(memberIdOf("แพร"));
     expect(fake.tables("pool_wallets")[0]).toMatchObject({ promptPayId: PRAE_PROMPTPAY, pendingHolderMemberId: null });
@@ -261,7 +261,7 @@ describe("hasMoneyRecorded and hasConfirmedPayment", () => {
     expect(await hasConfirmedPayment(fake.db, tripId)).toBe(false);
     await recordPayment.execute(prae(), payment(tripId, collectionId));
     expect(await hasConfirmedPayment(fake.db, tripId)).toBe(true);
-    expect(await moneyHolderLock.hasConfirmedPayment(fake.db, tripId)).toBe(true);
+    expect(await moneyHolderLock.hasMoneyMoved(fake.db, tripId)).toBe(true);
     expect(await hasConfirmedPayment(fake.db, "another-trip")).toBe(false);
   });
 });
@@ -314,6 +314,21 @@ describe("getPayFor", () => {
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
     expect(await getPayFor(guy(), tripId, collectionId)).toEqual({ state: "holder_changing" });
     expect(await getPayFor(prae(), tripId, collectionId)).toEqual({ state: "holder_changing" });
+  });
+
+  it.each([
+    ["Closed", { closedAt: "2027-05-01T00:00:00.000Z" }],
+    ["archived", { archivedAt: "2027-05-01T00:00:00.000Z" }],
+  ])("shows no QR on a %s Trip: a payment there can never be recorded", async (_name, ended) => {
+    const { tripId, collectionId } = await setup();
+    Object.assign(fake.tables("trips")[0]!, ended);
+    for (const who of [guy(), prae(), ton()]) {
+      const view = await getPayFor(who, tripId, collectionId);
+      expect(view).toEqual({ state: "trip_ended" });
+      expect(JSON.stringify(view)).not.toContain("payload");
+    }
+    // Still hidden from a non-member.
+    expect(await getPayFor(stranger(), tripId, collectionId)).toBeNull();
   });
 
   it("works for the Money holder paying their own share", async () => {
