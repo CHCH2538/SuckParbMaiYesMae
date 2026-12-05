@@ -6,7 +6,7 @@
  * carries one. Pure: no react, next or server imports.
  */
 import { format, getStrings } from "@/strings";
-import { groupMayShowPerPersonAmount } from "./group-disclosure";
+import { groupMayShowAmounts, groupMayShowPerPersonAmount } from "./group-disclosure";
 import { bahtParts, formatBaht, type Satang } from "./money";
 import { formatThaiDate, formatThaiDateRange } from "./thai-date";
 import { contrastRatio, MIN_UI_CONTRAST, resolveTripColors, type TripColors } from "./trip-theme";
@@ -75,7 +75,8 @@ function head(tripName: string, title: string, colors: TripColors): Flex {
     [
       disc(84, -24, colors.ac),
       text(format(getStrings().tp.chatKicker, { trip: tripName }), { size: "13px", color: colors.fg, wrap: false }),
-      text(title, { size: "17px", weight: "bold", color: colors.fg, margin: "2px" }),
+      // Flex text has no padding: the box keeps the title clear of the corner disc.
+      vbox([text(title, { size: "17px", weight: "bold", color: colors.fg })], { paddingEnd: "56px", margin: "2px" }),
     ],
     { backgroundColor: colors.bg, paddingAll: "16px" },
   );
@@ -192,6 +193,8 @@ export type SettlementStartedCardInput = {
   colors: TripColors;
   /** What the Trip spent in total: one figure for the whole group, not anyone's own. */
   totalSpentSatang: Satang;
+  /** The Trip's Members: the total shows only when a group may see it (groupMayShowAmounts). */
+  memberCount: number;
   /** How many transfers the Settlement made. */
   transferCount: number;
   /** Opens the Settling home (S06c transfers). */
@@ -211,6 +214,8 @@ export type SettlementClosedCardInput = {
   tripName: string;
   colors: TripColors;
   totalSpentSatang: Satang;
+  /** The Trip's Members: the total shows only when a group may see it (groupMayShowAmounts). */
+  memberCount: number;
   /** Opens the Closed home (S06d). */
   url: string;
 };
@@ -233,11 +238,13 @@ const progressBar = (done: number, total: number, colors: TripColors): Flex => {
 export function settlementStartedCard(input: SettlementStartedCardInput): FlexShareMessage {
   if (input.transferCount === 0) return settlementClosedCard(input);
   const t = getStrings().share.settlementStarted;
-  const total = formatBaht(input.totalSpentSatang);
-  return card(format(t.alt, { trip: input.tripName, title: t.title, total, count: input.transferCount }), {
+  // M6: with 2 Members each could work out the other's share from the total, so it shows from 3.
+  const total = groupMayShowAmounts(input.memberCount) ? formatBaht(input.totalSpentSatang) : null;
+  const values = { trip: input.tripName, title: t.title, count: input.transferCount };
+  return card(total === null ? format(t.altNoSpent, values) : format(t.alt, { ...values, total }), {
     header: head(input.tripName, t.title, input.colors),
     body: kvList([
-      [t.spent, total],
+      ...(total === null ? [] : ([[t.spent, total]] as Array<[string, string]>)),
       [t.transfers, format(t.transfersValue, { count: input.transferCount })],
     ]),
     footer: button(t.open, input.url),
@@ -259,10 +266,11 @@ export function settlementProgressCard(input: SettlementProgressCardInput): Flex
 /** C7b "Trip closed": everyone is settled, said in words (never a ฿0 Balance row), and what the Trip spent. */
 export function settlementClosedCard(input: SettlementClosedCardInput): FlexShareMessage {
   const t = getStrings().share.settlementClosed;
-  const total = formatBaht(input.totalSpentSatang);
-  return card(format(t.alt, { trip: input.tripName, title: t.title, total }), {
+  const total = groupMayShowAmounts(input.memberCount) ? formatBaht(input.totalSpentSatang) : null;
+  const values = { trip: input.tripName, title: t.title };
+  return card(total === null ? format(t.altNoSpent, values) : format(t.alt, { ...values, total }), {
     header: head(input.tripName, t.title, input.colors),
-    body: [text(t.everyone, { size: "15px", weight: "bold" }), ...kvList([[t.spent, total]], "12px")],
+    body: [text(t.everyone, { size: "15px", weight: "bold" }), ...(total === null ? [] : kvList([[t.spent, total]], "12px"))],
     footer: button(t.open, input.url),
   });
 }

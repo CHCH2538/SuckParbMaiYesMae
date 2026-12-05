@@ -50,20 +50,22 @@ export function settlementShareFor(input: {
   colors: TripColors;
   /** The Trip's total spent: one figure for the whole group. */
   totalSpentSatang: Satang;
+  /** The Trip's Members (the home's memberCount); the cards leave the total out below 3 (M6). */
+  memberCount: number;
   statuses: readonly SettlementStatus[];
   /** C6 and C7a open the Settlement; C7b opens the Trip home. */
   urls: { settlement: string; trip: string };
 }): { messages: FlexShareMessage[]; fallbackUrl: string } {
-  const { tripName, colors, totalSpentSatang, urls } = input;
+  const { tripName, colors, totalSpentSatang, memberCount, urls } = input;
   const totalCount = input.statuses.length;
   const doneCount = input.statuses.filter((s) => s === "received").length;
   let card: FlexShareMessage;
   let url = urls.settlement;
   if (totalCount === 0 || (input.phase === "closed" && doneCount === totalCount)) {
     url = urls.trip;
-    card = settlementClosedCard({ tripName, colors, totalSpentSatang, url });
+    card = settlementClosedCard({ tripName, colors, totalSpentSatang, memberCount, url });
   } else if (input.phase === "settling" && doneCount === 0) {
-    card = settlementStartedCard({ tripName, colors, totalSpentSatang, transferCount: totalCount, url });
+    card = settlementStartedCard({ tripName, colors, totalSpentSatang, memberCount, transferCount: totalCount, url });
   } else {
     card = settlementProgressCard({ tripName, colors, doneCount, totalCount, url });
   }
