@@ -4,6 +4,7 @@ import { z } from "zod";
 import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { bangkokDay } from "@/domain/thai-date";
 import { requireFreshSignIn } from "../auth/fresh-sign-in";
+import { openPromptPayId, sealPromptPayId } from "../crypto/promptpay-cipher";
 import { addChange } from "./change-history";
 import { isLeftMember } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
@@ -193,7 +194,7 @@ export const acceptMoneyHolder = defineMutation({
       rowId: request.wallet.$id,
       data: {
         moneyHolderMemberId: request.me.$id,
-        promptPayId: input.promptPayId,
+        promptPayId: sealPromptPayId("pool_wallets.promptPayId", input.promptPayId),
         pendingHolderMemberId: null,
         holderSince: new Date().toISOString(),
       },
@@ -276,7 +277,8 @@ export const changeReceivingAccount = defineMutation({
     if (!holder) throw new ForbiddenError("changeReceivingAccount");
     requireFreshSignIn(ctx.actor, "changeReceivingAccount");
     const { wallet, me } = holder;
-    if (wallet.promptPayId === input.promptPayId) {
+    const current = openPromptPayId("pool_wallets.promptPayId", wallet.promptPayId);
+    if (current === input.promptPayId) {
       throw new InvalidInputError("changeReceivingAccount", [{ path: "promptPayId", code: "same" }]);
     }
     const { db } = ctx;
@@ -286,7 +288,7 @@ export const changeReceivingAccount = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.poolWallets,
         rowId: wallet.$id,
-        data: { promptPayId: input.promptPayId },
+        data: { promptPayId: sealPromptPayId("pool_wallets.promptPayId", input.promptPayId) },
         transactionId,
       });
       await addChange(
@@ -297,7 +299,7 @@ export const changeReceivingAccount = defineMutation({
           memberName: me.name,
           action: "promptpay_changed",
           targetId: input.tripId,
-          fields: [{ field: "promptPayId", before: maskedAccountOf(wallet.promptPayId), after: maskedAccountOf(input.promptPayId) }],
+          fields: [{ field: "promptPayId", before: maskedAccountOf(current), after: maskedAccountOf(input.promptPayId) }],
         },
         transactionId,
       );
@@ -315,7 +317,7 @@ export async function getReceivingAccountFor(
   tripId: string,
 ): Promise<{ kind: PromptPayId["kind"]; masked: MaskedPromptPayId; last4: string } | null> {
   const holder = await currentHolderOf(ctx, tripId);
-  const id = holder && parseStoredPromptPayId(holder.wallet.promptPayId);
+  const id = holder && parseStoredPromptPayId(openPromptPayId("pool_wallets.promptPayId", holder.wallet.promptPayId));
   return id ? { kind: id.kind, masked: maskPromptPayId(id), last4: id.value.slice(-4) } : null;
 }
 

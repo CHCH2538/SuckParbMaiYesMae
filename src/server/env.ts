@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { PROMPTPAY_KEY_FORMAT } from "./crypto/promptpay-envelope";
 
 /**
  * Server settings, one zod schema per integration. Nothing here has a NEXT_PUBLIC_ prefix: Appwrite is
@@ -80,3 +81,24 @@ const cronEnvSchema = z.object({
 
 /** The shared secret that guards the scheduled jobs (reminders, Slip drafts), read when a job is called. */
 export const readCronEnv = (source?: EnvSource): z.output<typeof cronEnvSchema> => parseEnv(cronEnvSchema, source);
+
+const promptPayKeyEnvSchema = z.object({
+  // SUC-53: 32 random bytes as 64 hex characters (`openssl rand -hex 32`). Unset or blank: PromptPay IDs
+  // are saved unencrypted, as before (promptpay-cipher.ts warns once). Set but malformed: refused, so a
+  // typo never quietly turns encryption off.
+  PROMPTPAY_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined)
+    .pipe(
+      z
+        .string()
+        .regex(PROMPTPAY_KEY_FORMAT)
+        .transform((hex) => Buffer.from(hex, "hex"))
+        .optional(),
+    ),
+});
+
+/** The key that encrypts PromptPay IDs at rest, read each time one is written or an encrypted one read. */
+export const readPromptPayKeyEnv = (source?: EnvSource): z.output<typeof promptPayKeyEnvSchema> => parseEnv(promptPayKeyEnvSchema, source);

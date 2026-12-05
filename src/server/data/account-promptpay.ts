@@ -7,6 +7,7 @@ import { promptPayPayload } from "@/domain/promptpay-qr";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
 import { requireFreshSignIn } from "../auth/fresh-sign-in";
+import { openPromptPayId, sealPromptPayId } from "../crypto/promptpay-cipher";
 import { actorMemberRow, listMemberRows } from "./collections";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { ACCOUNT_CHANGED_NOTICE_MS } from "./pool-wallets";
@@ -58,19 +59,19 @@ export const setMyPromptPay = defineMutation({
     // (SUC-48), checked before `same` so an old session can't test guesses. A first save doesn't.
     const update = async (row: AccountPromptPayRow) => {
       requireFreshSignIn(actor, "setMyPromptPay");
-      if (row.promptPayId === input.promptPayId) throw new InvalidInputError("setMyPromptPay", [{ path: "promptPayId", code: "same" }]);
+      if (row.promptPayId !== null && openPromptPayId("account_promptpay.promptPayId", row.promptPayId) === input.promptPayId) throw new InvalidInputError("setMyPromptPay", [{ path: "promptPayId", code: "same" }]);
       await db.updateRow({
         databaseId: DATABASE_ID,
         tableId: TABLES.accountPromptPay,
         rowId: row.$id,
-        data: { promptPayId: input.promptPayId, changedAt: new Date().toISOString() },
+        data: { promptPayId: sealPromptPayId("account_promptpay.promptPayId", input.promptPayId), changedAt: new Date().toISOString() },
       });
       return "changed" as const;
     };
     const existing = await rowOf(db, userId);
     if (existing) return update(existing);
     try {
-      await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: ID.unique(), data: { userId, promptPayId: input.promptPayId } });
+      await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: ID.unique(), data: { userId, promptPayId: sealPromptPayId("account_promptpay.promptPayId", input.promptPayId) } });
       return "saved";
     } catch (error) {
       // A second tab set one in between: the unique index on userId refused this one; change that row.
@@ -104,7 +105,7 @@ export const removeMyPromptPay = defineMutation({
 export async function getMyPromptPayFor(ctx: Ctx): Promise<{ kind: PromptPayId["kind"]; masked: MaskedPromptPayId; last4: string } | null> {
   if (!ctx.actor) return null;
   const row = await rowOf(ctx.db, ctx.actor.userId);
-  const id = row?.promptPayId ? parseStoredPromptPayId(row.promptPayId) : null;
+  const id = row?.promptPayId ? parseStoredPromptPayId(openPromptPayId("account_promptpay.promptPayId", row.promptPayId)) : null;
   return id ? { kind: id.kind, masked: maskPromptPayId(id), last4: id.value.slice(-4) } : null;
 }
 
@@ -142,7 +143,7 @@ export async function getPayeePromptPayFor(
   satang?: Satang,
 ): Promise<PayeePromptPayView | null> {
   const gated = await payeeRowFor(ctx, tripId, payeeMemberId, today);
-  const id = gated && parseStoredPromptPayId(gated.promptPayId);
+  const id = gated && parseStoredPromptPayId(openPromptPayId("account_promptpay.promptPayId", gated.promptPayId));
   if (!gated || !id) return null;
   const { payee } = gated;
   return { payee: { memberId: payee.$id, displayName: payee.name, maskedPromptPayId: maskPromptPayId(id) }, payload: promptPayPayload(id, satang) };

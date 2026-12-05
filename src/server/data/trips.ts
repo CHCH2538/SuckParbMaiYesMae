@@ -9,6 +9,7 @@ import { bangkokDay } from "@/domain/thai-date";
 import { isTripCode } from "@/domain/trip-code";
 import { bangkokToday, isCalendarDate, tripGroup, tripPhase, type TripGroup, type TripPhase } from "@/domain/trip-phase";
 import { TONES, TRIP_THEMES, type Tone } from "@/domain/trip-theme";
+import { sealPromptPayId } from "../crypto/promptpay-cipher";
 import { addChange } from "./change-history";
 import { bahtAmount, dueDate } from "./fields";
 import { newInviteToken } from "./invite-token";
@@ -487,7 +488,7 @@ export const createTrip = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.poolWallets,
         rowId: ID.unique(),
-        data: { tripId, moneyHolderMemberId: memberId, promptPayId: input.promptPayId, holderSince: new Date().toISOString() },
+        data: { tripId, moneyHolderMemberId: memberId, promptPayId: sealPromptPayId("pool_wallets.promptPayId", input.promptPayId), holderSince: new Date().toISOString() },
         transactionId,
       });
       // Every set and change of the receiving account is in the Change history, masked (SUC-48).
