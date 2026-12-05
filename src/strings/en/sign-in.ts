@@ -24,16 +24,4 @@ export const signIn = {
   confirmBody: "Check it's your LINE account. If it isn't, tap “Not me”.",
   confirmButton: "Yes, sign in",
   notMe: "Not me",
-
-  // A fresh sign-in (SUC-48): changing where money is paid needs a LINE sign-in in the last 10 minutes.
-  fresh: {
-    title: "Confirm with LINE again",
-    receivingAccount: "For safety, confirm it's you with LINE before you change the receiving account.",
-    myPromptPay: "For safety, confirm it's you with LINE before you change your PromptPay.",
-    holderAccept: "For safety, confirm it's you with LINE before you become the Money holder, then tap accept again.",
-    why: "So nobody who picks up your phone can change the account friends pay into.",
-    button: "Confirm with LINE",
-    going: "Opening LINE…",
-    later: "Not now",
-  },
 } as const satisfies Strings["signIn"];

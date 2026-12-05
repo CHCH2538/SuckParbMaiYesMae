@@ -60,7 +60,7 @@ describe("My PromptPay page (SUC-38)", () => {
   });
 
   describe("with a sign-in over 10 minutes old (SUC-48)", () => {
-    const s = getStrings().signIn.fresh;
+    const s = getStrings().reauth;
     const lineHref = () => new URL(screen.getByRole("link", { name: s.button }).getAttribute("href")!, "https://trippuan.example");
 
     it("lets a first number be saved", async () => {
@@ -74,12 +74,12 @@ describe("My PromptPay page (SUC-38)", () => {
       signedInMinutesAgo = 11;
       mine.mockResolvedValueOnce({ kind: "phone", masked: "xxx-xxx-5432" as MaskedPromptPayId, last4: "5432" });
       render(await MyPromptPayPage(props({ from: "t1" })));
-      expect(screen.getByText(s.myPromptPay)).toBeTruthy();
+      expect(screen.getByText(s.reason.myPromptPay)).toBeTruthy();
       expect(screen.queryByRole("button", { name: t.save })).toBeNull();
       expect(lineHref().pathname).toBe("/auth/line/start");
       expect(lineHref().searchParams.get("fresh")).toBe("1");
       expect(lineHref().searchParams.get("returnTo")).toBe("/account/promptpay?from=t1");
-      expect(screen.getByRole("link", { name: s.later }).getAttribute("href")).toBe("/trips/t1/members");
+      expect(screen.getByRole("link", { name: s.cancel }).getAttribute("href")).toBe("/trips/t1/members");
     });
 
     it("asks too when a save was refused as a change (a number added after removing one)", async () => {
