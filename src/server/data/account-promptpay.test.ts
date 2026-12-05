@@ -395,7 +395,9 @@ describe("no leak in other reads", () => {
       ]);
       const text = JSON.stringify(reads);
       expect(text).not.toContain(PRAE_PHONE);
-      expect(text).not.toContain("5432");
+      // Appwrite row IDs are 20 hex characters and can contain "5432" by
+      // chance, so they are removed before the last-4 check.
+      expect(text.replace(/\b[0-9a-f]{20}\b/g, "")).not.toContain("5432");
     }
   });
 });
