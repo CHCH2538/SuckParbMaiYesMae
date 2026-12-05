@@ -6,11 +6,11 @@ type Widen<T> = { readonly [K in keyof T]: T[K] extends string ? string : Widen<
 export type Strings = Widen<typeof th>;
 
 export const locales = { th } as const satisfies Record<string, Strings>;
-export type Locale = keyof typeof locales;
+export type Locale = import("./locale").Locale;
 export const defaultLocale: Locale = "th";
 
 export function getStrings(locale: Locale = defaultLocale): Strings {
-  return locales[locale];
+  return (locales as Partial<Record<Locale, Strings>>)[locale] ?? locales.th;
 }
 
 /** Fills `{name}` placeholders: format("เหตุผลจาก{name}", { name: "แพร" }). Unknown keys stay as written. */
