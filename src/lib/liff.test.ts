@@ -195,6 +195,229 @@ describe("LIFF share", () => {
     });
   });
 
+  describe("the LIFF endpoint, / with liff.state (SUC-42)", () => {
+    const enc = encodeURIComponent;
+    /** What LINE opens for https://liff.line.me/<id>/trips/t1/invite: the endpoint, its tokens in the fragment. */
+    const TOKENS = "#access_token=at&context_token=ct&feature_token=ft";
+    const TARGET = "/trips/t1/invite";
+    const origin = () => window.location.origin;
+
+    /** The URL the SDK saw when init was called, and where it then went. */
+    let sawAtInit: string[];
+    let sdkWentTo: string[];
+    /** The SDK's own saved session (its tokens in browser storage, which we never read). */
+    let sdkHasSession: boolean;
+
+    beforeEach(() => {
+      sawAtInit = [];
+      sdkWentTo = [];
+      sdkHasSession = false;
+      // What the real SDK (@liff/init 2.32) does: in the client with neither LINE's tokens nor a saved
+      // session it logs in (a hop back to this same URL); otherwise it saves its session, and with
+      // liff.state it goes there with location.replace and never resolves; without, it resolves.
+      sdk.init.mockImplementation(() => {
+        sawAtInit.push(window.location.href);
+        const fragment = new URLSearchParams(window.location.hash.slice(1));
+        const hasTokens = fragment.has("access_token") && fragment.has("feature_token");
+        if (sdk.isInClient() && !hasTokens && !sdkHasSession) {
+          sdk.login();
+          return new Promise(() => {});
+        }
+        sdkHasSession = true;
+        const [state, ...more] = new URLSearchParams(window.location.search).getAll("liff.state");
+        if (state === undefined) return Promise.resolve();
+        // Like the SDK, a repeated liff.state is no string, so it isn't followed.
+        if (more.length === 0) sdkWentTo.push(new URL(state, origin()).href);
+        return new Promise(() => {});
+      });
+    });
+
+    /** Loads the entry at `/?<search><hash>` and runs it; returns where it sent the page itself. */
+    const openEndpoint = async (search: string, hash = TOKENS) => {
+      window.history.replaceState(null, "", `/?${search}${hash}`);
+      const go = vi.fn<(url: string) => void>();
+      const liff = await load();
+      void liff.startLiffOnEndpoint(go);
+      await vi.waitFor(() => expect(go.mock.calls.length + sawAtInit.length).toBeGreaterThan(0));
+      return go;
+    };
+
+    /** A later page load in the same tab, at `url`. */
+    const openPage = async (url: string) => {
+      window.history.replaceState(null, "", url);
+      return load();
+    };
+
+    it.each([
+      ["//evil", "liff.state=//evil.example"],
+      ["//evil, encoded", `liff.state=${enc("//evil.example")}`],
+      ["/\\evil", "liff.state=/\\evil.example"],
+      ["/\\evil, encoded backslash", "liff.state=%2F%5Cevil.example"],
+      ["/.//evil", `liff.state=${enc("/.//evil.example")}`],
+      ["/a/..//evil", `liff.state=${enc("/a/..//evil.example")}`],
+      ["%2F%2Fevil (a path only once decoded again)", `liff.state=${enc("%2F%2Fevil.example")}`],
+      ["another site", `liff.state=${enc("https://evil.example/x")}`],
+      ["javascript:", `liff.state=${enc("javascript:alert(1)")}`],
+      ["nested liff.state on /", `liff.state=${enc(`/?liff.state=${enc("/trips/t1")}`)}`],
+      ["nested liff.state on a page", `liff.state=${enc(`/trips/t1?liff.state=${enc("//evil.example")}`)}`],
+      ["the root", "liff.state=%2F"],
+      ["empty", "liff.state="],
+    ])("a target it won't follow (%s): to / with no SDK", async (_case, search) => {
+      const go = await openEndpoint(search);
+      expect(go).toHaveBeenCalledWith("/");
+      expect(loaded).not.toHaveBeenCalled();
+      expect(sdk.init).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a double-encoded backslash", `liff.state=${enc("/%5Cevil.example")}`],
+      ["a double-encoded //", `liff.state=${enc("/%2F%2Fevil.example")}`],
+      ["two liff.state, the second off-site", `liff.state=${enc(TARGET)}&liff.state=${enc("//evil.example")}`],
+      ["a dot segment", `liff.state=${enc("/trips/x/../t1/invite")}`],
+    ])("whatever it does follow stays on this site (%s)", async (_case, search) => {
+      const go = await openEndpoint(search);
+      await vi.waitFor(() => expect(sdkWentTo.length + go.mock.calls.length).toBeGreaterThan(0));
+      for (const url of [...sdkWentTo, ...go.mock.calls.map(([to]) => new URL(to, origin()).href)]) {
+        expect(new URL(url).origin).toBe(origin());
+        expect(new URL(url).pathname.startsWith("//")).toBe(false);
+      }
+    });
+
+    it("before init, the address is exactly /?liff.state=<the target we checked>, so the SDK follows only that", async () => {
+      await openEndpoint(`liff.state=${enc(TARGET)}&liff.state=${enc("//evil.example")}&x=1`);
+      await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledTimes(1));
+      // LINE's tokens stay in the fragment: without them, the SDK in LINE would log in instead.
+      expect(sawAtInit).toEqual([`${origin()}/?liff.state=${enc(TARGET)}${TOKENS}`]);
+      expect(sdk.init).toHaveBeenCalledWith({ liffId: LIFF_ID });
+      expect(sdkWentTo).toEqual([`${origin()}${TARGET}`]);
+      neverTouchesTokens();
+    });
+
+    it("the SDK lands on the target with its session saved: that page, a reload and the next page can share", async () => {
+      const go = await openEndpoint(`liff.state=${enc(TARGET)}`);
+      await vi.waitFor(() => expect(sdkWentTo).toHaveLength(1));
+      expect(go).not.toHaveBeenCalled();
+
+      expect(await (await openPage(TARGET)).canShareToLine()).toBe(true);
+      expect(await (await openPage(TARGET)).canShareToLine()).toBe(true);
+      expect(await (await openPage("/trips/t1/settlement")).canShareToLine()).toBe(true);
+      expect(sdk.init).toHaveBeenCalledTimes(4);
+      expect(window.sessionStorage.getItem("tp:liff-session")).not.toBeNull();
+      expect(sdk.login).not.toHaveBeenCalled();
+      neverTouchesTokens();
+    });
+
+    it("an init that left the page another way (a login hop) never counts as the SDK's landing", async () => {
+      // LINE's tokens are there but no good (expired, say): the SDK logs in, a hop that comes back to
+      // the endpoint URL it was on.
+      sdk.init.mockImplementation(() => {
+        sawAtInit.push(window.location.href);
+        sdk.login();
+        return new Promise(() => {});
+      });
+      await openEndpoint(`liff.state=${enc(TARGET)}`);
+      await vi.waitFor(() => expect(sdk.login).toHaveBeenCalledTimes(1));
+
+      // Back on the endpoint: the pending flag is set, so a plain hop to the target, no SDK.
+      const go = vi.fn<(url: string) => void>();
+      window.history.replaceState(null, "", `/?liff.state=${enc(TARGET)}&liff.hback=2${TOKENS}`);
+      await (await load()).startLiffOnEndpoint(go);
+      expect(go).toHaveBeenCalledWith(TARGET);
+      expect(sdk.init).toHaveBeenCalledTimes(1);
+
+      // On the target, and every page after: LIFF stays off, so at most one login hop, ever.
+      expect(await (await openPage(TARGET)).canShareToLine()).toBe(false);
+      expect(await (await openPage("/trips/t1/settlement")).canShareToLine()).toBe(false);
+      expect(sdk.init).toHaveBeenCalledTimes(1);
+      expect(sdk.login).toHaveBeenCalledTimes(1);
+    });
+
+    it("runs once per page load however often it is started (React runs effects twice in development)", async () => {
+      window.history.replaceState(null, "", `/?liff.state=${enc(TARGET)}${TOKENS}`);
+      const go = vi.fn<(url: string) => void>();
+      const liff = await load();
+      void liff.startLiffOnEndpoint(go);
+      await vi.waitFor(() => expect(sdk.init).toHaveBeenCalledTimes(1));
+      void liff.startLiffOnEndpoint(go);
+      await vi.waitFor(() => expect(sdkWentTo).toHaveLength(1));
+      expect(go).not.toHaveBeenCalled();
+      expect(sdk.init).toHaveBeenCalledTimes(1);
+    });
+
+    it("opened without LINE's tokens: no init (it would log in), on to the target", async () => {
+      const go = await openEndpoint(`liff.state=${enc(TARGET)}`, "");
+      await vi.waitFor(() => expect(go).toHaveBeenCalledWith(TARGET));
+      expect(sdk.init).not.toHaveBeenCalled();
+      expect(sdk.login).not.toHaveBeenCalled();
+    });
+
+    it("with the pending flag already set: a plain location.replace to the target, and the SDK never loads", async () => {
+      window.sessionStorage.setItem("tp:liff-init-pending", "1");
+      const go = await openEndpoint(`liff.state=${enc(TARGET)}`);
+      expect(go).toHaveBeenCalledWith(TARGET);
+      expect(loaded).not.toHaveBeenCalled();
+      expect(sdk.init).not.toHaveBeenCalled();
+      expect(await (await openPage(TARGET)).canShareToLine()).toBe(false);
+    });
+
+    it("a pending flag naming the target from an earlier endpoint init is not trusted on a second endpoint visit", async () => {
+      window.sessionStorage.setItem("tp:liff-init-pending", TARGET);
+      const go = await openEndpoint(`liff.state=${enc(TARGET)}`);
+      expect(go).toHaveBeenCalledWith(TARGET);
+      expect(await (await openPage(TARGET)).canShareToLine()).toBe(false);
+      expect(sdk.init).not.toHaveBeenCalled();
+    });
+
+    it("when init fails on the endpoint: on to the target anyway, and no session flag", async () => {
+      sdk.init.mockRejectedValue(new Error("INIT_FAILED"));
+      const go = await openEndpoint(`liff.state=${enc(TARGET)}`);
+      await vi.waitFor(() => expect(go).toHaveBeenCalledWith(TARGET));
+      expect(window.sessionStorage.getItem("tp:liff-session")).toBeNull();
+      expect(window.sessionStorage.getItem("tp:liff-init-pending")).toBeNull();
+    });
+
+    it("without a LIFF ID (the proxy wouldn't serve the entry): on to the target, no SDK", async () => {
+      vi.stubEnv("NEXT_PUBLIC_LIFF_ID", "");
+      const go = await openEndpoint(`liff.state=${enc(TARGET)}`);
+      await vi.waitFor(() => expect(go).toHaveBeenCalledWith(TARGET));
+      expect(loaded).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the session flag (SUC-42)", () => {
+    beforeEach(() => {
+      sdk.isInClient.mockReturnValue(true);
+      window.history.replaceState(null, "", "/trips/t1/settlement");
+    });
+
+    it("inside LINE without LINE's tokens, the flag lets init run: the SDK reuses its saved session", async () => {
+      window.sessionStorage.setItem("tp:liff-session", "1");
+      expect(await (await load()).canShareToLine()).toBe(true);
+      expect(sdk.init).toHaveBeenCalledTimes(1);
+      neverTouchesTokens();
+    });
+
+    it("a successful init sets the flag", async () => {
+      window.history.replaceState(null, "", OPENED_BY_LIFF);
+      await (await load()).canShareToLine();
+      expect(window.sessionStorage.getItem("tp:liff-session")).not.toBeNull();
+    });
+
+    it("a failed init doesn't", async () => {
+      window.history.replaceState(null, "", OPENED_BY_LIFF);
+      sdk.init.mockRejectedValue(new Error("INIT_FAILED"));
+      await (await load()).canShareToLine();
+      expect(window.sessionStorage.getItem("tp:liff-session")).toBeNull();
+    });
+
+    it("the pending flag still wins over it: no init", async () => {
+      window.sessionStorage.setItem("tp:liff-session", "1");
+      window.sessionStorage.setItem("tp:liff-init-pending", "1");
+      expect(await (await load()).canShareToLine()).toBe(false);
+      expect(sdk.init).not.toHaveBeenCalled();
+    });
+  });
+
   it("a check that throws counts as unavailable", async () => {
     sdk.isApiAvailable.mockImplementation(() => {
       throw new Error("boom");

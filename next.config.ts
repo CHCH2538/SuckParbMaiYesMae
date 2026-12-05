@@ -32,6 +32,9 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // The invite token is in the path: never send it on in a Referer header (the later rule wins).
       { source: "/join/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // The LIFF endpoint (SUC-42): an Invite link can carry its token in ?liff.state=/join/<token>.
+      // Every response to / with liff.state: the client entry, the proxy's redirect and sign-in.
+      { source: "/", has: [{ type: "query", key: "liff.state" }], headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
 };
