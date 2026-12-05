@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { AppwriteException } from "node-appwrite";
+import { liveName } from "../data/member-name";
 import type { Actor } from "../data/mutation";
 import type { LineProfile } from "./line";
 
@@ -113,7 +114,7 @@ export async function findLineActor(users: Pick<AccountUsersApi, "get">, lineUse
  */
 export async function signInLineProfile(profile: LineProfile, users: AccountUsersApi): Promise<NewSession> {
   const userId = profile.lineUserId;
-  const name = [...profile.displayName].slice(0, MAX_NAME_LENGTH).join("");
+  const name = liveName([...profile.displayName].slice(0, MAX_NAME_LENGTH).join(""));
 
   const account = await findOrCreateAccount(users, userId, name);
   if (!isLineOnlyAccount(account)) throw new LineAccountConflictError();

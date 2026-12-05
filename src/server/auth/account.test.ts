@@ -1,6 +1,7 @@
 import { AppwriteException } from "node-appwrite";
 import { describe, expect, it, vi, type Mock } from "vitest";
 import { findLineActor, LineAccountConflictError, signInLineProfile, type AccountUsersApi, type AppwriteAccount } from "./account";
+import { FORMER_MEMBER } from "../data/member-name";
 
 const profile = { lineUserId: "U0123456789abcdef0123456789abcdef", displayName: "แพร", pictureUrl: "https://profile.line-scdn.net/p" };
 
@@ -119,6 +120,14 @@ describe("signInLineProfile", () => {
     const users = fakeUsers(null);
     await signInLineProfile({ ...profile, displayName: "ก".repeat(300) }, users);
     expect(users.create.mock.calls[0]![0].name).toHaveLength(128);
+  });
+
+  it("never takes the deleted-account marker as a name, so a live Member can't read as a former member (SUC-54)", async () => {
+    const users = fakeUsers(null);
+    await signInLineProfile({ ...profile, displayName: FORMER_MEMBER }, users);
+    const name = users.create.mock.calls[0]![0].name;
+    expect(name).not.toBe(FORMER_MEMBER);
+    expect(name).toBe("former member");
   });
 
   it("does not swallow errors other than not-found", async () => {
