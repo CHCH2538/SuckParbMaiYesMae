@@ -21,6 +21,8 @@ import { DATABASE_ID, TABLES } from "./schema";
  * - A fresh session (SUC-59) marks a web session that a forced LINE login opened, with a strong sign-in
  *   method (fresh-sign-in.ts). The row ID is a hash of the Appwrite session ID, with the person's user ID.
  *   Only the callback records one; getActor reads it. 10 minutes.
+ * - A used LIFF ID token (SUC-44, ADR 0005) is kept by a hash of its header and payload until it expires, so
+ *   the same token can open a session only once. Only the LIFF sign-in claims one.
  */
 
 type Db = MutationContext["db"];
@@ -139,25 +141,55 @@ export async function hasFreshSession(db: Db, sessionId: string, userId: string,
   }
 }
 
+/**
+ * 128 bits of sha256(header.payload), hex: the used-token row, without the token itself. The signature
+ * segment is left out: one signed token can be re-encoded with another signature that still verifies
+ * (ES256: s flipped to n - s; base64url: the last character's unused bits), and that is the same token.
+ */
+const usedLiffTokenId = (idToken: string) =>
+  createHash("sha256").update(idToken.slice(0, idToken.lastIndexOf("."))).digest("hex").slice(0, 32);
+
+/**
+ * Marks a verified LIFF ID token as used, until `expiresAt` (its `exp`). True the first time; false when
+ * it was already used. The insert is the atomic step: of two claims at once, only one gets past it. Any
+ * other failure throws, so the sign-in fails closed.
+ */
+export async function claimLiffIdToken(db: Db, idToken: string, expiresAt: Date): Promise<boolean> {
+  try {
+    await db.createRow({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.usedLiffTokens,
+      rowId: usedLiffTokenId(idToken),
+      data: { expiresAt: expiresAt.toISOString() },
+    });
+    return true;
+  } catch (error) {
+    if ((error as { code?: number }).code === 409) return false;
+    throw error;
+  }
+}
+
 const CLEANUP_BATCH = 500;
 
 /**
- * The daily cleanup: login requests, pending sign-ins and fresh sessions past their time. Each table is
+ * The daily cleanup: login requests, pending sign-ins, fresh sessions and used LIFF tokens past their time. Each table is
  * swept in batches until no old row is left (SUC-60), so a burst of /start calls can't outgrow it.
  */
 export async function deleteExpiredSignIns(db: Db, now: Date = new Date()): Promise<number> {
+  const createdBefore = (ttl: number) => ["$createdAt", new Date(now.getTime() - ttl).toISOString()] as const;
   let deleted = 0;
-  for (const [tableId, ttl] of [
-    [TABLES.loginRequests, LOGIN_REQUEST_TTL_MS],
-    [TABLES.pendingSignIns, PENDING_SIGN_IN_TTL_MS],
-    [TABLES.freshSessions, FRESH_SESSION_TTL_MS],
+  for (const [tableId, [column, cutoff]] of [
+    [TABLES.loginRequests, createdBefore(LOGIN_REQUEST_TTL_MS)],
+    [TABLES.pendingSignIns, createdBefore(PENDING_SIGN_IN_TTL_MS)],
+    [TABLES.freshSessions, createdBefore(FRESH_SESSION_TTL_MS)],
+    // A used LIFF ID token (SUC-44) is kept until the token itself expires.
+    [TABLES.usedLiffTokens, ["expiresAt", now.toISOString()]],
   ] as const) {
-    const cutoff = new Date(now.getTime() - ttl).toISOString();
     for (;;) {
       const { rows } = await db.listRows({
         databaseId: DATABASE_ID,
         tableId,
-        queries: [Query.lessThan("$createdAt", cutoff), Query.select(["$id"]), Query.limit(CLEANUP_BATCH)],
+        queries: [Query.lessThan(column, cutoff), Query.select(["$id"]), Query.limit(CLEANUP_BATCH)],
         total: false,
       });
       for (const row of rows) {

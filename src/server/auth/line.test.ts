@@ -127,6 +127,14 @@ describe("verifyIdToken", () => {
     expect(await amrOf("pwd")).toEqual([]);
   });
 
+  it("returns when the verified token was issued and when it expires, for the LIFF sign-in (SUC-44)", async () => {
+    const verified = await verifyIdToken({ idToken: "t", channelId: "1650000000" }, vi.fn(async () => jsonResponse(claims)), now);
+    expect(verified.issuedAt).toEqual(new Date(1_799_999_000_000));
+    expect(verified.expiresAt).toEqual(new Date(1_800_000_600_000));
+    const noIat = await verifyIdToken({ idToken: "t", channelId: "1650000000" }, vi.fn(async () => jsonResponse({ ...claims, iat: "soon" })), now);
+    expect(noIat.issuedAt).toBeUndefined();
+  });
+
   it.each([
     ["LINE rejects the token", jsonResponse({ error: "invalid_request" }, 400)],
     ["wrong audience", jsonResponse({ ...claims, aud: "999" })],

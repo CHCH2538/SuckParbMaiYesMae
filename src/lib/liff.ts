@@ -1,6 +1,7 @@
-// LIFF, browser only, for one job: sending share cards with shareTargetPicker (SUC-42). Sign-in stays
-// our server's LINE Login (ADR 0002), so this never calls liff.login() and never reads or sends a
-// LIFF token, and never lets liff.init() log in by itself (see mayInit). The SDK is imported on first
+// LIFF, browser only: sending share cards with shareTargetPicker (SUC-42), and handing the LIFF ID token
+// to the sign-in page when LIFF_SIGN_IN is on (getLiffIdToken, SUC-44, ADR 0005). Our session is always
+// one our server opens, so this never calls liff.login(), never reads the access token, reads the ID
+// token only in getLiffIdToken, and never lets liff.init() log in by itself (see mayInit). The SDK is imported on first
 // use, so it stays out of the server bundle and first load; it starts on the LIFF endpoint (see
 // startLiffOnEndpoint) and on pages that share. Any LIFF failure means "unavailable": the caller falls
 // back to LINE's share URL.
@@ -160,5 +161,21 @@ export async function shareToLine(messages: ShareMessage[]): Promise<ShareResult
     return result ? "sent" : "cancelled";
   } catch {
     return "unavailable";
+  }
+}
+
+/**
+ * The LIFF ID token for the sign-in page's LIFF step (SUC-44, ADR 0005), or null. Only inside LINE's
+ * client, with LIFF already logged in in this tab (opened through the liff.line.me URL); LIFF starts
+ * here only under mayInit's rules and never logs in, so this can't cause a LINE login hop. The token is
+ * only ever posted to our own server, never stored or put in a URL.
+ */
+export async function getLiffIdToken(): Promise<string | null> {
+  const liff = await loadLiff();
+  if (!liff) return null;
+  try {
+    return liff.isInClient() && liff.isLoggedIn() ? liff.getIDToken() : null;
+  } catch {
+    return null;
   }
 }

@@ -7,6 +7,7 @@ const setCookie = vi.fn();
 let account: () => Promise<{ $id: string; name: string }>;
 let session: () => Promise<{ $id: string; $createdAt: string; provider: string }>;
 let fake = fakeTablesDb();
+let savedLocale: "th" | "en" | null = null;
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => (cookie ? { value: cookie } : undefined), set: (...args: unknown[]) => setCookie(...args) }),
@@ -15,7 +16,7 @@ vi.mock("../appwrite", () => ({ createSessionClient: () => ({}), createAdminClie
 vi.mock("../data/db", () => ({ tablesDb: () => fake.db }));
 vi.mock("./account", () => ({
   findLineActor: vi.fn(),
-  signInLineProfile: async () => ({ id: SESSION, secret: "a-session-secret", expiresAt: new Date("2027-01-01T00:00:00.000Z") }),
+  signInLineProfile: async () => ({ id: SESSION, secret: "a-session-secret", expiresAt: new Date("2027-01-01T00:00:00.000Z"), savedLocale }),
 }));
 vi.mock("node-appwrite", async (original) => ({
   ...(await original<typeof import("node-appwrite")>()),
@@ -36,6 +37,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-05T11:55:00.000Z"));
   fake = fakeTablesDb();
+  savedLocale = null;
+  setCookie.mockClear();
   cookie = "a-session-secret";
   account = async () => ({ $id: TON, name: "ต้น" });
   session = async () => ({ $id: SESSION, $createdAt: OPENED, provider: "server" });
@@ -102,5 +105,18 @@ describe("startSession", () => {
     expect(log).toHaveBeenCalledOnce();
     expect(JSON.stringify(log.mock.calls)).not.toContain(SESSION);
     expect(await getActor()).toEqual({ userId: TON, name: "ต้น" });
+  });
+});
+
+describe("startSession: the language the person saved comes back on this device (SUC-30)", () => {
+  it("sets the tp_locale cookie to their saved language", async () => {
+    savedLocale = "en";
+    await startSession(PROFILE, { fresh: false });
+    expect(setCookie).toHaveBeenCalledWith("tp_locale", "en", expect.objectContaining({ httpOnly: true, sameSite: "lax", path: "/" }));
+  });
+
+  it("leaves the language cookie alone when they never saved one", async () => {
+    await startSession(PROFILE, { fresh: false });
+    expect(setCookie.mock.calls.map(([name]) => name)).toEqual(["tp_session"]);
   });
 });
