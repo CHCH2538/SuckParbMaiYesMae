@@ -79,7 +79,9 @@ describe("Change receiving account page (SUC-48)", () => {
       effectiveAt: "2026-12-06T19:30:00.000Z",
       requestedAt: "2026-12-06T07:30:00.000Z",
       requestedByName: "ต้น",
+      holderName: "แพร",
       creatorName: "ต้น",
+      holderIsCreator: false,
       canCancel: true,
     };
     render(await ChangePromptPayPage(props()));

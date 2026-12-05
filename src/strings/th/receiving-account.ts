@@ -59,7 +59,7 @@ export const receivingAccount = {
       "เงินที่ยืนยันแล้วไม่เปลี่ยน",
     ],
     /** SUC-62: the sheet when the new account waits 12 hours (something was paid). Draft: designer to review. */
-    waitPoints: ["ทุกคนยังโอนเข้าบัญชีเดิมต่ออีก 12 ชั่วโมง แล้วบัญชีใหม่จะเริ่มใช้", "เงินที่ยืนยันแล้วไม่เปลี่ยน"],
+    waitPoints: ["ทุกคนยังโอนเข้าบัญชีเดิมได้อีก 12 ชั่วโมง แล้วบัญชีใหม่จึงเริ่มใช้", "เงินที่ยืนยันแล้วอยู่ครบ ไม่ต้องโอนใหม่"],
     /** SUC-62 (designer 12208 §4e): above the save button while a change waits. */
     pendingLine: "มีการเปลี่ยนรออยู่ ถ้าบันทึกบัญชีใหม่ จะแทนที่อันเดิมและเริ่มนับ 12 ชั่วโมงใหม่",
     confirm: "เปลี่ยนบัญชี",
@@ -89,6 +89,8 @@ export const receivingAccount = {
       title: "บัญชีรับเงินกำลังจะเปลี่ยน",
       body: "ตอนนี้ยังไม่มีอะไรเปลี่ยน โอนเข้าบัญชีเดิมลงท้าย {oldLast4} ได้ตามปกติ บัญชีใหม่ลงท้าย {last4} เริ่มใช้ {when}",
       ask: "ถ้าดูไม่ถูก บอก{holder}หรือ{creator}ให้กดยกเลิก",
+      /** The Money holder is also the Trip creator: one name. */
+      askOne: "ถ้าดูไม่ถูก บอก{name}ให้กดยกเลิก",
     },
     /** §4c: one line above the pay QR, which stays the old account's. */
     payLine: "โอนเข้าบัญชีนี้ได้ตามปกติ จะเปลี่ยนเป็นบัญชีลงท้าย {last4} {when}",
@@ -104,7 +106,10 @@ export const receivingAccount = {
     },
     cancelled: "ยกเลิกแล้ว บัญชีเดิมใช้ต่อ",
     /** Not in 12208: draft, designer to review. Already taken effect or cancelled by the other one. */
+    /** Not cancelled for a plain reason (network, busy): trying again can work. */
     cancelFailed: "ยกเลิกไม่สำเร็จ ลองอีกครั้ง",
+    /** Nothing left to cancel: the change started already, or someone else cancelled it. */
+    cancelGone: "ยกเลิกไม่ได้ การเปลี่ยนนี้อาจเริ่มใช้แล้ว หรือมีคนยกเลิกไปแล้ว",
   },
   /** SUC-62 §4g: every Member, for 24 hours after a change that took effect. */
   changedBanner: "{name}เปลี่ยนบัญชีรับเงินเป็นบัญชีลงท้าย {last4} เมื่อ {when}",

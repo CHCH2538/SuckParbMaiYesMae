@@ -58,7 +58,7 @@ export const receivingAccount = {
       "Confirmed money doesn't change.",
     ],
     /** SUC-62: the sheet when the new account waits 12 hours (something was paid). Draft: designer to review. */
-    waitPoints: ["Everyone keeps paying into the current account for 12 hours, then the new one starts.", "Confirmed money doesn't change."],
+    waitPoints: ["Everyone keeps paying into the current account for 12 more hours, then the new one starts.", "Payments already confirmed stay as they are. Nobody pays again."],
     /** SUC-62 (designer 12208 §4e): above the save button while a change waits. */
     pendingLine: "A change is already pending. Saving a new account replaces it and restarts the 12 hours.",
     confirm: "Change account",
@@ -88,6 +88,8 @@ export const receivingAccount = {
       title: "The receiving account is about to change",
       body: "Nothing has changed yet: keep paying into the old account ending {oldLast4}. The new account ending {last4} starts {when}.",
       ask: "If this looks wrong, ask {holder} or {creator} to cancel it.",
+      /** The Money holder is also the Trip creator: one name. */
+      askOne: "If this looks wrong, ask {name} to cancel it.",
     },
     /** §4c: one line above the pay QR, which stays the old account's. */
     payLine: "Pay into this account as usual. It changes to the account ending {last4} {when}.",
@@ -103,7 +105,10 @@ export const receivingAccount = {
     },
     cancelled: "Cancelled. The old account stays.",
     /** Not in 12208: draft, designer to review. Already taken effect or cancelled by the other one. */
+    /** Not cancelled for a plain reason (network, busy): trying again can work. */
     cancelFailed: "Couldn't cancel. Try again.",
+    /** Nothing left to cancel: the change started already, or someone else cancelled it. */
+    cancelGone: "Couldn't cancel. The change may have started already, or someone else cancelled it.",
   },
   /** SUC-62 §4g: every Member, for 24 hours after a change that took effect. */
   changedBanner: "{name} changed the receiving account to the one ending {last4} at {when}.",

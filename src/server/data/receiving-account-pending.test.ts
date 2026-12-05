@@ -262,7 +262,7 @@ describe("getWaitingReceivingAccountFor: what the banners show (last 4 digits on
     wallet().moneyHolderMemberId = "m-prae";
     someSlip(tripId);
     await changeReceivingAccount.execute(prae(), { tripId, promptPayId: NEW });
-    const seen = { last4: "5432", oldLast4: "5678", effectiveAt: DUE, requestedAt: NOW, requestedByName: "แพร", creatorName: "ต้น" };
+    const seen = { last4: "5432", oldLast4: "5678", effectiveAt: DUE, requestedAt: NOW, requestedByName: "แพร", holderName: "แพร", creatorName: "ต้น", holderIsCreator: false };
     expect(await getWaitingReceivingAccountFor(guy(), tripId)).toEqual({ ...seen, canCancel: false });
     expect(await getWaitingReceivingAccountFor(prae(), tripId)).toEqual({ ...seen, canCancel: true });
     expect(await getWaitingReceivingAccountFor(ton(), tripId)).toEqual({ ...seen, canCancel: true });

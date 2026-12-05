@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Clock, RefreshCw, X } from "lucide-react";
 import { Banner, Button, Sheet, Toast } from "@/components/tp";
 import { formatDayTime } from "@/domain/dates";
@@ -35,13 +36,18 @@ export function ReceivingAccountStatus({ tripId, waiting, recent, aboveTabBar, c
   const [toast, setToast] = useState("");
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
   const cancel = () =>
     startTransition(async () => {
-      const result = await cancelReceivingAccountChangeAction(tripId);
+      const result = await cancelReceivingAccountChangeAction(tripId).catch(() => null);
       setConfirming(false);
-      setFailed(!result.ok);
-      setToast(result.ok ? t.pending.cancelled : t.pending.cancelFailed);
+      setFailed(!result?.ok);
+      if (result?.ok) return setToast(t.pending.cancelled);
+      // "forbidden": nothing is left to cancel (it started, or someone else cancelled it). Anything else can work on a retry.
+      setToast(result?.error === "forbidden" ? t.pending.cancelGone : t.pending.cancelFailed);
+      // Show the real state under the toast.
+      router.refresh();
     });
 
   let banner = null;
@@ -76,7 +82,11 @@ export function ReceivingAccountStatus({ tripId, waiting, recent, aboveTabBar, c
         body={
           <>
             <span className="block">{format(t.pending.member.body, values)}</span>
-            <span className="mt-1 block">{format(t.pending.member.ask, { holder: waiting.requestedByName, creator: waiting.creatorName })}</span>
+            <span className="mt-1 block">
+              {waiting.holderIsCreator
+                ? format(t.pending.member.askOne, { name: waiting.holderName })
+                : format(t.pending.member.ask, { holder: waiting.holderName, creator: waiting.creatorName })}
+            </span>
           </>
         }
         className={className}

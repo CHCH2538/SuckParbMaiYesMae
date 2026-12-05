@@ -511,9 +511,12 @@ export type WaitingReceivingAccount = {
   /** ISO times: when it takes effect, and when it was asked for. */
   effectiveAt: string;
   requestedAt: string;
-  /** The Money holder who asked, and the Trip creator: the two who can cancel. */
+  /** Who asked for it: the Money holder, or the Trip creator. */
   requestedByName: string;
+  /** The Money holder and the Trip creator: the two who can cancel. One person when holderIsCreator. */
+  holderName: string;
   creatorName: string;
+  holderIsCreator: boolean;
   /** The viewer is the Money holder or the Trip creator. */
   canCancel: boolean;
 };
@@ -533,15 +536,21 @@ export async function getWaitingReceivingAccountFor(ctx: Ctx, tripId: string): P
   const old = tripPromptPayIdOf(wallet.promptPayId);
   const next = parseStoredPromptPayId(openPromptPayId("pool_wallets.pendingPromptPayId", waiting.sealed));
   if (!old || !next) return null;
-  const [holder, creator] = await Promise.all([getMemberOfTrip(ctx.db, tripId, waiting.requestedBy), getMemberByUser(ctx.db, tripId, trip.creatorUserId)]);
+  const [requester, holder, creator] = await Promise.all([
+    getMemberOfTrip(ctx.db, tripId, waiting.requestedBy),
+    wallet.moneyHolderMemberId ? getMemberOfTrip(ctx.db, tripId, wallet.moneyHolderMemberId) : null,
+    getMemberByUser(ctx.db, tripId, trip.creatorUserId),
+  ]);
   return {
     last4: next.value.slice(-4),
     oldLast4: old.value.slice(-4),
     effectiveAt: new Date(waiting.effectiveAt).toISOString(),
     // A waiting account always waited the whole delay from when it was asked (receiving-account-delay.ts).
     requestedAt: new Date(Date.parse(waiting.effectiveAt) - RECEIVING_ACCOUNT_DELAY_MS).toISOString(),
-    requestedByName: holder ? shownName(holder.name) : "",
+    requestedByName: requester ? shownName(requester.name) : "",
+    holderName: holder ? shownName(holder.name) : "",
     creatorName: creator ? shownName(creator.name) : "",
+    holderIsCreator: !!holder && !!creator && holder.$id === creator.$id,
     canCancel: me.$id === wallet.moneyHolderMemberId || trip.creatorUserId === ctx.actor.userId,
   };
 }

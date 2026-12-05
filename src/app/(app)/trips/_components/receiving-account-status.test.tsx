@@ -6,6 +6,8 @@ import { getStrings } from "@/strings";
 
 const cancelAction = vi.fn<(tripId: string) => Promise<ActionResult>>();
 vi.mock("../[tripId]/promptpay/cancel-action", () => ({ cancelReceivingAccountChangeAction: (tripId: string) => cancelAction(tripId) }));
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 const { ReceivingAccountStatus } = await import("./receiving-account-status");
 
@@ -26,7 +28,10 @@ beforeAll(() => {
     disconnect() {}
   };
 });
-beforeEach(() => cancelAction.mockReset());
+beforeEach(() => {
+  cancelAction.mockReset();
+  refresh.mockReset();
+});
 afterEach(cleanup);
 
 const t = getStrings().receivingAccount.pending;
@@ -37,7 +42,9 @@ const waiting = (canCancel: boolean) => ({
   effectiveAt: "2026-12-06T19:30:00.000Z",
   requestedAt: "2026-12-06T07:30:00.000Z",
   requestedByName: "แพร",
+  holderName: "แพร",
   creatorName: "ต้น",
+  holderIsCreator: false,
   canCancel,
 });
 const text = () => document.body.textContent ?? "";
@@ -84,12 +91,36 @@ describe("ReceivingAccountStatus (SUC-62 §4)", () => {
     expect(cancelAction).not.toHaveBeenCalled();
   });
 
-  it("says so when cancelling fails (taken effect, or cancelled by the other one)", async () => {
+  it("says nothing is left to cancel when it took effect or the other one cancelled it, and refreshes", async () => {
     cancelAction.mockResolvedValueOnce({ ok: false, error: "forbidden" });
     render(<ReceivingAccountStatus tripId="t1" waiting={waiting(true)} />);
     fireEvent.click(screen.getByRole("button", { name: t.cancel }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: t.sheet.confirm })));
+    expect(await screen.findByText(t.cancelGone)).toBeTruthy();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a failed write", () => cancelAction.mockResolvedValueOnce({ ok: false, error: "failed" })],
+    ["no network", () => cancelAction.mockRejectedValueOnce(new Error("network"))],
+  ])("asks to try again after %s, and refreshes", async (_, fail) => {
+    fail();
+    render(<ReceivingAccountStatus tripId="t1" waiting={waiting(true)} />);
+    fireEvent.click(screen.getByRole("button", { name: t.cancel }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: t.sheet.confirm })));
     expect(await screen.findByText(t.cancelFailed)).toBeTruthy();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("§4b: names the Money holder, not whoever asked, when the Trip creator asked", () => {
+    render(<ReceivingAccountStatus tripId="t1" waiting={{ ...waiting(false), requestedByName: "ต้น" }} />);
+    expect(text()).toContain("บอกแพรหรือต้นให้กดยกเลิก");
+  });
+
+  it("§4b: one name when the Money holder is also the Trip creator", () => {
+    render(<ReceivingAccountStatus tripId="t1" waiting={{ ...waiting(false), requestedByName: "ต้น", holderName: "ต้น", holderIsCreator: true }} />);
+    expect(text()).toContain("ถ้าดูไม่ถูก บอกต้นให้กดยกเลิก");
+    expect(text()).not.toContain("หรือ");
   });
 
   it("§4g: a change in the last 24 hours, for every Member", () => {

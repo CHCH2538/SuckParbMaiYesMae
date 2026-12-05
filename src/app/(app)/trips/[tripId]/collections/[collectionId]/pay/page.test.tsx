@@ -122,7 +122,9 @@ describe("Pay page (S09)", () => {
       effectiveAt: "2027-01-10T19:30:00.000Z",
       requestedAt: "2027-01-10T07:30:00.000Z",
       requestedByName: "แพร",
+      holderName: "แพร",
       creatorName: "ต้น",
+      holderIsCreator: false,
       canCancel: true,
     });
     render(await PayPage(props));
