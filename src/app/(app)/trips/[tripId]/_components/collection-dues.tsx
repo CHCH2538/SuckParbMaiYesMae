@@ -54,12 +54,13 @@ const noteRow = (icon: typeof Check, text: ReactNode) => (
 );
 
 function Due({ c, primary, viewOnly, holder, t }: { c: HomeCollection; primary: boolean; viewOnly: boolean; holder: string; t: Strings }) {
+  const strings = useStrings();
   const s = t.collections;
   const v = c.viewer;
   const due = format(s.due, { date: formatThaiDate(c.dueDate) });
   const owes = formatBaht(v.remainingSatang);
   // SUC-26: a Left member sends no Slip; where the pay action would be, they're told who records it.
-  const payNote = viewOnly ? leftPayNote(holder) : null;
+  const payNote = viewOnly ? leftPayNote(holder, strings.leftMember) : null;
 
   let status: ReactNode = null;
   let note: ReactNode = null;
@@ -77,7 +78,7 @@ function Due({ c, primary, viewOnly, holder, t }: { c: HomeCollection; primary: 
         // As S10: someone other than the Money holder now (or who has left) is named as such; with no
         // name known, nobody is named.
         const by = v.rejection.byName.trim();
-        const slipT = useStrings().slip;
+        const slipT = strings.slip;
         const heading = !by ? slipT.reasonNoName : by === holder ? undefined : format(slipT.reasonFromEarlier, { name: by });
         after = <Reason name={by} heading={heading} text={v.rejection.reason} className="mt-3" />;
         action = { label: s.resend, href: c.slipHref ?? c.payHref };

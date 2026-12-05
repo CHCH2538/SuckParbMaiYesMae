@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Amount, List, ListRow, RowIcon } from "@/components/tp";
 import { bangkokDay, formatThaiDate } from "@/domain/thai-date";
+import { hasOwnCollectionName } from "@/domain/collection-name";
 import { format, getStrings } from "@/strings";
 import { ReceiptMarkedTitle } from "../../expenses/_components/receipt-mark";
 import { DayHeading, groupByDay } from "./day-group";
@@ -11,14 +12,13 @@ import { useStrings } from "@/strings/use-strings";
 type Strings = ReturnType<typeof getStrings>;
 
 /** "นุ่น" or "นุ่น (ฉัน)". */
-export function memberName(member: PoolLogMemberRef, t: Strings["poolLog"] = useStrings().poolLog): string {
+export function memberName(member: PoolLogMemberRef, t: Strings["poolLog"]): string {
   return member.isViewer ? format(t.viewer, { name: member.displayName }) : member.displayName;
 }
 
-/** A Collection's own name, only when it is not the default "เก็บเงินรอบที่ n". */
+/** A Collection's own name, only when it is not the default "เก็บเงินรอบที่ n" (SUC-30: in any language). */
 export function customCollectionName(collection: { collectionNumber: number; name: string }): string | null {
-  const fallback = format(useStrings().collections.defaultName, { number: collection.collectionNumber });
-  return collection.name.trim() && collection.name !== fallback ? collection.name : null;
+  return hasOwnCollectionName(collection.name, collection.collectionNumber) ? collection.name : null;
 }
 
 const join = (...parts: Array<string | null | false | undefined>) => parts.filter(Boolean).join(" · ");

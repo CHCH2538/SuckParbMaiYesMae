@@ -11,7 +11,7 @@ import { formErrors } from "../../collections/_components/issues";
 import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 import { MAP_URL_MAX, NOTE_MAX, TITLE_MAX, dayLabel, dayNumber, isMapUrl, tripDays, type ItineraryEntry } from "./itinerary-order";
-import { useStrings } from "@/strings/client";
+import { useLocale, useStrings } from "@/strings/client";
 
 export type ItineraryItemSheetProps = {
   /** Sent as the form's hidden `tripId`. */
@@ -63,6 +63,7 @@ export function ItineraryItemSheet({
   openerId,
 }: ItineraryItemSheetProps) {
   const t = useStrings().itinerary;
+  const locale = useLocale();
   const f = t.form;
   const router = useRouter();
   useReturnFocus(openerId);
@@ -171,10 +172,10 @@ export function ItineraryItemSheet({
           onChange={(event) => setDate(event.target.value)}
           error={fieldError("date")}
         >
-          {offTrip ? <option value={offTrip}>{dayLabel(offTrip, null)}</option> : null}
+          {offTrip ? <option value={offTrip}>{dayLabel(offTrip, null, t, locale)}</option> : null}
           {days.map((day, i) => (
             <option key={day} value={day}>
-              {dayLabel(day, i + 1)}
+              {dayLabel(day, i + 1, t, locale)}
             </option>
           ))}
         </SelectField>

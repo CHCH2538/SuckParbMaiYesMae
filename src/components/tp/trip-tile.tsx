@@ -110,6 +110,7 @@ export function AddTripTile({
   className?: string;
   style?: CSSProperties;
 }) {
+  const t = useStrings().tp;
   return (
     <li className={className} style={style}>
       <Link
@@ -122,7 +123,7 @@ export function AddTripTile({
         <span className="grid size-14 place-items-center rounded-full bg-sun text-on-sun">
           <Icon icon={Plus} size={26} strokeWidth={2.75} />
         </span>
-        <span>{label ?? useStrings().tp.addTrip}</span>
+        <span>{label ?? t.addTrip}</span>
       </Link>
     </li>
   );

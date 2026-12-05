@@ -108,7 +108,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   }
 
   // A Left member who still owes is told, in the same place, to pay the Money holder directly.
-  const payNote = me?.isLeft && me.remainingSatang > 0 && me.status !== "waiting" ? leftPayNote(view.holderName ?? "") : null;
+  const payNote = me?.isLeft && me.remainingSatang > 0 && me.status !== "waiting" ? leftPayNote(view.holderName ?? "", getRequestStrings().leftMember) : null;
   const footer = payAction ?? (payNote ? <p className="m-0 text-[14px] leading-[1.4] font-medium text-pretty text-ink-muted">{payNote}</p> : null);
 
   // SUC-48: someone who still has to pay learns the Money holder changed the account lately (Members

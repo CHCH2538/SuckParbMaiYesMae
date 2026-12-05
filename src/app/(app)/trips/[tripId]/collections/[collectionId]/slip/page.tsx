@@ -28,7 +28,7 @@ export default async function SlipPage({ params, searchParams }: PageProps<"/tri
   if (view.viewOnly) redirect(collectionPath);
 
   const t = getRequestStrings();
-  const title = collectionLabel(view.collection.number, view.collection.name ?? undefined);
+  const title = collectionLabel(view.collection.number, view.collection.name ?? undefined, t.slip);
   const context: SlipContext = {
     collectionNumber: view.collection.number,
     collectionName: view.collection.name ?? undefined,

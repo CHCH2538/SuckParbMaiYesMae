@@ -21,7 +21,7 @@ import {
   type ItineraryEntry,
 } from "./itinerary-order";
 import { ItineraryRow } from "./itinerary-row";
-import { useStrings } from "@/strings/client";
+import { useLocale, useStrings } from "@/strings/client";
 
 export type ItineraryListProps = {
   /** Sent as each move form's hidden `tripId`. */
@@ -98,6 +98,7 @@ function DayHead({
  * order the Trip creator set. Members read; the Trip creator adds, edits and reorders.
  */
 export function ItineraryList({ tripId, startDate, endDate, today, items, canEdit, basePath, moveAction }: ItineraryListProps) {
+  const locale = useLocale();
   const t = useStrings().itinerary;
   const [optimistic, applyMove] = useOptimistic<ItineraryEntry[], Move>(items, (list, move) => moveItem(list, move.itemId, move.direction));
   const [moved, setMoved] = useState<Move | null>(null);
@@ -242,7 +243,7 @@ export function ItineraryList({ tripId, startDate, endDate, today, items, canEdi
       </p>
 
       {days.map((day) => {
-        const label = dayLabel(day.date, day.dayNumber);
+        const label = dayLabel(day.date, day.dayNumber, t, locale);
         const headingId = `${itineraryDayAnchor(day.date)}-h`;
         return (
           <section

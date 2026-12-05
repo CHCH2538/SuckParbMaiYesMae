@@ -391,7 +391,7 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
           {mode === "all" && left.length > 0 ? (
             // Says who ทุกคน leaves out, so the call is never a surprise (SUC-26).
             <p className="m-0 text-small text-ink-muted">
-              {format(strings.leftMember.picker.allNote, { names: joinNames(left.map((m) => m.displayName)) })}
+              {format(strings.leftMember.picker.allNote, { names: joinNames(left.map((m) => m.displayName), strings.leftMember) })}
             </p>
           ) : null}
           {mode === "some" ? (

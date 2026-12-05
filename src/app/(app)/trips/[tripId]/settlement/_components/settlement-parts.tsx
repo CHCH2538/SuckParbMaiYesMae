@@ -9,10 +9,10 @@ import { useStrings } from "@/strings/use-strings";
 type Strings = ReturnType<typeof getStrings>["settlement"];
 
 /** A party's plain name: the Member's, or กองกลาง. */
-export const partyName = (p: SettlementParty, t: Strings = useStrings().settlement) => (p.kind === "member" ? p.displayName : t.pool);
+export const partyName = (p: SettlementParty, t: Strings) => (p.kind === "member" ? p.displayName : t.pool);
 
 /** In the full list: "นุ่น (ฉัน)", or "กองกลาง (แพรโอน)" so the Money holder's part is never hidden. */
-export function partyLabel(p: SettlementParty, side: "from" | "to", t: Strings = useStrings().settlement) {
+export function partyLabel(p: SettlementParty, side: "from" | "to", t: Strings) {
   if (p.kind === "member") return p.isMe ? format(t.me, { name: p.displayName }) : p.displayName;
   return format(side === "from" ? t.poolBy : t.poolTo, { name: p.holderName });
 }

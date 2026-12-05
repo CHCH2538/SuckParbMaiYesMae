@@ -42,7 +42,8 @@ export type SkeletonStatusProps = {
  */
 export function SkeletonStatus({ label, className, children }: SkeletonStatusProps) {
   const id = useId();
-  const text = label ?? useStrings().errors.loading;
+  const loading = useStrings().errors.loading;
+  const text = label ?? loading;
   return (
     <div role="status" aria-labelledby={id} className={className}>
       <div aria-hidden="true">{children}</div>

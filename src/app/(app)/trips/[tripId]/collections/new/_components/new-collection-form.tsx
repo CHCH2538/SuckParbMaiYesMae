@@ -177,7 +177,7 @@ export function NewCollectionForm({ members, leftMembers = [], collectionNumber,
       </div>
       {leftMembers.length > 0 ? (
         <p className="m-0 mt-2 text-small text-ink-muted">
-          {format(strings.leftMember.newCollectionNote, { names: joinNames(leftMembers.map((m) => m.displayName)) })}
+          {format(strings.leftMember.newCollectionNote, { names: joinNames(leftMembers.map((m) => m.displayName), strings.leftMember) })}
         </p>
       ) : null}
 

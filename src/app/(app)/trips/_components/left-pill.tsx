@@ -1,6 +1,6 @@
 import { LogOut } from "lucide-react";
 import { Pill, type PillProps } from "@/components/tp";
-import { format } from "@/strings";
+import { format, type Strings } from "@/strings";
 import { useStrings } from "@/strings/use-strings";
 
 /**
@@ -9,9 +9,10 @@ import { useStrings } from "@/strings/use-strings";
  * colour alone, and never the dashed "owes" or the tomato alert look (leaving is not a problem).
  */
 export function LeftPill(props: Omit<PillProps, "variant" | "icon" | "children">) {
+  const t = useStrings().leftMember;
   return (
     <Pill icon={LogOut} {...props}>
-      {useStrings().leftMember.pill}
+      {t.pill}
     </Pill>
   );
 }
@@ -20,12 +21,12 @@ export function LeftPill(props: Omit<PillProps, "variant" | "icon" | "children">
  * A Left member who still owes on a Collection: pay the Money holder directly, who records it. Null
  * without a Money holder name, so "{name}" never shows.
  */
-export function leftPayNote(moneyHolderName: string): string | null {
+export function leftPayNote(moneyHolderName: string, t: Strings["leftMember"]): string | null {
   const name = moneyHolderName.trim();
-  return name ? format(useStrings().leftMember.payNote, { name }) : null;
+  return name ? format(t.payNote, { name }) : null;
 }
 
 /** Left members' names in one line ("บอม, นุ่น"), for the picker and new Collection notes. */
-export function joinNames(names: string[]): string {
-  return names.join(useStrings().leftMember.nameJoin);
+export function joinNames(names: string[], t: Strings["leftMember"]): string {
+  return names.join(t.nameJoin);
 }

@@ -22,7 +22,8 @@ export type ChangeHistoryProps = {
  * record, grouped by day. Every Member sees the same list, and nothing on it can be changed.
  */
 export function ChangeHistory({ changes, recordFilter, moreHref }: ChangeHistoryProps) {
-  const t = useStrings().poolLog.history;
+  const poolLog = useStrings().poolLog;
+  const t = poolLog.history;
   return (
     <div>
       <p className="m-0 flex items-start gap-2 border-2 border-ink bg-surface-raised p-3 text-[14px] leading-[1.5] font-medium">
@@ -33,7 +34,7 @@ export function ChangeHistory({ changes, recordFilter, moreHref }: ChangeHistory
       {recordFilter ? (
         <div className="mt-3 flex items-center justify-between gap-3">
           <p className="m-0 min-w-0 text-[14px] leading-[1.4] font-semibold">
-            {format(t.only, { subject: subjectLabel(recordFilter.subject) })}
+            {format(t.only, { subject: subjectLabel(recordFilter.subject, poolLog) })}
           </p>
           <Link
             href={recordFilter.clearHref}

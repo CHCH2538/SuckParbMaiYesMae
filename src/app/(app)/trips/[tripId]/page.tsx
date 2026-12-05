@@ -132,7 +132,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
           version={settlement.version}
           open={settlement.transfers
             .filter((x) => x.status !== "received")
-            .map((x) => ({ transferId: x.transferId, from: partyLabel(x.from, "from"), to: partyLabel(x.to, "to"), satang: x.satang, status: x.status === "sent" ? "sent" : "todo" }))}
+            .map((x) => ({ transferId: x.transferId, from: partyLabel(x.from, "from", strings.settlement), to: partyLabel(x.to, "to", strings.settlement), satang: x.satang, status: x.status === "sent" ? "sent" : "todo" }))}
           total={total}
           action={closeTripAction.bind(null, tripId)}
           closeHref={tripPath}

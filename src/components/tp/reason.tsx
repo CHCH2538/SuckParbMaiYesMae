@@ -18,6 +18,7 @@ export type ReasonProps = Omit<ComponentProps<"div">, "children"> & {
 export function Reason({ name, head, text, heading, className, ...props }: ReasonProps) {
   // A blank name would draw a faceless avatar for nobody; leave the space to the words instead.
   const hasName = name.trim() !== "";
+  const t = useStrings().tp;
   return (
     <div
       className={cn(
@@ -29,7 +30,7 @@ export function Reason({ name, head, text, heading, className, ...props }: Reaso
     >
       {hasName ? <Avatar name={name} head={head} size="sm" className="row-span-2" /> : null}
       <p className="m-0 text-[14px] leading-[1.4] font-bold">
-        {heading ?? format(useStrings().tp.reasonFrom, { name })}
+        {heading ?? format(t.reasonFrom, { name })}
       </p>
       <p className="m-0 text-[15px] leading-[1.5] font-medium [overflow-wrap:anywhere]">“{text}”</p>
     </div>

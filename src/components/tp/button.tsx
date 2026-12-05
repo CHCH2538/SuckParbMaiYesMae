@@ -36,7 +36,8 @@ export function Button({
   ...props
 }: ButtonProps) {
   const inert = Boolean(busy || disabled);
-  const label = busyLabel ?? useStrings().tp.busy;
+  const busyDefault = useStrings().tp.busy;
+  const label = busyLabel ?? busyDefault;
 
   // aria-disabled (not `disabled`) keeps a busy button focusable, so keyboard focus is not lost.
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
