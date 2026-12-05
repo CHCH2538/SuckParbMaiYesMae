@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
 import { Plane } from "lucide-react";
 import { Banner, LineSignInLink } from "@/components/tp";
@@ -12,6 +12,12 @@ type Props = {
   error: SignInError | null;
   /** The start route (sets the login cookie, then goes to LINE). */
   startUrl: string;
+  /**
+   * SUC-30: the language switch, `<LanguageSwitch tone="onDark" … />`, placed under the tagline on
+   * cobalt, left-aligned with the wordmark, clear of the sun corner. Dev passes it with the action that
+   * stores the choice in the locale cookie before sign-in.
+   */
+  languageSwitch?: ReactNode;
 };
 
 type Paint = "cobalt" | "sun" | "tomato" | "navy" | "cream";
@@ -159,7 +165,7 @@ function BoardingPass() {
  * S01, direction C: the boarding pass swings on cobalt and blob friends peek over a rising sun.
  * Everything but the heading, banners, button and privacy line is decorative (aria-hidden).
  */
-export function SignInScene({ error, startUrl }: Props) {
+export function SignInScene({ error, startUrl, languageSwitch }: Props) {
   const strings = useStrings();
   const s = strings.signIn;
   return (
@@ -187,6 +193,7 @@ export function SignInScene({ error, startUrl }: Props) {
           <span className="sr-only"> · {s.heading}</span>
         </h1>
         <p className="mt-3 text-[18px] leading-[1.4]">{s.tagline}</p>
+        {languageSwitch ? <div className="mt-4">{languageSwitch}</div> : null}
       </header>
 
       <div aria-hidden="true" className="relative px-[30px] pt-7 pb-16">

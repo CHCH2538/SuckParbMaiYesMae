@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { getStrings } from "@/strings";
+import { LanguageSwitch } from "@/components/tp";
 import { StringsProvider } from "@/strings/client";
 import { SignInScene } from "./sign-in-scene";
 
@@ -58,6 +59,23 @@ describe("SignInScene (S01, direction C)", () => {
     expect(screen.getByRole("alert").textContent).toContain(s.failed);
     expect(screen.getByText(s.failedHelp)).toBeTruthy();
     expect(screen.getByRole("link", { name: s.retryButton })).toBeTruthy();
+  });
+
+  it("puts the language switch in the header, after the tagline and before the LINE button (SUC-30)", () => {
+    render(
+      <SignInScene error={null} startUrl={START} languageSwitch={<LanguageSwitch current="th" action={() => {}} tone="onDark" />} />,
+    );
+    const group = screen.getByRole("group", { name: "ภาษา · Language" });
+    expect(group.closest("header")).toBeTruthy();
+    const tagline = screen.getByText(s.tagline);
+    expect(tagline.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const button = screen.getByRole("link", { name: s.lineButton });
+    expect(group.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no switch until dev passes one", () => {
+    render(<SignInScene error={null} startUrl={START} />);
+    expect(screen.queryByRole("group", { name: "ภาษา · Language" })).toBeNull();
   });
 
   it("reads in the person's language (SUC-30): English from a tp_locale cookie, before sign-in", () => {
