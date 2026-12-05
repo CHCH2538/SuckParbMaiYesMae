@@ -7,10 +7,11 @@ import { format, getStrings } from "@/strings";
 import { ExpenseSheetForm } from "../../expenses/_components/pool-expense-form";
 import type { AddCategoryAction, ExpenseCategory, ExpenseMember } from "../../expenses/_components/types";
 import { AdvanceChanged } from "./advance-changed";
-import { approversText, payerLabel } from "./advance-format";
+import { approversLine, payerLabel } from "./advance-format";
 import { PaidBySwitch } from "./advance-row";
 import type { AdvanceFormAction } from "./types";
 import type { Satang } from "@/domain/money";
+import type { ApproversView } from "@/server/data/advances";
 
 export type AdvanceFormProps = {
   /** Sent as the form's hidden `tripId`. */
@@ -41,10 +42,10 @@ export type AdvanceFormProps = {
   editing?: { status: "pending" } | { status: "rejected"; decidedByName: string; reason?: string } | { status: "approved" };
   /**
    * Who may approve it, for "นับเมื่อต้นหรือแพรอนุมัติ": the Trip creator and the Money holder,
-   * never the payer. Empty when the payer is both: the form says nobody can approve it yet.
-   * Every Advance waits for approval, whoever records it.
+   * never the payer; any other Member when the payer is both; nobody in a Trip of one Member, and
+   * the form says so. Every Advance waits for approval, whoever records it.
    */
-  approverNames: string[];
+  approvers: ApproversView;
   /** Trip creator only: the dashed "เพิ่มหมวด" chip, as S11. */
   addCategory?: AddCategoryAction;
   /**
@@ -69,7 +70,7 @@ export function AdvanceForm({
   tripId,
   payer,
   editing,
-  approverNames,
+  approvers,
   poolExpenseHref,
   receiptSlot,
   ...form
@@ -77,7 +78,6 @@ export function AdvanceForm({
   const t = getStrings().advances;
   const f = t.form;
   const isEdit = form.initial !== undefined;
-  const approvers = approversText(approverNames);
 
   const submit = !isEdit
     ? f.submitNew
@@ -99,7 +99,7 @@ export function AdvanceForm({
           </p>
         </div>
         {isEdit ? null : (
-          <p className="m-0 text-small text-ink-muted">{approverNames.length === 0 ? f.helpNoApprover : format(f.help, { approvers })}</p>
+          <p className="m-0 text-small text-ink-muted">{approversLine(approvers, { form: true })}</p>
         )}
       </div>
       {editing?.status === "rejected" ? (
