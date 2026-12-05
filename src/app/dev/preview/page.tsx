@@ -60,6 +60,7 @@ import { ItineraryDemos } from "./itinerary-demos";
 import { MyPromptPayDemos, ReceivingAccountDemos } from "./receiving-account-demos";
 import { SettlementDemos } from "./settlement-demos";
 import { ReceiptsDemos } from "./receipts-demos";
+import { MoneyHolderDemos } from "./money-holder-demos";
 import { LinkTripPicker } from "@/app/(app)/link-trip/_components/link-trip-picker";
 import { TripsCascadeDemo } from "./trips-cascade-demo";
 import {
@@ -618,6 +619,10 @@ export default function PreviewPage() {
 
       <Block id="side-expenses" name="Side expenses (SUC-23)">
         <SideExpensesDemos />
+      </Block>
+
+      <Block id="money-holder" name="Trip settings: Money holder (SUC-43)">
+        <MoneyHolderDemos />
       </Block>
 
       <Block id="triphome" name="Trip home (SUC-15)">
