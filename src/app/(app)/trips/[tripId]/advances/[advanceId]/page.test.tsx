@@ -212,6 +212,6 @@ describe("Advance page (SUC-22)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     // The toast's amount comes from the record the query names.
     await act(() => new Promise((resolve) => setTimeout(resolve, TOAST_ANNOUNCE_DELAY + 50)));
-    expect(screen.getByRole("status").textContent).toBe("บันทึกแล้ว คืนเงินให้Guy ฿100");
+    expect(screen.getByRole("status").textContent).toBe("บันทึกแล้ว คืนเงินให้ Guy ฿100");
   });
 });
