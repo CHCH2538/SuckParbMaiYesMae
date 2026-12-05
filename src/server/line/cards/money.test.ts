@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getStrings } from "@/strings";
+import { inLanguage } from "../reply-language";
 import type { LineMessage } from "../client";
 import {
   balanceReply,
@@ -463,6 +464,26 @@ describe("poolCard", () => {
     expect(visibleText(two)).not.toContain("9,000");
     expect(two.altText).not.toContain("9,000");
     expect(visibleText(two)).toContain(getStrings().botMoney.pool.amountInApp);
+  });
+
+  it.each([
+    ["th", "จ่ายครบ 6 จาก 6 คน", "เก็บเงินทุกรอบ"],
+    ["en", "All paid · 6 of 6", "All Collections"],
+  ] as const)("group, count-only: each fact once, %s (SUC-57)", (locale, paidCount, collectAll) => {
+    const message = inLanguage(locale, () =>
+      poolCard({
+        ...poolGroup,
+        payerCount: 2,
+        poolSatang: baht(9_000),
+        collect: { kind: "all", collectedSatang: baht(9_000), targetSatang: baht(9_000), paidCount: 6, memberCount: 6 },
+      }),
+    );
+    const occurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1;
+    const body = all(message, (n) => n.type === "text" || n.type === "span").map((n) => n.text as string).join("\n");
+    expect(occurrences(message.altText as string, paidCount)).toBe(1);
+    expect(occurrences(body, paidCount)).toBe(1);
+    expect(occurrences(body, collectAll)).toBe(1);
+    expect(occurrences(message.altText as string, collectAll)).toBe(1);
   });
 
   it("group with exactly 3 payers and every Collection paid: the Pool amount shows", () => {

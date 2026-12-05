@@ -283,7 +283,7 @@ exports[`snapshots > balanceReply, 1:1 owes 1`] = `
 
 exports[`snapshots > poolCard, group 1`] = `
 {
-  "altText": "กองกลางทริป “โตเกียว 5 วัน” จ่ายแล้ว 5 จาก 6 คน · เก็บเงินรอบที่ 1 จ่ายแล้ว 5 จาก 6 คน · ยังไม่มีรายจ่าย",
+  "altText": "กองกลางทริป “โตเกียว 5 วัน” จ่ายแล้ว 5 จาก 6 คน · เก็บเงินรอบที่ 1 · ยังไม่มีรายจ่าย",
   "contents": {
     "body": {
       "contents": [
@@ -326,17 +326,9 @@ exports[`snapshots > poolCard, group 1`] = `
         {
           "contents": [
             {
-              "color": "#0A0F2C",
-              "flex": 1,
-              "size": "14px",
-              "text": "เก็บเงินรอบที่ 1",
-              "type": "text",
-              "wrap": false,
-            },
-            {
-              "align": "end",
+              "align": "start",
               "color": "#4A4F66",
-              "flex": 0,
+              "flex": 1,
               "gravity": "center",
               "size": "13px",
               "text": "ภายใน 15 ม.ค.",
