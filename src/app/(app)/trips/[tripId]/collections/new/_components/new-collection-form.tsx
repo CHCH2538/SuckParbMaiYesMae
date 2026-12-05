@@ -63,6 +63,7 @@ function previewTotal(members: NewCollectionMember[], amount: string, overrides:
 export function NewCollectionForm({ members, leftMembers = [], collectionNumber, defaultDueDate, today, topUp, action }: NewCollectionFormProps) {
   const strings = useStrings();
   const t = strings.collections;
+  const tryLater = strings.limits.tryLater;
   const [state, formAction, isPending] = useActionState(action, null);
   // Controlled fields: React resets uncontrolled ones after every submit, and an error must keep them.
   // A top-up starts at the suggested amount, as the person would type it ("540").
@@ -72,7 +73,7 @@ export function NewCollectionForm({ members, leftMembers = [], collectionNumber,
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(false);
 
-  const errors = formErrors(state, t.new.issues, t.failed, issueGroup);
+  const errors = formErrors(state, t.new.issues, t.failed, issueGroup, tryLater);
   // A per-Member issue opens the list, so the message is never hidden (adjusting state on a new result).
   const [seenState, setSeenState] = useState(state);
   if (state !== seenState) {

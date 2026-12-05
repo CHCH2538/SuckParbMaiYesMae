@@ -101,10 +101,10 @@ export type ExpenseSheetFormProps = Omit<PoolExpenseFormProps, "poolSatang" | "m
   );
 
 /** Field messages by path; `closed` (and, when given, `forbidden`) get their own line instead of the generic one. */
-function expenseErrors(state: ExpenseActionResult | null, t: Strings, forbidden?: string): FormErrors {
+function expenseErrors(state: ExpenseActionResult | null, t: Strings, tryLater: string, forbidden?: string): FormErrors {
   if (state && !state.ok && state.error === "closed") return { fields: new Map(), form: t.closed };
   if (forbidden && state && !state.ok && state.error === "forbidden") return { fields: new Map(), form: forbidden };
-  return formErrors(state as ActionResult | null, t.form.issues, t.failed);
+  return formErrors(state as ActionResult | null, t.form.issues, t.failed, undefined, tryLater);
 }
 
 /** The first field to fix, or the first control inside a group marked invalid. */
@@ -212,7 +212,7 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
 
   const changedSlot = props.kind === "advance" ? props.changedSlot : undefined;
   const changed = Boolean(changedSlot) && state?.ok === false && state.error === "invalid" && state.issues.some((i) => i.path === "version");
-  const errors = changed ? { fields: new Map<string, string>() } : expenseErrors(state, t, copy?.forbidden);
+  const errors = changed ? { fields: new Map<string, string>() } : expenseErrors(state, t, strings.limits.tryLater, copy?.forbidden);
   // A state as well as a ref: the sheet mounts the form after this component's first effects run.
   const formRef = useRef<HTMLFormElement>(null);
   const [formElement, setFormElement] = useState<HTMLFormElement | null>(null);
@@ -368,6 +368,7 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
                 if (!allCategories.some((c) => c.categoryId === categoryIdFound)) router.refresh();
               }}
               t={t.form}
+              tryLater={strings.limits.tryLater}
             />
           ) : null}
         </div>
@@ -478,13 +479,14 @@ type CategoryAdderProps = {
   /** The name was taken: choose the existing one instead. */
   onExisting: (categoryId: string, notice: string) => void;
   t: Strings["form"];
+  tryLater: string;
 };
 
 /**
  * The Trip creator's dashed "เพิ่มหมวด" chip. It opens a name field in place (no second sheet).
  * Enter or "เพิ่ม" adds it; it never submits the expense form.
  */
-function CategoryAdder({ addCategory, categories, onChosen, onExisting, t }: CategoryAdderProps) {
+function CategoryAdder({ addCategory, categories, onChosen, onExisting, t, tryLater }: CategoryAdderProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -534,6 +536,8 @@ function CategoryAdder({ addCategory, categories, onChosen, onExisting, t }: Cat
       case "failed":
       case "forbidden":
         return setError(t.categoryIssues.failed);
+      case "rate_limited":
+        return setError(tryLater);
     }
   };
 

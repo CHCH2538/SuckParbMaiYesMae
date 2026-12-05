@@ -58,9 +58,10 @@ export const botSlip = {
     title: "ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้{holder}ดูแล้ว",
     body: "ถ้า{holder}ยืนยัน เงินนี้จะนับรวมใน “ยอดของฉัน” ดูผลได้ในแอป หรือพิมพ์ “สถานะ”",
   },
+  // No sender name (M6): a payment with no Collection adds to the Pool total, so a name would pin it on them.
   noOpenCollectionGroup: {
-    alt: "ส่งสลิปของ{sender}ให้{holder}แล้ว · ตอนนี้ไม่มีรอบที่ต้องจ่าย {holder}จะดูเอง",
-    title: "ส่งสลิปของ{sender}ให้{holder}แล้ว",
+    alt: "ส่งสลิปให้{holder}แล้ว · ตอนนี้ไม่มีรอบที่ต้องจ่าย {holder}จะดูเอง",
+    title: "ส่งสลิปให้{holder}แล้ว",
     body: "ตอนนี้ไม่มีรอบที่ต้องจ่าย {holder}จะดูเอง ไม่ต้องส่งซ้ำ",
   },
 
@@ -135,5 +136,7 @@ export const botSlip = {
   refusal: {
     notImage: "เปิดไฟล์นี้เป็นรูปไม่ได้ ส่งรูปสลิปมาใหม่อีกครั้ง",
     holderChanging: "กำลังเปลี่ยนคนถือเงิน รอคนถือเงินคนใหม่ตอบรับก่อน แล้วค่อยส่งสลิปมาอีกครั้ง",
+    /** SUC-56 M4: the Settlement has started, so its transfers are paid instead of sending Slips. */
+    settling: "ตอนนี้กำลังเคลียร์เงินอยู่ ไม่ต้องส่งสลิปแล้ว โอนตามรายการในหน้าเคลียร์เงินในแอปได้เลย",
   },
 };

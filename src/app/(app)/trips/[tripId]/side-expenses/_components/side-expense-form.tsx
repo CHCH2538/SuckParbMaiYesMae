@@ -60,10 +60,10 @@ export type SideExpenseFormProps = {
 
 type Strings = ReturnType<typeof getStrings>["sideExpenses"];
 
-function sideErrors(state: ExpenseActionResult | null, t: Strings): FormErrors {
+function sideErrors(state: ExpenseActionResult | null, t: Strings, tryLater: string): FormErrors {
   if (state && !state.ok && state.error === "closed") return { fields: new Map(), form: t.closed };
   if (state && !state.ok && state.error === "forbidden") return { fields: new Map(), form: t.forbidden };
-  return formErrors(state as ActionResult | null, t.form.issues, t.failed);
+  return formErrors(state as ActionResult | null, t.form.issues, t.failed, undefined, tryLater);
 }
 
 function focusFirstInvalid(root: HTMLElement | null) {
@@ -165,7 +165,7 @@ export function SideExpenseForm({
     setChosen(allCurrentChosen ? [] : Array.from(new Set([...chosen, ...current.map((m) => m.memberId)])));
   };
 
-  const errors = sideErrors(state, t);
+  const errors = sideErrors(state, t, strings.limits.tryLater);
   // A state as well as a ref: the sheet mounts the form after this component's first effects run.
   const formRef = useRef<HTMLFormElement>(null);
   const [formElement, setFormElement] = useState<HTMLFormElement | null>(null);

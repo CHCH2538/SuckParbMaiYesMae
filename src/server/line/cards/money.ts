@@ -1,4 +1,5 @@
 import "server-only";
+import { groupMayShowAmounts } from "@/domain/group-disclosure";
 import { bahtParts, formatBaht, splitSatang, type Satang } from "@/domain/money";
 import { formatThaiDate, formatThaiTime } from "@/domain/thai-date";
 import { resolveTripColors, type TripColors } from "@/domain/trip-theme";
@@ -18,8 +19,11 @@ import type { LineMessage } from "../client";
  * - statusReply shows "สลิปไม่ผ่าน" only in 1:1 (the Money holder: everyone's; a Member: their own); elsewhere
  *   those names sit under ยังไม่จ่าย.
  * - poolCard group Pool log rows have no amount (a Payment row would pair a name with what they paid).
- * - poolCard group shows the Pool amount (head, Shortfall, collected) only once confirmed Payments from
- *   2 or more Members make it up; before that, the payer count only (one payer's total is their payment).
+ * - poolCard group shows no Pool amount (head, Shortfall, collected) while a Collection is open (SUC-51):
+ *   with unequal dues, the total before and after a Payment gives that Payment by difference. The head
+ *   says "จ่ายแล้ว N จาก M คน" with a bar instead. Once every Collection is paid, the total is the sum
+ *   of the dues and shows, as on the celebration cards. Under 2 payers it never shows (one payer's total
+ *   is their payment).
  */
 
 type Flex = Record<string, unknown>;
@@ -127,6 +131,18 @@ const bar = (share: number, margin = "10px"): Flex =>
     { height: "10px", backgroundColor: C.rule, cornerRadius: "5px", margin },
   );
 
+/**
+ * The count head's bar (SUC-51): the Trip's text colour on its accent, so it reads on every Trip colour
+ * the way the head's words do. `share` is 0–1.
+ */
+const headBar = (share: number, colors: TripColors): Flex =>
+  vbox(
+    share > 0
+      ? [vbox([filler()], { width: `${Math.max(2, Math.min(100, Math.round(share * 100)))}%`, height: "12px", backgroundColor: colors.fg, cornerRadius: "6px" })]
+      : [filler()],
+    { height: "12px", backgroundColor: colors.ac, cornerRadius: "6px", margin: "12px" },
+  );
+
 type ChipKind = "unpaid" | "wait" | "paid" | "owed";
 /** Status pill: always a word; the colour only supports it. */
 const CHIP: Record<ChipKind, { bg: string; fg: string; border: string }> = {
@@ -220,7 +236,7 @@ export type PoolCardGroupInput = PoolCardBase & {
   audience: "group";
   /** Newest first; the first 5 show. */
   log: PoolLogRowGroup[];
-  /** Different Members with a confirmed Payment. Under 2, the card shows this count and no Pool amount. */
+  /** Different Members with a confirmed Payment. Under 2, the card shows no Pool amount, open Collection or not. */
   payerCount: number;
 };
 export type PoolCardUserInput = PoolCardBase & { audience: "user"; /** Newest first; the first 5 show. */ log: PoolLogRow[] };
@@ -311,17 +327,21 @@ function logRow(row: PoolLogRowGroup, satang: Satang | null): Flex {
 export function poolCard(input: PoolCardInput): LineMessage {
   const s = t().pool;
   const colors = resolveTripColors(input.trip.themeKey);
-  // Group rule: with fewer than 2 payers, any Pool amount is one Member's own payment (or follows from
-  // it with the spending shown), so the card gives the count instead.
-  const payers = input.audience === "group" && input.payerCount < 2 ? input.payerCount : null;
-  // Not even that there is a Shortfall then: it would say the one payer paid less than was spent.
-  const shortfall = input.poolSatang < 0 && payers === null;
+  // Group rule (SUC-51, SUC-56 M6): no Pool amount while a Collection is open (a total before and after a
+  // Payment gives that Payment by difference), nor below the group-disclosure payer minimum (with 2
+  // payers, each works out the other's amount from the total). The head gives progress by count instead.
+  const countOnly = input.audience === "group" && (input.collect.kind === "open" || !groupMayShowAmounts(input.payerCount));
+  // Not even that there is a Shortfall then: with the spending shown, it gives what was collected.
+  const shortfall = input.poolSatang < 0 && !countOnly;
   const spend = spendRows(input.spending ?? []);
   const hasSpending = spend.rows.length > 0;
   const label = shortfall ? s.now : hasSpending ? s.left : s.nowCollecting;
   const log = input.log.slice(0, 5);
-  const payersWords = payers === null ? "" : payers === 0 ? s.payersNone : format(s.payersCount, { count: payers });
-  const c: PoolCollect = payers !== null && input.collect.kind !== "none" ? { ...input.collect, collectedSatang: null } : input.collect;
+  const c: PoolCollect = countOnly && input.collect.kind !== "none" ? { ...input.collect, collectedSatang: null } : input.collect;
+  // The count head: "จ่ายแล้ว 4 จาก 6 คน" for the open Collection (or every Collection), then a bar.
+  // "จ่ายแล้ว 0 จาก 6 คน", not "nobody paid": paidCount counts Members paid in full, so 0 can hide part payments.
+  const countWords = c.kind === "none" ? s.payersNone : paidWords(c.paidCount, c.memberCount);
+  const countShare = c.kind === "none" || c.memberCount === 0 ? 0 : c.paidCount / c.memberCount;
 
   const collectBlock: Flex[] =
     c.kind === "none"
@@ -342,6 +362,9 @@ export function poolCard(input: PoolCardInput): LineMessage {
             ],
             { margin: "10px" },
           ),
+          ...(countOnly
+            ? [text(s.amountInApp, { size: "13px", color: C.muted, margin: "6px" })]
+            : [
           bar(
             c.collectedSatang === null
               ? c.memberCount > 0
@@ -365,6 +388,7 @@ export function poolCard(input: PoolCardInput): LineMessage {
             ],
             { margin: "6px" },
           ),
+              ]),
         ];
 
   const contents: Flex[] = [
@@ -404,8 +428,8 @@ export function poolCard(input: PoolCardInput): LineMessage {
   ];
 
   const alt = [
-    payers !== null
-      ? format(s.altHeadCount, { name: input.trip.name, count: payersWords })
+    countOnly
+      ? format(s.altHeadCount, { name: input.trip.name, count: countWords })
       : shortfall
         ? format(s.altShortfall, { amount: formatBaht(-input.poolSatang) })
         : format(s.altHead, { name: input.trip.name, label, amount: formatBaht(input.poolSatang) }),
@@ -429,9 +453,13 @@ export function poolCard(input: PoolCardInput): LineMessage {
         input.trip.name,
         s.title,
         colors,
-        payers === null
-          ? [text(label, { size: "14px", color: colors.fg, margin: "12px" }), bigAmount(input.poolSatang, { color: colors.fg })]
-          : [text(payersWords, { size: "28px", weight: "bold", color: colors.fg, margin: "12px", wrap: false })],
+        countOnly
+          ? [
+              ...(c.kind === "none" ? [] : [text(c.kind === "open" ? c.label : s.collectAll, { size: "14px", color: colors.fg, margin: "12px" })]),
+              text(countWords, { size: "28px", weight: "bold", color: colors.fg, margin: c.kind === "none" ? "12px" : "2px" }),
+              headBar(countShare, colors),
+            ]
+          : [text(label, { size: "14px", color: colors.fg, margin: "12px" }), bigAmount(input.poolSatang, { color: colors.fg })],
       ),
       body: body(contents),
       footer: foot(button(t().openInApp, input.links.log)),

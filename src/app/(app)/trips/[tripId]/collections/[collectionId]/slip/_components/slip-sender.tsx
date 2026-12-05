@@ -33,7 +33,9 @@ const invalid = (path: string, code: string): Result => ({ ok: false, error: "in
 const objectUrl = (file: File) => (typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null);
 
 export function SlipSender({ action, previousRejection, ...context }: SlipSenderProps) {
-  const t = useStrings().slip;
+  const strings = useStrings();
+  const t = strings.slip;
+  const tryLater = strings.limits.tryLater;
   const router = useRouter();
   const holder = context.holder.displayName;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -98,7 +100,7 @@ export function SlipSender({ action, previousRejection, ...context }: SlipSender
   const openCamera = () => cameraRef.current?.click();
 
   const failure = state && !state.ok ? state : null;
-  const errors = formErrors(failure, t.issues, t.failed);
+  const errors = formErrors(failure, t.issues, t.failed, undefined, tryLater);
   const fieldError = errors.fields.get("slip") ?? errors.fields.get("slipId");
   const isAlreadyWaiting =
     failure?.error === "invalid" && failure.issues.some((i) => i.path === "slip" && i.code === "already_waiting");

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Banner, buttonVariants, TopBar } from "@/components/tp";
@@ -9,6 +10,7 @@ import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getCollectionFor } from "@/server/data/collections";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
+import { acceptsSlips } from "@/server/data/settlement";
 import { getTripFor } from "@/server/data/trips";
 import { format } from "@/strings";
 import { leftPayNote } from "../../../_components/left-pill";
@@ -50,8 +52,10 @@ export default async function CollectionPage({ params, searchParams }: PageProps
 
   const t = getRequestStrings().collections;
   const name = view.name ?? format(t.defaultName, { number: view.number });
-  // While a new Money holder is asked, nothing can be recorded (the server refuses too).
-  const canRecord = view.canManage && !view.isHolderChangePending;
+  // While a new Money holder is asked, or once the Settlement has started (SUC-56 M5), nothing can be
+  // recorded (the server refuses too).
+  const isSettling = view.canManage && !(await acceptsSlips(ctx.db, tripId));
+  const canRecord = view.canManage && !view.isHolderChangePending && !isSettling;
   const me = view.members.find((m) => m.isViewer);
   const recording =
     canRecord && typeof query.member === "string"
@@ -91,7 +95,8 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   // The viewer's one action, pinned to the bottom: pay what is left, or see the Slip that waits. None
   // for a Left member (SUC-26): they send no Slip, and the Money holder records what they pay.
   let payAction;
-  if (!me || me.isLeft) {
+  const tripEnded = trip.closed || trip.archived;
+  if (!me || me.isLeft || tripEnded) {
     payAction = undefined;
   } else if (me.remainingSatang > 0 && me.status !== "waiting") {
     payAction = (
@@ -109,7 +114,10 @@ export default async function CollectionPage({ params, searchParams }: PageProps
 
   // A Left member who still owes is told, in the same place, to pay the Money holder directly.
   const payNote = me?.isLeft && me.remainingSatang > 0 && me.status !== "waiting" ? leftPayNote(view.holderName ?? "", getRequestStrings().leftMember) : null;
-  const footer = payAction ?? (payNote ? <p className="m-0 text-[14px] leading-[1.4] font-medium text-pretty text-ink-muted">{payNote}</p> : null);
+  // A Closed or archived Trip takes no payment (SUC-56): say so where the Pay button would be.
+  const owesNothingMore = !me || me.isLeft || me.remainingSatang === 0 || me.status === "waiting";
+  const footerNote = tripEnded && !owesNothingMore ? t.detail.tripEndedNoPay : payNote;
+  const footer = payAction ?? (footerNote ? <p className="m-0 text-[14px] leading-[1.4] font-medium text-pretty text-ink-muted">{footerNote}</p> : null);
 
   // SUC-48: someone who still has to pay learns the Money holder changed the account lately (Members
   // only: getCollectionFor checked). Not a Left member: they get no QR to pay to.
@@ -121,6 +129,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
       {view.canManage && view.isHolderChangePending ? (
         <Banner variant="info" title={t.detail.holderPendingTitle} body={t.detail.holderPendingBody} className="mt-2 mb-4" />
       ) : null}
+      {isSettling ? <Banner variant="info" title={t.detail.settlingTitle} body={t.detail.settlingBody} className="mt-2 mb-4" /> : null}
       {accountChanged ? <AccountChangedNotice {...accountChanged} className="mt-2 mb-4" /> : null}
       {celebration ? <CelebrationShare share={celebration} /> : null}
       <CollectionDetail
@@ -158,6 +167,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
           closeHref={path}
           openerId={openerId.record(recording.memberId)}
           holderName={view.holderName ?? undefined}
+          requestKey={randomUUID()}
         />
       ) : null}
       {isEditing ? (

@@ -62,7 +62,9 @@ export function ItineraryItemSheet({
   deleteHref,
   openerId,
 }: ItineraryItemSheetProps) {
-  const t = useStrings().itinerary;
+  const strings = useStrings();
+  const t = strings.itinerary;
+  const tryLater = strings.limits.tryLater;
   const locale = useLocale();
   const f = t.form;
   const router = useRouter();
@@ -83,7 +85,7 @@ export function ItineraryItemSheet({
   // Local checks show after a submit, or after leaving the map link field.
   const [checked, setChecked] = useState<{ all: boolean; map: boolean }>({ all: false, map: false });
 
-  const server = formErrors(state, f.issues, t.failed);
+  const server = formErrors(state, f.issues, t.failed, undefined, tryLater);
   const forbidden = state?.ok === false && state.error === "forbidden";
   const local = localIssues(title, mapUrl, f.issues);
   const fieldError = (path: string) => {

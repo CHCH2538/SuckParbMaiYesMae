@@ -32,7 +32,9 @@ export type EditCollectionSheetProps = {
 
 /** S08 edit: the Trip creator or Money holder changes the name or the due date. Amounts stay as they are. */
 export function EditCollectionSheet({ collection, today, action, closeHref, openerId }: EditCollectionSheetProps) {
-  const t = useStrings().collections;
+  const strings = useStrings();
+  const t = strings.collections;
+  const tryLater = strings.limits.tryLater;
   const router = useRouter();
   useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
@@ -40,7 +42,7 @@ export function EditCollectionSheet({ collection, today, action, closeHref, open
   const [name, setName] = useState(collection.name ?? "");
   const [dueDate, setDueDate] = useState(collection.dueDate);
 
-  const errors = formErrors(state, t.edit.issues, t.failed);
+  const errors = formErrors(state, t.edit.issues, t.failed, undefined, tryLater);
   const formRef = useRef<HTMLFormElement>(null);
   const touched = useRef(false);
   useEffect(() => {
