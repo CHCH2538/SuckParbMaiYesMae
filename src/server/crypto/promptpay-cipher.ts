@@ -8,16 +8,19 @@ import { decryptPromptPayId, encryptPromptPayId, isPlainPromptPayId, PromptPayCi
  * compared, masked or put in a QR. Encrypted values are random each time, so stored values are never
  * compared with each other or with input: always the opened digits.
  *
- * With PROMPTPAY_KEY set, writes are encrypted (promptpay-envelope.ts). Without it the app keeps working
- * as before SUC-53: it writes the plain digits and warns once. Never logs a number or the key.
+ * With PROMPTPAY_KEY set, writes are encrypted (promptpay-envelope.ts). Without it, in dev and Preview,
+ * the app keeps working as before SUC-53: it writes the plain digits and warns once. In Production
+ * (VERCEL_ENV "production") a write with no key throws instead: a number is never saved plain there
+ * (security, #187). Never logs a number or the key.
  */
 
 let warnedNoKey = false;
 
-/** The value to store for a PromptPay ID (digits): encrypted when a key is set, else the digits. */
+/** The value to store for a PromptPay ID (digits): encrypted when a key is set, else (not in Production) the digits. */
 export function sealPromptPayId(column: PromptPayColumn, digits: string): string {
-  const { PROMPTPAY_KEY: key } = readPromptPayKeyEnv();
+  const { PROMPTPAY_KEY: key, VERCEL_ENV } = readPromptPayKeyEnv();
   if (key) return encryptPromptPayId(key, column, digits);
+  if (VERCEL_ENV === "production") throw new PromptPayCipherError("PROMPTPAY_KEY is not set in Production: a PromptPay ID can't be saved");
   if (!isPlainPromptPayId(digits)) throw new PromptPayCipherError("Only a PromptPay ID of digits can be saved");
   if (!warnedNoKey) {
     warnedNoKey = true;

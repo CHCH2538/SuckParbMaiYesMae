@@ -83,9 +83,9 @@ const cronEnvSchema = z.object({
 export const readCronEnv = (source?: EnvSource): z.output<typeof cronEnvSchema> => parseEnv(cronEnvSchema, source);
 
 const promptPayKeyEnvSchema = z.object({
-  // SUC-53: 32 random bytes as 64 hex characters (`openssl rand -hex 32`). Unset or blank: PromptPay IDs
-  // are saved unencrypted, as before (promptpay-cipher.ts warns once). Set but malformed: refused, so a
-  // typo never quietly turns encryption off.
+  // SUC-53: 32 random bytes as 64 hex characters (`openssl rand -hex 32`). Unset or blank: in dev and
+  // Preview, PromptPay IDs are saved unencrypted (promptpay-cipher.ts warns once); in Production, saving
+  // one is refused. Set but malformed: refused everywhere, so a typo never quietly turns encryption off.
   PROMPTPAY_KEY: z
     .string()
     .trim()
@@ -98,6 +98,9 @@ const promptPayKeyEnvSchema = z.object({
         .transform((hex) => Buffer.from(hex, "hex"))
         .optional(),
     ),
+  // Set by Vercel: "production", "preview" or "development"; unset locally. In Production a missing
+  // PROMPTPAY_KEY is refused (security, #187): numbers are never saved plain there.
+  VERCEL_ENV: z.string().optional(),
 });
 
 /** The key that encrypts PromptPay IDs at rest, read each time one is written or an encrypted one read. */

@@ -32,6 +32,42 @@ describe("sealPromptPayId / openPromptPayId (SUC-53)", () => {
     expect(String(warn.mock.calls[0])).not.toMatch(/0812345678/);
   });
 
+  it("in Production with no key, refuses to write rather than saving the number plain", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("PROMPTPAY_KEY", "");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { sealPromptPayId } = await load();
+    const error = (() => {
+      try {
+        sealPromptPayId("pool_wallets.promptPayId", "0812345678");
+      } catch (e) {
+        return e as Error;
+      }
+    })();
+    expect(error?.message).toMatch(/PROMPTPAY_KEY/);
+    expect(error?.message).not.toContain("0812345678");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("in Production with a key, seals as anywhere else", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("PROMPTPAY_KEY", hex);
+    const { sealPromptPayId, openPromptPayId } = await load();
+    const sealed = sealPromptPayId("account_promptpay.promptPayId", "0812345678");
+    expect(sealed).toMatch(/^v1:/);
+    expect(openPromptPayId("account_promptpay.promptPayId", sealed)).toBe("0812345678");
+  });
+
+  it("in Preview with no key, writes plain with one warning", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("PROMPTPAY_KEY", "");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { sealPromptPayId } = await load();
+    expect(sealPromptPayId("pool_wallets.promptPayId", "0812345678")).toBe("0812345678");
+    expect(sealPromptPayId("pool_wallets.promptPayId", "0898765432")).toBe("0898765432");
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
   it("with no key, still writes nothing but a whole plain ID", async () => {
     vi.stubEnv("PROMPTPAY_KEY", "");
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
