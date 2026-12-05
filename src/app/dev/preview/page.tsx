@@ -53,10 +53,12 @@ import { StatesDemos } from "./states-demos";
 import { PoolLogDemos } from "./pool-log-demos";
 import { TripHomeDemos } from "./trip-home-demos";
 import { TripLifecycleDemos } from "./trip-lifecycle-demos";
+import { LanguageDemos } from "./language-demos";
 import { CloseTripDemos } from "./close-trip-demos";
 import { LeftMemberDemos } from "./left-member-demos";
 import { ItineraryDemos } from "./itinerary-demos";
 import { MyPromptPayDemos, ReceivingAccountDemos } from "./receiving-account-demos";
+import { FreshSignInDemos } from "./fresh-sign-in-demos";
 import { SettlementDemos } from "./settlement-demos";
 import { ReceiptsDemos } from "./receipts-demos";
 import { LinkTripPicker } from "@/app/(app)/link-trip/_components/link-trip-picker";
@@ -631,6 +633,10 @@ export default function PreviewPage() {
         <SettlementDemos />
       </Block>
 
+      <Block id="language" name="Language switch (SUC-30)">
+        <LanguageDemos />
+      </Block>
+
       <Block id="close" name="Close a Trip (SUC-28)">
         <CloseTripDemos />
       </Block>
@@ -645,6 +651,10 @@ export default function PreviewPage() {
 
       <Block id="receiving-account" name="Receiving account: upload own QR, change it (SUC-48)">
         <ReceivingAccountDemos />
+      </Block>
+
+      <Block id="fresh-sign-in" name="Fresh LINE sign-in (SUC-48)">
+        <FreshSignInDemos />
       </Block>
 
       <Block id="my-promptpay" name="My PromptPay for the Settlement (SUC-38)">
