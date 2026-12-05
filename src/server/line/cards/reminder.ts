@@ -114,7 +114,7 @@ export type CollectionReminderInput = {
   /** Members who owe on this Collection (exempt Members left out), and how many of them have paid. */
   paidCount: number;
   memberCount: number;
-  /** Unpaid Members in Trip order. Names only: never a LINE user ID. */
+  /** Unpaid Members in Trip order. Names only: never a LINE user ID. Empty names nobody (SUC-55: one Member owing). */
   unpaid: ReadonlyArray<{ displayName: string }>;
   /** Opens S09 Pay. */
   payUrl: string;
@@ -144,7 +144,11 @@ export function collectionReminderCard(input: CollectionReminderInput): LineMess
 
   const altValues = { trip: input.tripName, title: heading, collection, date, paid, names: namesLine.replaceAll(NBSP, " ") };
   const altText =
-    perMember === undefined ? format(t.alt, altValues) : format(t.altPerMember, { ...altValues, amount: formatBaht(perMember) });
+    perMember !== undefined
+      ? format(t.altPerMember, { ...altValues, amount: formatBaht(perMember) })
+      : input.unpaid.length
+        ? format(t.alt, altValues)
+        : format(t.altNoNames, altValues);
 
   const body: Flex[] = [
     ...(isCustomName ? [text(customName, { size: "15px", weight: "bold" })] : []),
