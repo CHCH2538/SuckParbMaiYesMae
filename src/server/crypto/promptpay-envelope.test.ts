@@ -1,7 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
-import { convertPlainPromptPayIds, decryptPromptPayId, encryptPromptPayId, SEALED_PROMPTPAY_ID_MAX_LENGTH } from "./promptpay-envelope";
+import {
+  convertPlainPromptPayIds,
+  decryptPromptPayId,
+  encryptPromptPayId,
+  REMOVED_PROMPTPAY_ID,
+  SEALED_PROMPTPAY_ID_MAX_LENGTH,
+} from "./promptpay-envelope";
 
 // Keys are made here, per run: no key value is ever written down.
 const key = randomBytes(32);
@@ -141,6 +147,13 @@ describe("convertPlainPromptPayIds: scripts/encrypt-promptpay-ids.mjs (SUC-53)",
     const [, accountCounts] = await run(true);
     expect(accountCounts).toMatchObject({ converted: 0, changedMeanwhile: 1 });
     expect(account()[0]!.promptPayId).toBe("0811111111");
+  });
+
+  it("counts a removed number (SUC-54's REMOVED_PROMPTPAY_ID) as empty, never unreadable, and leaves it", async () => {
+    pool().push({ $id: "w-removed", promptPayId: REMOVED_PROMPTPAY_ID });
+    const [poolCounts] = await run(true);
+    expect(poolCounts).toMatchObject({ rows: 122, empty: 1, unreadable: 0, converted: 120 });
+    expect(pool().at(-1)!.promptPayId).toBe(REMOVED_PROMPTPAY_ID);
   });
 
   it("refuses to write without a key", async () => {

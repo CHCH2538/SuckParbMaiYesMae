@@ -22,6 +22,12 @@ export const PROMPTPAY_COLUMNS: readonly { tableId: string; key: "promptPayId"; 
   { tableId: "account_promptpay", key: "promptPayId", column: "account_promptpay.promptPayId" },
 ];
 
+/**
+ * SUC-54: what pool_wallets.promptPayId holds on a Closed Trip once its Money holder deleted their
+ * account. Not a number: never encrypted, never refused, read back as is (it parses as no PromptPay).
+ */
+export const REMOVED_PROMPTPAY_ID = "removed";
+
 /** PROMPTPAY_KEY: 32 random bytes as 64 hex characters (`openssl rand -hex 32`). */
 export const PROMPTPAY_KEY_FORMAT = /^[0-9a-fA-F]{64}$/;
 
@@ -105,7 +111,7 @@ export type PageQuery = { limit(limit: number): string; cursorAfter(rowId: strin
 export type ConversionCounts = {
   column: PromptPayColumn;
   rows: number;
-  /** No number set (a removed one). */
+  /** No number set: a removed one, or REMOVED_PROMPTPAY_ID (SUC-54). */
   empty: number;
   plain: number;
   encrypted: number;
@@ -143,7 +149,7 @@ export async function convertPlainPromptPayIds(options: {
       for (const row of rows) {
         counts.rows++;
         const value = row[field];
-        if (typeof value !== "string" || value === "") {
+        if (typeof value !== "string" || value === "" || value === REMOVED_PROMPTPAY_ID) {
           counts.empty++;
         } else if (!isPlainPromptPayId(value)) {
           counts.encrypted++;

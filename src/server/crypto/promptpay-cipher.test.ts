@@ -68,6 +68,19 @@ describe("sealPromptPayId / openPromptPayId (SUC-53)", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it("passes REMOVED_PROMPTPAY_ID (SUC-54) through unchanged: never sealed, never refused, read as is", async () => {
+    for (const [env, key] of [["production", hex], ["production", ""], ["preview", ""], ["", hex]] as const) {
+      vi.resetModules();
+      vi.stubEnv("VERCEL_ENV", env);
+      vi.stubEnv("PROMPTPAY_KEY", key);
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const { sealPromptPayId, openPromptPayId, REMOVED_PROMPTPAY_ID } = await load();
+      expect(REMOVED_PROMPTPAY_ID).toBe("removed");
+      expect(sealPromptPayId("pool_wallets.promptPayId", REMOVED_PROMPTPAY_ID)).toBe(REMOVED_PROMPTPAY_ID);
+      expect(openPromptPayId("pool_wallets.promptPayId", REMOVED_PROMPTPAY_ID)).toBe(REMOVED_PROMPTPAY_ID);
+    }
+  });
+
   it("with no key, still writes nothing but a whole plain ID", async () => {
     vi.stubEnv("PROMPTPAY_KEY", "");
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
