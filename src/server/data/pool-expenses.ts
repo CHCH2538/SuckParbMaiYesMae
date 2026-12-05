@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import {
@@ -92,6 +93,8 @@ export type PoolExpenseView = {
   canWaiveReceipt: boolean;
   /** The edit form's props, for whoever can manage. */
   form: (PoolExpenseForm & { initial: PoolExpenseInitial }) | null;
+  /** poolExpenseVersionOf, as read here: the page binds it into the edit (SUC-57 L5). */
+  version: string;
 };
 
 export type PoolExpenseInitial = {
@@ -381,7 +384,7 @@ export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: str
       },
     };
   }
-  return { expense, canManage: managerId !== null, canAttachReceipt, canWaiveReceipt, form };
+  return { expense, canManage: managerId !== null, canAttachReceipt, canWaiveReceipt, form, version: poolExpenseVersionOf(row, shares) };
 }
 
 /** True when the actor may record Pool expenses: the Trip creator or Money holder of an open Trip. */
@@ -452,7 +455,9 @@ export const someoneChosen = (input: { chargedTo?: unknown; member?: readonly un
 export const noOneChosen = () => ({ path: ["member"], message: "too_small", params: { code: "too_small" }, when: () => true });
 
 const recordInput = z.object({ tripId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
-const updateInput = z.object({ tripId: rowId, expenseId: rowId, ...expenseFields }).refine(someoneChosen, noOneChosen());
+/** poolExpenseVersionOf, as the editor's screen had it. */
+const version = z.string().regex(/^[0-9a-f]{16}$/);
+const updateInput = z.object({ tripId: rowId, expenseId: rowId, version, ...expenseFields }).refine(someoneChosen, noOneChosen());
 
 export type ExpenseInput = Omit<z.output<typeof recordInput>, "tripId">;
 
@@ -631,6 +636,23 @@ export async function stageShares(
   }
 }
 
+/**
+ * What an editor saw of a Pool expense: every field an edit writes, and its split (SUC-57 L5). The page
+ * binds it into the edit; `run` refuses (`version` / `changed`) when the expense moved on since, so two
+ * editors at once never mix their splits into shares that don't add up.
+ */
+export function poolExpenseVersionOf(expense: ExpenseRow, shares: readonly Pick<ShareRow, "memberId" | "amountSatang">[]): string {
+  const parts = [
+    expense.title,
+    expense.amountSatang,
+    expense.spentOn,
+    expense.categoryId,
+    expense.note ?? "",
+    shares.map((s) => `${s.memberId}:${s.amountSatang}`).toSorted(),
+  ];
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 16);
+}
+
 /** S11 edit: the Trip creator or Money holder changes a Pool expense. The split is computed again; only changed fields are recorded. */
 export const updatePoolExpense = defineMutation({
   name: "updatePoolExpense",
@@ -646,6 +668,7 @@ export const updatePoolExpense = defineMutation({
       listShareRows(db, input.expenseId),
     ]);
     if (!before) throw new ForbiddenError(updatePoolExpense.name);
+    if (input.version !== poolExpenseVersionOf(before, stored)) throw new InvalidInputError(updatePoolExpense.name, [{ path: "version", code: "changed" }]);
     await checkCategory(updatePoolExpense.name, db, input.tripId, input.categoryId);
     const { after, shares, fields } = planExpenseUpdate(updatePoolExpense.name, input, before, stored, inTripOrder(memberRows));
     if (fields.length === 0) return;

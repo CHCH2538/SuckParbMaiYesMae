@@ -480,7 +480,10 @@ export async function deleteExpiredSlipDrafts(db: Db, images: SlipImages, now: D
   const drafts = await listSlipRows(db, [Query.equal("status", "draft"), Query.lessThan("$createdAt", cutoff), Query.select(["$id"])]);
   for (const draft of drafts) {
     await images.remove(draft.$id);
-    await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.slips, rowId: draft.$id });
+    // Already gone (a Trip delete or another run got there first) is fine: the rest still go.
+    await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.slips, rowId: draft.$id }).catch((error: unknown) => {
+      if ((error as { code?: number }).code !== 404) throw error;
+    });
   }
   return drafts.length;
 }
