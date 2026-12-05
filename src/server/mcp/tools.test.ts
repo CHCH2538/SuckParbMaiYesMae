@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeTablesDb } from "@/test/fake-tables-db";
 import { at, fake, guy, memberIdOf, mint, prae, resetSlipTrip, send, setup, slipImage, slipRow, stranger, ton } from "@/test/slip-trip";
 import type { MutationContext } from "../data/mutation";
 import { recordPayment } from "../data/payments";
@@ -34,6 +35,22 @@ async function busyTrip() {
   return { tripId, collectionId, expenseId, slipId: slipRow().$id };
 }
 
+/** Every tool that reads one Trip, with arguments that name real records in it. */
+const tripCalls = ({ tripId, collectionId, expenseId }: { tripId: string; collectionId: string; expenseId: string }): Array<[string, Record<string, unknown>]> => [
+  ["get_trip", { tripId }],
+  ["list_members", { tripId }],
+  ["list_collections", { tripId }],
+  ["get_collection", { tripId, collectionId }],
+  ["get_balance", { tripId }],
+  ["get_balance", { tripId, memberId: memberIdOf("กาย") }],
+  ["get_pool_log", { tripId }],
+  ["get_change_history", { tripId }],
+  ["list_side_expenses", { tripId }],
+  ["get_pool_expense", { tripId, expenseId }],
+  ["get_settlement", { tripId }],
+  ["list_slips_to_review", { tripId }],
+];
+
 beforeEach(resetSlipTrip);
 
 describe("the registry", () => {
@@ -55,6 +72,13 @@ describe("the registry", () => {
     expect(await callTool(tools, "write_thing", {}, { ctx: ton(), grantId: "g", scopes: ["trips:read", "trips:write"] })).toEqual({ kind: "ok", data: {} });
   });
 
+  it("fails closed: when the limiter can't count, the call is refused as rate_limited and nothing is read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { db } = fakeTablesDb({ failOnCreate: (tableId) => tableId === "rate_limits" });
+    const outcome = await callTool(TOOLS, "list_trips", {}, { ctx: { actor: ton().actor, db }, grantId: "g", scopes: ["trips:read"] });
+    expect(outcome).toEqual({ kind: "tool_error", code: "rate_limited" });
+  });
+
   it("looks names up in the fixed map only: prototype keys are unknown tools", async () => {
     for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) expect(await run(ton(), name)).toEqual({ kind: "unknown_tool" });
   });
@@ -62,7 +86,8 @@ describe("the registry", () => {
 
 describe("read tools", () => {
   it("answer a Member, and give a non-Member not_found for every Trip tool", async () => {
-    const { tripId, collectionId, expenseId } = await busyTrip();
+    const ids = await busyTrip();
+    const { tripId, collectionId, expenseId } = ids;
     expect(dataOf(await run(guy(), "list_trips")).trips).toEqual([expect.objectContaining({ id: tripId, name: "ญี่ปุ่น" })]);
     expect(dataOf(await run(guy(), "get_trip", { tripId }))).toMatchObject({ trip: { tripId, name: "ญี่ปุ่น" } });
     expect(dataOf(await run(guy(), "list_members", { tripId })).members).toHaveLength(5);
@@ -72,22 +97,18 @@ describe("read tools", () => {
     expect(dataOf(await run(guy(), "get_change_history", { tripId, recordId: expenseId })).changes).not.toHaveLength(0);
     expect(dataOf(await run(guy(), "list_side_expenses", { tripId }))).toMatchObject({ sideExpenses: [] });
 
-    const calls: Array<[string, Record<string, unknown>]> = [
-      ["get_trip", { tripId }],
-      ["list_members", { tripId }],
-      ["list_collections", { tripId }],
-      ["get_collection", { tripId, collectionId }],
-      ["get_balance", { tripId }],
-      ["get_balance", { tripId, memberId: memberIdOf("กาย") }],
-      ["get_pool_log", { tripId }],
-      ["get_change_history", { tripId }],
-      ["list_side_expenses", { tripId }],
-      ["get_pool_expense", { tripId, expenseId }],
-      ["get_settlement", { tripId }],
-      ["list_slips_to_review", { tripId }],
-    ];
-    for (const [name, args] of calls) expect([name, await run(stranger(), name, args)]).toEqual([name, { kind: "tool_error", code: "not_found" }]);
+    for (const [name, args] of tripCalls(ids)) expect([name, await run(stranger(), name, args)]).toEqual([name, { kind: "tool_error", code: "not_found" }]);
     expect(dataOf(await run(stranger(), "list_trips")).trips).toEqual([]);
+  });
+
+  it("a Trip being deleted: every Trip tool is not_found for every Member, and list_trips leaves it out", async () => {
+    const ids = await busyTrip();
+    expect(tripCalls(ids).map(([name]) => name)).toEqual(expect.arrayContaining([...TOOLS.keys()].filter((name) => name !== "list_trips")));
+    fake.tables("trips").find((t) => t.$id === ids.tripId)!.deletingAt = "2026-12-03T04:00:00.000Z";
+    for (const ctx of [ton(), prae(), guy()]) {
+      for (const [name, args] of tripCalls(ids)) expect([name, await run(ctx, name, args)]).toEqual([name, { kind: "tool_error", code: "not_found" }]);
+      expect(dataOf(await run(ctx, "list_trips")).trips).toEqual([]);
+    }
   });
 
   it("get_balance: one Member's records, or every Member's Balance as a list (not a Map)", async () => {

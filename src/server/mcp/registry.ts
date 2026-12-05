@@ -57,8 +57,9 @@ export async function callTool(tools: ReadonlyMap<string, Tool>, name: string, r
   if (!tool) return { kind: "unknown_tool" };
   if (!caller.scopes.includes(tool.scope)) return { kind: "insufficient_scope" };
 
-  const limit = tool.hints.readOnlyHint ? { scope: "mcp-read", perMinute: READS_PER_MINUTE } : { scope: "mcp-write", perMinute: WRITES_PER_MINUTE };
-  if (!(await checkLimit(caller.ctx.db, limit.scope, caller.grantId, limit))) return { kind: "tool_error", code: "rate_limited" };
+  const [scope, perMinute] = tool.hints.readOnlyHint ? ["mcp-read", READS_PER_MINUTE] : ["mcp-write", WRITES_PER_MINUTE];
+  // Fail closed: a token used from outside the app stays limited even while the counter is down.
+  if (!(await checkLimit(caller.ctx.db, scope, caller.grantId, { perMinute, failClosed: true }))) return { kind: "tool_error", code: "rate_limited" };
 
   const args = tool.args.safeParse(rawArgs ?? {});
   if (!args.success) return { kind: "tool_error", code: "invalid_input", issues: issuesOf(args.error) };

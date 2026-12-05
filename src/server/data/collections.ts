@@ -9,7 +9,7 @@ import { addChange } from "./change-history";
 import { bahtAmount, dueDate, memberBahtAmount, optionalName } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
-import { acceptsChanges, getTripRecord, isMember, rowId, type TripRecord } from "./trips";
+import { acceptsChanges, getTripRecord, rowId, type TripRecord } from "./trips";
 
 /**
  * Collections (SUC-10): asking every Member to pay an amount into the Pool wallet by a due date. A
@@ -127,17 +127,21 @@ export const isLeftMember = (row: { leftAt?: string | null }): boolean => Boolea
 
 /**
  * The actor's own Member row in a Trip, or null. For reads: a Left member still opens the Trip. Every
- * write gate uses `writerMemberRow` instead.
+ * write gate uses `writerMemberRow` instead. Null too when the Trip is gone or being deleted
+ * (getTripRecord), so no gated read shows a Trip its creator has deleted.
  */
 export async function actorMemberRow(ctx: Ctx, tripId: string): Promise<MemberRow | null> {
   if (!ctx.actor) return null;
-  const { rows } = await ctx.db.listRows<MemberRow>({
-    databaseId: DATABASE_ID,
-    tableId: TABLES.members,
-    queries: [Query.equal("tripId", tripId), Query.equal("userId", ctx.actor.userId), Query.limit(1)],
-    total: false,
-  });
-  return rows[0] ?? null;
+  const [{ rows }, trip] = await Promise.all([
+    ctx.db.listRows<MemberRow>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.members,
+      queries: [Query.equal("tripId", tripId), Query.equal("userId", ctx.actor.userId), Query.limit(1)],
+      total: false,
+    }),
+    getTripRecord(ctx.db, tripId),
+  ]);
+  return trip ? (rows[0] ?? null) : null;
 }
 
 /**
@@ -194,7 +198,7 @@ export async function listCollectionsFor(
   tripId: string,
 ): Promise<{ collections: CollectionListItem[]; canManage: boolean } | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
-  if (!(await isMember(ctx.db, tripId, ctx.actor.userId))) return null;
+  if (!(await actorMemberRow(ctx, tripId))) return null;
   const [rows, managerId] = await Promise.all([listCollectionRows(ctx.db, tripId), creatorOrMoneyHolderOfOpenTrip(ctx, tripId)]);
   return {
     collections: rows.map((r) => ({ id: r.$id, number: r.number, name: r.name, dueDate: r.dueDate })),
