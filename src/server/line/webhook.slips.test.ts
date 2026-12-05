@@ -468,6 +468,21 @@ describe("a Closed Trip (SUC-28): the bot takes no Slip", () => {
     expect(slips().filter((x) => x.status !== "draft")).toEqual([]);
     expect(fake.tables("payments")).toEqual([]);
   });
+
+  it("a stale Collection pick tap is refused before anything is touched: the pick and its image stay for the daily cleanup (SUC-57 I3)", async () => {
+    const { tripId } = await setup();
+    await secondCollection(tripId);
+    await sendImage(await slipImage("REF9004"), { userId: GUY });
+    const pick = postbackFor("slip_collection");
+    close(tripId);
+    const before = replies.length;
+
+    await tap(pick, { userId: GUY });
+    expect(replies).toHaveLength(before);
+    expect(picks()).toHaveLength(1);
+    expect([...bucket.files.keys()]).toEqual([picks()[0]!.$id]);
+    expect(slips()).toEqual([]);
+  });
 });
 
 describe("in a group with no linked Trip", () => {

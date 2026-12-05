@@ -5,7 +5,7 @@ import { InvalidInputError, type Actor } from "../data/mutation";
 import { createSlipPick, dropSlipPick, findSlipPick, getSlipPick, takeSlipPick } from "../data/slip-picks";
 import { getSlipRow, receiveSlip, sendUnreadableSlip, type SlipOutcome } from "../data/slips";
 import { getTripHomeFor, type HomeCollectionView, type TripHomeView } from "../data/trip-home";
-import { acceptsChanges, listTripsFor, rowId } from "../data/trips";
+import { acceptsChanges, getTripRecord, listTripsFor, rowId } from "../data/trips";
 import type { SlipCheck } from "../slip-check";
 import { IMAGE_UPLOAD_MAX_BYTES } from "../limits";
 import { cleanSlipImage } from "../slip-image";
@@ -138,9 +138,11 @@ export async function slipPostbackReply(deps: BotDeps, source: ChatSource, data:
 async function collectionPicked(deps: BotDeps, actor: Actor, where: Where, pickId: string, collectionId: string) {
   const pick = await getSlipPick(deps.db, pickId);
   if (!pick) return gone(where);
-  const home = await getTripHomeFor({ actor, db: deps.db }, pick.tripId);
+  const [home, trip] = await Promise.all([getTripHomeFor({ actor, db: deps.db }, pick.tripId), getTripRecord(deps.db, pick.tripId)]);
   // Someone else's tap on the sender's buttons (anyone in a group sees them) is ignored.
   if (!home || home.viewer.memberId !== pick.memberId) return null;
+  // A stale tap on a Closed or archived Trip: refused before the pick is touched; the daily cleanup drops it (SUC-57 I3).
+  if (!trip || !acceptsChanges(trip)) return null;
   // A pick from before they left: nothing is sent; the daily cleanup drops it.
   if (home.viewer.isLeft) return leftMemberReply(where);
   const collection = home.collections.find((c) => c.collectionId === collectionId);

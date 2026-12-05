@@ -296,6 +296,16 @@ describe("the Pool wallet as a side of a transfer", () => {
       ]),
     );
   });
+
+  it("gives no QR into the Pool wallet once the Trip is archived: paying follows acceptsChanges (SUC-57 L1)", async () => {
+    const { tripId } = await poolOnlyTrip("short");
+    settling();
+    await startSettlement.execute(ton(), { tripId });
+    await archiveTrip.execute(ton(), { tripId });
+    const view = await viewOf(guy(), tripId);
+    expect(todoOf(view)).toHaveLength(2);
+    expect(view.transfers.filter((t) => t.qr)).toEqual([]);
+  });
 });
 
 describe("startSettlement", () => {
@@ -775,6 +785,30 @@ describe("markTransferReceived", () => {
     expect(rowsOf("settlements", tripId)[0]).toEqual(expect.objectContaining({ settledAt: "2027-01-14T03:00:00.000Z" }));
     expect(actions(tripId).filter((a) => a === "settlement_settled")).toHaveLength(1);
     expect(await viewOf(ton(), tripId)).toEqual(expect.objectContaining({ settled: true, settledAt: "2027-01-14T03:00:00.000Z" }));
+  });
+
+  it("writes no settled mark when the Trip closed just after the last transfer was stored (SUC-57 I4)", async () => {
+    const { tripId, idOf } = await started();
+    await bringBackMember.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
+    const receive = async (ctx: MutationContext, from: string, to: string, db = fake.db) =>
+      markTransferReceived.execute({ actor: ctx.actor, db }, { tripId, transferId: idOf(from, to), version: (await viewOf(ctx, tripId)).version });
+    await receive(guy(), "แพร", "Guy");
+    await receive(guy(), "ต้น", "Guy");
+    // closeTrip lands right after the last transfer's transaction commits, before the settled mark is written.
+    const closing = new Proxy(fake.db, {
+      get(target, prop, receiver) {
+        if (prop !== "updateTransaction") return Reflect.get(target, prop, receiver);
+        return async (args: { commit?: boolean }) => {
+          const result = await (target.updateTransaction as (a: unknown) => Promise<unknown>)(args);
+          if (args.commit) fake.tables("trips").find((t) => t.$id === tripId)!.closedAt ??= new Date().toISOString();
+          return result;
+        };
+      },
+    });
+    expect((await receive(mint(), "ต้น", "มิ้นท์", closing)).settled).toBe(false);
+    expect(rowsOf("settlement_transfers", tripId)).toHaveLength(3);
+    expect(rowsOf("settlements", tripId)[0]).toEqual(expect.objectContaining({ settledAt: null }));
+    expect(actions(tripId)).not.toContain("settlement_settled");
   });
 
   it("comes back `closed` on an archived Trip, and `try_again` when its reads disagree twice", async () => {

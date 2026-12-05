@@ -52,6 +52,12 @@ export const bot = {
     title: "This group is linked to another Trip",
     body: "It's linked to “{name}”. A group links to one Trip only.",
     next: "To change it, the Trip creator of “{name}” unlinks it in the app first.",
+    // To someone who isn't a Member of that Trip: its name is not theirs to learn (SUC-57 L4).
+    unnamed: {
+      alt: "This group is linked to another Trip. A group links to one Trip only.",
+      body: "A group links to one Trip only.",
+      next: "To change it, that Trip's creator unlinks it in the app first.",
+    },
   },
   notCreator: {
     alt: "Only the Trip creator can link the group. Ask the Trip creator of “{name}” to type this code.",

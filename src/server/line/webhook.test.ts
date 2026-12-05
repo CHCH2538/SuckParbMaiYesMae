@@ -204,6 +204,22 @@ describe("linking a group with the one-time code", () => {
     expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(khaoYai);
     expect(altText()).toContain("กลุ่มนี้ผูกกับทริป “เขาใหญ่ 2 วัน” อยู่แล้ว");
   });
+
+  it("refuses a group already linked to someone else's Trip without naming it (SUC-57 L4)", async () => {
+    const khaoYai = await newTrip("เขาใหญ่ 2 วัน");
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(khaoYai), groupId: GROUP_A });
+    const { tripId: own } = await createTrip.execute(as(OUTSIDER), {
+      details: { name: "ภูเก็ต", destination: "Phuket", startDate: "2027-04-03", endDate: "2027-04-07" },
+      look: { code: "HKT", theme: { kind: "preset", id: "tomato" }, sticker: "luggage" },
+      promptPayId: "0898765432",
+    });
+    const { code } = await createGroupLinkCode.execute(as(OUTSIDER), { tripId: own });
+
+    await handleLineEvents(deps(), [text(`ผูกทริป ${code}`, { userId: OUTSIDER.userId, groupId: GROUP_A })]);
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(khaoYai);
+    expect(altText()).toContain("กลุ่มนี้ผูกกับทริปอื่นอยู่แล้ว");
+    expect(json()).not.toContain("เขาใหญ่");
+  });
 });
 
 describe("app link", () => {

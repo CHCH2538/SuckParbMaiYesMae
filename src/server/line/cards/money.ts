@@ -20,7 +20,8 @@ import { botLocale, botStrings } from "../reply-language";
  * - statusReply shows "สลิปไม่ผ่าน" only in 1:1 (the Money holder: everyone's; a Member: their own); elsewhere
  *   those names sit under ยังไม่จ่าย.
  * - poolCard group Pool log rows have no amount (a Payment row would pair a name with what they paid).
- * - poolCard group shows no Pool amount (head, Shortfall, collected) while a Collection is open (SUC-51):
+ * - poolCard group shows no Pool amount (head, Shortfall, collected) while the Pool is short (SUC-57 L9),
+ *   nor while a Collection is open (SUC-51):
  *   with unequal dues, the total before and after a Payment gives that Payment by difference. The head
  *   says "จ่ายแล้ว N จาก M คน" with a bar instead. Once every Collection is paid, the total is the sum
  *   of the dues and shows, as on the celebration cards. Under 2 payers it never shows (one payer's total
@@ -330,8 +331,11 @@ export function poolCard(input: PoolCardInput): LineMessage {
   const colors = resolveTripColors(input.trip.themeKey);
   // Group rule (SUC-51, SUC-56 M6): no Pool amount while a Collection is open (a total before and after a
   // Payment gives that Payment by difference), nor below the group-disclosure payer minimum (with 2
-  // payers, each works out the other's amount from the total). The head gives progress by count instead.
-  const countOnly = input.audience === "group" && (input.collect.kind === "open" || !groupMayShowAmounts(input.payerCount));
+  // payers, each works out the other's amount from the total), nor while the Pool is short: the Shortfall is
+  // the Money holder's own money out, and the collected amount with the spending gives it (SUC-57 L9; 1:1
+  // keeps it). The head gives progress by count instead.
+  const countOnly =
+    input.audience === "group" && (input.collect.kind === "open" || !groupMayShowAmounts(input.payerCount) || input.poolSatang < 0);
   // Not even that there is a Shortfall then: with the spending shown, it gives what was collected.
   const shortfall = input.poolSatang < 0 && !countOnly;
   const spend = spendRows(input.spending ?? []);

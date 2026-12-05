@@ -9,7 +9,7 @@ import { addChange } from "./change-history";
 import { bahtAmount, dueDate, memberBahtAmount, optionalName } from "./fields";
 import { shownName } from "./member-name";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
-import { DATABASE_ID, TABLES } from "./schema";
+import { DATABASE_ID, MAX_COLLECTION_NUMBER, TABLES } from "./schema";
 import { acceptsChanges, getTripRecord, rowId, type TripRecord } from "./trips";
 
 /**
@@ -44,7 +44,8 @@ type PaymentRow = Models.Row & {
 
 /** Enough for any Trip in v1 (the same cap as the Members screen). */
 const MEMBER_LIMIT = 200;
-const COLLECTION_LIMIT = 100;
+/** Every Collection a Trip can have, in one read (SUC-57 L8). */
+const COLLECTION_LIMIT = MAX_COLLECTION_NUMBER;
 const PAYMENT_LIMIT = 5000;
 
 // ---------------------------------------------------------------- rows

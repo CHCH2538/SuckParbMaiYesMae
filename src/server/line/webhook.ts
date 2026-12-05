@@ -4,7 +4,7 @@ import { z } from "zod";
 import { formatDateRange } from "@/domain/dates";
 import { getStrings } from "@/strings";
 import type { Locale } from "@/strings/locale";
-import { findLinkedTrip, findTripByLinkCode, lineGroupId, linkGroup } from "../data/group-links";
+import { findLinkedTrip, findTripByLinkCode, lineGroupId, linkGroup, takenTripNameFor } from "../data/group-links";
 import { countMembers } from "../data/members";
 import { ForbiddenError, type Actor } from "../data/mutation";
 import { getMoneyHolderName } from "../data/pool-wallets";
@@ -201,7 +201,7 @@ async function linkThisGroup(deps: BotDeps, s: Extract<Source, { type: "group" }
     if (result.status === "taken") return takenMessage(result.tripName);
     // Reply with what is stored, not what this request wrote: a link made at the same moment may have won.
     const stored = await findLinkedTrip(deps.db, s.groupId);
-    if (stored?.id !== result.trip.id) return stored ? takenMessage(stored.name) : badCodeMessage();
+    if (stored?.id !== result.trip.id) return stored ? takenMessage(await takenTripNameFor(deps.db, actor.userId, stored)) : badCodeMessage();
     return linkedMessage(result.trip, { trip: deps.links.trip(result.trip.id) });
   } catch (error) {
     // The code was used or expired between the lookup and the link.
