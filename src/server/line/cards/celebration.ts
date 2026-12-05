@@ -1,8 +1,10 @@
 import "server-only";
 import { formatBaht, type Satang } from "@/domain/money";
 import { resolveTripColors, type TripColors } from "@/domain/trip-theme";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import type { LineMessage } from "../client";
+import type { Locale } from "@/strings/locale";
+import { botStrings, inLanguage } from "../reply-language";
 
 /**
  * Celebration cards (SUC-45, owner pick 5 Dec 2026). The bot pushes one into the Trip's linked LINE
@@ -68,7 +70,7 @@ function body(label: string, title: string, thanks: string, facts: Array<[string
 }
 
 const footer = (uri: string): Flex =>
-  vbox([button(getStrings().botCelebration.open, uri)], { paddingAll: "16px", paddingTop: "4px" });
+  vbox([button(botStrings().botCelebration.open, uri)], { paddingAll: "16px", paddingTop: "4px" });
 
 function wholeCount(value: number, min: number, what: string): void {
   if (!Number.isInteger(value) || value < min) throw new RangeError(`${what} is a whole number, ${min} or more; got ${value}`);
@@ -81,7 +83,7 @@ function shapesHero(colors: TripColors): Flex {
       disc(150, { offsetTop: "-52px", offsetEnd: "-44px" }, colors.ac),
       outlineSquare(30, { offsetTop: "20px", offsetStart: "20px" }, colors.fg),
       disc(64, { offsetBottom: "-34px", offsetEnd: "70px" }, colors.mg),
-      text(getStrings().botCelebration.collection.hero, { size: "36px", weight: "bold", color: colors.fg, wrap: false }),
+      text(botStrings().botCelebration.collection.hero, { size: "36px", weight: "bold", color: colors.fg, wrap: false }),
       // Full: everyone has paid. The words in the body carry the count.
       vbox([filler()], { height: "10px", backgroundColor: colors.ac, cornerRadius: "5px", margin: "14px" }),
     ],
@@ -111,11 +113,16 @@ export type CollectionPaidInput = {
 const poolRow = (label: string, satang: Satang | null): Array<[string, string]> => (satang === null ? [] : [[label, formatBaht(satang)]]);
 
 /** Card A, "รอบเก็บเงินนี้ครบแล้ว": one Collection fully paid. Flex shapes only, no image. */
-export function collectionPaidCard(input: CollectionPaidInput): LineMessage {
+// SUC-30: groups are Thai; a per-Trip group language would pass its own `locale`.
+export function collectionPaidCard(input: CollectionPaidInput, locale: Locale = "th"): LineMessage {
+  return inLanguage(locale, () => collectionPaid(input));
+}
+
+function collectionPaid(input: CollectionPaidInput): LineMessage {
   wholeCount(input.collectionNumber, 1, "collectionNumber");
   wholeCount(input.memberCount, 2, "memberCount");
-  const t = getStrings().botCelebration.collection;
-  const defaultName = format(getStrings().collections.defaultName, { number: input.collectionNumber });
+  const t = botStrings().botCelebration.collection;
+  const defaultName = format(botStrings().collections.defaultName, { number: input.collectionNumber });
   const collection = input.collectionName?.trim() || defaultName;
   const paid = format(t.paidValue, { count: input.memberCount });
 
@@ -152,11 +159,16 @@ export type AllCollectionsPaidInput = {
 const HERO_FIELD = C.cobalt;
 
 /** Card C, "ครบทุกรอบแล้ว": every Collection fully paid. Animated APNG hero; the Flex text reads whole without it. */
-export function allCollectionsPaidCard(input: AllCollectionsPaidInput): LineMessage {
+// SUC-30: groups are Thai; a per-Trip group language would pass its own `locale`.
+export function allCollectionsPaidCard(input: AllCollectionsPaidInput, locale: Locale = "th"): LineMessage {
+  return inLanguage(locale, () => allCollectionsPaid(input));
+}
+
+function allCollectionsPaid(input: AllCollectionsPaidInput): LineMessage {
   wholeCount(input.collectionCount, 1, "collectionCount");
   wholeCount(input.memberCount, 2, "memberCount");
   if (!/^https:\/\/[^\s]+$/.test(input.heroImageUrl)) throw new TypeError("heroImageUrl must be an absolute https:// URL");
-  const t = getStrings().botCelebration.all;
+  const t = botStrings().botCelebration.all;
   const values = { rounds: input.collectionCount, count: input.memberCount };
 
   return {

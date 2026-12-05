@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getStrings } from "@/strings";
 import {
   allCollectionsPaidCard,
   collectionPaidCard,
@@ -150,5 +151,17 @@ describe("both cards", () => {
         expect(Number.parseInt(String(n.size), 10)).toBeGreaterThanOrEqual(13);
       }
     }
+  });
+});
+
+describe("the celebration's language (SUC-30: groups are Thai; a per-Trip setting later passes its own)", () => {
+  it("is Thai unless told otherwise", () => {
+    expect(collectionPaidCard(a)).toEqual(collectionPaidCard(a, "th"));
+    expect(allCollectionsPaidCard(c)).toEqual(allCollectionsPaidCard(c, "th"));
+  });
+
+  it("can be built in English", () => {
+    expect(JSON.stringify(collectionPaidCard(a, "en"))).toContain(JSON.stringify(getStrings("en").botCelebration.open));
+    expect(JSON.stringify(allCollectionsPaidCard(c, "en"))).toContain(JSON.stringify(getStrings("en").botCelebration.open));
   });
 });

@@ -1,9 +1,10 @@
 import "server-only";
 import { formatBaht, type Satang } from "@/domain/money";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import type { TripColors } from "@/domain/trip-theme";
 import { format, getStrings } from "@/strings";
 import type { LineMessage } from "../client";
+import { botLocale, botStrings } from "../reply-language";
 
 /**
  * The bot's replies to a Slip sent in LINE (SUC-17), built like docs/design/bot-replies-v1.html entry D.
@@ -23,7 +24,7 @@ type Flex = Record<string, unknown>;
 const C = { navy: "#0A0F2C", muted: "#4A4F66", rule: "#E6E1D6", white: "#FFFFFF", sun: "#FFD84D" };
 const BRAND: TripColors = { bg: C.navy, fg: C.white, ac: C.sun, mg: C.white };
 
-const t = () => getStrings().botSlip;
+const t = () => botStrings().botSlip;
 
 // ---------------------------------------------------------------- inputs
 
@@ -347,7 +348,7 @@ function pickDm(input: Of<"pickCollection", "dm">): LineMessage {
     displayText: format(s.picked, { number: c.number }),
   });
   const rows = input.choices.flatMap((c, i) => {
-    const sub = [...(oneTrip ? [] : [c.tripName]), ...(c.due ? [format(s.due, { date: formatThaiDate(c.due) })] : [])].join(" · ");
+    const sub = [...(oneTrip ? [] : [c.tripName]), ...(c.due ? [format(s.due, { date: formatDate(c.due, botLocale()) })] : [])].join(" · ");
     return [
       ...(i ? [sep("0px")] : []),
       hbox(
@@ -423,6 +424,7 @@ function pickGroup(input: Of<"pickCollection", "group">): LineMessage {
 /** "รอบที่ 1", or the custom name, within 20 characters; with the due date when two would clash. */
 function groupChoiceLabels(choices: SlipGroupCollectionChoice[]): string[] {
   const base = choices.map((c) => {
+    // Stored default names are Thai, whatever the reply's language (SUC-30).
     const isDefault = c.name === format(getStrings().collections.defaultName, { number: c.number });
     return isDefault ? format(t().pick.choiceShort, { number: c.number }) : c.name;
   });
@@ -430,7 +432,7 @@ function groupChoiceLabels(choices: SlipGroupCollectionChoice[]): string[] {
     const due = choices[i]!.due;
     const clash = base.some((other, j) => j !== i && clip(other) === clip(label));
     if (!clash || !due) return clip(label);
-    const date = formatThaiDate(due);
+    const date = formatDate(due, botLocale());
     const room = LABEL_MAX - format(t().pickGroup.choiceDue, { label: "", date }).length;
     return format(t().pickGroup.choiceDue, { label: clip(label, room), date });
   });
@@ -472,18 +474,18 @@ function used(input: Of<"used", "dm"> | Of<"used", "group">): LineMessage {
     const rows: Array<[string, string]> =
       u.trip === "same"
         ? [
-            [s.kvWhen, formatThaiDate(u.on)],
+            [s.kvWhen, formatDate(u.on, botLocale())],
             [s.kvFor, u.collectionName],
           ]
         : [[s.kvFor, s.elsewhere]];
-    const alt = u.trip === "same" ? format(s.alt, { date: formatThaiDate(u.on), collection: u.collectionName }) : s.altElsewhere;
+    const alt = u.trip === "same" ? format(s.alt, { date: formatDate(u.on, botLocale()), collection: u.collectionName }) : s.altElsewhere;
     return message(alt, bubble({ header: brandHead(s.title), body: body([...kvList(rows), text(s.body, { margin: "14px" })], false) }));
   }
   const s = t().usedGroup;
   if (u.trip === "other") {
     return message(s.altElsewhere, bubble({ header: tripHead(s.titleElsewhere, input.trip), body: body([text(t().used.body)], false) }));
   }
-  const date = formatThaiDate(u.on);
+  const date = formatDate(u.on, botLocale());
   return message(
     format(s.alt, { date, collection: u.collectionName }),
     bubble({
@@ -564,7 +566,7 @@ function compact(title: string, lines: string[], footer?: Flex): Flex {
 /** Unlinked group: generic, plus how the Trip creator links it, in bot E's words (bot.join). */
 function notLinked(signInUrl?: string): LineMessage {
   const s = t().notLinked;
-  const join = getStrings().bot.join;
+  const join = botStrings().bot.join;
   const steps = [join.step1, join.step2].map((step, i) => format(s.step, { number: i + 1, text: step }));
   return message(s.alt, compact(s.title, [s.body, s.howTo, ...steps], signInUrl ? uriButton(t().openApp, signInUrl) : undefined));
 }
