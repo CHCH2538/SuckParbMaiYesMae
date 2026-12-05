@@ -830,6 +830,9 @@ export const SCHEMA: TableSpec[] = [
       // Codes only: what the code is bound to.
       { key: "redirectUri", type: "varchar", size: 512, required: false },
       { key: "codeChallenge", type: "varchar", size: 64, required: false },
+      // SUC-60: access and refresh tokens from a refresh that asked for less, space-separated like the
+      // grant's. Null (never narrowed, or issued before SUC-60): the grant's scope (tokenScopes).
+      { key: "scope", type: "varchar", size: 64, required: false },
     ],
     indexes: [
       { key: "grant", type: "key", columns: ["grantId"] },
