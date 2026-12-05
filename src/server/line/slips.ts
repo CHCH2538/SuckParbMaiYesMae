@@ -7,7 +7,8 @@ import { getSlipRow, receiveSlip, sendUnreadableSlip, type SlipOutcome } from ".
 import { getTripHomeFor, type HomeCollectionView, type TripHomeView } from "../data/trip-home";
 import { acceptsChanges, listTripsFor, rowId } from "../data/trips";
 import type { SlipCheck } from "../slip-check";
-import { cleanSlipImage, SLIP_MAX_BYTES } from "../slip-image";
+import { IMAGE_UPLOAD_MAX_BYTES } from "../limits";
+import { cleanSlipImage } from "../slip-image";
 import { parseSlipPostback, slipReply, type SlipTrip } from "./cards/slip-replies";
 import type { LineMessage } from "./client";
 import { signInMessage, tripColors } from "./messages";
@@ -82,7 +83,7 @@ async function groupImage(deps: BotDeps, s: Extract<ChatSource, { type: "group" 
 
 /** Downloads at once (LINE deletes content after a while), cleans the image and reads its QR. */
 async function fetchSlip(deps: BotDeps, messageId: string): Promise<Fetched> {
-  const bytes = await deps.line.content(messageId, SLIP_MAX_BYTES);
+  const bytes = await deps.line.content(messageId, IMAGE_UPLOAD_MAX_BYTES);
   if (bytes === "too_big") return { ok: false, code: "too_big" };
   const cleaned = await cleanSlipImage(bytes);
   if (!cleaned.ok) return cleaned;
