@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { Banner } from "@/components/tp";
 import { bangkokToday } from "@/domain/trip-phase";
+import { resolveTripColors } from "@/domain/trip-theme";
+import { appUrl } from "@/server/app-url";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getMyPromptPayFor } from "@/server/data/account-promptpay";
@@ -23,7 +25,8 @@ import { startSettlementAction } from "./settlement/actions";
 import { closeTripAction } from "./settlement/close-actions";
 import { SettlementSection } from "./settlement/_components/settlement-section";
 import { partyLabel } from "./settlement/_components/settlement-parts";
-import { settlementPath, uiTransferOf } from "./settlement/view-data";
+import { settlementPath, settlementShareFor, uiTransferOf } from "./settlement/view-data";
+import { ShareToGroupButton } from "./_components/share-to-group-button";
 import { PoolLogList } from "./pool-log/_components/pool-log-list";
 import { itineraryDayAnchor, nextItinerary } from "./itinerary/_components/itinerary-order";
 import { SideExpensesSection } from "./side-expenses/_components/side-expense-list";
@@ -118,10 +121,23 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   let settlementSlot;
   let closeSheet;
   let closedSettlement;
+  let shareButton;
   if (settlement && !isTryAgain(settlement) && settlement.started) {
     const received = settlement.transfers.filter((x) => x.status === "received").length;
     const total = settlement.transfers.length;
     closedSettlement = { href: settlementPath(tripId), received, total };
+    // SUC-42 C6, C7: one share button for the group. Counts and the Trip's total spent only; which card is settlementShareFor's.
+    if (phase === "settling" || phase === "closed") {
+      const share = settlementShareFor({
+        phase,
+        tripName: home.trip.name,
+        colors: resolveTripColors(themeKey(home.trip.look.theme)),
+        totalSpentSatang: home.pool.spentSatang,
+        statuses: settlement.transfers.map((x) => x.status),
+        urls: { settlement: appUrl(settlementPath(tripId)), trip: appUrl(tripPath) },
+      });
+      shareButton = <ShareToGroupButton messages={share.messages} fallbackUrl={share.fallbackUrl} label={getStrings().share.inGroup} />;
+    }
     // SUC-28: the Trip creator closes it, from the sheet the section opens (`?close=1`).
     if (phase === "settling" && home.viewer.isCreator && close === "1") {
       closeSheet = (
@@ -157,6 +173,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
             receives && !myPromptPay ? <MyPromptPayRow current={null} href={`/account/promptpay?from=${encodeURIComponent(tripId)}`} /> : undefined
           }
         />
+        {shareButton ? <div className="mt-space-5">{shareButton}</div> : null}
         <CloseTripSection
           canClose={home.viewer.isCreator}
           received={closedSettlement!.received}
@@ -207,6 +224,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         myAdvancesSlot={myAdvancesSlot}
         settlementSlot={settlementSlot}
         closedSettlement={phase === "closed" ? closedSettlement : undefined}
+        closedShareSlot={phase === "closed" ? shareButton : undefined}
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
         }
