@@ -18,6 +18,16 @@ export const reauth = {
   /** Back from LINE without a sign-in: they backed out (information), or LINE failed (an error). */
   cancelled: { title: "Not confirmed yet", body: "Tap the button below to sign in again." },
   failed: { title: "Not confirmed yet", body: "Couldn't sign in with LINE. Try again." },
+  /**
+   * SUC-59: back from LINE signed in, but LINE didn't ask for a password or QR (auto login, typically
+   * inside the LINE app). Inside LINE: open this screen in the phone's browser. Elsewhere: sign in again.
+   */
+  notProven: {
+    title: "This change needs a full LINE sign-in",
+    inLine: "Open this page in your phone's browser to continue. LINE will ask for your password or a QR code there.",
+    outside: "LINE didn't ask for your password or a QR code. Tap the button below to sign in again.",
+    openInBrowser: "Open in my phone's browser",
+  },
   /** Back from LINE, signed in: the banner over the form. */
   done: {
     promptpay: "Confirmed. You can change it in the next 10 minutes.",

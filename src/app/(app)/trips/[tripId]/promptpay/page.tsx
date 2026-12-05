@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { FreshSignIn, TopBar } from "@/components/tp";
 import { freshSignInHref, isFreshSignIn } from "@/server/auth/fresh-sign-in";
+import { freshSignInRetryFor } from "@/server/auth/fresh-sign-in-retry";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getReceivingAccountFor } from "@/server/data/pool-wallets";
@@ -34,7 +35,12 @@ export default async function ChangePromptPayPage({ params, searchParams }: Page
           cancelHref={back}
         />
       ) : (
-        <FreshSignIn reason="promptpay" startUrl={freshSignInHref(changeHrefOf(tripId, from))} cancelHref={back} />
+        <FreshSignIn
+          reason="promptpay"
+          startUrl={freshSignInHref(changeHrefOf(tripId, from))}
+          cancelHref={back}
+          notProven={await freshSignInRetryFor(changeHrefOf(tripId, from))}
+        />
       )}
     </main>
   );
