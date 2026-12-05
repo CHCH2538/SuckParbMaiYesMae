@@ -61,6 +61,7 @@ export const collections = {
 
   detail: {
     perMember: "{amount} each",
+    tripEndedNoPay: "This Trip is closed or archived, so you can't pay in the app.",
     due: "Due {date}",
     collected: "of {total} in the Pool wallet · {paid} of {count} paid",
     /** The progress bar's name: it measures money, so it says money (the people count is in `collected`). */

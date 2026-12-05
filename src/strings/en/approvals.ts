@@ -80,6 +80,7 @@ export const approvals = {
         required: "Enter the amount received",
         invalid: "Use numbers, like 5,000",
         too_small: "Enter more than ฿0",
+        member_removed: "Whoever sent this Slip has left the Trip, so it can't be confirmed. Tap “Reject” to clear it.",
       },
       checkedBank: {
         required: "Tick the box once you've found this money in your bank app",
