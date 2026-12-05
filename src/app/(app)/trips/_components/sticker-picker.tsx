@@ -4,7 +4,7 @@ import { useId } from "react";
 import { Sticker } from "@/components/tp";
 import { STICKER_CATEGORIES, STICKERS, type StickerCategoryId, type StickerId } from "@/domain/stickers";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { arrowTo } from "./arrow-keys";
 import { useStrings } from "@/strings/client";
 

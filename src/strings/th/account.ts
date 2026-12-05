@@ -3,6 +3,8 @@
 // money: in every Trip the person becomes a Left member under a neutral name, their LINE ID, picture
 // and PromptPay go, and the records the others rely on stay. A Trip creator or Money holder of a Trip
 // that isn't Closed is told what to do first. Calm words: it's their right, not an alarm.
+import { DELETE_PHRASES } from "../delete-phrases";
+
 export const account = {
   title: "บัญชี",
 
@@ -74,7 +76,7 @@ export const account = {
     signOut: "คุณจะออกจากระบบทันที",
     keepFirst: "อยากเก็บข้อมูลไว้ กดยกเลิก แล้วดาวน์โหลดข้อมูลของฉันก่อน",
     /** Typed to confirm. Either language's phrase is accepted (matchesDeletePhrase). */
-    phrase: "ลบบัญชี",
+    phrase: DELETE_PHRASES.th,
     /** The quotes are part of the label; the phrase is typed without them. */
     field: "พิมพ์ “{phrase}” เพื่อยืนยัน",
     fieldHelp: "ปุ่มลบจะกดได้เมื่อพิมพ์ตรงกัน",

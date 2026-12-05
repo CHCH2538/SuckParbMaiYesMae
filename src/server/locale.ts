@@ -16,6 +16,20 @@ export function stringsFor(locale: Locale): Strings {
   return (locales as Partial<Record<Locale, Strings>>)[locale] ?? locales.th;
 }
 
+/** About 400 days, the longest a browser keeps a cookie. */
+const LOCALE_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
+
+/** Keeps a language on this device: the language switch, and sign-in restoring the saved one. Route handlers and actions only. */
+export async function setLocaleCookie(locale: Locale): Promise<void> {
+  (await cookies()).set(LOCALE_COOKIE, locale, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: LOCALE_COOKIE_MAX_AGE,
+  });
+}
+
 /**
  * The language for this request, from the tp_locale cookie. Every page, layout and loading screen
  * awaits it first, so the components under it (useStrings) and server helpers (getRequestStrings)

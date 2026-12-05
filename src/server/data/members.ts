@@ -5,6 +5,7 @@ import { addChange } from "./change-history";
 import { AlreadyClaimedError, bindClaim, createClaim, deleteClaimsOn, listPendingClaims } from "./claims";
 import { actorMemberRow, isLeftMember, poolWalletRoles } from "./collections";
 import { findInviteTripId, inviteToken } from "./invites";
+import { shownName } from "./member-name";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasMoneyRecorded as hasPaymentRecorded } from "./payments";
 import { hasAdvancePaid, hasExpenseShare, inTransaction } from "./pool-expenses";
@@ -28,6 +29,7 @@ type MemberRow = Models.Row & { tripId: string; userId: string | null; name: str
 /** Enough for any Trip in v1; a Trip with more Members than this shows the first ones. */
 const MEMBER_LIMIT = 200;
 
+/** A Trip's Member rows, each `name` as shown (a deleted account's reads as the former-member label). */
 async function listMemberRows(db: Ctx["db"], tripId: string): Promise<MemberRow[]> {
   const { rows } = await db.listRows<MemberRow>({
     databaseId: DATABASE_ID,
@@ -35,7 +37,7 @@ async function listMemberRows(db: Ctx["db"], tripId: string): Promise<MemberRow[
     queries: [Query.equal("tripId", tripId), Query.limit(MEMBER_LIMIT)],
     total: false,
   });
-  return rows;
+  return rows.map((row) => ({ ...row, name: shownName(row.name) }));
 }
 
 async function getMemberOfTrip(db: Ctx["db"], tripId: string, memberId: string): Promise<MemberRow | null> {

@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { Banner, Button, Field, TopBar } from "@/components/tp";
 import { dateLabel, formatDateRange } from "@/domain/dates";
 import { followDestination } from "@/domain/trip-code";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { LookPicker } from "../../_components/look-picker";
 import { toTripLook } from "../../_components/look-draft";
 import { emptyPromptPayEntry, type ReadQr } from "../../_components/promptpay-entry";

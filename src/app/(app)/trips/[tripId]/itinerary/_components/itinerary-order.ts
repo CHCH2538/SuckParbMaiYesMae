@@ -2,7 +2,8 @@
 // isMapUrl, the limits) live in @/domain/itinerary; they are re-exported here for the screen.
 import { isMapUrl, sameSlot, type ItineraryEntry } from "@/domain/itinerary";
 import { formatDate } from "@/domain/dates";
-import { format, type Strings } from "@/strings";
+import { format } from "@/strings/format";
+import type { Strings } from "@/strings";
 import type { Locale } from "@/strings/locale";
 
 export { isMapUrl, MAP_URL_MAX, moveItem, NOTE_MAX, TITLE_MAX, type ItineraryEntry } from "@/domain/itinerary";

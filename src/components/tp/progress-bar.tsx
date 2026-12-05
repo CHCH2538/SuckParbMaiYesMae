@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { cn } from "@/lib/utils";
 import { useStrings } from "@/strings/use-strings";
 

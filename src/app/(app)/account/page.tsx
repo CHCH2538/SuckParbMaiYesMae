@@ -1,6 +1,7 @@
 import { FreshSignIn, LanguageSwitch, TopBar } from "@/components/tp";
 import { setLocaleAction } from "@/app/locale-action";
 import { freshSignInHref, isFreshSignIn } from "@/server/auth/fresh-sign-in";
+import { freshSignInRetryFor } from "@/server/auth/fresh-sign-in-retry";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getDeleteBlockersFor, type DeleteBlockerRecord } from "@/server/data/account-delete";
@@ -36,7 +37,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         blockers={(blockers ?? []).map(blockerOf)}
         action={deleteAccountAction}
         closeHref={HERE}
-        freshSignInSlot={fresh ? undefined : <FreshSignIn reason="deleteAccount" startUrl={freshSignInHref(DELETE_HREF)} cancelHref={HERE} />}
+        freshSignInSlot={fresh ? undefined : <FreshSignIn reason="deleteAccount" startUrl={freshSignInHref(DELETE_HREF)} cancelHref={HERE} notProven={await freshSignInRetryFor(DELETE_HREF)} />}
         openerId={accountOpenerIds.delete}
       />
     );
