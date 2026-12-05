@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { ActionResult } from "@/lib/action-result";
+import { format, getStrings } from "@/strings";
+import { ClaudeConsent, type ClaudeConsentProps } from "./claude-consent";
+import { ClaudeConsentError } from "./claude-consent-error";
+
+beforeAll(() => {
+  // The Radix tick box measures itself; jsdom has no ResizeObserver.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+afterEach(cleanup);
+
+const t = getStrings().claudeConnection.consent;
+const noop = vi.fn(async (): Promise<ActionResult> => ({ ok: true, data: undefined }));
+
+const renderIt = (props: Partial<ClaudeConsentProps> = {}) =>
+  render(
+    <ClaudeConsent
+      client={{ name: "Claude", host: "claude.ai" }}
+      signedInAs="นุ่น"
+      loopback={false}
+      returnsToHost="claude.ai"
+      asksWrite={false}
+      allowAction={noop}
+      denyAction={noop}
+      {...props}
+    />,
+  );
+
+describe("ClaudeConsent (SUC-29)", () => {
+  it("names the client with its host, who is signed in, what it sees and never sees, and the PDPA line", () => {
+    renderIt();
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(format(t.title, { name: "Claude" }));
+    expect(screen.getByText("จาก claude.ai")).toBeTruthy();
+    expect(screen.getByText("เข้าสู่ระบบอยู่ในชื่อ นุ่น")).toBeTruthy();
+    for (const line of Object.values(t.read)) expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.getByText(t.hidden)).toBeTruthy();
+    for (const line of Object.values(t.cannot)) expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.getByText(t.privacy)).toBeTruthy();
+    expect(screen.getByText("เสร็จแล้วจะกลับไปที่ claude.ai")).toBeTruthy();
+    expect(screen.getByRole("link", { name: t.manage }).getAttribute("href")).toBe("/account/claude");
+  });
+
+  it("escapes the client's own name and falls back to the host when there is none", () => {
+    renderIt({ client: { name: "<b>Claude</b>", host: "claude.ai" } });
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(format(t.title, { name: "<b>Claude</b>" }));
+    cleanup();
+    renderIt({ client: { name: null, host: "claude.ai" } });
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(format(t.title, { name: "claude.ai" }));
+  });
+
+  it("says nothing about write unless it is asked for", () => {
+    renderIt();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(t.writeSub)).toBeNull();
+  });
+
+  it("sends write=on with Allow only once the box is ticked, wherever the box sits", () => {
+    renderIt({ asksWrite: true });
+    const box = screen.getByRole("checkbox");
+    expect(box.getAttribute("aria-checked")).toBe("false");
+    const allowForm = screen.getByRole("button", { name: t.allow }).closest("form")!;
+    expect(new FormData(allowForm).get("write")).toBeNull();
+    fireEvent.click(box);
+    expect(new FormData(allowForm).get("write")).toBe("on");
+    const denyForm = screen.getByRole("button", { name: t.deny }).closest("form")!;
+    expect([...new FormData(denyForm).keys()]).toEqual([]);
+  });
+
+  it("shows the loopback Banner only for a redirect to this computer", () => {
+    renderIt();
+    expect(screen.queryByText(t.loopback)).toBeNull();
+    cleanup();
+    renderIt({ loopback: true });
+    expect(screen.getByText(t.loopback)).toBeTruthy();
+  });
+
+  it("puts an error above the buttons; a rate limit reads as the shared try-later line", () => {
+    renderIt({ error: "rateLimited" });
+    expect(screen.getByRole("alert").textContent).toBe(getStrings().limits.tryLater);
+    cleanup();
+    renderIt({ error: "tooMany" });
+    expect(screen.getByRole("alert").textContent).toBe(t.tooMany);
+  });
+});
+
+describe("ClaudeConsentError (SUC-29)", () => {
+  it("is the screen's h1 with one way on, to My Trips, and no link back to the client", () => {
+    render(<ClaudeConsentError kind="notClaude" />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(t.notClaude.title);
+    const links = screen.getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/"]);
+    cleanup();
+    render(<ClaudeConsentError kind="invalid" />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(t.invalid.title);
+  });
+});
