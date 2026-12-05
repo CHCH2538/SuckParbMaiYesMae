@@ -283,8 +283,8 @@ export const declineMoneyHolderRequest = defineMutation({
 
 // ---------------------------------------------------------------- SUC-62: the receiving account in use
 
-/** Clears a waiting account (SUC-62). */
-const NO_WAITING_ACCOUNT = { pendingPromptPayId: null, pendingPromptPayEffectiveAt: null, pendingPromptPayRequestedBy: null } as const;
+/** Clears a waiting account (SUC-62). Every write that blanks the receiving account spreads it too. */
+export const NO_WAITING_ACCOUNT = { pendingPromptPayId: null, pendingPromptPayEffectiveAt: null, pendingPromptPayRequestedBy: null } as const;
 
 type WaitingAccount = { sealed: string; effectiveAt: string; requestedBy: string };
 
