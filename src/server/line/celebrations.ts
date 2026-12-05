@@ -1,6 +1,6 @@
 import "server-only";
 import type { TablesDB } from "node-appwrite";
-import { celebrationFor, collectionTotals, standingOf } from "@/domain/collections";
+import { celebrationFor, collectionTotals, isFullyPaid, standingOf } from "@/domain/collections";
 import {
   claimCelebration,
   markCelebration,
@@ -36,7 +36,7 @@ type CardDeps = { db: TablesDB; links: AppLinks; heroImageUrl: string };
 export type CelebrationDeps = CardDeps & { line: LineClient };
 export type CelebrationOutcome = "none" | "error" | CelebrationResult;
 
-/** Every Collection of the Trip with its Members' standings, and the Pool total. */
+/** Every Collection of the Trip with its Members' standings, and the Pool total a group may see. */
 async function readTrip(db: TablesDB, tripId: string) {
   const [trip, members, collections, payments] = await Promise.all([
     getTripRecord(db, tripId),
@@ -56,8 +56,12 @@ async function readTrip(db: TablesDB, tripId: string) {
       }),
     };
   });
-  // The amount collected: every confirmed payment into the Pool wallet.
-  const poolTotalSatang = payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0);
+  // What the fully paid Collections asked for, not what came in (M6): an overpayment, a part payment on
+  // an open Collection or a payment with no Collection would show in the real total, and the group
+  // could work out that one Member's amount by difference.
+  const poolTotalSatang = standings
+    .filter((s) => isFullyPaid(s.members))
+    .reduce((sum, s) => sum + collectionTotals(s.members).totalSatang, 0);
   return { trip, payments, standings, poolTotalSatang };
 }
 

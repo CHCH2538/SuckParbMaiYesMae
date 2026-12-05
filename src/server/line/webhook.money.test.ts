@@ -503,3 +503,46 @@ describe("in a 1:1 chat", () => {
     expect(altText()).toContain("เข้าสู่ระบบ");
   });
 });
+
+describe("the Pool amount a group sees once every Collection is paid (M6)", () => {
+  /** A confirmed payment with no Collection, as a Slip sent when none is open ends up. */
+  const paidWithoutCollection = (tripId: string, member: string, amountSatang: number) =>
+    fake.tables("payments").push({
+      $id: `no-collection-${member}`,
+      $createdAt: new Date().toISOString(),
+      tripId,
+      collectionId: null,
+      memberId: memberIdOf(tripId, member),
+      amountSatang,
+      status: "confirmed",
+      via: "slip",
+      method: null,
+      recordedByMemberId: null,
+      confirmedAt: new Date().toISOString(),
+    });
+
+  it("is what the Collections asked for less what was spent: no overpayment and no payment without a Collection", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "ต้น", "1,000");
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await pay(tripId, collectionId, "กาย", "2,500"); // owes ฿2,345: ฿155 over
+    const expense = { tripId, note: "", chargedTo: "all", spentOn: "2027-01-02" };
+    await recordPoolExpense.execute(as(TON), { ...expense, title: "ราเมน", amount: "300", categoryId: "food" });
+
+    // ฿4,345 asked, ฿300 spent. Not ฿4,200, which has กาย's ฿155 over in it.
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(`${json()} ${altText()}`).toContain("฿4,045");
+    expect(`${json()} ${altText()}`).not.toContain("4,200");
+
+    // A Slip with no Collection adds ฿700. The group's figure doesn't move, so it can't be pinned on anyone.
+    paidWithoutCollection(tripId, "มิ้นท์", 70_000);
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(`${json()} ${altText()}`).toContain("฿4,045");
+    expect(`${json()} ${altText()}`).not.toContain("4,900");
+
+    // 1:1 is unchanged: what is really in the Pool wallet.
+    await say("กองกลาง", { userId: MINT.userId });
+    expect(json()).toContain("฿4,900");
+  });
+});

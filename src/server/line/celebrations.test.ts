@@ -268,3 +268,46 @@ describe("celebrateConfirmation", () => {
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(tripId);
   });
 });
+
+describe("the Pool total on a celebration card (M6)", () => {
+  /** A confirmed payment with no Collection, as a Slip sent when none is open ends up. */
+  const paidWithoutCollection = (tripId: string, name: string, amountSatang: number) =>
+    fake.tables("payments").push({
+      $id: `no-collection-${name}`,
+      $createdAt: new Date().toISOString(),
+      tripId,
+      collectionId: null,
+      memberId: memberIdOf(name),
+      amountSatang,
+      status: "confirmed",
+      via: "slip",
+      method: null,
+      recordedByMemberId: null,
+      confirmedAt: new Date().toISOString(),
+    });
+
+  it("card A shows what the fully paid Collections asked for: no overpayment, no part of an open one, no payment without a Collection", async () => {
+    const { tripId, collectionId, secondId } = await twoCollections();
+    // In the real total, each of these would show as a difference the group could pin on its payer.
+    await record(tripId, secondId, "กาย", "400");
+    paidWithoutCollection(tripId, "มิ้นท์", 70_000);
+    await payEveryone(tripId, collectionId, EVERYONE.slice(0, 4));
+    expect((await record(tripId, collectionId, "น้อง", "10,123")).outcome).toBe("sent");
+
+    expect(json()).toContain("฿50,000");
+    // What came in: ฿50,123 for Collection 1, ฿400 on Collection 2 and ฿700 with no Collection.
+    expect(json()).not.toContain("฿51,223");
+  });
+
+  it("card C shows what every Collection asked for, not what came in", async () => {
+    const { tripId, collectionId, secondId } = await twoCollections();
+    paidWithoutCollection(tripId, "มิ้นท์", 70_000);
+    await payEveryone(tripId, collectionId, EVERYONE);
+    await payEveryone(tripId, secondId, EVERYONE.slice(0, 4), "1,000");
+    expect((await record(tripId, secondId, "น้อง", "1,250")).outcome).toBe("sent");
+
+    expect(altText()).toContain("ครบทุกรอบ");
+    expect(json()).toContain("฿55,000");
+    expect(json()).not.toContain("฿55,950");
+  });
+});

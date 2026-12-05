@@ -350,14 +350,15 @@ describe("in a linked group", () => {
     expect(slips()).toHaveLength(0);
   });
 
-  it("with nothing owed, the Slip still goes to the Money holder, with no amount in the group", async () => {
+  it("with nothing owed, the Slip still goes to the Money holder, with no amount and no sender in the group (M6)", async () => {
     const { tripId, collectionId } = await setup();
     await linkTo(tripId);
     await paidInFull(tripId, collectionId, "กาย");
     await sendImage(await slipImage("REF2005"), { userId: GUY, groupId: GROUP });
-    expect(altText()).toContain("ส่งสลิปของกายให้แพรแล้ว");
+    expect(altText()).toContain("ส่งสลิปให้แพรแล้ว");
     expect(altText()).toContain("ตอนนี้ไม่มีรอบที่ต้องจ่าย");
     expect(json()).not.toMatch(/฿|บาท|\d,\d{3}/);
+    expect(json()).not.toContain("กาย");
   });
 
   it("ignores photos with no Slip QR: no reply, nothing kept", async () => {

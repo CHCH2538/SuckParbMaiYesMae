@@ -220,10 +220,13 @@ function pool(
     date: bangkokDay(e.at),
     satang: e.satang,
   }));
+  // Below zero is a Shortfall: walletSatang alone is floored at 0, so the card could never show one.
+  const inPool = home.pool.walletSatang - home.pool.shortfallSatang;
   const base = {
     trip: tripOf(home),
-    // Below zero is a Shortfall: walletSatang alone is floored at 0, so the card could never show one.
-    poolSatang: home.pool.walletSatang - home.pool.shortfallSatang,
+    // A group counts in only what the Collections asked for (M6): an overpayment or a payment with no
+    // Collection would move the figure, and the group could pin that amount on its payer.
+    poolSatang: audience === "group" ? inPool - Math.max(0, home.pool.collectedSatang - home.pool.targetSatang) : inPool,
     collect: collectBlock(home, audience),
     // SUC-25: top categories by amount; the card folds the rest.
     spending: home.spending.categories.map((c) => ({ label: c.name, satang: c.satang })),

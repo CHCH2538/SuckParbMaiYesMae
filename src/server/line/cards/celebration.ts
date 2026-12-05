@@ -97,7 +97,10 @@ export type CollectionPaidInput = {
   collectionName?: string;
   /** Members who owed more than ฿0 on this Collection, all now paid. The trigger sends nothing under 2. */
   memberCount: number;
-  /** The Pool total after this confirmation. */
+  /**
+   * What the Trip's fully paid Collections asked for (M6): never what came in, which would give away an
+   * overpayment, a part payment or a payment with no Collection by difference.
+   */
   poolTotalSatang: Satang;
   /** Opens the Collection in the app (a LIFF URL). */
   appUrl: string;
@@ -133,6 +136,7 @@ export type AllCollectionsPaidInput = {
   collectionCount: number;
   /** Members who owed more than ฿0 on at least one Collection, all now paid. The trigger sends nothing under 2. */
   memberCount: number;
+  /** What every Collection asked for, not what came in (M6). */
   poolTotalSatang: Satang;
   /**
    * Absolute HTTPS URL of the stamped boarding-pass APNG (1:1, plays once, under 300 KB). Its default
