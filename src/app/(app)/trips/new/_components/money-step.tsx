@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Plus, X } from "lucide-react";
-import { Amount, Avatar, Button, Field, IconButton, List, ListRow } from "@/components/tp";
+import { Amount, AmountField, Avatar, Button, Field, IconButton, List, ListRow } from "@/components/tp";
 import { parseBaht } from "@/domain/money";
 import { parsePromptPayId } from "@/domain/promptpay-id";
 import { dateLabel } from "@/domain/dates";
@@ -128,14 +128,11 @@ export function MoneyStep({ creatorName, promptPay, onPromptPayChange, readQr, e
               {/* One column on phones: a native date input needs about 170px to show a whole date. Two
                   columns once the row is wide enough for both. */}
               <div className="grid grid-cols-1 gap-x-2.5 @min-[22rem]:grid-cols-2 [&>*]:mt-1.5 [&>*]:min-w-0 [&>*]:grid-cols-[minmax(0,1fr)] [&>*>span]:px-2.5">
-                <Field
+                <AmountField
                   label={t.collectionAmount}
-                  prefix="฿"
-                  inputMode="decimal"
-                  autoComplete="off"
                   value={collection.amount}
                   data-focus="amount"
-                  onChange={(e) => change(collection.key, { amount: e.target.value })}
+                  onValueChange={(amount) => change(collection.key, { amount })}
                   error={collectionError(index, "amount")}
                 />
                 <Field

@@ -259,6 +259,25 @@ export function SettingsSkeleton() {
   );
 }
 
+/**
+ * Any Trip screen without a skeleton of its own (SUC-63): the title (a bone when it is data), a short
+ * text block, then rows. Plain on purpose: designer to review, and give a screen its own shape later.
+ */
+export function ScreenSkeleton({ title }: { title?: string }) {
+  return (
+    <>
+      <SkeletonTopBar title={title} />
+      <SkeletonStatus>
+        <Skeleton className="mt-3 h-3.5 w-[85%]" />
+        <Skeleton className="mt-2 h-3.5 w-[60%]" />
+        <SectionBone>
+          <Rows count={3} end={false} />
+        </SectionBone>
+      </SkeletonStatus>
+    </>
+  );
+}
+
 /** LINE group link: the explanation, then the main button. */
 export function LineGroupSkeleton() {
   return (

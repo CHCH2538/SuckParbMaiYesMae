@@ -3,6 +3,8 @@
 import { useId, useState, type ChangeEvent, type ComponentProps, type ReactNode } from "react";
 import { ChevronDown, TriangleAlert, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Locale } from "@/strings/locale";
+import { useLocale } from "@/strings/use-strings";
 import { Icon } from "./icon";
 
 type ShellProps = {
@@ -63,10 +65,19 @@ export type FieldProps = ShellProps &
     variant?: "default" | "code";
   };
 
+const PICKER_TYPES = new Set(["date", "time", "datetime-local", "month"]);
+/** Day-month order in both, like the app's own dates. */
+const PICKER_LANG: Record<Locale, string> = { th: "th-TH", en: "en-GB" };
+
 /** A labelled text, money or date input: 52px, square, 2px ink border, 16px text so iOS doesn't zoom. */
 export function Field({ label, help, error, prefix, leadIcon, icon, variant = "default", className, id, ...input }: FieldProps) {
   const code = variant === "code";
   const ids = useFieldIds(id);
+  const locale = useLocale();
+  // SUC-63: a native date or time picker draws its value in the phone's region, not the app's language.
+  // lang asks the browser for the app's language where it listens (Chrome, Android); iOS may still use the
+  // device setting, so the help line under the field keeps the date in words.
+  const lang = input.lang ?? (input.type && PICKER_TYPES.has(input.type) ? PICKER_LANG[locale] : undefined);
   const describedBy = error ? ids.error : help ? ids.help : undefined;
   return (
     <div className={cn("mt-4 grid gap-1.5", className)}>
@@ -91,6 +102,7 @@ export function Field({ label, help, error, prefix, leadIcon, icon, variant = "d
             code ? "min-h-14 font-display text-[34px] leading-none font-extrabold tracking-[0.14em] uppercase" : "min-h-12",
           )}
           {...input}
+          lang={lang}
         />
         {icon ? <Icon icon={icon} /> : null}
       </span>

@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Wallet } from "lucide-react";
-import { Avatar, Banner, Button, Field, Icon } from "@/components/tp";
+import { AmountField, Avatar, Banner, Button, Field, Icon } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { format } from "@/strings/format";
@@ -115,14 +115,11 @@ export function NewCollectionForm({ members, leftMembers = [], collectionNumber,
         </p>
       ) : null}
 
-      <Field
+      <AmountField
         label={t.new.amountLabel}
         name="amount"
-        prefix="฿"
-        inputMode="decimal"
-        autoComplete="off"
         value={amount}
-        onChange={(event) => setAmount(event.target.value)}
+        onValueChange={setAmount}
         error={errors.fields.get("amount")}
         help={preview ? format(t.new.total, { amount: formatBaht(preview.total), count: preview.count }) : t.new.amountHelp}
       />
@@ -149,7 +146,7 @@ export function NewCollectionForm({ members, leftMembers = [], collectionNumber,
               const value = overrides[member.memberId] ?? "";
               return (
                 <li key={member.memberId}>
-                  <Field
+                  <AmountField
                     className="mt-0 grid-cols-[minmax(0,1fr)_9rem] items-center gap-x-3 border-b border-line py-2 last:border-b-0 [&>p]:col-span-2"
                     label={
                       <span className="flex min-w-0 items-center gap-2 text-[15px]">
@@ -162,12 +159,9 @@ export function NewCollectionForm({ members, leftMembers = [], collectionNumber,
                     }
                     // Sent only when changed: an empty box means "same as everyone".
                     name={value.trim() ? `amount.${member.memberId}` : undefined}
-                    prefix="฿"
-                    inputMode="decimal"
-                    autoComplete="off"
                     placeholder={amount.trim() || "0"}
                     value={value}
-                    onChange={(event) => setOverrides({ ...overrides, [member.memberId]: event.target.value })}
+                    onValueChange={(text) => setOverrides({ ...overrides, [member.memberId]: text })}
                     error={errors.fields.get(`amount.${member.memberId}`)}
                   />
                 </li>

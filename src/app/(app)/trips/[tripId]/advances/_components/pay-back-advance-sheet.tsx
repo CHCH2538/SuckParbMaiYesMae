@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, TriangleAlert } from "lucide-react";
-import { Amount, Avatar, Banner, Button, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
+import { Amount, AmountField, Avatar, Banner, Button, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { thaiDateLabel } from "@/domain/thai-date";
 import type { ActionResult } from "@/lib/action-result";
@@ -135,14 +135,11 @@ export function PayBackAdvanceSheet({ tripId, advance, owedSatang, today, action
           </div>
         </div>
 
-        <Field
+        <AmountField
           label={p.amountLabel}
           name="amount"
-          prefix="฿"
-          inputMode="decimal"
-          autoComplete="off"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onValueChange={setAmount}
           error={errors.fields.get("amount")}
           // Over the owed amount reads as a warning before the server says no.
           help={<span className={cn(over && "font-semibold text-ink")}>{status}</span>}

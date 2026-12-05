@@ -1,6 +1,7 @@
 // Trip Puan design system components. Spec: docs/design/system/README.md and components/*/README.md.
 // Live preview of every component and state: /dev/preview (development only).
 export { Amount, type AmountProps } from "./amount";
+export { AmountField, type AmountFieldProps } from "./amount-field";
 export { Avatar, AvatarStack, headFor, type AvatarHead, type AvatarProps } from "./avatar";
 export { Banner, type BannerProps } from "./banner";
 export { Button, type ButtonProps } from "./button";

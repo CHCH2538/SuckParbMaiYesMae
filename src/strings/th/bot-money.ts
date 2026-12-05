@@ -83,6 +83,12 @@ export const botMoney = {
     altApprovals: "{count} รายการรออนุมัติ",
     altNone: "ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่",
     altLast: "รอบล่าสุด {label} {count}",
+    /**
+     * Group, an open Collection only one Member owes (SUC-55 H1, SUC-63): its paid count only, as on the
+     * group Pool card. No names and no amount; who paid is in the app.
+     */
+    namesInApp: "ดูว่าใครจ่ายแล้วในแอป",
+    altCount: "ใครจ่ายแล้ว · {label} ({due}): {count}",
   },
 
   // C: Balance. Figures only in a 1:1 chat; a group gets a short reply with no amount.

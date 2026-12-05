@@ -21,6 +21,12 @@ export const account = {
   settlement: "Settlement",
   promptPaySub: "For getting paid at Settlement, in all your Trips",
 
+  /** The section and row sub for /account/claude (SUC-29). The row's title is claudeConnection.settings.title. */
+  claude: {
+    title: "Claude",
+    sub: "See or disconnect your Claude connection",
+  },
+
   data: {
     title: "My data",
     lead: "One JSON file with your profile, the Trips you're in and the records you made.",

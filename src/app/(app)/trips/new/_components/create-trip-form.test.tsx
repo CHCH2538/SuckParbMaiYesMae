@@ -236,9 +236,13 @@ describe("CreateTripForm", () => {
     fireEvent.change(dues[0]!, { target: { value: "2027-01-15" } });
     fireEvent.change(amounts[1]!, { target: { value: "5,000" } });
     fireEvent.change(dues[1]!, { target: { value: "2027-03-01" } });
-    // A Collection still blank doesn't hide the total; one that isn't a number does.
+    // A Collection still blank doesn't hide the total; one that isn't a number does. Letters never get
+    // in (SUC-63), but commas in the wrong place can.
     expect(screen.getByText(t.money.total).parentElement!.textContent).toContain("15,000");
     fireEvent.change(amounts[2]!, { target: { value: "ห้าพัน" } });
+    expect((amounts[2] as HTMLInputElement).value).toBe("");
+    expect(screen.getByText(t.money.total).parentElement!.textContent).toContain("15,000");
+    fireEvent.change(amounts[2]!, { target: { value: "50,00" } });
     expect(screen.queryByText(t.money.total)).toBeNull();
     fireEvent.change(amounts[2]!, { target: { value: "1" } });
     expect(screen.getByText(t.money.total).parentElement!.textContent).toContain("15,001");
