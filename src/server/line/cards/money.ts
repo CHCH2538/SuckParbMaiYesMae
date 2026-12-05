@@ -2,7 +2,7 @@ import "server-only";
 import { groupMayShowAmounts } from "@/domain/group-disclosure";
 import { bahtParts, formatBaht, splitSatang, type Satang } from "@/domain/money";
 import { formatDate, formatTime } from "@/domain/dates";
-import { resolveTripColors, type TripColors } from "@/domain/trip-theme";
+import { overlay, resolveTripColors, type TripColors } from "@/domain/trip-theme";
 import { format } from "@/strings";
 import type { LineMessage } from "../client";
 import { botLocale, botStrings } from "../reply-language";
@@ -136,15 +136,16 @@ const bar = (share: number, margin = "10px"): Flex =>
   );
 
 /**
- * The count head's bar (SUC-51): the Trip's text colour on its accent, so it reads on every Trip colour
- * the way the head's words do. `share` is 0–1.
+ * The count head's bar (SUC-51): the Trip's text colour, so it reads on every Trip colour the way the
+ * head's words do. The track is that colour at 30% on the head (SUC-63): a solid accent track read as a
+ * full bar at "จ่ายแล้ว 0 จาก 1 คน". `share` is 0–1.
  */
 const headBar = (share: number, colors: TripColors): Flex =>
   vbox(
     share > 0
       ? [vbox([filler()], { width: `${Math.max(2, Math.min(100, Math.round(share * 100)))}%`, height: "12px", backgroundColor: colors.fg, cornerRadius: "6px" })]
       : [filler()],
-    { height: "12px", backgroundColor: colors.ac, cornerRadius: "6px", margin: "12px" },
+    { height: "12px", backgroundColor: overlay(colors.fg, 0.3, colors.bg), cornerRadius: "6px", margin: "12px" },
   );
 
 type ChipKind = "unpaid" | "wait" | "paid" | "owed";
