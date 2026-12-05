@@ -10,7 +10,14 @@ export function MyTripsSkeleton() {
   const t = useStrings().home;
   return (
     <>
-      <TopBar title={t.heading} />
+      <TopBar
+        title={t.heading}
+        trailing={
+          <span className="grid size-11 shrink-0 place-items-center">
+            <Skeleton shape="round" className="size-8" />
+          </span>
+        }
+      />
       <SkeletonStatus label={t.loading}>
         <Skeleton className="mt-6 mb-2.5 h-3 w-[70px]" />
         <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0">

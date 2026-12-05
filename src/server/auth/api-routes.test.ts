@@ -13,6 +13,8 @@ import { describe, expect, it } from "vitest";
  *   oauth-grant    : the caller proves a code (with its PKCE verifier) or a token (src/server/oauth)
  */
 const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session" | "cron-secret" | "oauth-grant"> = {
+  // getMyDataFor: the signed-in person's own data only; 401 when signed out (SUC-54).
+  "/api/account/export": "session",
   "/api/cron/reminders": "cron-secret",
   "/api/cron/slip-drafts": "cron-secret",
   "/api/health": "none",

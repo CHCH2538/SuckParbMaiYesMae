@@ -1,7 +1,7 @@
 import "server-only";
 import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
-import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
+import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { bangkokDay } from "@/domain/thai-date";
 import { requireFreshSignIn } from "../auth/fresh-sign-in";
 import { openPromptPayId } from "../crypto/promptpay-cipher";
@@ -11,7 +11,7 @@ import { isLeftMember } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasConfirmedPayment } from "./payments";
 import { listExpenseRows } from "./pool-expenses";
-import { maskedAccountOf, receivingAccountFields, receivingAccountOf, sealedReceivingAccount } from "./receiving-account";
+import { maskedAccountOf, receivingAccountFields, receivingAccountOf, sealedReceivingAccount, tripPromptPayIdOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { acceptsChanges, creatorOfOpenTrip, getTripRecord, rowId } from "./trips";
 
@@ -338,7 +338,7 @@ export async function getReceivingAccountFor(
   tripId: string,
 ): Promise<{ kind: PromptPayId["kind"]; masked: MaskedPromptPayId; last4: string } | null> {
   const holder = await currentHolderOf(ctx, tripId);
-  const id = holder && parseStoredPromptPayId(openPromptPayId("pool_wallets.promptPayId", holder.wallet.promptPayId));
+  const id = holder && tripPromptPayIdOf(holder.wallet.promptPayId);
   return id ? { kind: id.kind, masked: maskPromptPayId(id), last4: id.value.slice(-4) } : null;
 }
 

@@ -289,6 +289,8 @@ export const SCHEMA: TableSpec[] = [
           "trip_closed",
           // SUC-56 M5. targetId: the payment the Money holder voided. Reason optional.
           "payment_voided",
+          // SUC-54. targetId: the Member who deleted their account. No fields, no reason.
+          "account_deleted",
         ],
       },
       // The Collection, payment, Pool expense or Side expense that changed; the Trip itself for trip_archived/unarchived.

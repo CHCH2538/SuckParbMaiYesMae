@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
+import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { readPromptPayQr } from "@/domain/promptpay-qr-read";
-import { PromptPayKeyMissingError, sealPromptPayId } from "../crypto/promptpay-cipher";
+import { openPromptPayId, PromptPayKeyMissingError, REMOVED_PROMPTPAY_ID, sealPromptPayId } from "../crypto/promptpay-cipher";
 import type { PromptPayColumn } from "../crypto/promptpay-envelope";
 import { InvalidInputError } from "./mutation";
 
@@ -18,9 +18,19 @@ export const receivingAccountFields = {
   promptPayQr: z.string().max(512).optional(),
 };
 
-/** A stored PromptPay ID (digits) as the only form that may leave the database: masked. */
-export function maskedAccountOf(stored: string): MaskedPromptPayId | null {
-  const id = parseStoredPromptPayId(stored);
+/**
+ * A Trip's stored receiving account (`pool_wallets.promptPayId`, sealed or plain) as a PromptPay ID, or
+ * null when there is none: REMOVED_PROMPTPAY_ID (SUC-54), put in a Closed Trip once its Money holder
+ * deleted their account, is never opened, paid to, masked or shown. The one way to read it.
+ */
+export function tripPromptPayIdOf(stored: string): PromptPayId | null {
+  if (stored === REMOVED_PROMPTPAY_ID) return null;
+  return parseStoredPromptPayId(openPromptPayId("pool_wallets.promptPayId", stored));
+}
+
+/** A PromptPay ID (digits, already opened) as the only form that may leave the database: masked. */
+export function maskedAccountOf(digits: string): MaskedPromptPayId | null {
+  const id = digits === REMOVED_PROMPTPAY_ID ? null : parseStoredPromptPayId(digits);
   return id ? maskPromptPayId(id) : null;
 }
 

@@ -30,8 +30,8 @@ const lateBlockAction: FormAction = async () => {
 };
 
 const BLOCKERS: DeleteBlocker[] = [
-  { tripId: "a", tripName: "เชียงใหม่ ปีใหม่", role: "creator", href: HERE },
-  { tripId: "b", tripName: "ทริปทะเลหัวหิน", role: "holder", href: HERE },
+  { tripId: "a", tripName: "เชียงใหม่ ปีใหม่", role: "creator", todo: "unarchive", href: HERE },
+  { tripId: "b", tripName: "ทริปทะเลหัวหิน", role: "holder", todo: "askCreator", href: HERE },
 ];
 
 function State({ label, children }: { label: string; children: ReactNode }) {
