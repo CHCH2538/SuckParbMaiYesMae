@@ -41,6 +41,7 @@ export const TABLES = {
   settlements: "settlements",
   settlementTransfers: "settlement_transfers",
   settlementSent: "settlement_sent",
+  rateLimits: "rate_limits",
 } as const;
 
 /**
@@ -718,5 +719,17 @@ export const SCHEMA: TableSpec[] = [
       { key: "sentAt", type: "datetime", required: true },
     ],
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
+  },
+  {
+    // SUC-52: one fixed-window counter per person, scope and minute (src/server/limits). The row ID is a
+    // hash of the three, so no LINE user ID is stored; the count goes up by Appwrite's atomic increment.
+    // The daily cron deletes rows more than an hour old ($createdAt).
+    id: TABLES.rateLimits,
+    name: "Rate limits",
+    columns: [
+      { key: "scope", type: "varchar", size: 32, required: true },
+      { key: "count", type: "integer", required: true, min: 0, max: 1_000_000 },
+    ],
+    indexes: [],
   },
 ];

@@ -237,7 +237,7 @@ describe("Pool log page (S12)", () => {
       categories: [{ categoryId: "food", name: "อาหาร", defaultKey: "food" }],
       defaultCategoryId: "food",
       today: "2027-01-03",
-      approverNames: ["ต้น", "แพร"],
+      approvers: { kind: "named", names: ["ต้น", "แพร"] },
       isCreatorOrHolder: false,
     });
     render(await PoolLogPage(props({ advance: "new" })));

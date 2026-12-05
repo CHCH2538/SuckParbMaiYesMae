@@ -16,6 +16,7 @@ import { DeleteAdvanceSheet } from "@/app/(app)/trips/[tripId]/advances/_compone
 import { PayBackAdvanceSheet } from "@/app/(app)/trips/[tripId]/advances/_components/pay-back-advance-sheet";
 import { RejectAdvanceSheet } from "@/app/(app)/trips/[tripId]/advances/_components/reject-advance-sheet";
 import type { Advance, AdvanceFormAction } from "@/app/(app)/trips/[tripId]/advances/_components/types";
+import type { ApproversView } from "@/server/data/advances";
 import { MyAdvancesScreen, MyAdvancesSection } from "@/app/(app)/trips/[tripId]/advances/_components/my-advances";
 import { AdvanceQueue, type AdvanceToReview } from "@/app/(app)/trips/[tripId]/approvals/_components/advance-card";
 import { approvalsReviewLabel } from "@/app/(app)/trips/[tripId]/approvals/_components/review-label";
@@ -44,7 +45,7 @@ const M = {
   prae: { memberId: "m6", displayName: "แพร" },
 } satisfies Record<string, ExpenseMember>;
 const MEMBERS: ExpenseMember[] = Object.values(M);
-const APPROVERS = ["ต้น", "แพร"];
+const APPROVERS: ApproversView = { kind: "named", names: ["ต้น", "แพร"] };
 // A long Latin LINE-style display name, to check wrapping at 320px.
 const LONG: ExpenseMember = { memberId: "m7", displayName: "Phattharaporn_Wongsuwannakul" };
 
@@ -148,6 +149,7 @@ const payBackAction: AdvanceFormAction = async (_s, formData) => {
 
 type SheetState =
   | "new"
+  | "new-any-member"
   | "new-no-approver"
   | "new-switch"
   | "errors"
@@ -168,7 +170,8 @@ type SheetState =
 
 const LABELS: Record<SheetState, string> = {
   new: "New Advance, a Member: payer fixed to the viewer, approval line names ต้นหรือแพร",
-  "new-no-approver": "New Advance by someone who is both Trip creator and Money holder: nobody else can approve it yet (open for PM)",
+  "new-any-member": "New Advance by someone who is both Trip creator and Money holder: any other Member approves it (PM, 5 Dec 2026)",
+  "new-no-approver": "New Advance in a Trip of one Member: nobody else can approve it yet",
   "new-switch": "New Advance by the Trip creator: the ใครจ่าย switch first; it waits for the Money holder, never self-approved",
   errors: "Errors: summary and messages under the fields (submits on open)",
   "edit-pending": "Edit by the payer while pending",
@@ -196,7 +199,7 @@ const formBase: Omit<AdvanceFormProps, "action"> = {
   categories: CATEGORIES,
   defaultCategoryId: "drinks",
   today: TODAY,
-  approverNames: APPROVERS,
+  approvers: APPROVERS,
   closeHref: CLOSE,
   receiptSlot: (
     <p className="m-0 mt-4 border-2 border-dashed border-line p-3 text-small text-ink-muted" lang="en">
@@ -235,13 +238,17 @@ function SheetFromQuery() {
   switch (state) {
     case "new":
       return <AdvanceForm key={state} {...formBase} action={okAction} />;
+    case "new-any-member":
+      return (
+        <AdvanceForm key={state} {...formBase} payer={{ ...M.ton, isViewer: true }} approvers={{ kind: "anyOtherMember" }} poolExpenseHref={`${HERE}?expense-sheet=pool#expenses`} action={okAction} />
+      );
     case "new-no-approver":
       return (
-        <AdvanceForm key={state} {...formBase} payer={{ ...M.ton, isViewer: true }} approverNames={[]} poolExpenseHref={`${HERE}?expense-sheet=pool#expenses`} action={okAction} />
+        <AdvanceForm key={state} {...formBase} payer={{ ...M.ton, isViewer: true }} approvers={{ kind: "nobody" }} poolExpenseHref={`${HERE}?expense-sheet=pool#expenses`} action={okAction} />
       );
     case "new-switch":
       return (
-        <AdvanceForm key={state} {...formBase} payer={{ ...M.ton, isViewer: true }} approverNames={["แพร"]} poolExpenseHref={`${HERE}?expense-sheet=pool#expenses`} action={okAction} />
+        <AdvanceForm key={state} {...formBase} payer={{ ...M.ton, isViewer: true }} approvers={{ kind: "named", names: ["แพร"] }} poolExpenseHref={`${HERE}?expense-sheet=pool#expenses`} action={okAction} />
       );
     case "errors":
       return <AdvanceForm key={state} {...formBase} action={errorAction} />;
@@ -559,7 +566,7 @@ export function AdvancesDemos() {
               <AdvanceDetail
                 tripId="t1"
                 advance={isPending || isRejected ? { ...a, paidBy: { ...a.paidBy, isViewer: label === "rejected" } } : a}
-                approverNames={APPROVERS}
+                approvers={APPROVERS}
                 decide={isPending ? { approveAction: approve, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: true } : undefined}
                 payBackHref={owed ? sheetHref(label === "approved" ? "pay-back" : "pay-back-part") : undefined}
                 manage={
@@ -587,7 +594,7 @@ export function AdvancesDemos() {
           <AdvanceDetail
             tripId="t1"
             advance={{ ...ICE, decision: { status: "pending" } }}
-            approverNames={APPROVERS}
+            approvers={APPROVERS}
             decide={{ approveAction: approve, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: false }}
             historyHref={`${HERE}/pool-log/history`}
             backHref={CLOSE}
@@ -600,7 +607,7 @@ export function AdvancesDemos() {
           <AdvanceDetail
             tripId="t1"
             advance={{ ...ICE, decision: { status: "pending" } }}
-            approverNames={APPROVERS}
+            approvers={APPROVERS}
             decide={{ approveAction: approveNeedsReceipt, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: true }}
             historyHref={`${HERE}/pool-log/history`}
             backHref={CLOSE}
@@ -613,7 +620,7 @@ export function AdvancesDemos() {
           <AdvanceDetail
             tripId="t1"
             advance={{ ...ICE, decision: { status: "pending" } }}
-            approverNames={APPROVERS}
+            approvers={APPROVERS}
             decide={{ approveAction: changedAction, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: true }}
             historyHref={`${HERE}/pool-log/history`}
             backHref={CLOSE}
@@ -621,12 +628,38 @@ export function AdvancesDemos() {
         </Screen>
       </State>
 
-      <State label="Detail, the payer's own pending one when they are both Trip creator and Money holder: nobody else can approve it yet">
+      <State label="Detail, the payer's own pending one when they are both Trip creator and Money holder: any other Member approves it">
         <Screen>
           <AdvanceDetail
             tripId="t1"
             advance={{ ...ICE, paidBy: { ...M.ton, isViewer: true }, decision: { status: "pending" } }}
-            approverNames={[]}
+            approvers={{ kind: "anyOtherMember" }}
+            manage={{ editHref: sheetHref("edit-pending"), deleteHref: sheetHref("delete-pending") }}
+            historyHref={`${HERE}/pool-log/history`}
+            backHref={CLOSE}
+          />
+        </Screen>
+      </State>
+
+      <State label="Detail, another Member deciding the Trip creator's own pending one (they also hold the money)">
+        <Screen>
+          <AdvanceDetail
+            tripId="t1"
+            advance={{ ...ICE, paidBy: M.ton, decision: { status: "pending" } }}
+            approvers={{ kind: "anyOtherMember" }}
+            decide={{ approveAction: okAction, rejectHref: sheetHref("reject"), hasReceiptOrWaiver: true }}
+            historyHref={`${HERE}/pool-log/history`}
+            backHref={CLOSE}
+          />
+        </Screen>
+      </State>
+
+      <State label="Detail, the payer's own pending one in a Trip of one Member: nobody can approve it yet">
+        <Screen>
+          <AdvanceDetail
+            tripId="t1"
+            advance={{ ...ICE, paidBy: { ...M.ton, isViewer: true }, decision: { status: "pending" } }}
+            approvers={{ kind: "nobody" }}
             manage={{ editHref: sheetHref("edit-pending"), deleteHref: sheetHref("delete-pending") }}
             historyHref={`${HERE}/pool-log/history`}
             backHref={CLOSE}
@@ -636,7 +669,7 @@ export function AdvancesDemos() {
 
       <State label="Detail, plain Member view of a pending one: no decide, no manage">
         <Screen>
-          <AdvanceDetail tripId="t1" advance={{ ...BOAT, decision: { status: "pending" } }} approverNames={["แพร"]} historyHref={`${HERE}/pool-log/history`} backHref={CLOSE} />
+          <AdvanceDetail tripId="t1" advance={{ ...BOAT, decision: { status: "pending" } }} approvers={{ kind: "named", names: ["แพร"] }} historyHref={`${HERE}/pool-log/history`} backHref={CLOSE} />
         </Screen>
       </State>
 

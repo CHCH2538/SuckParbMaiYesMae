@@ -152,7 +152,7 @@ describe("acceptMoneyHolder against a payment confirmed at the same time", () =>
     const { tripId } = await setup();
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
     // Not locked at authorize or at the pre-write check; locked by the time the write lands.
-    vi.spyOn(moneyHolderLock, "hasConfirmedPayment").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
+    vi.spyOn(moneyHolderLock, "hasMoneyMoved").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
     await expect(acceptMoneyHolder.execute(guy(), { tripId, promptPayId: "0811112222" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(await getMoneyHolderMemberId(fake.db, tripId)).toBe(memberIdOf("แพร"));
     expect(fake.tables("pool_wallets")[0]).toMatchObject({ promptPayId: PRAE_PROMPTPAY, pendingHolderMemberId: null });
@@ -353,7 +353,7 @@ describe("hasMoneyRecorded and hasConfirmedPayment", () => {
     expect(await hasConfirmedPayment(fake.db, tripId)).toBe(false);
     await recordPayment.execute(prae(), payment(tripId, collectionId));
     expect(await hasConfirmedPayment(fake.db, tripId)).toBe(true);
-    expect(await moneyHolderLock.hasConfirmedPayment(fake.db, tripId)).toBe(true);
+    expect(await moneyHolderLock.hasMoneyMoved(fake.db, tripId)).toBe(true);
     expect(await hasConfirmedPayment(fake.db, "another-trip")).toBe(false);
   });
 });

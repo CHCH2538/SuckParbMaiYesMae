@@ -18,5 +18,7 @@ export const botReminder = {
   perMemberVaries: "แต่ละคนจ่ายไม่เท่ากัน กดจ่ายเลยเพื่อดูว่าคุณจ่ายเท่าไร",
   pay: "จ่ายเลย",
   alt: "{trip}: {title} · {collection} ภายใน {date} · {paid} · ยังไม่จ่าย {names}",
+  /** When the card names nobody (one Member owes, SUC-55): no unpaid list. */
+  altNoNames: "{trip}: {title} · {collection} ภายใน {date} · {paid}",
   altPerMember: "{trip}: {title} · {collection} ภายใน {date} · คนละ {amount} · {paid} · ยังไม่จ่าย {names}",
 } as const;

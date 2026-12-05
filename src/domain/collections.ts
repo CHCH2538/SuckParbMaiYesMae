@@ -1,3 +1,4 @@
+import { groupMayShowPerPersonAmount } from "./group-disclosure";
 import type { Satang } from "./money";
 import { isCountedPayment } from "./payments";
 
@@ -77,7 +78,7 @@ export function isFullyPaid(members: ReadonlyArray<{ owedSatang: Satang; paidSat
 
 type Owing = { memberId: string; owedSatang: Satang; paidSatang: Satang };
 
-/** Which celebration cards a confirmation earns (SUC-45). A card is only for 2 or more Members who owe. */
+/** Which celebration cards a confirmation earns (SUC-45). A card only goes where groupMayShowPerPersonAmount allows (2 or more Members who owe). */
 export type Celebration = {
   /** This Collection's card. */
   collection: { memberCount: number } | null;
@@ -106,8 +107,8 @@ export function celebrationFor({
   const owing = new Set([collection, ...others].flatMap((members) => members.filter((m) => m.owedSatang > 0).map((m) => m.memberId)));
   const allPaid = others.every((members) => isFullyPaid(members));
   return {
-    collection: memberCount >= 2 ? { memberCount } : null,
-    all: allPaid && owing.size >= 2 ? { collectionCount: others.length + 1, memberCount: owing.size } : null,
+    collection: groupMayShowPerPersonAmount(memberCount) ? { memberCount } : null,
+    all: allPaid && groupMayShowPerPersonAmount(owing.size) ? { collectionCount: others.length + 1, memberCount: owing.size } : null,
   };
 }
 

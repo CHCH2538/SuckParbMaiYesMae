@@ -124,7 +124,7 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
           categories={advanceForm.categories}
           defaultCategoryId={advanceForm.defaultCategoryId}
           today={advanceForm.today}
-          approverNames={advanceForm.approverNames}
+          approvers={advanceForm.approvers}
           addCategory={advanceForm.isCreatorOrHolder ? addExpenseCategoryAction.bind(null, tripId) : undefined}
           action={recordAdvanceAction.bind(null, tripId)}
           closeHref={here}
