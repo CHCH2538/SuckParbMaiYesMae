@@ -19,8 +19,8 @@ import { PayBackAdvanceSheet } from "../_components/pay-back-advance-sheet";
 import { RejectAdvanceSheet } from "../_components/reject-advance-sheet";
 import type { Advance } from "../_components/types";
 
-// SUC-22 Advance detail. A waiting or rejected Advance: its payer, the Trip creator and the Money holder
-// only; approved: every Member. Anyone else (or a Pool expense's ID, or another Trip's) gets "not found".
+// SUC-22 Advance detail. A waiting or rejected Advance: its payer and its approvers only (the Trip
+// creator and the Money holder, or every other Member when the payer is both); approved: every Member. Anyone else (or a Pool expense's ID, or another Trip's) gets "not found".
 // The sheets open from the query, each only for whoever the data layer says may use it:
 // `?edit=1`, `?delete=1`, `?reject=1`, `?payBack=1`, and SUC-21's `?receipt=1` / `?waive=1`.
 // Every action on it is bound to the version read here: if it changed meanwhile, the screen says so.
@@ -65,7 +65,7 @@ export default async function AdvancePage({ params, searchParams }: PageProps<"/
       <AdvanceDetail
         tripId={tripId}
         advance={shown}
-        approverNames={view.approverNames}
+        approvers={view.approvers}
         // Never on the viewer's own Advance: canDecide is false for its payer.
         decide={
           view.canDecide
@@ -104,7 +104,7 @@ export default async function AdvancePage({ params, searchParams }: PageProps<"/
           today={form.today}
           initial={form.initial}
           editing={editingOf(view)}
-          approverNames={view.approverNames}
+          approvers={view.approvers}
           addCategory={form.canAddCategory ? addExpenseCategoryAction.bind(null, tripId) : undefined}
           action={updateAdvanceAction.bind(null, tripId, id, version)}
           closeHref={withFrom()}
