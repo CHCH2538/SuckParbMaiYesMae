@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anuphan, Unbounded } from "next/font/google";
-import { getLocale } from "@/server/locale";
-import { getStrings } from "@/strings";
+import { getLocale, stringsFor } from "@/server/locale";
 import { StringsProvider } from "@/strings/client";
 import "./globals.css";
 
@@ -11,7 +10,7 @@ const text = Anuphan({ subsets: ["thai", "latin"], variable: "--font-anuphan", d
 const display = Unbounded({ subsets: ["latin"], variable: "--font-unbounded", display: "swap" });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const strings = getStrings(await getLocale());
+  const strings = stringsFor(await getLocale());
   return {
     // A page's own title reads "เข้าสู่ระบบ · ทริปป่วน"; a page with none reads "ทริปป่วน" (A-16).
     title: { default: strings.app.name, template: `%s · ${strings.app.name}` },
@@ -36,7 +35,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale} className={`${text.variable} ${display.variable}`}>
       <body className="min-h-dvh font-sans antialiased">
-        <StringsProvider locale={locale} strings={locale === "th" ? undefined : getStrings(locale)}>
+        <StringsProvider locale={locale} strings={locale === "th" ? undefined : stringsFor(locale)}>
           <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             {children}
           </div>

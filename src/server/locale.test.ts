@@ -28,6 +28,6 @@ describe("getLocale", () => {
 
 describe("getRequestStrings", () => {
   it("outside a request render, the Thai catalogue", () => {
-    expect(getRequestStrings()).toBe(getStrings("th"));
+    expect(getRequestStrings()).toBe(getStrings());
   });
 });

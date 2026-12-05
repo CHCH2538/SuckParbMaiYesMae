@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { locales, type Locale, type Strings } from ".";
+import { locales, type Strings } from ".";
 
 /** The English catalogue once src/strings/en/ is in `locales` (SUC-30, suc-30-english); until then the check waits. */
-const english = (locales as Partial<Record<Locale, Strings>>).en;
+const english = (locales as Partial<Record<string, Strings>>).en;
 
 /** `{name}` and plural `{count|Member|Members}` both give the key name only. */
 function placeholders(text: string): string[] {

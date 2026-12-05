@@ -1,12 +1,17 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { getStrings, type Strings } from "@/strings";
+import { locales, type Strings } from "@/strings";
 import { defaultLocale, LOCALE_COOKIE, parseLocale, type Locale } from "@/strings/locale";
 
 // SUC-30: the person's language. Saved in their Appwrite account prefs (data/locale-pref.ts) and
 // mirrored in the tp_locale cookie, so a page knows it without asking Appwrite. No URL carries it: LINE, LIFF and
 // invite links stay as they are. Anything but "th" or "en" is Thai.
+
+/** The catalogue for a language; Thai for one whose catalogue isn't in `locales` (yet). */
+export function stringsFor(locale: Locale): Strings {
+  return (locales as Partial<Record<Locale, Strings>>)[locale] ?? locales.th;
+}
 
 /** This request's language, once read. One object per server render (React cache), never shared. */
 const requestLocale = cache((): { current: Locale } => ({ current: defaultLocale }));
@@ -26,5 +31,5 @@ export const getLocale = cache(async (): Promise<Locale> => {
  * already awaited getLocale(). Outside a server render (tests, the bot) this is Thai.
  */
 export function getRequestStrings(): Strings {
-  return getStrings(requestLocale().current);
+  return stringsFor(requestLocale().current);
 }

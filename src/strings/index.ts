@@ -9,8 +9,8 @@ export const locales = { th } as const satisfies Record<string, Strings>;
 export type Locale = keyof typeof locales;
 export const defaultLocale: Locale = "th";
 
-export function getStrings(locale: import("./locale").Locale = defaultLocale): Strings {
-  return (locales as Partial<Record<Locale, Strings>>)[locale] ?? locales.th;
+export function getStrings(locale: Locale = defaultLocale): Strings {
+  return locales[locale];
 }
 
 /** Fills `{name}` placeholders: format("เหตุผลจาก{name}", { name: "แพร" }). Unknown keys stay as written. */
