@@ -16,6 +16,7 @@ import { errors } from "./errors";
 import { expenses } from "./expenses";
 import { home } from "./home";
 import { leftMember } from "./left-member";
+import { limits } from "./limits";
 import { itinerary } from "./itinerary";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
@@ -74,4 +75,5 @@ export const en = {
   lineGroup,
   share,
   errors,
+  limits,
 } as const;
