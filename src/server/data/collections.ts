@@ -459,14 +459,12 @@ export const deleteCollection = defineMutation({
     (await listPaymentRows(ctx.db, input.collectionId)).length === 0,
   run: async (ctx, input) => {
     const { db } = ctx;
-    // Re-read just before writing: a payment (a Slip, a record) may have landed since authorize.
-    const [me, amounts, before, payments] = await Promise.all([
+    const [me, amounts, before] = await Promise.all([
       actorMemberRow(ctx, input.tripId),
       listAmountRows(db, input.collectionId),
       getCollectionRow(db, input.tripId, input.collectionId),
-      listPaymentRows(db, input.collectionId),
     ]);
-    if (!me || !before || payments.length > 0) throw new ForbiddenError("deleteCollection");
+    if (!me || !before) throw new ForbiddenError("deleteCollection");
     const { $id: transactionId } = await db.createTransaction();
     try {
       for (const row of amounts) {
@@ -490,6 +488,9 @@ export const deleteCollection = defineMutation({
         },
         transactionId,
       );
+      // Re-read last, inside the transaction, just before the commit (SUC-57 L7): a payment (a Slip, a
+      // record) that landed since authorize, even while the rows above were staged, keeps the Collection.
+      if ((await listPaymentRows(db, input.collectionId)).length > 0) throw new ForbiddenError("deleteCollection");
       await db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);

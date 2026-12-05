@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PoolExpenseView } from "@/server/data/pool-expenses";
 
@@ -17,15 +17,19 @@ const getPoolExpenseFor = vi.fn<(ctx: unknown, tripId: string, expenseId: string
 vi.mock("@/server/data/pool-expenses", () => ({
   getPoolExpenseFor: (ctx: unknown, tripId: string, expenseId: string) => getPoolExpenseFor(ctx, tripId, expenseId),
 }));
+let answer: unknown = null;
+const updatePoolExpenseAction = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => answer);
 vi.mock("../actions", () => ({
   addExpenseCategoryAction: async () => null,
   attachReceiptAction: async () => null,
   deletePoolExpenseAction: async () => null,
-  updatePoolExpenseAction: async () => null,
+  updatePoolExpenseAction: (...args: unknown[]) => updatePoolExpenseAction(...args),
   waiveReceiptAction: async () => null,
 }));
 
 const { default: ExpensePage } = await import("./page");
+
+const V = "0123456789abcdef";
 
 const view = (manage: boolean): PoolExpenseView => ({
   expense: {
@@ -64,6 +68,7 @@ const view = (manage: boolean): PoolExpenseView => ({
         initial: { title: "ราเมน", satang: 10_000, spentOn: "2027-01-01", categoryId: "food", chargedTo: "all" },
       }
     : null,
+  version: V,
 });
 
 /** The same view with other Receipt facts or permissions. */
@@ -212,6 +217,18 @@ describe("Expense page (S13)", () => {
       const sheet = screen.getByRole("dialog", { name: "แก้ไขรายจ่าย" });
       expect(sheet.querySelector('[role="group"] input[type="file"]')).toBeTruthy();
     });
+  });
+
+  it("binds the version into the edit, and says so when someone changed the expense meanwhile (SUC-57 L5)", async () => {
+    getPoolExpenseFor.mockResolvedValue(view(true));
+    render(await ExpensePage(props({ edit: "1" })));
+    answer = { ok: false, error: "invalid", issues: [{ path: "version", code: "changed" }] };
+    await act(async () => {
+      fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
+    });
+    expect(updatePoolExpenseAction.mock.calls[0]!.slice(0, 3)).toEqual(["t1", "x1", V]);
+    expect(screen.getByRole("alert").textContent).toContain("รายจ่ายนี้เพิ่งมีคนแก้");
+    answer = null;
   });
 
   it("says the edit was saved, once", async () => {
