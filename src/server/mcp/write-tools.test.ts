@@ -356,3 +356,47 @@ describe("Change history marked as made through Claude (security 19)", () => {
     expect(fake.tables("change_history").slice(0, afterApp).filter((r) => "via" in r)).toEqual([]);
   });
 });
+
+describe("SUC-61's six history actions, written through Claude (security condition)", () => {
+  /** Runs one write tool and returns the Change history rows it added. */
+  async function written(ctx: MutationContext, name: string, args: Record<string, unknown>) {
+    const before = fake.tables("change_history").length;
+    dataOf(await run(ctx, name, args));
+    return fake.tables("change_history").slice(before).map((r) => ({ action: r.action, via: r.via }));
+  }
+  const one = (action: string) => [{ action, via: "claude" }];
+
+  it("add_member, remove_member, create_invite_link and turn_off_invite_link each write exactly one row via claude", async () => {
+    const { tripId } = await setup();
+    expect(await written(ton(), "add_member", { tripId, name: "ป๋อง" })).toEqual(one("member_added"));
+    expect(await written(ton(), "remove_member", { tripId, memberId: memberIdOf("ป๋อง") })).toEqual(one("member_removed"));
+    expect(await written(ton(), "create_invite_link", { tripId })).toEqual(one("invite_link_created"));
+    expect(await written(ton(), "turn_off_invite_link", { tripId })).toEqual(one("invite_link_turned_off"));
+  });
+
+  it("mark_transfer_sent writes exactly one settlement_transfer_sent row via claude", async () => {
+    const { tripId } = await setup();
+    await run(prae(), "record_pool_expense", { tripId, title: "ที่พัก", amountSatang: 1_000_000, spentOn: "2026-12-03", categoryId: "stay", chargedTo: "all" });
+    at("2027-04-10T03:00:00.000Z");
+    dataOf(await run(ton(), "start_settlement", { tripId }));
+    const view = dataOf(await callTool(TOOLS, "get_settlement", { tripId }, { ctx: guy(), grantId: randomUUID(), scopes: BOTH }));
+    const mine = (view.transfers as Array<{ transferId: string; status: string; from: { isMe?: boolean } }>).find((t) => t.from.isMe && t.status === "todo")!;
+    expect(await written(guy(), "mark_transfer_sent", { tripId, transferId: mine.transferId, version: view.version })).toEqual(
+      one("settlement_transfer_sent"),
+    );
+  });
+
+  it("reject_slip writes exactly one slip_rejected row via claude, and get_change_history keeps it from other Members", async () => {
+    const { tripId, collectionId } = await setup();
+    await send(guy(), { tripId, collectionId, image: await slipImage("REF0500") });
+    expect(await written(prae(), "reject_slip", { tripId, slipId: slipRow().$id, reason: "ยอดไม่ตรง" })).toEqual(one("slip_rejected"));
+
+    const read = async (ctx: MutationContext) =>
+      JSON.stringify(dataOf(await callTool(TOOLS, "get_change_history", { tripId }, { ctx, grantId: randomUUID(), scopes: ["trips:read"] })));
+    expect(await read(guy())).toContain('"kind":"slip"');
+    expect(await read(prae())).toContain('"kind":"slip"');
+    expect(await read(ton())).not.toContain('"kind":"slip"');
+    expect(await read(mint())).not.toContain('"kind":"slip"');
+    expect(await read(prae())).not.toContain("ยอดไม่ตรง");
+  });
+});
