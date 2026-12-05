@@ -29,6 +29,40 @@ export const share = {
     pay: "จ่ายเลย",
   },
 
+  /** "แชร์ในกลุ่ม" on the Settling home (C6) and the Closed home (C7b). */
+  inGroup: "แชร์ในกลุ่ม",
+
+  /**
+   * C6 Settlement started. Counts and the Trip's total only: no Balance, no transfer amount, no name
+   * (SUC-55: with 2 Members an average or a transfer is one person's own figure).
+   */
+  settlementStarted: {
+    title: "ทริปจบแล้ว ได้เวลาเคลียร์เงิน",
+    alt: "{trip}: {title} · ใช้ไปทั้งหมด {total} · {count} รายการโอน",
+    spent: "ใช้ไปทั้งหมด",
+    transfers: "รายการโอน",
+    transfersValue: "{count} รายการ",
+    open: "ดูว่าต้องโอนให้ใคร",
+  },
+
+  /** C7a Settlement progress: counts only, never who is left. */
+  settlementProgress: {
+    title: "เคลียร์แล้ว {done} จาก {total} รายการ",
+    alt: "{trip}: เคลียร์แล้ว {done} จาก {total} รายการ",
+    left: "เหลือ",
+    leftValue: "{left} รายการ",
+    open: "ดูความคืบหน้า",
+  },
+
+  /** C7b Trip closed: in words, never "ทุกคนเหลือ ฿0" (that is a Balance row). */
+  settlementClosed: {
+    title: "เคลียร์ครบ ปิดทริป",
+    alt: "{trip}: {title} · ใช้ไปทั้งหมด {total}",
+    everyone: "ทุกคนเคลียร์ครบแล้ว",
+    spent: "ใช้ไปทั้งหมด",
+    open: "ดูสรุปทริป",
+  },
+
   /**
    * SUC-45: after a confirmation that made a Collection fully paid, when the celebration card couldn't
    * go to the group by itself (no linked group, or the month's messages are used up).
