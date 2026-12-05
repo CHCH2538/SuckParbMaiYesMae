@@ -5,7 +5,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
  * and the column's name as additional data, so a value moved to the other column no longer opens.
  * Stored as `v1:<iv>:<ciphertext+tag>`, base64url. The `v1` names the key, so a later key can sit beside
  * it. A value of digits only is an older, plain one: it is read as is, until the conversion script
- * (scripts/encrypt-promptpay-ids.mjs) encrypts it.
+ * (scripts/encrypt-promptpay-ids.mjs) encrypts it. After that, PROMPTPAY_STRICT makes the app refuse
+ * one instead (promptpay-cipher.ts, SUC-60).
  *
  * Only `node:crypto`, no other import, so that script can load this file with Node's type stripping.
  * The app reads and writes through promptpay-cipher.ts, which brings the key from the environment.

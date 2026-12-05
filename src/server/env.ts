@@ -101,7 +101,14 @@ const promptPayKeyEnvSchema = z.object({
   // Set by Vercel: "production", "preview" or "development"; unset locally. In Production a missing
   // PROMPTPAY_KEY is refused (security, #187): numbers are never saved plain there.
   VERCEL_ENV: z.string().optional(),
+  // SUC-60: exactly "on" (as LIFF_SIGN_IN), anything else is off. Not secret, server only. On, a stored
+  // PromptPay ID that is still plain digits is refused instead of read: turn it on in Production only
+  // after scripts/encrypt-promptpay-ids.mjs has converted every one (promptpay-cipher.ts).
+  PROMPTPAY_STRICT: z
+    .string()
+    .optional()
+    .transform((value) => value === "on"),
 });
 
-/** The key that encrypts PromptPay IDs at rest, read each time one is written or an encrypted one read. */
+/** The key that encrypts PromptPay IDs at rest, and the strict switch: read each time an ID is written or read. */
 export const readPromptPayKeyEnv = (source?: EnvSource): z.output<typeof promptPayKeyEnvSchema> => parseEnv(promptPayKeyEnvSchema, source);

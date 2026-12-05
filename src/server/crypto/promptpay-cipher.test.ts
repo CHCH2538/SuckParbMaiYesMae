@@ -94,6 +94,77 @@ describe("sealPromptPayId / openPromptPayId (SUC-53)", () => {
     expect(() => sealPromptPayId("pool_wallets.promptPayId", "0812345678")).toThrow(/PROMPTPAY_KEY/);
   });
 
+  describe("PROMPTPAY_STRICT (SUC-60)", () => {
+    /** The error a call throws, or undefined. */
+    const thrown = (call: () => unknown) => {
+      try {
+        call();
+      } catch (e) {
+        return e as Error;
+      }
+    };
+
+    it("off (unset, or anything but exactly \"on\"): an older plain value still reads as before", async () => {
+      for (const off of ["", "ON", "true", "1", " on"]) {
+        vi.resetModules();
+        vi.stubEnv("PROMPTPAY_KEY", hex);
+        vi.stubEnv("PROMPTPAY_STRICT", off);
+        const { openPromptPayId } = await load();
+        expect(openPromptPayId("pool_wallets.promptPayId", "0812345678")).toBe("0812345678");
+      }
+    });
+
+    it("on: a plain stored value is refused with PromptPayCipherError naming the column, never the number", async () => {
+      vi.stubEnv("PROMPTPAY_KEY", hex);
+      vi.stubEnv("PROMPTPAY_STRICT", "on");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const { openPromptPayId } = await load();
+      const { PromptPayCipherError } = await import("./promptpay-envelope");
+      const error = thrown(() => openPromptPayId("account_promptpay.promptPayId", "0812345678"));
+      expect(error).toBeInstanceOf(PromptPayCipherError);
+      expect(error?.message).toMatch(/PROMPTPAY_STRICT/);
+      expect(error?.message).not.toMatch(/0812345678|5678|\b10\b/);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0])).toContain("account_promptpay.promptPayId");
+      expect(String(warn.mock.calls[0])).not.toMatch(/0812345678|5678|\b10\b/);
+    });
+
+    it("on: logs once per column, however many plain values are refused", async () => {
+      vi.stubEnv("PROMPTPAY_KEY", hex);
+      vi.stubEnv("PROMPTPAY_STRICT", "on");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const { openPromptPayId } = await load();
+      for (const digits of ["0812345678", "0898765432", "0812345678"]) {
+        expect(() => openPromptPayId("pool_wallets.promptPayId", digits)).toThrow();
+      }
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(() => openPromptPayId("account_promptpay.promptPayId", "0812345678")).toThrow();
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/0812345678|0898765432/);
+    });
+
+    it("on: an encrypted value reads as before, and REMOVED_PROMPTPAY_ID (not a number) passes through", async () => {
+      vi.stubEnv("PROMPTPAY_KEY", hex);
+      vi.stubEnv("PROMPTPAY_STRICT", "on");
+      const { sealPromptPayId, openPromptPayId, REMOVED_PROMPTPAY_ID } = await load();
+      const sealed = sealPromptPayId("pool_wallets.promptPayId", "0812345678");
+      expect(openPromptPayId("pool_wallets.promptPayId", sealed)).toBe("0812345678");
+      expect(openPromptPayId("pool_wallets.promptPayId", REMOVED_PROMPTPAY_ID)).toBe(REMOVED_PROMPTPAY_ID);
+    });
+
+    it("on with no PROMPTPAY_KEY: nothing reads, plain or encrypted", async () => {
+      vi.stubEnv("PROMPTPAY_KEY", hex);
+      const sealed = (await load()).sealPromptPayId("pool_wallets.promptPayId", "0812345678");
+      vi.resetModules();
+      vi.stubEnv("PROMPTPAY_KEY", "");
+      vi.stubEnv("PROMPTPAY_STRICT", "on");
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const { openPromptPayId } = await load();
+      expect(() => openPromptPayId("pool_wallets.promptPayId", "0812345678")).toThrow(/PROMPTPAY_STRICT/);
+      expect(() => openPromptPayId("pool_wallets.promptPayId", sealed)).toThrow(/PROMPTPAY_KEY is not set/);
+    });
+  });
+
   it("refuses to read an encrypted value once the key is gone", async () => {
     vi.stubEnv("PROMPTPAY_KEY", hex);
     const sealed = (await load()).sealPromptPayId("pool_wallets.promptPayId", "0812345678");

@@ -9,6 +9,8 @@
 // PROMPTPAY_KEY also checks every encrypted value opens with it. Run --write only after the columns are
 // widened (it checks) and the app has the key, so nothing writes plain behind it. Safe to run again.
 // Prints counts and names only, never a number or the key.
+// Once a dry run after --write shows 0 plain in every column, set PROMPTPAY_STRICT=on in Production and
+// redeploy: the app then refuses any plain value instead of reading it (SUC-60).
 import { Client, Query, TablesDB } from "node-appwrite";
 import {
   convertPlainPromptPayIds,
