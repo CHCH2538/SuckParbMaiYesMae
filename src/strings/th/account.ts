@@ -20,6 +20,12 @@ export const account = {
   settlement: "เคลียร์เงิน",
   promptPaySub: "ใช้รับเงินตอนเคลียร์เงิน ในทุกทริปของคุณ",
 
+  /** The section and row sub for /account/claude (SUC-29). The row's title is claudeConnection.settings.title. */
+  claude: {
+    title: "Claude",
+    sub: "ดูหรือยกเลิก Claude ที่เชื่อมไว้",
+  },
+
   data: {
     title: "ข้อมูลของฉัน",
     lead: "ไฟล์ JSON ไฟล์เดียว มีโปรไฟล์ของคุณ ทริปที่คุณอยู่ และรายการที่คุณบันทึก",

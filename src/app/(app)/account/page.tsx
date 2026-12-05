@@ -50,6 +50,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         me={{ name: actor.name }}
         language={<LanguageSwitch current={locale} action={setLocaleAction} />}
         promptPayHref="/account/promptpay"
+        claudeHref="/account/claude"
         exportHref="/api/account/export"
         deleteHref={DELETE_HREF}
       />
