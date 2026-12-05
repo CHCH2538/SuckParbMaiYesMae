@@ -88,7 +88,8 @@ export type SlipReplyInput =
     }
   /** The Member owes no open Collection. Still queued; once confirmed it counts toward their Balance. */
   | { kind: "noOpenCollection"; where: "dm"; trip: SlipTrip; holderName: string; links: { slip: string } }
-  | { kind: "noOpenCollection"; where: "group"; trip: SlipTrip; senderName: string; holderName: string }
+  /** No sender name (M6): a payment with no Collection adds to the Pool total, so a name would pin that amount on them. */
+  | { kind: "noOpenCollection"; where: "group"; trip: SlipTrip; holderName: string }
   /** 3. QR unreadable. 1:1 only: in a group an unreadable image gets no reply. */
   | { kind: "unreadable"; where: "dm"; slipId: string; holderName: string | null }
   /** 4. The Slip was used before. */
@@ -523,10 +524,10 @@ function noOpenDm(input: Of<"noOpenCollection", "dm">): LineMessage {
   );
 }
 
-/** No open Collection, group: short, names the sender, no amount, no button. */
+/** No open Collection, group: short, names only the Money holder (never the sender, M6), no amount, no button. */
 function noOpenGroup(input: Of<"noOpenCollection", "group">): LineMessage {
   const s = t().noOpenCollectionGroup;
-  const values = { sender: input.senderName, holder: input.holderName };
+  const values = { holder: input.holderName };
   return message(
     format(s.alt, values),
     bubble({
