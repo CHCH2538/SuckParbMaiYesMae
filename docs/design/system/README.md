@@ -18,6 +18,12 @@ Trip Puan (ทริปป่วน) is a shared-money app for group trips, open
 - Money is written `฿10,000`: baht sign first, comma thousands, no decimals unless a Slip has them; negatives `−฿770` with a true minus.
 - Dates are Thai short: `3–7 เม.ย.`, `15 ม.ค.`; add the Buddhist year (2570) only in inputs.
 - No emoji in text. Emoji appear only as stickers (see Iconography).
+- English (SUC-30, `src/strings/en/`, same keys as Thai): the same friend in the group chat, in sentence case, with contractions and no "please" on every line. Glossary terms are written as product terms with a capital: Trip, Member, Trip creator, Money holder, Pool wallet (never "Pool" alone), Pool log, Collection, Payment, Slip, Advance, Pool expense, Side expense, Shortfall, Balance, Settlement, Receipt, Itinerary, Invite link, Change history.
+  - ยอด is Balance only ("My Balance", "{name}'s Balance"); a Collection amount is "To pay ฿X" / "Paid". A ฿0 Balance is "All square"; "Settled" only after Settlement.
+  - Phases: Pre-trip, During the Trip, Settling, Closed. A passed due date is "Overdue" in the app, "Was due 15 Jan" in a LINE group.
+  - Names take spaces ("{name} confirmed the Slip"); "(ฉัน)" is "(you)". A number before a noun uses the plural form `{count|Member|Members}`, which format() fills.
+  - Money is unchanged (`฿10,000`). Dates are `3–7 Apr`, `15 Jan`, Gregorian years in inputs; times `14:32`.
+  - The language switch (`LanguageSwitch`): a round outline pill at the foot of My Trips and the top of Sign in, each language named in itself (ไทย · English).
 
 ## Visual foundations
 

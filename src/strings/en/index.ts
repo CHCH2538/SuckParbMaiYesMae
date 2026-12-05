@@ -1,0 +1,85 @@
+// English (SUC-30): the same shape as th/index.ts, one file per area. Voice: docs/design/system/README.md.
+// `{name}` placeholders are filled with format() from "@/strings".
+import { advances } from "./advances";
+import { app } from "./app";
+import { approvals } from "./approvals";
+import { balance } from "./balance";
+import { bot } from "./bot";
+import { botCelebration } from "./bot-celebration";
+import { botMoney } from "./bot-money";
+import { botReminder } from "./bot-reminder";
+import { botSlip } from "./bot-slip";
+import { closeTrip } from "./close-trip";
+import { collections } from "./collections";
+import { createTrip } from "./create-trip";
+import { errors } from "./errors";
+import { expenses } from "./expenses";
+import { home } from "./home";
+import { leftMember } from "./left-member";
+import { limits } from "./limits";
+import { itinerary } from "./itinerary";
+import { lineGroup } from "./line-group";
+import { members } from "./members";
+import { myPromptPay } from "./my-promptpay";
+import { account } from "./account";
+import { pay } from "./pay";
+import { poolLog } from "./pool-log";
+import { share } from "./share";
+import { sideExpenses } from "./side-expenses";
+import { signIn } from "./sign-in";
+import { reauth } from "./reauth";
+import { slip } from "./slip";
+import { spending } from "./spending";
+import { stickers } from "./stickers";
+import { tp } from "./tp";
+import { trip } from "./trip";
+import { tripHome } from "./trip-home";
+import { tripLifecycle } from "./trip-lifecycle";
+import { receivingAccount } from "./receiving-account";
+import { moneyHolder } from "./money-holder";
+import { settlement } from "./settlement";
+import { receipts } from "./receipts";
+import { tripThemes } from "./trip-themes";
+
+export const en = {
+  app,
+  home,
+  trip,
+  members,
+  myPromptPay,
+  account,
+  leftMember,
+  createTrip,
+  signIn,
+  reauth,
+  tp,
+  tripThemes,
+  stickers,
+  collections,
+  pay,
+  slip,
+  approvals,
+  poolLog,
+  expenses,
+  advances,
+  sideExpenses,
+  tripHome,
+  itinerary,
+  spending,
+  tripLifecycle,
+  closeTrip,
+  receivingAccount,
+  moneyHolder,
+  settlement,
+  receipts,
+  balance,
+  bot,
+  botMoney,
+  botSlip,
+  botReminder,
+  botCelebration,
+  lineGroup,
+  share,
+  errors,
+  limits,
+} as const;
