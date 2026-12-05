@@ -8,7 +8,8 @@ import { format, getStrings } from "@/strings";
  */
 export function decisionToastText(decision: SlipDecision): string {
   const t = getStrings().approvals.toast;
-  const name = decision.memberName;
+  // A rejected Slip can be from someone who has left the Trip: no name is on record then.
+  const name = decision.memberName || getStrings().approvals.removedSender;
   if (decision.status === "rejected") return format(t.rejected, { name });
   const amount = formatBaht(decision.amountSatang);
   if (!decision.hasCollection) return format(t.confirmedBalance, { name, amount });

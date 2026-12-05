@@ -9,6 +9,7 @@ import { tripStyle } from "@/components/tp/trip-style";
 import { ConfirmSlipSheet } from "@/app/(app)/trips/[tripId]/approvals/_components/confirm-slip-sheet";
 import { decisionToastText } from "@/app/(app)/trips/[tripId]/approvals/_components/decision-toast";
 import { RejectSlipSheet } from "@/app/(app)/trips/[tripId]/approvals/_components/reject-slip-sheet";
+import { slipBlocker } from "@/app/(app)/trips/[tripId]/approvals/_components/slip-blocker";
 import { SlipCard } from "@/app/(app)/trips/[tripId]/approvals/_components/slip-card";
 import type { FormAction } from "@/app/(app)/trips/[tripId]/collections/_components/types";
 import { SavedToast } from "@/app/(app)/trips/[tripId]/collections/[collectionId]/_components/saved-toast";
@@ -33,16 +34,20 @@ const slip = (slipId: string, memberName: string, overrides: Partial<SlipToRevie
   holderChanged: false,
   needsBankCheck: false,
   isForEarlierHolder: false,
+  isFromRemovedMember: false,
+  settlingBlocked: false,
   ...overrides,
 });
 
-/** Oldest first, one of each: plain, unreadable, holder changed, no Collection, for an earlier holder. */
+/** Oldest first, one of each: plain, unreadable, holder changed, no Collection, for an earlier holder, sender left, settling. */
 const QUEUE: SlipToReview[] = [
   slip("s-plain", "นุ่น", { sentAt: "2027-01-14T02:10:00.000Z" }),
   slip("s-unreadable", "กาย", { sentAt: "2027-01-14T09:45:00.000Z", isUnchecked: true, needsBankCheck: true }),
   slip("s-holder", "มิ้นท์", { sentAt: "2027-01-15T01:20:00.000Z", holderChanged: true, needsBankCheck: true }),
   slip("s-none", "บอม", { sentAt: "2027-01-15T06:05:00.000Z", collection: null, owedSatang: 0, needsBankCheck: true }),
   slip("s-earlier", "ต้น", { sentAt: "2027-01-15T07:32:00.000Z", isForEarlierHolder: true }),
+  slip("s-removed", "", { sentAt: "2027-01-15T08:10:00.000Z", isFromRemovedMember: true }),
+  slip("s-settling", "ฟ้า", { sentAt: "2027-01-15T08:40:00.000Z", settlingBlocked: true }),
 ];
 
 const sheetHref = (sheet: "confirm" | "reject", slipId: string) => `${HERE}?approvals-sheet=${sheet}&slip=${slipId}#approvals`;
@@ -120,7 +125,7 @@ function SheetFromQuery({ onDecided }: { onDecided: (decision: SlipDecision) => 
     return { ok: true, data: undefined };
   };
 
-  if (sheet === "confirm" && !picked.isForEarlierHolder) {
+  if (sheet === "confirm" && !slipBlocker(picked)) {
     return <ConfirmSlipSheet key={picked.slipId} slip={picked} sentTime="15 ม.ค. 14:32 น." action={confirm} closeHref={CLOSE} />;
   }
   if (sheet === "reject") {
