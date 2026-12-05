@@ -270,6 +270,26 @@ describe("the queue and the badge", () => {
     expect((await countPendingApprovals(fake.db, tripId)).count).toBe(2);
   });
 
+  it("lists a Slip for any of a Trip's Collections, past the first 100 read too (SUC-57 L8)", async () => {
+    const { tripId, collectionId } = await setup();
+    // 100 other Collections, read before the Slip's own (#2 to #101; numbers go up to 1000).
+    const others = Array.from({ length: 100 }, (_, i) => ({
+      $id: `other${String(i).padStart(4, "0")}`,
+      $createdAt: "2026-12-01T03:00:00.000Z",
+      tripId,
+      number: i + 2,
+      name: null,
+      dueDate: "2027-01-01",
+      amountSatang: 0,
+    }));
+    fake.tables("collections").unshift(...others);
+    await send(guy(), { tripId, collectionId, image: await slipImage("REF0502") });
+    const queue = await listSlipsToReviewFor(prae(), tripId);
+    expect(queue!.slips.map((s) => ({ memberName: s.memberName, collection: s.collection }))).toEqual([
+      { memberName: "กาย", collection: { id: collectionId, number: 1, name: null } },
+    ]);
+  });
+
   it("marks a Slip sent anyway as 'reuse not checked'", async () => {
     const { tripId, collectionId } = await setup();
     await send(guy(), { tripId, collectionId, image: await slipImage(null) });

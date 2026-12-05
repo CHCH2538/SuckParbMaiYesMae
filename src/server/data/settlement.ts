@@ -315,7 +315,8 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
       ? { kind: "pool", holderName: nameOf(holderId), holderIsMe: holderId === me.$id }
       : { kind: "member", memberId, displayName: nameOf(memberId), isMe: memberId === me.$id };
 
-  const mayPay = settlement !== null && tripPhaseInfo(trip, today).phase === "settling";
+  // Paying is a write like any other: not on an archived Trip (a Closed one is not Settling either).
+  const mayPay = settlement !== null && acceptsChanges(trip) && tripPhaseInfo(trip, today).phase === "settling";
   // Pool money goes where Pool money goes: the Pool wallet's receiving account (as Collection payments),
   // except while a new Money holder is asked, when nobody knows yet whose account to pay (S09).
   const wallet = holderIsPool ? await getPoolWalletRow(db, tripId) : null;
@@ -565,12 +566,16 @@ export const markTransferReceived = defineMutation({
 /**
  * After a transfer is received: if nothing is left, write settledAt and the settled row. Two last
  * transfers received at once both see nothing left; the settled row's fixed ID (by how many were
- * received) lets only one write it. True when nothing is left.
+ * received) lets only one write it. True when it wrote, or another did: nothing is left.
+ *
+ * Like a mutation's run, it checks the Trip again just before writing (SUC-57 I4): a closeTrip or
+ * archive landing since the transfer was stored gets no settled mark written after it.
  */
 async function settleIfDone(db: Db, tripId: string, me: MemberRow): Promise<boolean> {
-  const state = await readSettlement(db, tripId);
+  const [state, trip] = await Promise.all([readSettlement(db, tripId), getTripRecord(db, tripId)]);
+  if (!trip || !acceptsChanges(trip)) return false;
   // Not sure now: the Settlement screen works `settled` out again when it is read.
-  if (!state || isTryAgain(state) || state.remaining.length > 0) return false;
+  if (!state || isTryAgain(state) || !state.settlement || state.remaining.length > 0) return false;
   const now = new Date().toISOString();
   try {
     await inTransaction(db, async (transactionId) => {

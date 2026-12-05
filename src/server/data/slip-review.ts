@@ -1,11 +1,11 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { ID, Query, type Models } from "node-appwrite";
+import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 import type { Satang } from "@/domain/money";
 import { bangkokToday } from "@/domain/trip-phase";
 import { addChange } from "./change-history";
-import { actorMemberRow, getCollectionFor, listMemberRows, writerMemberRow } from "./collections";
+import { actorMemberRow, getCollectionFor, listCollectionRows, listMemberRows, writerMemberRow } from "./collections";
 import { bahtAmount } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
@@ -220,15 +220,10 @@ export async function listSlipsToReviewFor(
   const { db } = ctx;
   const [trip, me, wallet] = await Promise.all([getTripRecord(db, tripId), actorMemberRow(ctx, tripId), getWalletRow(db, tripId)]);
   if (!trip || !acceptsChanges(trip) || !me || !wallet || wallet.moneyHolderMemberId !== me.$id) return null;
-  const [slips, members, { rows: collections }, { rows: payments }, accepting] = await Promise.all([
+  const [slips, members, collections, { rows: payments }, accepting] = await Promise.all([
     listSlipRows(db, [Query.equal("tripId", tripId), Query.equal("status", "waiting")]),
     listMemberRows(db, tripId),
-    db.listRows<Models.Row & { number: number; name: string | null }>({
-      databaseId: DATABASE_ID,
-      tableId: TABLES.collections,
-      queries: [Query.equal("tripId", tripId), Query.limit(100)],
-      total: false,
-    }),
+    listCollectionRows(db, tripId),
     db.listRows<PaymentRow>({
       databaseId: DATABASE_ID,
       tableId: TABLES.payments,

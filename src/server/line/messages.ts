@@ -212,9 +212,13 @@ export function badCodeMessage(): LineMessage {
   return flex(s.alt, compact(s.title, [s.body, s.next]));
 }
 
-/** E_taken: this group is linked to another Trip. Names that Trip: the group already sees it. */
-export function takenMessage(tripName: string): LineMessage {
+/**
+ * E_taken: this group is linked to another Trip. Names that Trip only when the sender is one of its
+ * Members (SUC-57 L4: `tripName` from takenTripNameFor); null says the same with no name.
+ */
+export function takenMessage(tripName: string | null): LineMessage {
   const s = t().taken;
+  if (tripName === null) return flex(s.unnamed.alt, compact(s.title, [s.unnamed.body, s.unnamed.next]));
   return flex(format(s.alt, { name: tripName }), compact(s.title, [format(s.body, { name: tripName }), format(s.next, { name: tripName })]));
 }
 

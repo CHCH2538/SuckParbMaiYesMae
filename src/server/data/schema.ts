@@ -83,6 +83,9 @@ const ID_SIZE = 36;
  */
 export const MAX_SATANG = 1_000_000_000_000;
 
+/** The highest Collection number. Numbers are never reused, so no Trip ever has more Collections than this. */
+export const MAX_COLLECTION_NUMBER = 1000;
+
 export const SCHEMA: TableSpec[] = [
   {
     id: TABLES.trips,
@@ -176,7 +179,7 @@ export const SCHEMA: TableSpec[] = [
     columns: [
       { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
       // 1, 2, 3… in the order they were made; never reused. The default name is "เก็บเงินรอบที่ {number}".
-      { key: "number", type: "integer", required: true, min: 1, max: 1000 },
+      { key: "number", type: "integer", required: true, min: 1, max: MAX_COLLECTION_NUMBER },
       // A custom name from S07. Empty means the default name.
       { key: "name", type: "varchar", size: 60, required: false },
       // Calendar date, YYYY-MM-DD, no time zone.
