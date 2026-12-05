@@ -31,6 +31,12 @@ export const approvals = {
   noCollectionHelp: "เงินที่ยืนยันนับเข้ายอดของ{name}ทั้งหมด ไม่หักรอบไหน หาเงินก้อนนี้ในแอปธนาคารให้เจอก่อนยืนยัน",
   earlierHolder: "ส่งถึงคนถือเงินคนก่อน",
   earlierHolderHelp: "ยืนยันสลิปนี้ไม่ได้ ถ้าเงินเข้าบัญชีคุณจริง บันทึกเองในหน้ารอบเก็บเงิน",
+  // SUC-56: a Slip the Money holder can only reject. The name stands in for a sender who left the Trip.
+  removedSender: "คนที่ไม่ได้อยู่ในทริปแล้ว",
+  removedMember: "คนส่งไม่ได้อยู่ในทริปแล้ว",
+  removedMemberHelp: "ยืนยันสลิปนี้ไม่ได้ กด “ไม่ผ่าน” เพื่อเคลียร์สลิปนี้",
+  settling: "เริ่มเคลียร์เงินแล้ว",
+  settlingHelp: "ยืนยันสลิปนี้ไม่ได้แล้ว กด “ไม่ผ่าน” แล้วให้โอนตามรายการในหน้าเคลียร์เงินแทน",
   reject: "ไม่ผ่าน",
   received: "ได้รับเงินแล้ว",
 
@@ -43,6 +49,8 @@ export const approvals = {
     confirmedBalance: "ยืนยันแล้ว {amount} นับเข้ายอดของ{name}",
     /** The Member only: the reason is for the sender alone. */
     rejected: "ส่งเหตุผลให้{name}แล้ว",
+    /** The sender left the Trip: nobody gets the reason. */
+    rejectedRemoved: "ไม่ผ่านแล้ว สลิปนี้ไม่ถูกนับ",
   },
 
   // S14 amount

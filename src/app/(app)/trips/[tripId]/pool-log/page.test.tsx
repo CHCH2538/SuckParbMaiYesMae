@@ -31,6 +31,14 @@ type NewAdvance = Awaited<ReturnType<typeof import("@/server/data/advances").get
 const getNewAdvanceFor = vi.fn<() => Promise<NewAdvance>>(async () => null);
 vi.mock("@/server/data/advances", () => ({ getNewAdvanceFor: () => getNewAdvanceFor() }));
 vi.mock("../advances/actions", () => ({ recordAdvanceAction: async () => null }));
+type VoidView = Awaited<ReturnType<typeof import("@/server/data/payments").getVoidPaymentFor>>;
+const canVoid = vi.fn(async () => false);
+const getVoidPaymentFor = vi.fn<(ctx: unknown, tripId: string, paymentId: string) => Promise<VoidView>>(async () => null);
+vi.mock("@/server/data/payments", () => ({
+  canVoidPaymentsFor: () => canVoid(),
+  getVoidPaymentFor: (ctx: unknown, tripId: string, paymentId: string) => getVoidPaymentFor(ctx, tripId, paymentId),
+}));
+vi.mock("./actions", () => ({ voidPaymentAction: async () => null }));
 
 const { default: PoolLogPage } = await import("./page");
 
@@ -44,6 +52,8 @@ const entry = (n: number): PoolLogView["entries"][number] => ({
   via: "slip",
   confirmedByName: "แพร",
   isEdited: false,
+  isVoided: false,
+  isVoidable: false,
 });
 
 const view = (overrides: Partial<PoolLogView> = {}): PoolLogView => ({
@@ -251,6 +261,42 @@ describe("Pool log page (S12)", () => {
     expect(screen.getByRole("link", { name: "ฉันจ่ายเงินตัวเองไปก่อน" }).getAttribute("href")).toBe("/trips/t1/pool-log?advance=new");
     canRecord.mockResolvedValue(false);
     getPoolLogFor.mockReset();
+  });
+
+  it("opens the void sheet from a payment recorded by hand, for the Money holder only, keeping the filters (SUC-56 M5)", async () => {
+    const manual = { ...entry(1), via: "manual" as const, isVoidable: true };
+    const voided = { ...entry(2), via: "manual" as const, isVoided: true };
+    getPoolLogFor.mockResolvedValueOnce(view({ entries: [manual, voided, entry(3)], filters: { member: "m2" } }));
+    canVoid.mockResolvedValueOnce(true);
+    render(await PoolLogPage(props({ member: "m2" })));
+    expect(screen.getByRole("link", { name: /คน1 จ่ายรอบที่\u00a01/ }).getAttribute("href")).toBe("/trips/t1/pool-log?member=m2&void=p1");
+    // A voided payment and a Slip's keep opening their Collection.
+    expect(screen.getByRole("link", { name: /คน2 จ่ายรอบที่\u00a01/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
+    expect(screen.getByRole("link", { name: /คน3 จ่ายรอบที่\u00a01/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
+    cleanup();
+
+    // Anyone else: the Collection, as before.
+    getPoolLogFor.mockResolvedValueOnce(view({ entries: [manual] }));
+    render(await PoolLogPage(props()));
+    expect(screen.getByRole("link", { name: /คน1 จ่ายรอบที่\u00a01/ }).getAttribute("href")).toBe("/trips/t1/collections/c1");
+  });
+
+  it("opens the void sheet at ?void=<id> when the server gives it, and the toast after", async () => {
+    getPoolLogFor.mockResolvedValueOnce(view());
+    getVoidPaymentFor.mockResolvedValueOnce({ paymentId: "p1", memberName: "กาย", collectionId: "c1", collectionNumber: 1, satang: 100_000, method: "cash", receivedDate: "2027-01-03" });
+    render(await PoolLogPage(props({ void: "p1" })));
+    expect(getVoidPaymentFor).toHaveBeenLastCalledWith(expect.anything(), "t1", "p1");
+    expect(screen.getByRole("dialog", { name: "กาย จ่ายรอบที่\u00a01" })).toBeTruthy();
+    cleanup();
+
+    getPoolLogFor.mockResolvedValueOnce(view());
+    render(await PoolLogPage(props({ void: "p9" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+
+    getPoolLogFor.mockResolvedValueOnce(view());
+    render(await PoolLogPage(props({ voided: "1" })));
+    expect(await screen.findByText("ยกเลิกรายการแล้ว")).toBeTruthy();
   });
 
   it("keeps the search and filters on the เพิ่มรายจ่าย link", async () => {
