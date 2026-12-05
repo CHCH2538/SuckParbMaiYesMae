@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Amount, List, ListRow, RowIcon } from "@/components/tp";
-import { bangkokDay, formatThaiDate } from "@/domain/thai-date";
+import { bangkokDay } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import { hasOwnCollectionName } from "@/domain/collection-name";
 import { format, getStrings } from "@/strings";
 import { ReceiptMarkedTitle } from "../../expenses/_components/receipt-mark";
 import { DayHeading, groupByDay } from "./day-group";
 import { ENTRY_DIRECTION, type PoolLogEntry, type PoolLogMemberRef } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 type Strings = ReturnType<typeof getStrings>;
 
@@ -31,10 +32,11 @@ export type PoolLogRowProps = {
 
 /** One movement: tile (round in, square out), who and what, the signed amount and its direction in words. */
 export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
+  const locale = useLocale();
   const strings = useStrings();
   const t = strings.poolLog;
   const direction = ENTRY_DIRECTION[entry.kind];
-  const day = showDay ? formatThaiDate(bangkokDay(entry.at)) : null;
+  const day = showDay ? formatDate(bangkokDay(entry.at), locale) : null;
 
   let title: ReactNode;
   let sub: string;

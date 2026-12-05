@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Icon, Sheet } from "@/components/tp";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import { cn } from "@/lib/utils";
 import { format } from "@/strings/format";
 import { poolLogHref } from "./pool-log-href";
 import type { PoolLogDirection, PoolLogFilterOptions, PoolLogFilters } from "./types";
-import { useStrings } from "@/strings/client";
+import { useLocale, useStrings } from "@/strings/client";
 
 export type PoolLogFilterBarProps = {
   /** "/trips/<tripId>/pool-log". */
@@ -120,6 +120,7 @@ function DirectionChips({ basePath, filters }: { basePath: string; filters: Pool
  * server filters and the browser never does. A filter with fewer than two choices is left out.
  */
 export function PoolLogFilterBar({ basePath, filters, options, className }: PoolLogFilterBarProps) {
+  const locale = useLocale();
   const strings = useStrings();
   const t = strings.poolLog;
   const href = (key: Key) => (value: string | undefined) =>
@@ -156,7 +157,7 @@ export function PoolLogFilterBar({ basePath, filters, options, className }: Pool
     {
       key: "date",
       strings: t.filters.date,
-      options: options.days.map((day) => ({ value: day, label: formatThaiDate(day) })),
+      options: options.days.map((day) => ({ value: day, label: formatDate(day, locale) })),
     },
   ];
   const shown = chips.filter((c) => c.options.length >= 2 || filters[c.key]);

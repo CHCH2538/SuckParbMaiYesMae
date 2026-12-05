@@ -4,12 +4,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { History, Lock, LogOut, Pencil, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, List, ListRow, Pill, RowIcon, Section, TopBar } from "@/components/tp";
-import { formatThaiDate, formatThaiTime } from "@/domain/thai-date";
+import { formatDate, formatTime } from "@/domain/dates";
 import { format } from "@/strings";
 import { memberLabel, perPersonText } from "../../expenses/_components/expense-format";
 import { SideNote, SideTile } from "./side-mark";
 import type { SideExpenseDetailData } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 export type SideExpenseDetailProps = {
   sideExpense: SideExpenseDetailData;
@@ -62,12 +62,13 @@ function MemberName({ member, left }: { member: SideExpenseDetailData["paidBy"];
  * tile and "ไม่ผ่านกองกลาง"), then who paid, what each Member owes them, and how it is settled.
  */
 export function SideExpenseDetail({ sideExpense: e, manage, closed, historyHref, backHref }: SideExpenseDetailProps) {
+  const locale = useLocale();
   const strings = useStrings();
   const t = strings.sideExpenses.detail;
   const left = strings.sideExpenses.form.left;
   const count = e.shares.length;
   const perPerson = count > 0 ? perPersonText(e.shares.map((s) => ({ memberId: s.member.memberId, satang: s.satang }))) : null;
-  const recordedAt = formatThaiTime(e.recordedAt, "");
+  const recordedAt = formatTime(e.recordedAt, "", locale);
   const payerName = memberLabel(e.paidBy);
   // The payer's own row first, then everyone who owes them, in Trip order.
   const payerShare = e.shares.find((s) => s.member.memberId === e.paidBy.memberId);
@@ -103,7 +104,7 @@ export function SideExpenseDetail({ sideExpense: e, manage, closed, historyHref,
           <MemberName member={e.paidBy} left={left} />
         </Fact>
         <Fact label={t.paidFrom}>{t.paidFromValue}</Fact>
-        <Fact label={t.spentOn}>{formatThaiDate(e.spentOn)}</Fact>
+        <Fact label={t.spentOn}>{formatDate(e.spentOn, locale)}</Fact>
         <Fact label={t.category}>{e.category.name}</Fact>
         <Fact label={t.split}>{e.shares.map((s) => s.member.displayName).join(t.nameSeparator)}</Fact>
         {perPerson ? <Fact label={t.perPerson}>{perPerson}</Fact> : null}

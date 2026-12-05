@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 import { ArrowRight, Ban, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, Pill, Reason } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { bangkokDay, formatThaiDate, formatThaiTime } from "@/domain/thai-date";
+import { bangkokDay } from "@/domain/thai-date";
+import { formatDate, formatTime } from "@/domain/dates";
 import { format, getStrings, type Strings as AllStrings } from "@/strings";
 import { customCollectionName, memberName } from "../../_components/pool-log-list";
 import type { ChangeEntry, ChangeField, ChangeSubject } from "../../_components/types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
+import type { Locale } from "@/strings/locale";
 
 type Strings = ReturnType<typeof getStrings>["poolLog"];
 
@@ -66,7 +68,7 @@ function fieldLabel(field: ChangeField, subject: ChangeSubject, t: Strings): str
 }
 
 /** One side of a field, for the eye (node) and for screen readers (text). */
-function side(field: ChangeField, value: "before" | "after", t: Strings): { node: ReactNode; text: string } | null {
+function side(field: ChangeField, value: "before" | "after", t: Strings, locale: Locale): { node: ReactNode; text: string } | null {
   switch (field.field) {
     case "amount":
     case "memberAmount": {
@@ -79,7 +81,7 @@ function side(field: ChangeField, value: "before" | "after", t: Strings): { node
     case "spentOn": {
       const day = field[value];
       if (!day) return null;
-      const text = formatThaiDate(day);
+      const text = formatDate(day, locale);
       return { node: text, text };
     }
     case "method": {
@@ -109,8 +111,9 @@ function FieldLine({ change, field, t }: { change: ChangeEntry; field: ChangeFie
   const v = useStrings().voidPayment;
   const label = fieldLabel(field, change.subject, t);
   const blank = { node: t.history.blank, text: t.history.blank };
-  const before = side(field, "before", t);
-  const after = side(field, "after", t);
+  const locale = useLocale();
+  const before = side(field, "before", t, locale);
+  const after = side(field, "after", t, locale);
   let shown: ReactNode;
   let spoken: string;
 
@@ -157,10 +160,11 @@ export type ChangeRowProps = {
  * carries a "ลบแล้ว" pill; create and edit say it in the verb. Nothing here can be pressed.
  */
 export function ChangeRow({ change, day }: ChangeRowProps) {
+  const locale = useLocale();
   const strings = useStrings();
   const t = strings.poolLog;
   const custom = "collection" in change.subject ? customCollectionName(change.subject.collection) : null;
-  const sub = [custom, formatThaiTime(change.at, day ?? bangkokDay(change.at))].filter(Boolean).join(" · ");
+  const sub = [custom, formatTime(change.at, day ?? bangkokDay(change.at), locale)].filter(Boolean).join(" · ");
 
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-line py-3">
@@ -169,7 +173,7 @@ export function ChangeRow({ change, day }: ChangeRowProps) {
         <div className="flex items-start justify-between gap-2">
           <p className="m-0 min-w-0 text-[16px] leading-[1.35] font-semibold">{changeTitle(change, t, strings.voidPayment)}</p>
           {change.action === "delete" ? (
-            <Pill variant="alert" icon={Trash2} className="shrink-0">
+            <Pill variant="line" icon={Trash2} className="shrink-0">
               {t.history.deleted}
             </Pill>
           ) : change.action === "void" ? (

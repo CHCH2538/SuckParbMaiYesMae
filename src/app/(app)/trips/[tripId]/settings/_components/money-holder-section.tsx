@@ -1,9 +1,9 @@
 import { Lock, Wallet } from "lucide-react";
 import { Avatar, Icon, List, ListRow, Section, type AvatarHead } from "@/components/tp";
 import type { MaskedPromptPayId, PromptPayId } from "@/domain/promptpay-id";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import { format } from "@/strings";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 import { ReceivingAccountRow } from "../../../_components/receiving-account";
 
 export type MoneyHolderSectionProps = {
@@ -43,6 +43,7 @@ function WalletTile() {
  * creator, when someone else holds the money) is told who can change it. No second change flow here.
  */
 export function MoneyHolderSection({ holder, lockedOn, promptPay, changeHref, closed = false, membersHref }: MoneyHolderSectionProps) {
+  const locale = useLocale();
   const strings = useStrings();
   const t = strings.moneyHolder;
   const account = strings.receivingAccount;
@@ -62,7 +63,7 @@ export function MoneyHolderSection({ holder, lockedOn, promptPay, changeHref, cl
             lockedOn ? (
               <span className="inline-flex items-center gap-1">
                 <Icon icon={Lock} size={14} />
-                {format(t.locked, { date: formatThaiDate(lockedOn) })}
+                {format(t.locked, { date: formatDate(lockedOn, locale) })}
               </span>
             ) : (
               t.changeInMembers

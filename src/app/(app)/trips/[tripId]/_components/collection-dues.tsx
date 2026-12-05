@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 import { Check, ChevronRight, Clock, Plus, Wallet, X } from "lucide-react";
 import { Avatar, DueBlock, Icon, Pill, Reason, Section, Sticker, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { leftPayNote } from "../../_components/left-pill";
 import type { HomeCollection, WhoPaidMember } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 export type CollectionDuesProps = {
   /** Sorted by dueDate. Empty shows the no-Collection state. */
@@ -54,10 +54,11 @@ const noteRow = (icon: typeof Check, text: ReactNode) => (
 );
 
 function Due({ c, primary, viewOnly, holder, t }: { c: HomeCollection; primary: boolean; viewOnly: boolean; holder: string; t: Strings }) {
+  const locale = useLocale();
   const strings = useStrings();
   const s = t.collections;
   const v = c.viewer;
-  const due = format(s.due, { date: formatThaiDate(c.dueDate) });
+  const due = format(s.due, { date: formatDate(c.dueDate, locale) });
   const owes = formatBaht(v.remainingSatang);
   // SUC-26: a Left member sends no Slip; where the pay action would be, they're told who records it.
   const payNote = viewOnly ? leftPayNote(holder, strings.leftMember) : null;
@@ -105,12 +106,12 @@ function Due({ c, primary, viewOnly, holder, t }: { c: HomeCollection; primary: 
       status = <Pill variant="wait">{s.pill.waiting}</Pill>;
       note = noteRow(
         Clock,
-        format(s.note.waiting, { date: v.slipSentOn ? formatThaiDate(v.slipSentOn) : "", holder }).replace(/\s+·/, " ·"),
+        format(s.note.waiting, { date: v.slipSentOn ? formatDate(v.slipSentOn, locale) : "", holder }).replace(/\s+·/, " ·"),
       );
       break;
     case "paid": {
       status = <Pill variant="paid">{s.pill.paid}</Pill>;
-      const date = v.confirmedOn ? formatThaiDate(v.confirmedOn) : "";
+      const date = v.confirmedOn ? formatDate(v.confirmedOn, locale) : "";
       const who = v.confirmedByName ?? holder;
       const line = v.paidVia === "manual" ? format(s.note.manual, { name: who, date }) : format(s.note.slip, { name: who, date });
       const over = v.paidSatang - v.owedSatang;

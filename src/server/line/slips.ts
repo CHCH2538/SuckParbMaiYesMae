@@ -1,5 +1,5 @@
 import "server-only";
-import { getStrings } from "@/strings";
+
 import { findLinkedTrip } from "../data/group-links";
 import { InvalidInputError, type Actor } from "../data/mutation";
 import { createSlipPick, dropSlipPick, findSlipPick, getSlipPick, takeSlipPick } from "../data/slip-picks";
@@ -14,6 +14,7 @@ import type { LineMessage } from "./client";
 import { signInMessage, tripColors } from "./messages";
 import { forTripMessage, nearestOpenTrip } from "./money-replies";
 import type { BotDeps } from "./webhook";
+import { botStrings } from "./reply-language";
 
 /**
  * Slips sent to the bot (SUC-17), through the shared intake `receiveSlip`.
@@ -171,11 +172,11 @@ async function sendAnyway(deps: BotDeps, actor: Actor, where: Where, slipId: str
 
 /** The pick or draft expired or was already used. Said in 1:1 only; a group hears nothing. */
 const gone = (where: Where): LineMessage | null =>
-  where === "dm" ? { type: "text", text: getStrings().slip.issues.slipId.invalid } : null;
+  where === "dm" ? { type: "text", text: botStrings().slip.issues.slipId.invalid } : null;
 
 /** SUC-26: the sender is a Left member, who sends no Slips. Names no Trip and no person. */
 function leftMemberMessage(): LineMessage {
-  return { type: "text", text: getStrings().leftMember.bot.noSlip };
+  return { type: "text", text: botStrings().leftMember.bot.noSlip };
 }
 
 /** Said in 1:1 only; a group hears nothing. */
@@ -219,7 +220,7 @@ function refusalOf(error: unknown): Refusal | null {
  * chat, the bot's own otherwise. Nothing here names an amount, so the same text serves 1:1 and group.
  */
 function refusalReply(code: Refusal): LineMessage {
-  const s = getStrings();
+  const s = botStrings();
   const text =
     code === "settling"
       ? s.botSlip.refusal.settling

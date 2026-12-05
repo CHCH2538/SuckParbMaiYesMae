@@ -1,8 +1,9 @@
 import "server-only";
 import { mixKey, resolveTripColors, type TripColors } from "@/domain/trip-theme";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import type { TripLook } from "../data/trips";
 import type { LineMessage } from "./client";
+import { botStrings } from "./reply-language";
 
 /**
  * The bot's replies as Flex Messages, built like docs/design/bot-replies-v1.html (SUC-36) builds them:
@@ -16,7 +17,7 @@ type Flex = Record<string, unknown>;
 const C = { navy: "#0A0F2C", muted: "#4A4F66", rule: "#E6E1D6", white: "#FFFFFF", sun: "#FFD84D" };
 const BRAND: TripColors = { bg: C.navy, fg: C.white, ac: C.sun, mg: C.white };
 
-const t = () => getStrings().bot;
+const t = () => botStrings().bot;
 /** The words the bot answers today, in the order the design lists them. */
 const keywords = () => Object.values(t().keywords);
 /** [a, b, c, d, e] as [[a, b], [c, d], [e]]. */

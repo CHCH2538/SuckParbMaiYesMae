@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import {
+  actorMemberRow,
   createCollection,
   deleteCollection,
   getCollectionFor,
@@ -216,6 +217,16 @@ describe("listCollectionsFor and getNewCollectionFor", () => {
     });
     expect((await listCollectionsFor(prae(), tripId))!.canManage).toBe(true);
     expect(await listCollectionsFor(stranger(), tripId)).toBeNull();
+  });
+
+  it("a Trip being deleted: actorMemberRow is null, so no Member reads it any more", async () => {
+    const tripId = await newTrip();
+    expect(await actorMemberRow(guy(), tripId)).not.toBeNull();
+    fake.tables("trips").find((t) => t.$id === tripId)!.deletingAt = "2027-01-01T00:00:00.000Z";
+    for (const ctx of [ton(), prae(), guy()]) {
+      expect(await actorMemberRow(ctx, tripId)).toBeNull();
+      expect(await listCollectionsFor(ctx, tripId)).toBeNull();
+    }
   });
 
   it("gives the New Collection form every Member and the next number, only to the Trip creator or Money holder", async () => {

@@ -1,9 +1,9 @@
 import { RefreshCw, Wallet } from "lucide-react";
 import { Banner, Icon, List, ListRow } from "@/components/tp";
 import type { MaskedPromptPayId, PromptPayId } from "@/domain/promptpay-id";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import { format } from "@/strings/format";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 export type ReceivingAccountRowProps = {
   kind: PromptPayId["kind"];
@@ -44,12 +44,13 @@ export type AccountChangedNoticeProps = {
  * receiving account. Sun, like any wait: worth noticing, nothing wrong. A polite status, never an alert.
  */
 export function AccountChangedNotice({ holderName, changedOn, className }: AccountChangedNoticeProps) {
+  const locale = useLocale();
   const t = useStrings().receivingAccount.notice;
   return (
     <Banner
       variant="info"
       icon={RefreshCw}
-      title={format(t.title, { name: holderName, date: formatThaiDate(changedOn) })}
+      title={format(t.title, { name: holderName, date: formatDate(changedOn, locale) })}
       body={t.body}
       className={className}
     />

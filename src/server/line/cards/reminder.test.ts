@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getStrings } from "@/strings";
 import { REMINDER_MAX_NAMES, collectionReminderCard, type CollectionReminderInput } from "./reminder";
 
 /** Every text a person can read on the card: text, span and button labels, plus altText. NBSP read as a space. */
@@ -187,5 +188,19 @@ describe("collectionReminderCard (C3)", () => {
       expect(size).toMatch(/^\d+px$/);
       expect(Number.parseInt(size, 10)).toBeGreaterThanOrEqual(13);
     }
+  });
+});
+
+describe("the reminder's language (SUC-30: groups are Thai; a per-Trip setting later passes its own)", () => {
+  it("is Thai unless told otherwise", () => {
+    expect(collectionReminderCard(c3)).toEqual(collectionReminderCard(c3, "th"));
+    expect(readable(collectionReminderCard(c3)).join(" ")).toContain("15 ม.ค.");
+  });
+
+  it("can be built in English, dates included", () => {
+    const all = readable(collectionReminderCard(c3, "en")).join(" ");
+    expect(all).toContain("15 Jan");
+    expect(all).not.toContain("ม.ค.");
+    expect(all).toContain(getStrings("en").botReminder.pay);
   });
 });
