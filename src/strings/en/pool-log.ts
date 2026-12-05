@@ -107,6 +107,24 @@ export const poolLog = {
       edit: "{actor} edited {collection}",
       delete: "{actor} deleted {collection}",
     },
+    // SUC-61.
+    member: {
+      create: "{actor} added {member}",
+      delete: "{actor} removed {member} from the Trip",
+    },
+    inviteLink: {
+      create: "{actor} made a new Invite link",
+      turnOff: "{actor} turned off the Invite link",
+      subject: "Invite link",
+    },
+    slip: {
+      reject: "{actor} rejected {member}'s Slip",
+      subject: "{member}'s Slip",
+    },
+    transfer: {
+      sent: "{actor} marked a transfer to {member} as sent",
+      subject: "Transfer to {member}",
+    },
     fields: {
       amount: "Amount",
       amountPerMember: "Amount per person",

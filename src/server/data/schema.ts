@@ -291,6 +291,15 @@ export const SCHEMA: TableSpec[] = [
           "payment_voided",
           // SUC-54. targetId: the Member who deleted their account. No fields, no reason.
           "account_deleted",
+          // SUC-61. member_added/removed: targetId the Member (removed keeps their name in fields). Invite
+          // links: targetId the Trip, never the token. slip_rejected: targetId the sender, never the Slip
+          // (its ID is its image's file ID) nor the reason. settlement_transfer_sent: targetId the sent row.
+          "member_added",
+          "member_removed",
+          "invite_link_created",
+          "invite_link_turned_off",
+          "slip_rejected",
+          "settlement_transfer_sent",
         ],
       },
       // The Collection, payment, Pool expense or Side expense that changed; the Trip itself for trip_archived/unarchived.

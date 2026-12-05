@@ -105,6 +105,24 @@ export const poolLog = {
       edit: "{actor} แก้ไข{collection}",
       delete: "{actor} ลบ{collection}",
     },
+    // SUC-61. {member} can carry "(ฉัน)", so it ends the title or takes a space after it.
+    member: {
+      create: "{actor} เพิ่มสมาชิก {member}",
+      delete: "{actor} ลบ{member}ออกจากทริป",
+    },
+    inviteLink: {
+      create: "{actor} สร้างลิงก์เชิญใหม่",
+      turnOff: "{actor} ปิดลิงก์เชิญ",
+      subject: "ลิงก์เชิญ",
+    },
+    slip: {
+      reject: "{actor} กดไม่ผ่านสลิปของ{member}",
+      subject: "สลิปของ{member}",
+    },
+    transfer: {
+      sent: "{actor} แจ้งว่าโอนให้{member} แล้ว",
+      subject: "โอนให้{member}",
+    },
     fields: {
       amount: "จำนวนเงิน",
       amountPerMember: "เงินต่อคน",

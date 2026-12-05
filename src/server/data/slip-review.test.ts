@@ -199,14 +199,16 @@ describe("rejectSlip (S14 reject)", () => {
     expect((await send(guy(), { tripId, collectionId, image: await slipImage("REF0401") })).outcome).toBe("sent");
   });
 
-  it("only the sender ever sees the rejection: no history row, everyone else sees unpaid", async () => {
+  it("only the sender ever sees the reason: the history row (SUC-61) says who rejected whose Slip, everyone else sees unpaid", async () => {
     const { tripId, collectionId } = await setup();
     await send(guy(), { tripId, collectionId, image: await slipImage("REF0410") });
     const before = fake.tables("change_history").length;
     at("2026-12-03T06:00:00.000Z");
     await rejectSlip.execute(prae(), { tripId, slipId: slipRow().$id, reason: "ยอดไม่ตรง" });
 
-    expect(fake.tables("change_history")).toHaveLength(before);
+    expect(fake.tables("change_history").slice(before)).toEqual([
+      expect.objectContaining({ action: "slip_rejected", memberId: memberIdOf("แพร"), targetId: memberIdOf("กาย"), reason: null }),
+    ]);
     expect(await myRejectionsFor(guy(), tripId)).toEqual(
       new Map([[collectionId, { byName: "แพร", reason: "ยอดไม่ตรง", rejectedAt: "2026-12-03T06:00:00.000Z" }]]),
     );

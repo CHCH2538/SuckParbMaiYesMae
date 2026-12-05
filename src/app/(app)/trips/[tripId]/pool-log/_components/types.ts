@@ -155,7 +155,15 @@ export type ChangeSubject =
     }
   | { kind: "collection"; recordId: string; collection: PoolLogCollectionRef }
   /** A Pool expense, by its title now (a deleted one: its title when deleted). */
-  | { kind: "poolExpense"; recordId: string; title: string };
+  | { kind: "poolExpense"; recordId: string; title: string }
+  /** SUC-61: a Member added (create) or removed (delete). */
+  | { kind: "member"; recordId: string; member: PoolLogMemberRef }
+  /** SUC-61: the Invite link made (create) or turned off (edit). Never its token. */
+  | { kind: "inviteLink"; recordId: string }
+  /** SUC-61: a Slip the Money holder rejected (edit), by whose it was. Never the reason. */
+  | { kind: "slip"; recordId: string; member: PoolLogMemberRef }
+  /** SUC-61: a Settlement transfer the payer marked sent (create), by who gets it; its amount is a field. */
+  | { kind: "settlementTransfer"; recordId: string; member: PoolLogMemberRef };
 
 /**
  * One changed field. create: `after` only. delete: `before` only. edit: changed fields only, both

@@ -423,7 +423,15 @@ export type ChangeSubject =
   | { kind: "collectionPayment"; recordId: string; member: PoolLogMemberRef; collection: PoolLogCollectionRef; via: "slip" | "manual" }
   | { kind: "collection"; recordId: string; collection: PoolLogCollectionRef }
   /** By its title now; a deleted one by its title when deleted. */
-  | { kind: "poolExpense"; recordId: string; title: string };
+  | { kind: "poolExpense"; recordId: string; title: string }
+  /** SUC-61: a Member added or removed; a removed one by the name the remove row kept. */
+  | { kind: "member"; recordId: string; member: PoolLogMemberRef }
+  /** SUC-61: the Invite link made (create) or turned off (edit). recordId: the Trip. */
+  | { kind: "inviteLink"; recordId: string }
+  /** SUC-61: a Slip rejected (edit), by its sender. recordId: the sender; no Slip ID, no reason. */
+  | { kind: "slip"; recordId: string; member: PoolLogMemberRef }
+  /** SUC-61: a Settlement transfer the payer marked sent (create), by its receiver. */
+  | { kind: "settlementTransfer"; recordId: string; member: PoolLogMemberRef };
 
 export type ChangeField =
   | { field: "amount"; before?: Satang; after?: Satang }
@@ -466,6 +474,13 @@ const ACTIONS: Partial<Record<StoredAction, ChangeEntry["action"]>> = {
   pool_expense_updated: "edit",
   pool_expense_deleted: "delete",
   payment_voided: "void",
+  // SUC-61: not money records, but shown so nothing about the Trip's people, link or Slips goes untraced.
+  member_added: "create",
+  member_removed: "delete",
+  invite_link_created: "create",
+  invite_link_turned_off: "edit",
+  slip_rejected: "edit",
+  settlement_transfer_sent: "create",
 };
 
 const value = z.union([z.string(), z.number(), z.array(z.string()), z.null()]).optional();
@@ -588,11 +603,31 @@ export async function getChangeHistoryFor(
   }
   const { formerMember, removedMember } = getStrings().poolLog.history;
 
+  // A removed Member is named from their remove record (SUC-61), which keeps their name.
+  const removedNames = new Map<string, string>();
+  for (const row of rows.filter((r) => r.action === "member_removed")) {
+    const name = parseFields(row.fields).find((f) => f.field === "memberName")?.before;
+    if (isText(name) && !removedNames.has(row.targetId)) removedNames.set(row.targetId, name);
+  }
+  const memberRef = (memberId: string): PoolLogMemberRef =>
+    refs.members.get(memberId) ?? { memberId, displayName: removedNames.get(memberId) ?? formerMember, isViewer: false };
+  const counterpartOf = (row: ChangeRow) => parseFields(row.fields).find((f) => f.memberId)?.memberId;
+
   const changes = rows.flatMap((row): ChangeEntry[] => {
     const action = ACTIONS[row.action];
     if (!action) return [];
     let subject: ChangeSubject;
-    if (row.action.startsWith("collection_")) {
+    if (row.action === "member_added" || row.action === "member_removed") {
+      subject = { kind: "member", recordId: row.targetId, member: memberRef(row.targetId) };
+    } else if (row.action === "invite_link_created" || row.action === "invite_link_turned_off") {
+      subject = { kind: "inviteLink", recordId: row.targetId };
+    } else if (row.action === "slip_rejected") {
+      subject = { kind: "slip", recordId: row.targetId, member: memberRef(row.targetId) };
+    } else if (row.action === "settlement_transfer_sent") {
+      const to = counterpartOf(row);
+      if (!to) return [];
+      subject = { kind: "settlementTransfer", recordId: row.targetId, member: memberRef(to) };
+    } else if (row.action.startsWith("collection_")) {
       const collection = collections.get(row.targetId);
       if (!collection) return [];
       subject = { kind: "collection", recordId: row.targetId, collection };
