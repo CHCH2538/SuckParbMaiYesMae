@@ -283,7 +283,7 @@ exports[`snapshots > balanceReply, 1:1 owes 1`] = `
 
 exports[`snapshots > poolCard, group 1`] = `
 {
-  "altText": "กองกลางทริป “โตเกียว 5 วัน” มีอยู่ตอนนี้ ฿50,000 · เก็บเงินรอบที่ 1 จ่ายแล้ว 5 จาก 6 คน (฿50,000 จาก ฿60,000) · ยังไม่มีรายจ่าย",
+  "altText": "กองกลางทริป “โตเกียว 5 วัน” จ่ายแล้ว 5 จาก 6 คน · เก็บเงินรอบที่ 1 จ่ายแล้ว 5 จาก 6 คน · ยังไม่มีรายจ่าย",
   "contents": {
     "body": {
       "contents": [
@@ -349,63 +349,12 @@ exports[`snapshots > poolCard, group 1`] = `
           "type": "box",
         },
         {
-          "backgroundColor": "#E6E1D6",
-          "contents": [
-            {
-              "backgroundColor": "#0A0F2C",
-              "contents": [
-                {
-                  "type": "filler",
-                },
-              ],
-              "cornerRadius": "5px",
-              "height": "10px",
-              "layout": "vertical",
-              "type": "box",
-              "width": "83%",
-            },
-          ],
-          "cornerRadius": "5px",
-          "height": "10px",
-          "layout": "vertical",
-          "margin": "10px",
-          "type": "box",
-        },
-        {
-          "contents": [
-            {
-              "color": "#0A0F2C",
-              "flex": 0,
-              "size": "14px",
-              "text": "จ่ายแล้ว 5 จาก 6 คน",
-              "type": "text",
-              "weight": "bold",
-              "wrap": false,
-            },
-            {
-              "align": "end",
-              "color": "#0A0F2C",
-              "contents": [
-                {
-                  "text": "฿50,000",
-                  "type": "span",
-                  "weight": "bold",
-                },
-                {
-                  "color": "#4A4F66",
-                  "text": " จาก ฿60,000",
-                  "type": "span",
-                },
-              ],
-              "gravity": "center",
-              "size": "13px",
-              "type": "text",
-              "wrap": false,
-            },
-          ],
-          "layout": "horizontal",
+          "color": "#4A4F66",
           "margin": "6px",
-          "type": "box",
+          "size": "13px",
+          "text": "ดูจำนวนเงินในแอป",
+          "type": "text",
+          "wrap": true,
         },
         {
           "backgroundColor": "#0A0F2C",
@@ -807,28 +756,41 @@ exports[`snapshots > poolCard, group 1`] = `
           "color": "#0A0F2C",
           "margin": "12px",
           "size": "14px",
-          "text": "มีอยู่ตอนนี้",
+          "text": "เก็บเงินรอบที่ 1",
           "type": "text",
           "wrap": true,
         },
         {
           "color": "#0A0F2C",
-          "contents": [
-            {
-              "size": "24px",
-              "text": "฿",
-              "type": "span",
-            },
-            {
-              "size": "44px",
-              "text": "50,000",
-              "type": "span",
-            },
-          ],
-          "size": "44px",
+          "margin": "2px",
+          "size": "28px",
+          "text": "จ่ายแล้ว 5 จาก 6 คน",
           "type": "text",
           "weight": "bold",
-          "wrap": false,
+          "wrap": true,
+        },
+        {
+          "backgroundColor": "#FFD84D",
+          "contents": [
+            {
+              "backgroundColor": "#0A0F2C",
+              "contents": [
+                {
+                  "type": "filler",
+                },
+              ],
+              "cornerRadius": "6px",
+              "height": "12px",
+              "layout": "vertical",
+              "type": "box",
+              "width": "83%",
+            },
+          ],
+          "cornerRadius": "6px",
+          "height": "12px",
+          "layout": "vertical",
+          "margin": "12px",
+          "type": "box",
         },
       ],
       "layout": "vertical",
