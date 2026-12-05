@@ -1,0 +1,53 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const redirect = vi.fn((url: string) => {
+  throw new Error(`redirect ${url}`);
+});
+vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
+const runAction = vi.fn();
+vi.mock("@/server/data", () => ({ runAction: (...args: unknown[]) => runAction(...args) }));
+const denyRedirect = vi.fn();
+vi.mock("@/server/data/claude-grants", () => ({ allowClaude: { name: "allowClaude" }, denyRedirect: (p: unknown) => denyRedirect(p) }));
+
+const { allowAction, denyAction } = await import("./actions");
+
+const form = (entries: Record<string, string> = {}) => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries(entries)) data.append(k, v);
+  return data;
+};
+
+beforeEach(() => {
+  runAction.mockReset();
+  denyRedirect.mockReset();
+  redirect.mockClear();
+});
+
+describe("allowAction (SUC-29)", () => {
+  it("hands the bound parameters and only the write box to allowClaude, then redirects to its URL", async () => {
+    runAction.mockResolvedValueOnce({ ok: true, data: "https://claude.ai/api/mcp/auth_callback?code=c&state=s&iss=i" });
+    await expect(allowAction({ state: "s" }, null, form({ write: "on", userId: "U2" }))).rejects.toThrow("redirect https://claude.ai/api/mcp/auth_callback?code=c");
+    expect(runAction).toHaveBeenCalledWith({ name: "allowClaude" }, { params: { state: "s" }, write: true });
+  });
+
+  it("returns a refusal to the page and redirects nowhere", async () => {
+    runAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "request", code: "redirect_uri" }] });
+    await expect(allowAction({}, null, form())).resolves.toEqual({ ok: false, error: "invalid", issues: [{ path: "request", code: "redirect_uri" }] });
+    expect(runAction).toHaveBeenCalledWith({ name: "allowClaude" }, { params: {}, write: false });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("denyAction (SUC-29)", () => {
+  it("redirects to the checked access_denied URL", async () => {
+    denyRedirect.mockResolvedValueOnce("https://claude.ai/api/mcp/auth_callback?error=access_denied");
+    await expect(denyAction({ state: "s" })).rejects.toThrow("redirect https://claude.ai/api/mcp/auth_callback?error=access_denied");
+  });
+
+  it("never redirects for a request that fails the check, or for garbage", async () => {
+    denyRedirect.mockResolvedValueOnce(null);
+    await expect(denyAction({ redirect_uri: "https://evil.example" })).resolves.toMatchObject({ ok: false });
+    await expect(denyAction(null)).resolves.toMatchObject({ ok: false });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,94 @@
+import "server-only";
+import { deleteGrant, findActiveActor, getGrant, getLiveToken, issueTokens, spend, type OAuthDeps, type TokenResponse } from "../data/oauth-tokens";
+import { mcpResource } from "./config";
+import { pkceMatches } from "./tokens";
+
+export type { OAuthDeps } from "../data/oauth-tokens";
+
+/**
+ * POST /api/oauth/token and /api/oauth/revoke (SUC-29), apart from HTTP. Public clients only: no
+ * client secret; PKCE binds the code to whoever started the request. Every refusal of a code or token
+ * is the same `invalid_grant`, so a caller learns nothing about why. Nothing here is logged.
+ */
+
+export type TokenError = "invalid_request" | "invalid_grant" | "unsupported_grant_type" | "invalid_scope" | "invalid_target";
+
+export type TokenResult = { ok: true; body: TokenResponse } | { ok: false; error: TokenError };
+
+const fail = (error: TokenError): TokenResult => ({ ok: false, error });
+
+/** One value of a form field, or undefined when missing, empty or given more than once. */
+function field(form: URLSearchParams, name: string): string | undefined {
+  const all = form.getAll(name);
+  return all.length === 1 && all[0] !== "" ? all[0] : undefined;
+}
+
+const repeated = (form: URLSearchParams) => [...new Set(form.keys())].some((key) => form.getAll(key).length > 1);
+
+/** authorization_code or refresh_token, by the form's grant_type. */
+export async function token(deps: OAuthDeps, form: URLSearchParams): Promise<TokenResult> {
+  if (repeated(form)) return fail("invalid_request");
+  const grantType = field(form, "grant_type");
+  if (grantType === "authorization_code") return exchangeCode(deps, form);
+  if (grantType === "refresh_token") return refresh(deps, form);
+  return fail(grantType ? "unsupported_grant_type" : "invalid_request");
+}
+
+async function exchangeCode({ db, users, now = new Date() }: OAuthDeps, form: URLSearchParams): Promise<TokenResult> {
+  const code = field(form, "code");
+  const redirectUri = field(form, "redirect_uri");
+  const clientId = field(form, "client_id");
+  const verifier = field(form, "code_verifier");
+  const resource = field(form, "resource");
+  if (!code || !redirectUri || !clientId || !verifier || !resource) return fail("invalid_request");
+  if (resource !== mcpResource()) return fail("invalid_target");
+
+  const row = await getLiveToken(db, code, ["code"], now);
+  const grant = row ? await getGrant(db, row.grantId) : null;
+  if (!row || !grant) return fail("invalid_grant");
+  if (grant.clientId !== clientId || row.redirectUri !== redirectUri || grant.resource !== resource) return fail("invalid_grant");
+  if (!row.codeChallenge || !pkceMatches(verifier, row.codeChallenge)) return fail("invalid_grant");
+  if (!(await findActiveActor(users, grant.userId))) return fail("invalid_grant");
+  // The one atomic step: a second exchange of this code collides here and revokes the grant.
+  if (!(await spend(db, code, row))) return fail("invalid_grant");
+  const body = await issueTokens(db, grant, now);
+  return body ? { ok: true, body } : fail("invalid_grant");
+}
+
+async function refresh({ db, users, now = new Date() }: OAuthDeps, form: URLSearchParams): Promise<TokenResult> {
+  const refreshToken = field(form, "refresh_token");
+  const clientId = field(form, "client_id");
+  if (!refreshToken || !clientId) return fail("invalid_request");
+  const resource = field(form, "resource");
+  if (resource !== undefined && resource !== mcpResource()) return fail("invalid_target");
+
+  const row = await getLiveToken(db, refreshToken, ["refresh"], now);
+  const grant = row ? await getGrant(db, row.grantId) : null;
+  if (!row || !grant) return fail("invalid_grant");
+  if (grant.clientId !== clientId || grant.resource !== mcpResource()) return fail("invalid_grant");
+  // A refresh may ask for less than was granted, never more. The tokens carry the grant's scope.
+  const scope = field(form, "scope");
+  const granted = grant.scope.split(" ");
+  if (scope !== undefined && scope.split(" ").some((s) => !granted.includes(s))) return fail("invalid_scope");
+  if (!(await findActiveActor(users, grant.userId))) return fail("invalid_grant");
+  // Rotation: the old refresh token is spent here. Its row stays until it expires, so a reuse finds
+  // the marker and revokes the grant.
+  if (!(await spend(db, refreshToken, row))) return fail("invalid_grant");
+  const body = await issueTokens(db, grant, now);
+  return body ? { ok: true, body } : fail("invalid_grant");
+}
+
+/**
+ * RFC 7009. Revoking an access or refresh token revokes its whole grant. An unknown token, or one
+ * of another client, changes nothing and is not an error (the caller learns nothing).
+ * False only for a request with no token.
+ */
+export async function revoke({ db, now = new Date() }: OAuthDeps, form: URLSearchParams): Promise<boolean> {
+  const secret = field(form, "token");
+  if (!secret || repeated(form)) return false;
+  const clientId = field(form, "client_id");
+  const row = await getLiveToken(db, secret, ["access", "refresh"], now);
+  const grant = row ? await getGrant(db, row.grantId) : null;
+  if (grant && (clientId === undefined || clientId === grant.clientId)) await deleteGrant(db, grant.$id);
+  return true;
+}

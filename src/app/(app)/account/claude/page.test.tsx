@@ -1,0 +1,39 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ClaudeConnection } from "@/server/data/claude-grants";
+import { getStrings } from "@/strings";
+
+const requireActor = vi.fn<(returnTo: string) => Promise<{ userId: string; name: string }>>(async () => ({ userId: "U1", name: "แพร" }));
+vi.mock("@/server/auth/session", () => ({ requireActor: (returnTo: string) => requireActor(returnTo) }));
+vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
+const list = vi.fn(async (): Promise<ClaudeConnection[]> => []);
+vi.mock("@/server/data/claude-grants", () => ({ listClaudeConnectionsFor: () => list() }));
+vi.mock("./actions", () => ({ disconnectClaudeAction: vi.fn() }));
+
+const { default: ClaudeConnectionsPage } = await import("./page");
+const t = getStrings().claudeConnection.settings;
+
+afterEach(cleanup);
+
+describe("/account/claude (SUC-29)", () => {
+  it("needs a session; with no connection it says how to add one", async () => {
+    render(await ClaudeConnectionsPage());
+    expect(requireActor).toHaveBeenCalledWith("/account/claude");
+    expect(screen.getByText(t.empty.title)).toBeTruthy();
+  });
+
+  it("lists each connection by name and host, its access, and a Disconnect for it", async () => {
+    list.mockResolvedValueOnce([
+      { id: "a".repeat(32), name: "Claude", host: "claude.ai", canWrite: false, connectedAt: "2026-12-01T03:00:00.000Z", lastUsedAt: "2026-12-04T03:00:00.000Z" },
+      { id: "b".repeat(32), name: null, host: "claude.ai", canWrite: true, connectedAt: "2026-12-02T03:00:00.000Z", lastUsedAt: "2026-12-02T03:00:00.000Z" },
+    ]);
+    render(await ClaudeConnectionsPage());
+    expect(screen.getByText("Claude · claude.ai")).toBeTruthy();
+    expect(screen.getByText(/ดูอย่างเดียว/)).toBeTruthy();
+    expect(screen.getByText(/ดูและแก้ไข/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: new RegExp(t.disconnect) })).toHaveLength(2);
+    const ids = [...document.querySelectorAll<HTMLInputElement>('input[name="grantId"]')].map((i) => i.value);
+    expect(ids).toEqual(["a".repeat(32), "b".repeat(32)]);
+  });
+});
