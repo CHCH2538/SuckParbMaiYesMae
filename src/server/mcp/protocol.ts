@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { withChangeSource } from "../data/change-history";
 import { resolveBearerGrant } from "../oauth/bearer";
 import { issuer } from "../oauth/config";
 import type { OAuthDeps } from "../oauth/token-endpoint";
@@ -196,7 +197,9 @@ export async function handleMcp(request: Request, deps: OAuthDeps): Promise<Resp
 
       let outcome: ToolOutcome;
       try {
-        outcome = await callTool(TOOLS, name, args, { ctx: { actor: grant.actor, db: deps.db }, grantId: grant.grantId, scopes: grant.scopes });
+        // Every Change history row a tool writes is marked as made through Claude (SUC-29); nothing else changes.
+        const ctx = { actor: grant.actor, db: withChangeSource(deps.db, "claude") };
+        outcome = await callTool(TOOLS, name, args, { ctx, grantId: grant.grantId, scopes: grant.scopes });
       } catch (error) {
         console.error("mcp tools/call failed", { tool: known, error: error instanceof Error ? error.name : "unknown error", grant: grantHash(grant.grantId) });
         return rpcError(id, INTERNAL_ERROR, "Internal error", 500);

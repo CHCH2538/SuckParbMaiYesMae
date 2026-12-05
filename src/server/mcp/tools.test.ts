@@ -7,7 +7,7 @@ import { recordPayment } from "../data/payments";
 import { recordPoolExpense } from "../data/pool-expenses";
 import { startSettlement } from "../data/settlement";
 import type { Scope } from "../oauth/config";
-import { callTool, defineTool, type ToolOutcome } from "./registry";
+import { callTool, defineTool, type Tool, type ToolOutcome } from "./registry";
 import { TOOLS } from "./tools";
 import { z } from "zod";
 
@@ -54,11 +54,10 @@ const tripCalls = ({ tripId, collectionId, expenseId }: { tripId: string; collec
 beforeEach(resetSlipTrip);
 
 describe("the registry", () => {
-  it("has one scope and one set of hints per tool: every PR 2 tool reads, with trips:read", () => {
-    for (const [, tool] of TOOLS) {
-      expect(tool.scope).toBe("trips:read");
-      expect(tool.hints).toEqual({ readOnlyHint: true });
-    }
+  it("has one scope and one set of hints per tool: every read tool needs trips:read (writes: write-tools.test.ts)", () => {
+    const reads = [...TOOLS].filter(([, tool]) => tool.hints.readOnlyHint);
+    expect(reads).toHaveLength(12);
+    for (const [, tool] of reads) expect(tool.scope).toBe("trips:read");
   });
 
   it("scope gate: a tool needing trips:write is refused for a read-only grant before anything runs", async () => {
@@ -77,6 +76,26 @@ describe("the registry", () => {
     const { db } = fakeTablesDb({ failOnCreate: (tableId) => tableId === "rate_limits" });
     const outcome = await callTool(TOOLS, "list_trips", {}, { ctx: { actor: ton().actor, db }, grantId: "g", scopes: ["trips:read"] });
     expect(outcome).toEqual({ kind: "tool_error", code: "rate_limited" });
+  });
+
+  it("chooses read or write limits by the tool's scope, not its hints", async () => {
+    const tool = (scope: Scope, readOnlyHint: boolean) =>
+      defineTool({
+        title: "t",
+        description: "t",
+        scope,
+        hints: readOnlyHint ? { readOnlyHint } : { readOnlyHint, destructiveHint: false, idempotentHint: true },
+        args: z.object({}).strict(),
+        handler: async () => ({}),
+      });
+    const countersFor = async (t: Tool) => {
+      const { db, tables } = fakeTablesDb();
+      await callTool(new Map([["t", t]]), "t", {}, { ctx: { actor: ton().actor, db }, grantId: "g", scopes: ["trips:read", "trips:write"] });
+      return tables("rate_limits").length;
+    };
+    // A write tool mislabelled read-only still gets the minute and the day counter; a read tool, one.
+    expect(await countersFor(tool("trips:write", true))).toBe(2);
+    expect(await countersFor(tool("trips:read", false))).toBe(1);
   });
 
   it("looks names up in the fixed map only: prototype keys are unknown tools", async () => {
@@ -103,7 +122,8 @@ describe("read tools", () => {
 
   it("a Trip being deleted: every Trip tool is not_found for every Member, and list_trips leaves it out", async () => {
     const ids = await busyTrip();
-    expect(tripCalls(ids).map(([name]) => name)).toEqual(expect.arrayContaining([...TOOLS.keys()].filter((name) => name !== "list_trips")));
+    const reads = [...TOOLS].filter(([name, tool]) => tool.hints.readOnlyHint && name !== "list_trips").map(([name]) => name);
+    expect(tripCalls(ids).map(([name]) => name)).toEqual(expect.arrayContaining(reads));
     fake.tables("trips").find((t) => t.$id === ids.tripId)!.deletingAt = "2026-12-03T04:00:00.000Z";
     for (const ctx of [ton(), prae(), guy()]) {
       for (const [name, args] of tripCalls(ids)) expect([name, await run(ctx, name, args)]).toEqual([name, { kind: "tool_error", code: "not_found" }]);

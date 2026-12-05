@@ -7,6 +7,7 @@ import { signedInJustNow } from "@/test/fresh-sign-in";
 import { as, at, fake, GUY, guy, MINT, memberIdOf, mint, prae, resetSlipTrip, send, setup, slipImage, slipRow, ton } from "@/test/slip-trip";
 import { accountDeletion, deleteAccount } from "./account-delete";
 import { accountPrefs, accountRefOf } from "./account-ref";
+import { withChangeSource } from "./change-history";
 import { addNameOnlyMember, joinTrip, removeMember } from "./members";
 import type { MutationContext } from "./mutation";
 import { recordPayment } from "./payments";
@@ -91,6 +92,26 @@ describe("a Member removed from the Trip, then deleting their account", () => {
     ]);
     expect(history().filter((r) => r.memberName === "ต้น").length).toBeGreaterThan(3);
     expect(history().filter((r) => r.memberName === "แพร").length).toBeGreaterThan(1);
+  });
+
+  it("removed through Claude's remove_member tool: the rows carry the reference beside via claude, and lose the name the same way", async () => {
+    const { tripId } = await setup();
+    const mintId = memberIdOf("มิ้นท์");
+    const ctx = { ...ton(), db: withChangeSource(fake.db, "claude") };
+    const outcome = await callTool(TOOLS, "remove_member", { tripId, memberId: mintId }, { ctx, grantId: randomUUID(), scopes: ["trips:read", "trips:write"] });
+    expect(outcome.kind).toBe("ok");
+    const ref = fakePrefs.get(MINT)!.historyRef as string;
+    expect(history().find((r) => r.action === "member_removed")).toEqual(expect.objectContaining({ via: "claude", accountRef: ref }));
+    expect(history().find((r) => r.action === "member_joined" && r.memberId === mintId)).toEqual(expect.objectContaining({ accountRef: ref }));
+
+    await deleteMyAccount(mint());
+
+    expect(about(await read(prae(), tripId), mintId)).toEqual([
+      ["member", "delete", LABEL, "ต้น"],
+      ["memberJoined", "create", LABEL, LABEL],
+    ]);
+    expect(history().find((r) => r.action === "member_removed")).toEqual(expect.objectContaining({ via: "claude", accountRef: null }));
+    expect(historyText()).not.toContain("มิ้นท์");
   });
 
   it("a claimed Name-only Member is theirs: member_added, member_joined and member_removed lose the name too", async () => {

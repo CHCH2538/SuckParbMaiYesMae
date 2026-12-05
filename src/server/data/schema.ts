@@ -312,6 +312,8 @@ export const SCHEMA: TableSpec[] = [
       { key: "fields", type: "varchar", size: 4000, required: false },
       // Why, when the person gave a reason (up to 200 characters).
       { key: "reason", type: "varchar", size: 200, required: false },
+      // SUC-29: made through a Claude connection. Null: the app or the bot. Set only by withChangeSource.
+      { key: "via", type: "enum", required: false, elements: ["claude"] },
       // SUC-54: set when the Member a row names (a member_removed row: the removed Member; any other row:
       // who made the change) is removed from the Trip while they have an account. A random ID kept in
       // their Appwrite prefs, never their user ID, so deleting the account finds the row and replaces the

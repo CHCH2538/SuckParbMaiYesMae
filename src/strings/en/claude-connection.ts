@@ -37,12 +37,14 @@ export const claudeConnection = {
     /** The write tick box, only when write is asked for. Off until the person ticks it. */
     writeLabel: "Let it make changes for you too",
     writeSub:
-      "Add, edit and delete Collections, Pool expenses, Side expenses and Members, turn invite links on or off, start the Settlement, mark transfers sent, and confirm or reject Slips (it can confirm only Slips that passed the check). Leave it unticked and Claude can only look.",
+      "Add, edit and delete Collections, Pool expenses and Side expenses, add or remove Members and mark who left, turn invite links on or off, start the Settlement, mark transfers sent, and reject Slips. Leave it unticked and Claude can only look.",
 
     /** What Claude can't do even with write, one row each. */
     cannotTitle: "Can't do through Claude",
     cannotReadOnly: "Add, change or delete anything in a Trip",
     cannot: {
+      payments: "Record payments or mark money received",
+      confirmSlip: "Confirm a Slip the check can't prove (who got the money and how much)",
       money: "Change where money goes (PromptPay, Money holder)",
       endTrip: "Delete, close or archive a Trip",
       group: "Link a LINE group",
