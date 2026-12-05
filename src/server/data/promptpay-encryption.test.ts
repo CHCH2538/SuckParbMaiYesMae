@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readPromptPayQr } from "@/domain/promptpay-qr-read";
 import { as, fake, GUY, guy, memberIdOf, PRAE, resetSlipTrip, setup, TON } from "@/test/slip-trip";
 import { getMyPromptPayFor, setMyPromptPay } from "./account-promptpay";
+import { PromptPayCipherError } from "../crypto/promptpay-envelope";
 import { InvalidInputError } from "./mutation";
 import { getPayFor } from "./payments";
 import { acceptMoneyHolder, changeReceivingAccount, getReceivingAccountFor, proposeMoneyHolder } from "./pool-wallets";
@@ -152,6 +153,25 @@ describe("PromptPay IDs encrypted at rest (SUC-53)", () => {
       await changeReceivingAccount.execute(praeFresh(), { tripId, promptPayId: "0822222222" });
       expect(wallet().promptPayId).toBe("0822222222");
     });
+  });
+
+  it("with PROMPTPAY_STRICT on (SUC-60): encrypted rows read, pay and compare; a plain row left behind is refused, never paid", async () => {
+    const { tripId, collectionId } = await setup();
+    await setMyPromptPay.execute(guyFresh(), { promptPayId: "0811111111" });
+    vi.stubEnv("PROMPTPAY_STRICT", "on");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const view = await getPayFor(guy(), tripId, collectionId, "2027-01-05");
+    expect(readPromptPayQr((view as { payload: string }).payload)).toMatchObject({ ok: true, id: { value: "0898765432" } });
+    expect(await getMyPromptPayFor(guyFresh())).toMatchObject({ last4: "1111" });
+    expect(await codesOf(changeReceivingAccount.execute(praeFresh(), { tripId, promptPayId: "0898765432" }))).toEqual(["same"]);
+
+    wallet().promptPayId = "0898765432";
+    fake.tables("account_promptpay")[0]!.promptPayId = "0811111111";
+    const refused = await getPayFor(guy(), tripId, collectionId, "2027-01-05").catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(PromptPayCipherError);
+    await expect(getMyPromptPayFor(guyFresh())).rejects.toBeInstanceOf(PromptPayCipherError);
+    expect((refused as Error).message).not.toMatch(/0898765432|5432/);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/0898765432|0811111111|5432|1111/);
   });
 
   it("a value copied from the other column is refused, never paid", async () => {

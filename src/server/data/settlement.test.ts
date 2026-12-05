@@ -15,6 +15,7 @@ import { recordSideExpense } from "./side-expenses";
 import { archiveTrip } from "./trip-lifecycle";
 import { createTrip } from "./trips";
 import { signedInJustNow } from "@/test/fresh-sign-in";
+import { PromptPayCipherError } from "../crypto/promptpay-envelope";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
 const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
@@ -432,6 +433,27 @@ describe("the receiver's PromptPay in the Settlement (through SUC-38's getPayeeP
     await markTransferReceived.execute(guy(), { tripId, transferId: toGuy.transferId, version: view.version });
     expect(await getPayeePromptPayFor(ton(), tripId, memberIdOf("Guy"))).toBeNull();
     expect(qrs(await viewOf(ton(), tripId))).toEqual([]);
+  });
+
+  it("with PROMPTPAY_STRICT on (SUC-60), a PromptPay still stored plain is refused: the Settlement doesn't load, no QR, no number", async () => {
+    // Saved before the conversion: no key here, so every number in this Trip is stored plain.
+    const { tripId } = await settlingTrip();
+    await startSettlement.execute(ton(), { tripId });
+    vi.stubEnv("PROMPTPAY_STRICT", "on");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const error = await getSettlementFor(ton(), tripId).catch((e: unknown) => e);
+      // The same refusal as a value that won't open: the screen shows S20 ((app)/error.tsx), not a QR.
+      expect(error).toBeInstanceOf(PromptPayCipherError);
+      expect((error as Error).message).not.toMatch(/\d{4}/);
+      await expect(getPayeePromptPayFor(ton(), tripId, memberIdOf("Guy"))).rejects.toBeInstanceOf(PromptPayCipherError);
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/0812345678|0898765432|5678|5432/);
+    } finally {
+      vi.unstubAllEnvs();
+      warn.mockRestore();
+    }
+    // Off again: read as before.
+    expect(qrs(await viewOf(ton(), tripId))).toHaveLength(1);
   });
 
   it("SUC-38's gate gives nothing while the reads disagree, logging only the Trip ID", async () => {

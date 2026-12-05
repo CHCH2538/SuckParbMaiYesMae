@@ -90,4 +90,11 @@ describe("readPromptPayKeyEnv (SUC-53)", () => {
       expect(() => readPromptPayKeyEnv({ PROMPTPAY_KEY: bad })).not.toThrow(bad);
     }
   });
+
+  it("PROMPTPAY_STRICT (SUC-60) is on only for exactly \"on\": unset, blank or anything else is off", () => {
+    expect(readPromptPayKeyEnv({ PROMPTPAY_STRICT: "on" }).PROMPTPAY_STRICT).toBe(true);
+    for (const off of [undefined, "", "off", "ON", "On", " on", "on\n", "true", "1", "yes"]) {
+      expect(readPromptPayKeyEnv({ PROMPTPAY_STRICT: off }).PROMPTPAY_STRICT).toBe(false);
+    }
+  });
 });
