@@ -74,8 +74,8 @@ function head(tripName: string, title: string, colors: TripColors): Flex {
   return vbox(
     [
       disc(84, -24, colors.ac),
-      text(format(getStrings().tp.chatKicker, { trip: tripName }), { size: "13px", color: colors.fg, wrap: false }),
-      // Flex text has no padding: the box keeps the title clear of the corner disc.
+      // Flex text has no padding: the boxes keep the kicker (wrap: false, so LINE ends it with "…") and the title clear of the corner disc.
+      vbox([text(format(getStrings().tp.chatKicker, { trip: tripName }), { size: "13px", color: colors.fg, wrap: false })], { paddingEnd: "56px" }),
       vbox([text(title, { size: "17px", weight: "bold", color: colors.fg })], { paddingEnd: "56px", margin: "2px" }),
     ],
     { backgroundColor: colors.bg, paddingAll: "16px" },
