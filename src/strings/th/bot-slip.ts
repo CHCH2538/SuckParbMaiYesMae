@@ -135,5 +135,7 @@ export const botSlip = {
   refusal: {
     notImage: "เปิดไฟล์นี้เป็นรูปไม่ได้ ส่งรูปสลิปมาใหม่อีกครั้ง",
     holderChanging: "กำลังเปลี่ยนคนถือเงิน รอคนถือเงินคนใหม่ตอบรับก่อน แล้วค่อยส่งสลิปมาอีกครั้ง",
+    /** SUC-56 M4: the Settlement has started, so its transfers are paid instead of sending Slips. */
+    settling: "ตอนนี้กำลังเคลียร์เงินอยู่ ไม่ต้องส่งสลิปแล้ว โอนตามรายการในหน้าเคลียร์เงินในแอปได้เลย",
   },
 };

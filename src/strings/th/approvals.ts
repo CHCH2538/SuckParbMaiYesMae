@@ -73,6 +73,8 @@ export const approvals = {
         required: "ใส่จำนวนที่ได้รับ",
         invalid: "ใส่เป็นตัวเลข เช่น 5,000",
         too_small: "ใส่จำนวนมากกว่า ฿0",
+        // SUC-56 M4: the Settlement started after this Slip was sent.
+        settling: "ตอนนี้กำลังเคลียร์เงินอยู่ ยืนยันสลิปนี้ไม่ได้แล้ว กดไม่ผ่าน แล้วให้โอนตามรายการในหน้าเคลียร์เงินแทน",
       },
       checkedBank: {
         required: "ติ๊กก่อนว่าเจอเงินก้อนนี้ในแอปธนาคารแล้ว",

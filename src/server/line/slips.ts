@@ -35,11 +35,11 @@ type Where = "dm" | "group";
 type ChatSource = { type: "user"; userId: string } | { type: "group"; groupId: string; userId?: string };
 /** The sender, placed as a Member of the Trip, and where the reply goes. */
 type Sender = { actor: Actor; home: TripHomeView; where: Where };
-type Refusal = "holder_changing" | "already_waiting" | "nothing_owed" | "not_image" | "too_big";
+type Refusal = "settling" | "holder_changing" | "already_waiting" | "nothing_owed" | "not_image" | "too_big";
 /** A downloaded image, cleaned and its QR read once (receiveSlip reuses the check). */
 type Fetched = { ok: true; jpeg: Uint8Array; check: SlipCheck } | { ok: false; code: "not_image" | "too_big" };
 
-const REFUSALS = new Set<string>(["holder_changing", "already_waiting", "nothing_owed", "not_image", "too_big"]);
+const REFUSALS = new Set<string>(["settling", "holder_changing", "already_waiting", "nothing_owed", "not_image", "too_big"]);
 
 // ---------------------------------------------------------------- an image arrives
 
@@ -220,13 +220,15 @@ function refusalOf(error: unknown): Refusal | null {
 function refusalReply(code: Refusal): LineMessage {
   const s = getStrings();
   const text =
-    code === "holder_changing"
-      ? s.botSlip.refusal.holderChanging
-      : code === "not_image"
-        ? s.botSlip.refusal.notImage
-        : code === "nothing_owed"
-          ? s.slip.issues.other
-          : s.slip.issues.slip[code];
+    code === "settling"
+      ? s.botSlip.refusal.settling
+      : code === "holder_changing"
+        ? s.botSlip.refusal.holderChanging
+        : code === "not_image"
+          ? s.botSlip.refusal.notImage
+          : code === "nothing_owed"
+            ? s.slip.issues.other
+            : s.slip.issues.slip[code];
   return { type: "text", text };
 }
 

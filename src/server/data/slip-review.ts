@@ -8,6 +8,7 @@ import { actorMemberRow, getCollectionFor, listMemberRows, writerMemberRow } fro
 import { bahtAmount } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
+import { acceptsSlips } from "./settlement";
 import { getPaymentRow, getSlipRow, getWalletRow, listSlipRows, slipImageSrc, SLIP_LIMIT, type PaymentRow, type SlipRow } from "./slips";
 import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
@@ -68,6 +69,8 @@ export const confirmSlip = defineMutation({
     const now = await decision(ctx, input.tripId, input.slipId);
     // The Slip was sent to someone who is no longer the Money holder: it stays waiting.
     if (!now || now.slip.holderMemberId !== now.wallet.moneyHolderMemberId) throw new ForbiddenError("confirmSlip");
+    // The Settlement started since it was sent (SUC-56 M4): it can only be rejected now.
+    if (!(await acceptsSlips(db, input.tripId))) throw invalid("confirmSlip", "amount", "settling");
     if (needsBankCheck(now.slip) && !input.checkedBank) throw invalid("confirmSlip", "checkedBank", "required");
     const { me, slip, payment } = now;
     const decidedAt = new Date().toISOString();

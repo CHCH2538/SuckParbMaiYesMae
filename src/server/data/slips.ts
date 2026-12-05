@@ -11,6 +11,7 @@ import { cleanSlipImage } from "../slip-image";
 import { actorMemberRow, getCollectionRow, isLeftMember, listMemberRows, owedSatangOf, standingOf, writerMemberRow } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
+import { acceptsSlips } from "./settlement";
 import type { SlipImages } from "./slip-images";
 import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
@@ -133,14 +134,17 @@ export async function getPaymentRow(db: Db, paymentId: string | null): Promise<P
  * With no Collection (collectionId null) nothing is owed: the Money holder types what arrived.
  */
 async function sendingFacts(db: Db, mutation: string, { tripId, collectionId, memberId }: Sender) {
-  const [trip, me, collection, wallet] = await Promise.all([
+  const [trip, me, collection, wallet, isAccepting] = await Promise.all([
     getTripRecord(db, tripId),
     memberRowIn(db, tripId, memberId),
     collectionId === null ? null : getCollectionRow(db, tripId, collectionId),
     getWalletRow(db, tripId),
+    acceptsSlips(db, tripId),
   ]);
   // The bot's intake comes here with a memberId, not through `authorize`: a Left member is refused here too.
   if (!trip || !acceptsChanges(trip) || !me || isLeftMember(me) || (collectionId !== null && !collection) || !wallet) throw new ForbiddenError(mutation);
+  // Once the Settlement has started, its transfers are paid instead (SUC-56 M4).
+  if (!isAccepting) throw invalid(mutation, "slip", "settling");
   // Whose account the QR paid is unknown while a new Money holder is asked (security, SUC-9).
   if (wallet.pendingHolderMemberId) throw invalid(mutation, "slip", "holder_changing");
   if (!collection) {
@@ -255,7 +259,7 @@ const receiveInput = z.object({
  * received. It is cleaned (type from its bytes, no metadata), its QR read, stored privately, and the
  * Slip then waits for the Money holder, is refused as used, or waits as a draft for "send anyway".
  * Refusals throw like a mutation: ForbiddenError, or InvalidInputError with `slip` codes
- * holder_changing, already_waiting, nothing_owed, not_image or too_big.
+ * settling, holder_changing, already_waiting, nothing_owed, not_image or too_big.
  */
 export async function receiveSlip(db: Db, rawInput: z.input<typeof receiveInput>, deps: SlipDeps): Promise<SlipOutcome> {
   const parsed = receiveInput.safeParse(rawInput);
