@@ -48,9 +48,11 @@ export function buildAuthorizeUrl(params: {
   state: string;
   nonce: string;
   codeChallenge: string;
+  /** A fresh sign-in (SUC-48): LINE shows its sign-in screen even if the person is signed in already. */
+  forceLogin?: boolean;
 }): string {
   const url = new URL(AUTHORIZE_URL);
-  url.search = new URLSearchParams({
+  const query = new URLSearchParams({
     response_type: "code",
     client_id: params.channelId,
     redirect_uri: params.redirectUri,
@@ -62,7 +64,11 @@ export function buildAuthorizeUrl(params: {
     // Offer "add the ทริปป่วน bot as a friend" on the consent screen, so 1:1 bot messages can reach them.
     // Needs the bot's LINE Official Account linked to this Login channel; LINE ignores it otherwise.
     bot_prompt: "normal",
-  }).toString();
+  });
+  // LINE Login v2.1 docs: `prompt=login` shows LINE's sign-in screen even to someone already signed in,
+  // and turns auto login off. (`max_age` is documented only by reference to OIDC; we don't rely on it.)
+  if (params.forceLogin) query.set("prompt", "login");
+  url.search = query.toString();
   return url.toString();
 }
 

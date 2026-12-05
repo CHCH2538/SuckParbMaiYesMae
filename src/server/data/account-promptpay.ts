@@ -6,6 +6,7 @@ import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type P
 import { promptPayPayload } from "@/domain/promptpay-qr";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
+import { requireFreshSignIn } from "../auth/fresh-sign-in";
 import { actorMemberRow, listMemberRows } from "./collections";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { ACCOUNT_CHANGED_NOTICE_MS } from "./pool-wallets";
@@ -53,7 +54,10 @@ export const setMyPromptPay = defineMutation({
   authorize: (ctx) => ctx.actor !== null,
   run: async ({ actor, db }, input): Promise<"saved" | "changed"> => {
     const userId = actor!.userId;
+    // A change (any row on file, even a removed number) needs a LINE sign-in in the last 10 minutes
+    // (SUC-48), checked before `same` so an old session can't test guesses. A first save doesn't.
     const update = async (row: AccountPromptPayRow) => {
+      requireFreshSignIn(actor, "setMyPromptPay");
       if (row.promptPayId === input.promptPayId) throw new InvalidInputError("setMyPromptPay", [{ path: "promptPayId", code: "same" }]);
       await db.updateRow({
         databaseId: DATABASE_ID,

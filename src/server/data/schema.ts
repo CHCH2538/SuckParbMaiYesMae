@@ -42,6 +42,8 @@ export const TABLES = {
   settlementTransfers: "settlement_transfers",
   settlementSent: "settlement_sent",
   rateLimits: "rate_limits",
+  claudeGrants: "claude_grants",
+  oauthTokens: "oauth_tokens",
 } as const;
 
 /**
@@ -731,5 +733,53 @@ export const SCHEMA: TableSpec[] = [
       { key: "count", type: "integer", required: true, min: 0, max: 1_000_000 },
     ],
     indexes: [],
+  },
+  {
+    // SUC-29: one Claude connection, made when the person presses Allow (src/server/oauth). It is live
+    // once its code is exchanged (lastUsedAt set) and while its refresh token can still be used (30 days
+    // after lastUsedAt). Disconnect, a reused code or a reused refresh token deletes the row, which ends
+    // every token at once. PDPA: an account delete must delete the person's rows here and in oauth_tokens
+    // (deleteClaudeGrantsOf).
+    id: TABLES.claudeGrants,
+    name: "Claude grants",
+    columns: [
+      { key: "userId", type: "varchar", size: ID_SIZE, required: true },
+      // The client's Client ID Metadata Document URL, on a Claude host.
+      { key: "clientId", type: "varchar", size: 512, required: true },
+      // Self-asserted by that document; shown beside the URL's host. Null when blank or over 100 characters.
+      { key: "clientName", type: "varchar", size: 100, required: false },
+      // Space-separated: "trips:read" or "trips:read trips:write".
+      { key: "scope", type: "varchar", size: 64, required: true },
+      // The MCP resource (audience) every token of this grant is for.
+      { key: "resource", type: "varchar", size: 256, required: true },
+      // Set when the code is exchanged and at every refresh. Null: Allowed but never connected.
+      { key: "lastUsedAt", type: "datetime", required: false },
+    ],
+    indexes: [
+      // The person's connections (the settings page and the per-person limits).
+      { key: "user", type: "key", columns: ["userId"] },
+      // The daily cleanup of connections that never connected or ran out.
+      { key: "lastUsed", type: "key", columns: ["lastUsedAt"] },
+    ],
+  },
+  {
+    // SUC-29: authorization codes, access tokens and refresh tokens, by hash only: the row ID is the
+    // first 36 hex characters of the secret's sha256 (oauth/tokens.ts). A `used` row marks a code or
+    // refresh token spent; its fixed ID makes a second use collide (409), which deletes the grant.
+    // No personal data. The daily cleanup deletes rows past expiresAt.
+    id: TABLES.oauthTokens,
+    name: "OAuth tokens",
+    columns: [
+      { key: "grantId", type: "varchar", size: ID_SIZE, required: true },
+      { key: "kind", type: "enum", required: true, elements: ["code", "access", "refresh", "used"] },
+      { key: "expiresAt", type: "datetime", required: true },
+      // Codes only: what the code is bound to.
+      { key: "redirectUri", type: "varchar", size: 512, required: false },
+      { key: "codeChallenge", type: "varchar", size: 64, required: false },
+    ],
+    indexes: [
+      { key: "grant", type: "key", columns: ["grantId"] },
+      { key: "expires", type: "key", columns: ["expiresAt"] },
+    ],
   },
 ];

@@ -3,6 +3,7 @@ import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { bangkokDay } from "@/domain/thai-date";
+import { requireFreshSignIn } from "../auth/fresh-sign-in";
 import { listRepaymentRows } from "./advance-repayments";
 import { addChange } from "./change-history";
 import { isLeftMember } from "./collections";
@@ -190,14 +191,19 @@ export const proposeMoneyHolder = defineMutation({
 export const acceptMoneyHolder = defineMutation({
   name: "acceptMoneyHolder",
   input: z.object({ tripId: rowId, promptPayId }),
+  // Accepting sets where Pool money goes, so it needs a LINE sign-in in the last 10 minutes (SUC-48),
+  // `reauth` otherwise. Anyone who wasn't asked is just "not allowed".
   authorize: async (ctx, input) => {
     if (!(await openRequestFor(ctx, input.tripId))) return false;
-    return !(await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId));
+    if (await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId)) return false;
+    requireFreshSignIn(ctx.actor, "acceptMoneyHolder");
+    return true;
   },
   run: async (ctx, input) => {
     // Re-read just before writing: the request may have been cancelled or the lock reached since.
     const request = await openRequestFor(ctx, input.tripId);
     if (!request || (await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId))) throw new ForbiddenError("acceptMoneyHolder");
+    requireFreshSignIn(ctx.actor, "acceptMoneyHolder");
     const { moneyHolderMemberId, promptPayId: oldPromptPayId, holderSince = null } = request.wallet;
     // holderSince changes in the same write as the holder: a Slip check never sees one without the other.
     await ctx.db.updateRow({
@@ -276,11 +282,18 @@ export const changeReceivingAccount = defineMutation({
   input: z
     .object({ tripId: rowId, ...receivingAccountFields })
     .transform((sent, ctx) => ({ tripId: sent.tripId, promptPayId: receivingAccountOf(sent, ctx) })),
-  authorize: async (ctx, input) => (await currentHolderOf(ctx, input.tripId)) !== null,
+  // Only the Money holder, signed in with LINE in the last 10 minutes (`reauth` otherwise, before `same`
+  // can say anything about the number on file). Anyone else is just "not allowed".
+  authorize: async (ctx, input) => {
+    if ((await currentHolderOf(ctx, input.tripId)) === null) return false;
+    requireFreshSignIn(ctx.actor, "changeReceivingAccount");
+    return true;
+  },
   run: async (ctx, input) => {
     // Checked again just before the write, not only in authorize.
     const holder = await currentHolderOf(ctx, input.tripId);
     if (!holder) throw new ForbiddenError("changeReceivingAccount");
+    requireFreshSignIn(ctx.actor, "changeReceivingAccount");
     const { wallet, me } = holder;
     if (wallet.promptPayId === input.promptPayId) {
       throw new InvalidInputError("changeReceivingAccount", [{ path: "promptPayId", code: "same" }]);

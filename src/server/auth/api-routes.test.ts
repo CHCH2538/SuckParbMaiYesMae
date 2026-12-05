@@ -10,12 +10,16 @@ import { describe, expect, it } from "vitest";
  *   line-signature : verifies the X-Line-Signature header against the channel secret
  *   session        : calls requireActor() / getActor() and refuses without a session
  *   cron-secret    : compares "Authorization: Bearer <CRON_SECRET>" in constant time (Vercel Cron)
+ *   oauth-grant    : the caller proves a code (with its PKCE verifier) or a token (src/server/oauth)
  */
-const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session" | "cron-secret"> = {
+const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session" | "cron-secret" | "oauth-grant"> = {
   "/api/cron/reminders": "cron-secret",
   "/api/cron/slip-drafts": "cron-secret",
   "/api/health": "none",
   "/api/line/webhook": "line-signature",
+  // SUC-29: a revoke ends only the grant of the token presented; a token exchange needs the code + verifier.
+  "/api/oauth/revoke": "oauth-grant",
+  "/api/oauth/token": "oauth-grant",
   // The QR reader's WebAssembly for the browser (SUC-48): public library code, nothing about anyone.
   "/api/qr-reader": "none",
   // getReceiptImageFor: any Member of the expense's Trip; 404 for everyone else and another Trip's expense.

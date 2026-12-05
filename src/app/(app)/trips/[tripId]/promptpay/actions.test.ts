@@ -40,4 +40,11 @@ describe("changeReceivingAccountAction (SUC-48)", () => {
     expect(await changeReceivingAccountAction("t1", undefined, null, form({ promptPayId: "0898765432" }))).toEqual({ ok: false, error: "forbidden" });
     expect(redirect).not.toHaveBeenCalled();
   });
+
+  it("sends a sign-in too old for a change back to this screen, which asks for a fresh one (SUC-48)", async () => {
+    runAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "signIn", code: "reauth" }] });
+    await expect(changeReceivingAccountAction("t1", "settings", null, form({ promptPayId: "0898765432" }))).rejects.toThrow(
+      "redirect /trips/t1/promptpay?from=settings",
+    );
+  });
 });

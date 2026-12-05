@@ -57,15 +57,49 @@ describe("checkLimit", () => {
   });
 });
 
+describe("checkLimit per day (SUC-60)", () => {
+  // 2027-01-10 in Bangkok runs from 2027-01-09T17:00Z to 2027-01-10T17:00Z.
+  const bangkok = (iso: string) => new Date(iso);
+
+  it("allows up to the limit in one Bangkok day, then refuses until the next one", async () => {
+    const { db } = fakeTablesDb();
+    const day = [
+      await checkLimit(db, "slip-images", "trip-1", { perDay: 2 }, bangkok("2027-01-09T17:00:00.000Z")),
+      await checkLimit(db, "slip-images", "trip-1", { perDay: 2 }, bangkok("2027-01-10T09:00:00.000Z")),
+      await checkLimit(db, "slip-images", "trip-1", { perDay: 2 }, bangkok("2027-01-10T16:59:59.999Z")),
+    ];
+    expect(day).toEqual([true, true, false]);
+    expect(await checkLimit(db, "slip-images", "trip-1", { perDay: 2 }, bangkok("2027-01-10T17:00:00.000Z"))).toBe(true);
+  });
+
+  it("counts each key and keeps day and minute counters apart", async () => {
+    const { db } = fakeTablesDb();
+    expect(await checkLimit(db, "slip-images", "trip-1", { perDay: 1 }, AT)).toBe(true);
+    expect(await checkLimit(db, "slip-images", "trip-2", { perDay: 1 }, AT)).toBe(true);
+    expect(await checkLimit(db, "slip-images", "trip-1", { perMinute: 1 }, AT)).toBe(true);
+    expect(await checkLimit(db, "slip-images", "trip-1", { perDay: 1 }, later(60 * 60_000))).toBe(false);
+  });
+});
+
 describe("deleteOldLimitWindows", () => {
-  it("deletes counters older than an hour and keeps the recent ones", async () => {
+  it("deletes counters older than a day and keeps the recent ones", async () => {
     const fake = fakeTablesDb();
     vi.useFakeTimers({ now: AT, toFake: ["Date"] });
     await checkLimit(fake.db, "write", ANN, { perMinute: 5 }, AT);
-    vi.setSystemTime(later(2 * 60 * 60_000));
-    await checkLimit(fake.db, "write", BEN, { perMinute: 5 }, later(2 * 60 * 60_000));
-    expect(await deleteOldLimitWindows(fake.db, later(2 * 60 * 60_000))).toBe(1);
+    vi.setSystemTime(later(25 * 60 * 60_000));
+    await checkLimit(fake.db, "write", BEN, { perMinute: 5 }, later(25 * 60 * 60_000));
+    expect(await deleteOldLimitWindows(fake.db, later(25 * 60 * 60_000))).toBe(1);
     expect(fake.tables("rate_limits")).toHaveLength(1);
+  });
+
+  it("keeps a day counter until its day is over, so a sweep never resets a daily cap", async () => {
+    const fake = fakeTablesDb();
+    const morning = new Date("2027-01-09T17:30:00.000Z"); // 00:30 in Bangkok
+    vi.useFakeTimers({ now: morning, toFake: ["Date"] });
+    expect(await checkLimit(fake.db, "slip-images", "trip-1", { perDay: 1 }, morning)).toBe(true);
+    const evening = new Date("2027-01-10T16:30:00.000Z"); // 23:30 in Bangkok, the same day
+    expect(await deleteOldLimitWindows(fake.db, evening)).toBe(0);
+    expect(await checkLimit(fake.db, "slip-images", "trip-1", { perDay: 1 }, evening)).toBe(false);
   });
 });
 

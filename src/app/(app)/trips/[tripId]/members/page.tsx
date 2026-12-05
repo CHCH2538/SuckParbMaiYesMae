@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Link as LinkIcon } from "lucide-react";
 import { buttonVariants, Icon, TopBar } from "@/components/tp";
+import { freshSignInHref } from "@/server/auth/fresh-sign-in";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getMyPromptPayFor } from "@/server/data/account-promptpay";
@@ -68,7 +69,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
   return (
     <main className="flex flex-1 flex-col pb-8">
       <TopBar title={format(t.list.title, { count: page.members.length })} backHref={tripPath} />
-      <HolderRequest tripId={tripId} request={holderRequest} />
+      <HolderRequest tripId={tripId} request={holderRequest} reauthHref={freshSignInHref(base)} />
       {account ? (
         <div className="mb-space-4">
           <ReceivingAccountRow kind={account.kind} masked={account.masked} href={`${tripPath}/promptpay`} />

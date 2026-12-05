@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
+import { needsFreshSignIn } from "@/server/auth/fresh-sign-in";
 import { runAction } from "@/server/data";
 import { changeReceivingAccount } from "@/server/data/pool-wallets";
-import { backHrefOf } from "./back-href";
+import { backHrefOf, changeHrefOf } from "./back-href";
 
 const field = (formData: FormData, name: string) => {
   const value = formData.get(name);
@@ -28,6 +29,8 @@ export async function changeReceivingAccountAction(
     promptPayId: field(formData, "promptPayId"),
     promptPayQr: field(formData, "promptPayQr"),
   });
+  // The sign-in got too old while the form was open: this screen asks for a fresh one (SUC-48).
+  if (needsFreshSignIn(result)) redirect(changeHrefOf(tripId, from));
   if (!result.ok) return result;
   revalidatePath("/trips/[tripId]", "layout");
   redirect(`${backHrefOf(tripId, from)}?accountChanged=1`);

@@ -11,6 +11,7 @@ import { createTrip } from "@/server/data/trips";
 import { fakeSlipImages } from "./fake-slip-images";
 import { fakeSlipJpeg, slipQrText } from "./fake-slip";
 import { fakeTablesDb } from "./fake-tables-db";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 export const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
 export const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
@@ -54,7 +55,7 @@ export async function setup() {
   await joinTrip.execute(mint(), { token });
   await addNameOnlyMember.execute(ton(), { tripId, name: "น้อง" });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: "0898765432" });
   at("2026-12-02T03:00:00.000Z");
   const { collectionId } = await createCollection.execute(ton(), { tripId, amount: "10,000", dueDate: "2027-01-15" });
   at("2026-12-03T03:00:00.000Z");
