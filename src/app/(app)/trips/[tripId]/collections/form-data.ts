@@ -26,8 +26,9 @@ export function toNewCollectionResult(result: ActionResult<unknown>): ActionResu
   return { ...result, issues: result.issues.map((i) => ({ ...i, path: i.path.replace(/^amounts\./, "amount.") })) };
 }
 
-/** S08 record. The method is sent only when one was picked. */
+/** S08 record. The method is sent only when one was picked; the one-time key when the form has one. */
 export function recordPaymentInput(tripId: string, collectionId: string, formData: FormData) {
+  const requestKey = text(formData, "requestKey");
   return {
     tripId,
     collectionId,
@@ -36,6 +37,7 @@ export function recordPaymentInput(tripId: string, collectionId: string, formDat
     receivedDate: text(formData, "receivedDate"),
     method: text(formData, "method"),
     note: text(formData, "note"),
+    ...(requestKey && { requestKey }),
   };
 }
 
