@@ -1,0 +1,370 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`settlementClosedCard (C7b) > matches its snapshot 1`] = `
+{
+  "altText": "โตเกียว 5 วัน: เคลียร์ครบ ปิดทริป · ใช้ไปทั้งหมด ฿42,500",
+  "contents": {
+    "body": {
+      "contents": [
+        {
+          "color": "#0A0F2C",
+          "size": "15px",
+          "text": "ทุกคนเคลียร์ครบแล้ว",
+          "type": "text",
+          "weight": "bold",
+          "wrap": true,
+        },
+        {
+          "contents": [
+            {
+              "color": "#4A4F66",
+              "flex": 0,
+              "size": "14px",
+              "text": "ใช้ไปทั้งหมด",
+              "type": "text",
+              "wrap": false,
+            },
+            {
+              "align": "end",
+              "color": "#0A0F2C",
+              "size": "14px",
+              "text": "฿42,500",
+              "type": "text",
+              "weight": "bold",
+              "wrap": true,
+            },
+          ],
+          "layout": "horizontal",
+          "margin": "12px",
+          "spacing": "md",
+          "type": "box",
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "paddingBottom": "8px",
+      "type": "box",
+    },
+    "footer": {
+      "contents": [
+        {
+          "action": {
+            "label": "ดูสรุปทริป",
+            "type": "uri",
+            "uri": "https://liff.line.me/1234567890-AbCdEfGh/trips/t1/settlement",
+          },
+          "color": "#0A0F2C",
+          "height": "md",
+          "style": "primary",
+          "type": "button",
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "paddingTop": "4px",
+      "type": "box",
+    },
+    "header": {
+      "backgroundColor": "#FF5A3C",
+      "contents": [
+        {
+          "backgroundColor": "#FFD84D",
+          "contents": [
+            {
+              "type": "filler",
+            },
+          ],
+          "cornerRadius": "42px",
+          "height": "84px",
+          "layout": "vertical",
+          "offsetEnd": "-24px",
+          "offsetTop": "-24px",
+          "position": "absolute",
+          "type": "box",
+          "width": "84px",
+        },
+        {
+          "color": "#0A0F2C",
+          "size": "13px",
+          "text": "ทริปป่วน · โตเกียว 5 วัน",
+          "type": "text",
+          "wrap": false,
+        },
+        {
+          "color": "#0A0F2C",
+          "margin": "2px",
+          "size": "17px",
+          "text": "เคลียร์ครบ ปิดทริป",
+          "type": "text",
+          "weight": "bold",
+          "wrap": true,
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "type": "box",
+    },
+    "size": "kilo",
+    "type": "bubble",
+  },
+  "type": "flex",
+}
+`;
+
+exports[`settlementProgressCard (C7a) > matches its snapshot 1`] = `
+{
+  "altText": "โตเกียว 5 วัน: เคลียร์แล้ว 2 จาก 5 รายการ",
+  "contents": {
+    "body": {
+      "contents": [
+        {
+          "backgroundColor": "#E6E1D6",
+          "contents": [
+            {
+              "backgroundColor": "#FF5A3C",
+              "contents": [
+                {
+                  "type": "filler",
+                },
+              ],
+              "cornerRadius": "4px",
+              "height": "8px",
+              "layout": "vertical",
+              "type": "box",
+              "width": "40%",
+            },
+          ],
+          "cornerRadius": "4px",
+          "height": "8px",
+          "layout": "vertical",
+          "margin": "4px",
+          "type": "box",
+        },
+        {
+          "contents": [
+            {
+              "color": "#4A4F66",
+              "flex": 0,
+              "size": "14px",
+              "text": "เหลือ",
+              "type": "text",
+              "wrap": false,
+            },
+            {
+              "align": "end",
+              "color": "#0A0F2C",
+              "size": "14px",
+              "text": "3 รายการ",
+              "type": "text",
+              "weight": "bold",
+              "wrap": true,
+            },
+          ],
+          "layout": "horizontal",
+          "margin": "12px",
+          "spacing": "md",
+          "type": "box",
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "paddingBottom": "8px",
+      "type": "box",
+    },
+    "footer": {
+      "contents": [
+        {
+          "action": {
+            "label": "ดูความคืบหน้า",
+            "type": "uri",
+            "uri": "https://liff.line.me/1234567890-AbCdEfGh/trips/t1/settlement",
+          },
+          "color": "#0A0F2C",
+          "height": "md",
+          "style": "primary",
+          "type": "button",
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "paddingTop": "4px",
+      "type": "box",
+    },
+    "header": {
+      "backgroundColor": "#FF5A3C",
+      "contents": [
+        {
+          "backgroundColor": "#FFD84D",
+          "contents": [
+            {
+              "type": "filler",
+            },
+          ],
+          "cornerRadius": "42px",
+          "height": "84px",
+          "layout": "vertical",
+          "offsetEnd": "-24px",
+          "offsetTop": "-24px",
+          "position": "absolute",
+          "type": "box",
+          "width": "84px",
+        },
+        {
+          "color": "#0A0F2C",
+          "size": "13px",
+          "text": "ทริปป่วน · โตเกียว 5 วัน",
+          "type": "text",
+          "wrap": false,
+        },
+        {
+          "color": "#0A0F2C",
+          "margin": "2px",
+          "size": "17px",
+          "text": "เคลียร์แล้ว 2 จาก 5 รายการ",
+          "type": "text",
+          "weight": "bold",
+          "wrap": true,
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "type": "box",
+    },
+    "size": "kilo",
+    "type": "bubble",
+  },
+  "type": "flex",
+}
+`;
+
+exports[`settlementStartedCard (C6) > matches its snapshot 1`] = `
+{
+  "altText": "โตเกียว 5 วัน: ทริปจบแล้ว ได้เวลาเคลียร์เงิน · ใช้ไปทั้งหมด ฿42,500 · 5 รายการโอน",
+  "contents": {
+    "body": {
+      "contents": [
+        {
+          "contents": [
+            {
+              "color": "#4A4F66",
+              "flex": 0,
+              "size": "14px",
+              "text": "ใช้ไปทั้งหมด",
+              "type": "text",
+              "wrap": false,
+            },
+            {
+              "align": "end",
+              "color": "#0A0F2C",
+              "size": "14px",
+              "text": "฿42,500",
+              "type": "text",
+              "weight": "bold",
+              "wrap": true,
+            },
+          ],
+          "layout": "horizontal",
+          "spacing": "md",
+          "type": "box",
+        },
+        {
+          "color": "#E6E1D6",
+          "margin": "8px",
+          "type": "separator",
+        },
+        {
+          "contents": [
+            {
+              "color": "#4A4F66",
+              "flex": 0,
+              "size": "14px",
+              "text": "รายการโอน",
+              "type": "text",
+              "wrap": false,
+            },
+            {
+              "align": "end",
+              "color": "#0A0F2C",
+              "size": "14px",
+              "text": "5 รายการ",
+              "type": "text",
+              "weight": "bold",
+              "wrap": true,
+            },
+          ],
+          "layout": "horizontal",
+          "margin": "8px",
+          "spacing": "md",
+          "type": "box",
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "paddingBottom": "8px",
+      "type": "box",
+    },
+    "footer": {
+      "contents": [
+        {
+          "action": {
+            "label": "ดูว่าต้องโอนให้ใคร",
+            "type": "uri",
+            "uri": "https://liff.line.me/1234567890-AbCdEfGh/trips/t1/settlement",
+          },
+          "color": "#0A0F2C",
+          "height": "md",
+          "style": "primary",
+          "type": "button",
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "paddingTop": "4px",
+      "type": "box",
+    },
+    "header": {
+      "backgroundColor": "#FF5A3C",
+      "contents": [
+        {
+          "backgroundColor": "#FFD84D",
+          "contents": [
+            {
+              "type": "filler",
+            },
+          ],
+          "cornerRadius": "42px",
+          "height": "84px",
+          "layout": "vertical",
+          "offsetEnd": "-24px",
+          "offsetTop": "-24px",
+          "position": "absolute",
+          "type": "box",
+          "width": "84px",
+        },
+        {
+          "color": "#0A0F2C",
+          "size": "13px",
+          "text": "ทริปป่วน · โตเกียว 5 วัน",
+          "type": "text",
+          "wrap": false,
+        },
+        {
+          "color": "#0A0F2C",
+          "margin": "2px",
+          "size": "17px",
+          "text": "ทริปจบแล้ว ได้เวลาเคลียร์เงิน",
+          "type": "text",
+          "weight": "bold",
+          "wrap": true,
+        },
+      ],
+      "layout": "vertical",
+      "paddingAll": "16px",
+      "type": "box",
+    },
+    "size": "kilo",
+    "type": "bubble",
+  },
+  "type": "flex",
+}
+`;

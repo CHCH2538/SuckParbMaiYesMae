@@ -64,6 +64,7 @@ import { ReceiptsDemos } from "./receipts-demos";
 import { MoneyHolderDemos } from "./money-holder-demos";
 import { LinkTripPicker } from "@/app/(app)/link-trip/_components/link-trip-picker";
 import { TripsCascadeDemo } from "./trips-cascade-demo";
+import { AccountDemos } from "./account-demos";
 import {
   ButtonDemo,
   CelebrationDemo,
@@ -689,6 +690,10 @@ export default function PreviewPage() {
 
       <Block id="balance" name="Balance (SUC-24)">
         <BalanceDemos />
+      </Block>
+
+      <Block id="account" name="Account: my data, delete account (SUC-54)">
+        <AccountDemos />
       </Block>
 
       <Block id="create-trip" name="Create trip (SUC-8)">

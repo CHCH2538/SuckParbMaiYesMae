@@ -9,7 +9,7 @@ import { format, getStrings } from "@/strings";
 import { groupMayShowPerPersonAmount } from "./group-disclosure";
 import { bahtParts, formatBaht, type Satang } from "./money";
 import { formatThaiDate, formatThaiDateRange } from "./thai-date";
-import { resolveTripColors, type TripColors } from "./trip-theme";
+import { contrastRatio, MIN_UI_CONTRAST, resolveTripColors, type TripColors } from "./trip-theme";
 
 type Flex = Record<string, unknown>;
 
@@ -180,5 +180,89 @@ export function tripInviteCard(input: TripInviteCardInput): FlexShareMessage {
       ],
     ),
     footer: button(t.join, input.joinUrl),
+  });
+}
+
+// ---------------------------------------------------------------- Settlement (C6, C7)
+// Group rule (SUC-55, SUC-56 M6): the group sees counts and the Trip's total spent, never a Balance, a
+// transfer amount or a name. The inputs below carry none, so a card can't show one.
+
+export type SettlementStartedCardInput = {
+  tripName: string;
+  colors: TripColors;
+  /** What the Trip spent in total: one figure for the whole group, not anyone's own. */
+  totalSpentSatang: Satang;
+  /** How many transfers the Settlement made. */
+  transferCount: number;
+  /** Opens the Settling home (S06c transfers). */
+  url: string;
+};
+
+export type SettlementProgressCardInput = {
+  tripName: string;
+  colors: TripColors;
+  doneCount: number;
+  totalCount: number;
+  /** Opens S06c progress. */
+  url: string;
+};
+
+export type SettlementClosedCardInput = {
+  tripName: string;
+  colors: TripColors;
+  totalSpentSatang: Satang;
+  /** Opens the Closed home (S06d). */
+  url: string;
+};
+
+/** A progress bar: an 8px #E6E1D6 track, the fill in the Trip colour, or navy when that is too light on white. */
+const progressBar = (done: number, total: number, colors: TripColors): Flex => {
+  const percent = total > 0 ? Math.max(0, Math.min(100, Math.round((done / total) * 100))) : 0;
+  const fill = contrastRatio(colors.bg, "#FFFFFF") >= MIN_UI_CONTRAST ? colors.bg : C.navy;
+  return vbox(
+    percent > 0 ? [vbox([filler()], { width: `${percent}%`, height: "8px", backgroundColor: fill, cornerRadius: "4px" })] : [filler()],
+    { height: "8px", backgroundColor: C.rule, cornerRadius: "4px", margin: "4px" },
+  );
+};
+
+/**
+ * C6 "Settlement started": the Trip is over, what it spent, how many transfers; one button to the
+ * Settling home. With no transfers (everyone already square) there is nothing to settle, so this is the
+ * closed card (C7b): the one place that rule lives.
+ */
+export function settlementStartedCard(input: SettlementStartedCardInput): FlexShareMessage {
+  if (input.transferCount === 0) return settlementClosedCard(input);
+  const t = getStrings().share.settlementStarted;
+  const total = formatBaht(input.totalSpentSatang);
+  return card(format(t.alt, { trip: input.tripName, title: t.title, total, count: input.transferCount }), {
+    header: head(input.tripName, t.title, input.colors),
+    body: kvList([
+      [t.spent, total],
+      [t.transfers, format(t.transfersValue, { count: input.transferCount })],
+    ]),
+    footer: button(t.open, input.url),
+  });
+}
+
+/** C7a "Settlement progress": how many are cleared of all, a bar, how many are left. No names, no amounts. */
+export function settlementProgressCard(input: SettlementProgressCardInput): FlexShareMessage {
+  const t = getStrings().share.settlementProgress;
+  const values = { trip: input.tripName, done: input.doneCount, total: input.totalCount };
+  const left = Math.max(0, input.totalCount - input.doneCount);
+  return card(format(t.alt, values), {
+    header: head(input.tripName, format(t.title, values), input.colors),
+    body: [progressBar(input.doneCount, input.totalCount, input.colors), ...kvList([[t.left, format(t.leftValue, { left })]], "12px")],
+    footer: button(t.open, input.url),
+  });
+}
+
+/** C7b "Trip closed": everyone is settled, said in words (never a ฿0 Balance row), and what the Trip spent. */
+export function settlementClosedCard(input: SettlementClosedCardInput): FlexShareMessage {
+  const t = getStrings().share.settlementClosed;
+  const total = formatBaht(input.totalSpentSatang);
+  return card(format(t.alt, { trip: input.tripName, title: t.title, total }), {
+    header: head(input.tripName, t.title, input.colors),
+    body: [text(t.everyone, { size: "15px", weight: "bold" }), ...kvList([[t.spent, total]], "12px")],
+    footer: button(t.open, input.url),
   });
 }

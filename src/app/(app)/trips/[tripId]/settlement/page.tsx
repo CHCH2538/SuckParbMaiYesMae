@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { Banner, TopBar } from "@/components/tp";
+import { settlementProgressCard } from "@/domain/share-cards";
 import { bangkokToday } from "@/domain/trip-phase";
+import { resolveTripColors } from "@/domain/trip-theme";
 import { requireActor } from "@/server/auth/session";
 import { appUrl } from "@/server/app-url";
 import { getDataContext } from "@/server/data";
@@ -8,7 +10,9 @@ import { getPayeeAccountChangedFor } from "@/server/data/account-promptpay";
 import { isClosedTripFor } from "@/server/data/pool-expenses";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { getSettlementFor, isTryAgain } from "@/server/data/settlement";
+import { getTripFor } from "@/server/data/trips";
 import { getStrings } from "@/strings";
+import { themeKey } from "../../_components/look-draft";
 import { ShareToGroupButton } from "../_components/share-to-group-button";
 import { markTransferSentAction, receiveTransferAction } from "./actions";
 import { SettlementList } from "./_components/settlement-list";
@@ -28,8 +32,8 @@ export default async function SettlementPage({ params, searchParams }: PageProps
   await requireActor(listPath);
   const ctx = await getDataContext();
   const today = bangkokToday();
-  const view = await getSettlementFor(ctx, tripId, { today });
-  if (!view) notFound();
+  const [view, trip] = await Promise.all([getSettlementFor(ctx, tripId, { today }), getTripFor(ctx, tripId)]);
+  if (!view || !trip) notFound();
 
   const t = getStrings().settlement;
   const top = <TopBar title={t.list.screenTitle} backHref={tripPath} />;
@@ -45,13 +49,17 @@ export default async function SettlementPage({ params, searchParams }: PageProps
   if (!view.started) redirect(tripPath);
 
   const transfers = view.transfers.map((x) => uiTransferOf(tripId, x));
+  // SUC-42 C7a: counts only. Where the picker can't open, LINE's share link carries the plain text.
   const shareText = settlementProgressShareText({ tripName: view.tripName, transfers, url: appUrl(listPath) });
+  const progressCard = settlementProgressCard({
+    tripName: view.tripName,
+    colors: resolveTripColors(themeKey(trip.look.theme)),
+    doneCount: transfers.filter((x) => x.status === "received").length,
+    totalCount: transfers.length,
+    url: appUrl(listPath),
+  });
   const shareSlot = (
-    <ShareToGroupButton
-      messages={[{ type: "text", text: shareText }]}
-      fallbackUrl={`https://line.me/R/share?text=${encodeURIComponent(shareText)}`}
-      label={t.share.button}
-    />
+    <ShareToGroupButton messages={[progressCard]} fallbackUrl={`https://line.me/R/share?text=${encodeURIComponent(shareText)}`} label={t.share.button} />
   );
 
   const openId = typeof query.transfer === "string" ? query.transfer : null;

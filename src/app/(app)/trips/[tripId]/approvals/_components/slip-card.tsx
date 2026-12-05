@@ -8,6 +8,7 @@ import type { SlipToReview } from "@/server/data/slip-review";
 import { format, getStrings } from "@/strings";
 import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
 import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
+import { slipBlocker, slipSenderName } from "./slip-blocker";
 
 /** Element IDs of the card's buttons, so a closed sheet can hand focus back to the one that opened it. */
 export const slipOpenerId = {
@@ -40,7 +41,8 @@ function Warning({ label, help }: { label: string; help: string }) {
 
 export function SlipCard({ slip, today, confirmHref, rejectHref, canDecide }: SlipCardProps) {
   const t = getStrings().approvals;
-  const name = slip.memberName;
+  const name = slipSenderName(slip);
+  const blocker = slipBlocker(slip);
   const where = slip.collection ? collectionLabel(slip.collection.number, slip.collection.name ?? undefined) : t.noCollection;
   return (
     <article className="mt-3 border-t-2 border-ink pt-3 first:border-t-0">
@@ -57,8 +59,12 @@ export function SlipCard({ slip, today, confirmHref, rejectHref, canDecide }: Sl
           ) : null}
           <p className="m-0 text-small text-ink-muted">{format(t.sent, { time: formatThaiTime(slip.sentAt, today) })}</p>
 
-          {slip.isForEarlierHolder ? (
+          {blocker === "earlierHolder" ? (
             <Warning label={t.earlierHolder} help={t.earlierHolderHelp} />
+          ) : blocker === "removedMember" ? (
+            <Warning label={t.removedMember} help={t.removedMemberHelp} />
+          ) : blocker === "settling" ? (
+            <Warning label={t.settling} help={t.settlingHelp} />
           ) : (
             <>
               {slip.isUnchecked ? (
@@ -82,7 +88,7 @@ export function SlipCard({ slip, today, confirmHref, rejectHref, canDecide }: Sl
           <Link id={slipOpenerId.reject(slip.slipId)} href={rejectHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t.reject}
           </Link>
-          {slip.isForEarlierHolder ? null : (
+          {blocker ? null : (
             <Link id={slipOpenerId.confirm(slip.slipId)} href={confirmHref} className={buttonVariants({ size: "sm" })}>
               {t.received}
             </Link>

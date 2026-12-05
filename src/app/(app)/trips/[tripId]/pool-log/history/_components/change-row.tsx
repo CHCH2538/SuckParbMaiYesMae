@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowRight, Trash2 } from "lucide-react";
+import { ArrowRight, Ban, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, Pill, Reason } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { bangkokDay, formatThaiDate, formatThaiTime } from "@/domain/thai-date";
@@ -19,21 +19,25 @@ const collectionLabel = (subject: CollectionSubject, t: Strings) =>
 export function changeTitle(change: ChangeEntry, t: Strings = getStrings().poolLog): string {
   const actor = memberName(change.actor, t);
   const { subject } = change;
+  // Only a payment is ever voided (SUC-56 M5); anything else would read as removed.
+  const action = change.action === "void" ? "delete" : change.action;
   switch (subject.kind) {
     case "collectionPayment": {
       const member = memberName(subject.member, t);
       const template =
-        change.action === "create"
-          ? subject.via === "slip"
-            ? t.history.payment.createSlip
-            : t.history.payment.createManual
-          : t.history.payment[change.action];
+        change.action === "void"
+          ? getStrings().voidPayment.history.title
+          : action === "create"
+            ? subject.via === "slip"
+              ? t.history.payment.createSlip
+              : t.history.payment.createManual
+            : t.history.payment[action];
       return format(template, { actor, member });
     }
     case "collection":
-      return format(t.history.collectionChange[change.action], { actor, collection: collectionLabel(subject, t) });
+      return format(t.history.collectionChange[action], { actor, collection: collectionLabel(subject, t) });
     case "poolExpense":
-      return format(t.history.expense[change.action], { actor, title: subject.title });
+      return format(t.history.expense[action], { actor, title: subject.title });
   }
 }
 
@@ -119,10 +123,10 @@ function FieldLine({ change, field, t }: { change: ChangeEntry; field: ChangeFie
       </>
     );
     spoken = format(t.history.sr.edit, { field: label, before: b.text, after: a.text });
-  } else if (change.action === "delete") {
+  } else if (change.action === "delete" || change.action === "void") {
     const b = before ?? blank;
     shown = <del className="text-ink-muted decoration-2">{b.node}</del>;
-    spoken = format(t.history.sr.delete, { field: label, value: b.text });
+    spoken = format(change.action === "void" ? getStrings().voidPayment.history.sr : t.history.sr.delete, { field: label, value: b.text });
   } else {
     const a = after ?? blank;
     shown = <span className="font-semibold">{a.node}</span>;
@@ -164,6 +168,10 @@ export function ChangeRow({ change, day }: ChangeRowProps) {
           {change.action === "delete" ? (
             <Pill variant="alert" icon={Trash2} className="shrink-0">
               {t.history.deleted}
+            </Pill>
+          ) : change.action === "void" ? (
+            <Pill variant="alert" icon={Ban} className="shrink-0">
+              {getStrings().voidPayment.voided}
             </Pill>
           ) : null}
         </div>

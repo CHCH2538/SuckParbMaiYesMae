@@ -21,6 +21,7 @@ import { itinerary } from "./itinerary";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
 import { myPromptPay } from "./my-promptpay";
+import { account } from "./account";
 import { pay } from "./pay";
 import { poolLog } from "./pool-log";
 import { share } from "./share";
@@ -40,6 +41,7 @@ import { settlement } from "./settlement";
 import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
 import { claudeConnection } from "./claude-connection";
+import { voidPayment } from "./void-payment";
 
 export const en = {
   app,
@@ -47,6 +49,7 @@ export const en = {
   trip,
   members,
   myPromptPay,
+  account,
   leftMember,
   createTrip,
   signIn,
@@ -59,6 +62,7 @@ export const en = {
   slip,
   approvals,
   poolLog,
+  voidPayment,
   expenses,
   advances,
   sideExpenses,

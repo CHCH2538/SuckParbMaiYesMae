@@ -1,0 +1,84 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Download, QrCode, Trash2 } from "lucide-react";
+import { Avatar, Icon, List, ListRow, RowIcon, Section, buttonVariants, type AvatarHead } from "@/components/tp";
+import { getStrings } from "@/strings";
+
+/** IDs of the links that open a sheet, so focus goes back to them when it closes (useReturnFocus). */
+export const accountOpenerIds = { delete: "account-delete-opener" } as const;
+
+export type AccountOverviewProps = {
+  /** The signed-in person: their LINE display name, and the head colour they show with elsewhere. */
+  me: { name: string; head?: AvatarHead };
+  /** The language control, placed by dev: `<LanguageSwitch current={locale} action={setLocaleAction} />`. */
+  language: ReactNode;
+  /** My PromptPay (`/account/promptpay`). */
+  promptPayHref: string;
+  /**
+   * The export route: a GET that answers with one JSON file (profile, the Trips they're in, the records
+   * they made) and `Content-Disposition: attachment`. A plain link with `download`, not a Next.js Link,
+   * so the browser saves the file instead of routing to it.
+   */
+  exportHref: string;
+  /** Opens the delete sheet (`?delete=1`). */
+  deleteHref: string;
+};
+
+/**
+ * The body of /account (S18, SUC-54), under the TopBar dev places ("บัญชี"). Profile from LINE, the
+ * language, My PromptPay, a download of the person's own data, and at the foot, set apart and quiet,
+ * the way to delete the account: its danger style waits for the confirm sheet.
+ */
+export function AccountOverview({ me, language, promptPayHref, exportHref, deleteHref }: AccountOverviewProps) {
+  const strings = getStrings();
+  const t = strings.account;
+  return (
+    <div className="flex flex-1 flex-col pb-8">
+      <div className="flex items-center gap-4 pt-4">
+        <Avatar name={me.name} head={me.head} size="lg" />
+        <div className="min-w-0">
+          <p className="m-0 text-[20px] leading-[1.3] font-bold [overflow-wrap:anywhere]">{me.name}</p>
+          <p className="m-0 text-small text-ink-muted">{t.profile.sub}</p>
+          <p className="m-0 text-small text-ink-muted">{t.profile.note}</p>
+        </div>
+      </div>
+
+      <Section title={t.language}>
+        <div className="mt-3">{language}</div>
+      </Section>
+
+      <Section title={t.settlement}>
+        <List className="mt-1">
+          <ListRow
+            href={promptPayHref}
+            lead={<RowIcon icon={QrCode} direction="in" />}
+            title={strings.myPromptPay.row.title}
+            sub={t.promptPaySub}
+            chevron
+          />
+        </List>
+      </Section>
+
+      <Section title={t.data.title}>
+        <p className="m-0 mt-2 max-w-[40ch] text-body text-pretty">{t.data.lead}</p>
+        <div className="mt-3">
+          <a href={exportHref} download className={buttonVariants({ variant: "secondary" })}>
+            <Icon icon={Download} />
+            {t.data.download}
+          </a>
+        </div>
+      </Section>
+
+      {/* Set apart at the foot: a hairline, room above, and a ghost link, not a red button. */}
+      <div className="mt-auto pt-space-7">
+        <div className="grid justify-items-start gap-1 border-t border-line pt-space-4">
+          <Link id={accountOpenerIds.delete} href={deleteHref} scroll={false} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <Icon icon={Trash2} size={18} />
+            {t.deleteLink}
+          </Link>
+          <p className="m-0 max-w-[36ch] text-small text-pretty text-ink-muted">{t.deleteHelp}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
