@@ -78,6 +78,24 @@ describe("web sign-in with the /start cookie (the usual browser)", () => {
   });
 });
 
+describe("a fresh sign-in (SUC-48)", () => {
+  it("forces LINE's sign-in screen and comes back to the same screen, opening a new session", async () => {
+    const { authorizeUrl, cookieValue } = await beginWebLogin(ORIGIN, "/trips/t1/promptpay?from=settings", fake.db, { forceLogin: true });
+    const url = new URL(authorizeUrl);
+    expect(url.searchParams.get("prompt")).toBe("login");
+    expect(await back({ state: url.searchParams.get("state")!, code: "c" }, cookieValue)).toEqual({
+      outcome: "signed-in",
+      returnTo: "/trips/t1/promptpay?from=settings",
+    });
+    expect(started).toEqual([FRIEND]);
+  });
+
+  it("an ordinary sign-in does not force the screen (auto login inside LINE keeps working)", async () => {
+    const { authorizeUrl } = await beginWebLogin(ORIGIN, "/", fake.db);
+    expect(new URL(authorizeUrl).searchParams.has("prompt")).toBe(false);
+  });
+});
+
 describe("web sign-in that comes back without the /start cookie (the LINE-app hop)", () => {
   it("verifies with LINE but opens no session until the person confirms their own name", async () => {
     const { state } = await start();

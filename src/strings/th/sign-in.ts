@@ -22,4 +22,16 @@ export const signIn = {
   confirmBody: "เช็กก่อนว่าเป็นบัญชี LINE ของคุณ ถ้าไม่ใช่ กด “ไม่ใช่ฉัน”",
   confirmButton: "ใช่ เข้าสู่ระบบ",
   notMe: "ไม่ใช่ฉัน",
+
+  // A fresh sign-in (SUC-48): changing where money is paid needs a LINE sign-in in the last 10 minutes.
+  // The person goes through LINE and comes back to the same screen.
+  fresh: {
+    title: "ยืนยันกับ LINE อีกครั้ง",
+    receivingAccount: "เพื่อความปลอดภัย ยืนยันตัวตนกับ LINE อีกครั้งก่อนเปลี่ยนบัญชีรับเงิน",
+    myPromptPay: "เพื่อความปลอดภัย ยืนยันตัวตนกับ LINE อีกครั้งก่อนเปลี่ยนพร้อมเพย์รับเงินของคุณ",
+    why: "กันไม่ให้คนที่หยิบมือถือคุณไปเปลี่ยนบัญชีที่เพื่อนโอนเงินเข้า",
+    button: "ยืนยันด้วย LINE",
+    going: "กำลังไปที่ LINE…",
+    later: "ไว้ก่อน",
+  },
 };

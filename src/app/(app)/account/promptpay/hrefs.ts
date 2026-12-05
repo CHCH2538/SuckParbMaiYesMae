@@ -13,6 +13,18 @@ export function backHrefOf(fromTrip: string | undefined): string {
   return fromTrip ? `/trips/${fromTrip}/members` : "/";
 }
 
+/**
+ * This screen, keeping a checked Trip ID. `reauth`: a save was refused for a sign-in too old for a change,
+ * so the screen asks for a fresh one (SUC-48).
+ */
+export function screenHrefOf(fromTrip: string | undefined, options: { reauth?: boolean } = {}): string {
+  const query = new URLSearchParams();
+  if (fromTrip) query.set("from", fromTrip);
+  if (options.reauth) query.set("reauth", "1");
+  const search = query.toString();
+  return search ? `/account/promptpay?${search}` : "/account/promptpay";
+}
+
 /** After a save or remove: back to the Members screen with the toast, else this screen with it. */
 export function doneHrefOf(fromTrip: string | undefined, toast: MyPromptPayToast): string {
   return fromTrip ? `/trips/${fromTrip}/members?promptPay=${toast}` : `/account/promptpay?promptPay=${toast}`;

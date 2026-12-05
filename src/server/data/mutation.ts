@@ -2,8 +2,12 @@ import "server-only";
 import type { TablesDB } from "node-appwrite";
 import { z } from "zod";
 
-/** The signed-in person making the change. `userId` is their LINE user ID. */
-export type Actor = { userId: string; name: string };
+/**
+ * The signed-in person making the change. `userId` is their LINE user ID. `signedInAt` (ISO time) is
+ * when their current web session opened, i.e. their last LINE sign-in (SUC-48, fresh-sign-in.ts). It is
+ * missing for actors that didn't sign in on the web (the bot), and they never count as freshly signed in.
+ */
+export type Actor = { userId: string; name: string; signedInAt?: string };
 
 /**
  * What every mutation gets: who is acting (from the session cookie, never the request body) and the

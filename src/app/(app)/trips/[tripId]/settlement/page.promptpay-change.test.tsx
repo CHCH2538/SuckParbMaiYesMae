@@ -34,7 +34,8 @@ const { default: SettlementPage } = await import("./page");
 const TON = { userId: "U0123456789abcdef0123456789abcdef", name: "ต้น" };
 const PRAE = { userId: "Ufedcba9876543210fedcba9876543210", name: "แพร" };
 const GUY = { userId: "U11111111111111111111111111111111", name: "กาย" };
-const as = (actor: MutationContext["actor"]): MutationContext => ({ actor, db: state.fake!.db });
+/** Signed in with LINE just now: a change of PromptPay needs a fresh sign-in (SUC-48). */
+const as = (actor: MutationContext["actor"]): MutationContext => ({ actor: actor && { ...actor, signedInAt: new Date().toISOString() }, db: state.fake!.db });
 const notice = (date: string) => format(getStrings().receivingAccount.notice.title, { name: "แพร", date: formatThaiDate(date) });
 
 /**

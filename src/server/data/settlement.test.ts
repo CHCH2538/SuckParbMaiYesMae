@@ -511,7 +511,8 @@ describe("recalculatedOn: the Bangkok day of the latest money-record change afte
     at("2027-01-14T03:00:00Z");
     await markTransferReceived.execute(guy(), { tripId, transferId: idOf("แพร", "Guy"), version });
     await bringBackMember.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
-    await changeReceivingAccount.execute(prae(), { tripId, promptPayId: "0811111111" });
+    // Changing it needs a fresh LINE sign-in (SUC-48): signed in just now.
+    await changeReceivingAccount.execute(as({ userId: PRAE, name: "แพร", signedInAt: new Date().toISOString() }), { tripId, promptPayId: "0811111111" });
     expect(actions(tripId)).toEqual(expect.arrayContaining(["settlement_transfer_received", "member_brought_back", "promptpay_changed"]));
     expect((await viewOf(guy(), tripId)).recalculatedOn).toBeNull();
   });
