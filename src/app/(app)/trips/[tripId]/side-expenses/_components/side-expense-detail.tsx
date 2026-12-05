@@ -5,10 +5,11 @@ import type { ReactNode } from "react";
 import { History, Lock, LogOut, Pencil, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, List, ListRow, Pill, RowIcon, Section, TopBar } from "@/components/tp";
 import { formatThaiDate, formatThaiTime } from "@/domain/thai-date";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { memberLabel, perPersonText } from "../../expenses/_components/expense-format";
 import { SideNote, SideTile } from "./side-mark";
 import type { SideExpenseDetailData } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type SideExpenseDetailProps = {
   sideExpense: SideExpenseDetailData;
@@ -61,7 +62,7 @@ function MemberName({ member, left }: { member: SideExpenseDetailData["paidBy"];
  * tile and "ไม่ผ่านกองกลาง"), then who paid, what each Member owes them, and how it is settled.
  */
 export function SideExpenseDetail({ sideExpense: e, manage, closed, historyHref, backHref }: SideExpenseDetailProps) {
-  const strings = getStrings();
+  const strings = useStrings();
   const t = strings.sideExpenses.detail;
   const left = strings.sideExpenses.form.left;
   const count = e.shares.length;

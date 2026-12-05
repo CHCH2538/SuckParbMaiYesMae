@@ -5,8 +5,8 @@ import { Dialog } from "radix-ui";
 import { ImageOff, Maximize2, X } from "lucide-react";
 import { Icon } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
 import { safeReceiptSrc } from "./receipt-src";
+import { useStrings } from "@/strings/client";
 
 export type ReceiptViewerProps = {
   /** The Receipt image: an object URL, the private image route or a signed URL (see safeReceiptSrc). */
@@ -29,7 +29,7 @@ const fade = "data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-re
  * zoom and the browser's own long-press save still work in LINE.
  */
 export function ReceiptViewer({ src, alt, trigger, open, onOpenChange }: ReceiptViewerProps) {
-  const t = getStrings().receipts.viewer;
+  const t = useStrings().receipts.viewer;
   const safeSrc = safeReceiptSrc(src);
   // Keyed by src, so a new src (a fresh signed URL) tries again.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -89,7 +89,7 @@ export type ReceiptThumbProps = {
  * edges and an ink rule, like the Slip thumbnail, so a photo never reads as a card.
  */
 export function ReceiptThumb({ src, alt, size = "md", className }: ReceiptThumbProps) {
-  const t = getStrings().receipts;
+  const t = useStrings().receipts;
   const safeSrc = safeReceiptSrc(src);
   return (
     <ReceiptViewer

@@ -27,8 +27,11 @@ export type CreateTripDraft = {
 /** A collection's field, by its position: the server reports `collections.<index>.amount`. */
 export type CollectionFieldName = `collections.${number}.amount` | `collections.${number}.dueDate`;
 export type FieldName = "name" | "destination" | "startDate" | "endDate" | "code" | "promptPayId" | CollectionFieldName;
-/** `qr`: the server would not read the QR the browser accepted (rare); the field asks to type instead. */
-export type FieldError = "required" | "invalid" | "beforeStart" | "too_small" | "past" | "qr";
+/**
+ * `qr`: the server would not read the QR the browser accepted (rare); the field asks to type instead.
+ * `unavailable`: the server can't save a PromptPay right now (SUC-53); try again later.
+ */
+export type FieldError = "required" | "invalid" | "beforeStart" | "too_small" | "past" | "qr" | "unavailable";
 export type FieldErrors = Partial<Record<FieldName, FieldError>>;
 
 const FIELD_STEP: Record<Exclude<FieldName, CollectionFieldName>, Step> = {
@@ -91,6 +94,8 @@ function fieldError(path: string, code: string): [FieldName, FieldError] | null 
       return ["code", "invalid"];
     case "promptPayId":
       // receivingAccountOf: required, invalid, both, or qr-not-payment / qr-not-promptpay / qr-damaged.
+      // sealedReceivingAccount: unavailable (SUC-53).
+      if (code === "unavailable") return ["promptPayId", "unavailable"];
       return ["promptPayId", code === "required" ? "required" : code.startsWith("qr-") ? "qr" : "invalid"];
     default:
       if (!COLLECTION_PATH.test(path)) return null;

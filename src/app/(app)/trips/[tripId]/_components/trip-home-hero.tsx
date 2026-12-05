@@ -6,6 +6,7 @@ import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
 import { resolveTripColors, switcherLens } from "@/domain/trip-theme";
 import { format, getStrings } from "@/strings";
 import type { HomeBalance, HomePool, HomeTrip, PhaseInfo } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type TripHomeHeroProps = {
   trip: HomeTrip;
@@ -72,7 +73,7 @@ type Figures = {
 };
 
 /** The Pool part of the hero: label, big number, progress and the line under it, by phase. */
-function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | null, t: Strings, closedUnsettled = 0): Figures {
+function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | null, t: Strings, heroUnsettled: string, closedUnsettled = 0): Figures {
   const b = formatBaht;
   if (info.phase === "closed") {
     return {
@@ -80,7 +81,7 @@ function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | nul
       satang: 0,
       value:
         closedUnsettled > 0
-          ? format(getStrings().closeTrip.closed.heroUnsettled, { left: closedUnsettled })
+          ? format(heroUnsettled, { left: closedUnsettled })
           : format(t.hero.closedValue, { amount: b(0) }),
     };
   }
@@ -133,8 +134,9 @@ export function TripHomeHero({
   addExpenseHref,
   closedUnsettled = 0,
 }: TripHomeHeroProps) {
-  const t = getStrings().tripHome;
-  const figures = poolFigures(phaseInfo, pool, balance, t, closedUnsettled);
+  const strings = useStrings();
+  const t = strings.tripHome;
+  const figures = poolFigures(phaseInfo, pool, balance, t, strings.closeTrip.closed.heroUnsettled, closedUnsettled);
   // The switcher's lens: white over light Trip colours, navy smoke over dark ones, in light and dark mode
   // alike, so it only ever adds contrast to the name on it (trip-theme.test.ts checks every colour).
   const lens = switcherLens(resolveTripColors(trip.look.theme));
@@ -182,7 +184,7 @@ export function TripHomeHero({
             href={settingsHref}
             icon={Settings}
             pendingTurn="notch"
-            label={getStrings().trip.settings.title}
+            label={strings.trip.settings.title}
             className="ml-auto bg-trip hover:bg-trip focus-visible:outline-offset-[-3px]"
           />
         ) : null}
@@ -203,7 +205,7 @@ export function TripHomeHero({
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {archived ? (
             <Pill variant="paid" icon={Archive} className={onTripSolid}>
-              {getStrings().tripLifecycle.archived.pill}
+              {strings.tripLifecycle.archived.pill}
             </Pill>
           ) : (
             <PhaseChip info={phaseInfo} t={t} />
@@ -226,7 +228,7 @@ export function TripHomeHero({
           addExpenseHref ? (
             <Link href={addExpenseHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
               <Icon icon={Plus} />
-              <span>{getStrings().expenses.form.titleNew}</span>
+              <span>{strings.expenses.form.titleNew}</span>
             </Link>
           ) : undefined
         }

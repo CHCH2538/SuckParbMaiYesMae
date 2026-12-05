@@ -8,7 +8,7 @@ vi.mock("@/server/data", () => ({ getDataContext: async () => ({ db: {} }) }));
 const getTrip = vi.fn(async (): Promise<TripView | null> => null);
 vi.mock("@/server/data/trips", () => ({ getTripFor: () => getTrip(), tripNameFor: async () => null }));
 const deleted = vi.fn(async () => false);
-vi.mock("@/server/data/trip-lifecycle", () => ({ wasTripDeleted: () => deleted() }));
+vi.mock("@/server/data/trip-lifecycle", () => ({ wasTripDeletedFor: () => deleted() }));
 vi.mock("./settings/actions", () => ({ unarchiveTripAction: vi.fn() }));
 const leftViewer = vi.fn(async (): Promise<{ memberId: string; balanceSatang: number | null; hasShares: boolean } | null> => null);
 vi.mock("@/server/data/balance", () => ({ getLeftViewerFor: () => leftViewer() }));

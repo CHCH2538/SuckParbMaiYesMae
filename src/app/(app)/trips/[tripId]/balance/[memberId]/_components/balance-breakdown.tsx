@@ -37,6 +37,7 @@ import {
   type BalanceItem,
   type HomePhase,
 } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type { BalanceBreakdownProps, BalanceItem } from "./types";
 export { BALANCE_EFFECT } from "./types";
@@ -297,7 +298,7 @@ export function BalanceBreakdown({
   moneyHolderName,
   hrefs,
 }: BalanceBreakdownProps) {
-  const t = getStrings().balance;
+  const t = useStrings().balance;
   const title = isViewer
     ? t.title.viewer
     : format(t.title.other, { name: member.displayName });

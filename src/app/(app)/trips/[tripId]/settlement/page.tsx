@@ -11,7 +11,6 @@ import { isClosedTripFor } from "@/server/data/pool-expenses";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { getSettlementFor, isTryAgain } from "@/server/data/settlement";
 import { getTripFor } from "@/server/data/trips";
-import { getStrings } from "@/strings";
 import { themeKey } from "../../_components/look-draft";
 import { ShareToGroupButton } from "../_components/share-to-group-button";
 import { markTransferSentAction, receiveTransferAction } from "./actions";
@@ -20,11 +19,13 @@ import { settlementProgressShareText } from "./_components/share-text";
 import { TransferSheet } from "./_components/transfer-sheet";
 import { roleOf } from "./_components/types";
 import { qrOf, settlementPath, uiTransferOf } from "./view-data";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 // SUC-27 S06c progress: every transfer, for every Member of the Trip (anyone else gets "not found").
 // `?transfer=<id>` opens that transfer's sheet (S15). Read per request: the payer's QR carries their
 // receiver's PromptPay, so nothing here is cached.
 export default async function SettlementPage({ params, searchParams }: PageProps<"/trips/[tripId]/settlement">) {
+  await getLocale();
   const { tripId } = await params;
   const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -35,7 +36,7 @@ export default async function SettlementPage({ params, searchParams }: PageProps
   const [view, trip] = await Promise.all([getSettlementFor(ctx, tripId, { today }), getTripFor(ctx, tripId)]);
   if (!view || !trip) notFound();
 
-  const t = getStrings().settlement;
+  const t = getRequestStrings().settlement;
   const top = <TopBar title={t.list.screenTitle} backHref={tripPath} />;
   if (isTryAgain(view)) {
     return (

@@ -64,6 +64,19 @@ describe("tripCodeAirport", () => {
     expect(tripCodeAirport("Nagoya")).toEqual({ airport: "ชูบุ", city: "นาโงยะ" });
   });
 
+  it("in English: the airport's English name and the city's, never Thai (SUC-30)", () => {
+    expect(tripCodeAirport("โตเกียว", "en")).toEqual({ airport: "Haneda", city: "Tokyo" });
+    expect(tripCodeAirport("Kyoto", "en")).toEqual({ airport: "Kansai", city: "Osaka" });
+    expect(tripCodeAirport("กรุงเทพ", "en")).toEqual({ airport: "Suvarnabhumi", city: "Bangkok" });
+    expect(tripCodeAirport("เชียงใหม่", "en")).toEqual({ airport: "Chiang Mai", city: "Chiang Mai" });
+    expect(tripCodeAirport("Zermatt", "en")).toBeNull();
+    for (const place of ["Mumbai", "Seoul", "Paris", "New York", "Maldives", "Bhutan", "Nagoya", "Pattaya"]) {
+      const named = tripCodeAirport(place, "en");
+      expect(named?.airport).not.toMatch(/[ก-๙]/);
+      expect(named?.city).toMatch(/^[A-Z]/);
+    }
+  });
+
   it("is null when the code is not from an airport", () => {
     expect(tripCodeAirport("Zermatt")).toBeNull();
     expect(tripCodeAirport("")).toBeNull();

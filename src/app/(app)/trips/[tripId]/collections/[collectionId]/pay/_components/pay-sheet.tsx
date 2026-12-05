@@ -10,10 +10,11 @@ import { Amount, Button, Icon, Pill, PromptPayQR, Sheet, Toast, buttonVariants }
 import { formatBaht, type Satang } from "@/domain/money";
 import type { MaskedPromptPayId } from "@/domain/promptpay-id";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { formatThaiDate } from "@/domain/thai-date";
 import { saveQrImage } from "./save-qr";
 import { AccountChangedNotice, type AccountChangedNoticeProps } from "../../../../../_components/receiving-account";
+import { useStrings } from "@/strings/client";
 
 export type PaySheetProps = {
   qrSvg: string;                     // made by the server (EMVCo payload with the exact amount); shown by <PromptPayQR>
@@ -43,7 +44,7 @@ export function PaySheet({
   closeHref,
   accountChanged,
 }: PaySheetProps) {
-  const t = getStrings().pay;
+  const t = useStrings().pay;
   const router = useRouter();
   const [open, setOpen] = useState(true);
   const [saving, setSaving] = useState(false);

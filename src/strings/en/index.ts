@@ -9,6 +9,7 @@ import { botCelebration } from "./bot-celebration";
 import { botMoney } from "./bot-money";
 import { botReminder } from "./bot-reminder";
 import { botSlip } from "./bot-slip";
+import { claudeConnection } from "./claude-connection";
 import { closeTrip } from "./close-trip";
 import { collections } from "./collections";
 import { createTrip } from "./create-trip";
@@ -40,7 +41,6 @@ import { moneyHolder } from "./money-holder";
 import { settlement } from "./settlement";
 import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
-import { claudeConnection } from "./claude-connection";
 import { voidPayment } from "./void-payment";
 
 export const en = {
@@ -83,7 +83,7 @@ export const en = {
   botCelebration,
   lineGroup,
   share,
+  claudeConnection,
   errors,
   limits,
-  claudeConnection,
 } as const;

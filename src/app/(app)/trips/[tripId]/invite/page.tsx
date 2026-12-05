@@ -7,14 +7,16 @@ import { getDataContext } from "@/server/data";
 import { inviteLinkUrl } from "@/server/data/invite-token";
 import { getInviteFor } from "@/server/data/invites";
 import { getTripFor } from "@/server/data/trips";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { TripLookCover } from "../../../_components/trip-look-cover";
 import { themeKey } from "../../_components/look-draft";
 import { InvitePanel } from "./_components/invite-panel";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 // S04 Invite: the Trip creator copies or shares the link, turns it off, or makes a new one.
 // Anyone else gets "not found": the link is a bearer secret. `?created=1` is the first view after S03.
 export default async function InvitePage({ params, searchParams }: PageProps<"/trips/[tripId]/invite">) {
+  await getLocale();
   const { tripId } = await params;
   const justCreated = (await searchParams).created === "1";
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -23,7 +25,7 @@ export default async function InvitePage({ params, searchParams }: PageProps<"/t
   const [trip, invite] = await Promise.all([getTripFor(ctx, tripId), getInviteFor(ctx, tripId)]);
   if (!trip || !invite) notFound();
 
-  const t = getStrings().members.invite;
+  const t = getRequestStrings().members.invite;
   // The created view needs the link it was made with; a link turned off since falls back to manage.
   const created = justCreated && invite.state === "on";
   let link = null;

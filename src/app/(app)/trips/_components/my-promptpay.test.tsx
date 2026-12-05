@@ -69,6 +69,16 @@ describe("MyPromptPayForm", () => {
     expect(sent.get("promptPayQr")).toBeNull();
   });
 
+  it("says to try again later when the server can't save PromptPay right now (SUC-53)", async () => {
+    const unavailable = vi.fn<FormAction>(async () => ({ ok: false, error: "invalid", issues: [{ path: "promptPayId", code: "unavailable" }] }));
+    render(<MyPromptPayForm {...base} current={null} saveAction={unavailable} />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "0898765432" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "บันทึกพร้อมเพย์" }));
+    });
+    expect(screen.getByText("บันทึกพร้อมเพย์ไม่ได้ตอนนี้ ลองใหม่ภายหลัง")).toBeTruthy();
+  });
+
   it("changes through เปลี่ยน, then a sheet that says payers see the new QR", async () => {
     const save = ok();
     render(<MyPromptPayForm {...base} current={MINE} saveAction={save} removeAction={ok()} />);

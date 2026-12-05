@@ -1,13 +1,13 @@
 import { Skeleton, SkeletonStatus, TopBar } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
+import { useStrings } from "@/strings/use-strings";
 
 /**
  * S02 loading: the screen's real title, then a group label and three tile shapes (a wide one for the
  * Trip in progress, two half tiles), so nothing jumps when the Trips arrive. No spinner over the screen.
  */
 export function MyTripsSkeleton() {
-  const t = getStrings().home;
+  const t = useStrings().home;
   return (
     <>
       <TopBar title={t.heading} />
