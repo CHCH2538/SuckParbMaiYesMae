@@ -627,6 +627,31 @@ describe("what the viewer saw (security #128)", () => {
     expect(advanceRow(expenseId).amountSatang).toBe(50_000);
   });
 
+  it("checks what was seen inside the decision's transaction: an edit saved just before it opens is refused (audit L6)", async () => {
+    const { tripId } = await newTrip();
+    const expenseId = await guysAdvance(tripId);
+    const seen = versionNow(expenseId);
+    // The payer's edit lands after the decision read the Advance, just as its transaction opens.
+    let opened = 0;
+    const db = new Proxy(fake.db, {
+      get(target, key, receiver) {
+        if (key !== "createTransaction") return Reflect.get(target, key, receiver);
+        return async () => {
+          if (++opened === 1) advanceRow(expenseId).amountSatang = 500_000;
+          return target.createTransaction();
+        };
+      },
+    });
+    const approve = approveAdvanceMutation.execute({ actor: { userId: TON, name: "ต้น" }, db }, { tripId, expenseId, version: seen });
+    expect(await issuesOf(approve)).toEqual([{ path: "version", code: "changed" }]);
+    expect(advanceRow(expenseId).advanceStatus).toBe("pending");
+    expect(changes().filter((c) => c.action === "advance_approved")).toEqual([]);
+    expect(fake.openTransactions()).toBe(0);
+    // Opened again, the new amount is what gets approved.
+    await approveAdvance.execute(ton(), { tripId, expenseId });
+    expect(advanceRow(expenseId)).toMatchObject({ advanceStatus: "approved", amountSatang: 500_000 });
+  });
+
   it("refuses a version that isn't one", async () => {
     const { tripId } = await newTrip();
     const expenseId = await guysAdvance(tripId);

@@ -364,12 +364,7 @@ async function decide(ctx: Ctx, mutation: string, input: { tripId: string; expen
   const now = await standingOn(ctx, input.tripId, input.expenseId);
   if (!now || !mayDecide(now)) throw new ForbiddenError(mutation);
   const { me } = now;
-  const [shares, repayments] = await Promise.all([listShareRows(db, input.expenseId), repaymentsOf(db, input.tripId, input.expenseId)]);
-  // The amount and split the approver saw, not whatever the payer saved after they opened it.
-  mustBeAsSeen(mutation, input.version, advanceVersionOf(now.advance, shares, repayments));
   const approved = input.reason === undefined;
-  // Checked here, on the Advance as it is now: no Receipt and no waiver, no approval. Rejecting is fine.
-  if (approved && !hasReceiptOrWaiver(now.advance)) throw invalid(mutation, "receipt", "receipt-required");
   const status: AdvanceStatus = approved ? "approved" : "rejected";
   const changeId = await nextDecisionId(db, input.tripId, input.expenseId);
   await onceOnly(mutation, () =>
@@ -402,6 +397,18 @@ async function decide(ctx: Ctx, mutation: string, input: { tripId: string; expen
         },
         transactionId,
       });
+      // Audit L6: what the approver saw is checked here, after the decision is staged. An edit saved
+      // before this read shows here; one saved after it changes the staged row, so Appwrite refuses the
+      // commit. Either way nobody approves an amount, split or Receipt they never saw.
+      const [advance, shares, repayments] = await Promise.all([
+        getAdvanceRow(db, input.tripId, input.expenseId),
+        listShareRows(db, input.expenseId),
+        repaymentsOf(db, input.tripId, input.expenseId),
+      ]);
+      if (!advance) throw new ForbiddenError(mutation);
+      mustBeAsSeen(mutation, input.version, advanceVersionOf(advance, shares, repayments));
+      // Checked on the Advance as it is now: no Receipt and no waiver, no approval. Rejecting is fine.
+      if (approved && !hasReceiptOrWaiver(advance)) throw invalid(mutation, "receipt", "receipt-required");
     }),
   );
 }
