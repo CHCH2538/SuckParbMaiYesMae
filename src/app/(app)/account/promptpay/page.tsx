@@ -1,5 +1,6 @@
 import { FreshSignIn, TopBar } from "@/components/tp";
 import { freshSignInHref, isFreshSignIn } from "@/server/auth/fresh-sign-in";
+import { freshSignInRetryFor } from "@/server/auth/fresh-sign-in-retry";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getMyPromptPayFor } from "@/server/data/account-promptpay";
@@ -30,7 +31,12 @@ export default async function MyPromptPayPage({ searchParams }: PageProps<"/acco
     <main className="flex flex-1 flex-col">
       <TopBar title={t.title} backHref={back} />
       {needsFresh ? (
-        <FreshSignIn reason="myPromptPay" startUrl={freshSignInHref(screenHrefOf(from))} cancelHref={back} />
+        <FreshSignIn
+          reason="myPromptPay"
+          startUrl={freshSignInHref(screenHrefOf(from))}
+          cancelHref={back}
+          notProven={await freshSignInRetryFor(screenHrefOf(from))}
+        />
       ) : (
         <MyPromptPay
           current={current}

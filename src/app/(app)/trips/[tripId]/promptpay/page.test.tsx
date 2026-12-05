@@ -22,6 +22,19 @@ vi.mock("@/server/data/pool-wallets", () => ({ getReceivingAccountFor: () => acc
 vi.mock("./actions", () => ({ changeReceivingAccountAction: vi.fn() }));
 vi.mock("../../_components/read-qr", () => ({ readQrInBrowser: vi.fn() }));
 
+// SUC-59 safety net: the callback's cookie after an unproven forced login, and the browser it came from.
+let notProvenCookie: string | undefined;
+let userAgent = "";
+const IN_LINE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.20.0";
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name === "tp_fresh_not_proven" && notProvenCookie ? { value: notProvenCookie } : undefined) }),
+  headers: async () => ({ get: (name: string) => (name === "user-agent" ? userAgent : null) }),
+}));
+vi.mock("@/server/env", async (original) => ({
+  ...(await original<typeof import("@/server/env")>()),
+  readAppOriginEnv: () => ({ APP_ORIGIN: "https://trippuan.example" }),
+}));
+
 const { default: ChangePromptPayPage } = await import("./page");
 const props = (query: Record<string, string> = {}) =>
   ({ params: Promise.resolve({ tripId: "t1" }), searchParams: Promise.resolve(query) }) as PageProps<"/trips/[tripId]/promptpay">;
@@ -29,6 +42,8 @@ const props = (query: Record<string, string> = {}) =>
 afterEach(() => {
   cleanup();
   signedInMinutesAgo = 0;
+  notProvenCookie = undefined;
+  userAgent = "";
 });
 
 describe("Change receiving account page (SUC-48)", () => {
@@ -68,6 +83,45 @@ describe("Change receiving account page (SUC-48)", () => {
       render(await ChangePromptPayPage(props()));
       expect(screen.queryByText(s.title)).toBeNull();
       expect(screen.getByText("xxx-xxx-5678")).toBeTruthy();
+    });
+
+    describe("back from a forced LINE login that didn't ask for a password or QR (SUC-59)", () => {
+      const holder = () => account.mockResolvedValueOnce({ kind: "phone", masked: "xxx-xxx-5678" as MaskedPromptPayId, last4: "5678" });
+
+      it("inside LINE: says why and opens this same screen in the phone's browser, never LINE's button again", async () => {
+        signedInMinutesAgo = 11; // an unproven session is never fresh
+        notProvenCookie = "1";
+        userAgent = IN_LINE;
+        holder();
+        render(await ChangePromptPayPage(props({ from: "settings" })));
+        expect(screen.getByText(s.notProven.inLine)).toBeTruthy();
+        const open = new URL(screen.getByRole("link", { name: s.notProven.openInBrowser }).getAttribute("href")!);
+        expect(open.origin).toBe("https://trippuan.example");
+        expect(`${open.pathname}?from=${open.searchParams.get("from")}`).toBe("/trips/t1/promptpay?from=settings");
+        expect(open.searchParams.get("openExternalBrowser")).toBe("1");
+        expect(screen.queryByRole("link", { name: s.button })).toBeNull();
+        expect(screen.queryByText(getStrings().receivingAccount.change.submit)).toBeNull();
+      });
+
+      it("the flag grants nothing: with it set, a session that isn't fresh still gets no form", async () => {
+        signedInMinutesAgo = 11;
+        notProvenCookie = "1";
+        userAgent = "Mozilla/5.0 Safari/604.1";
+        holder();
+        render(await ChangePromptPayPage(props()));
+        expect(screen.getByText(s.notProven.outside)).toBeTruthy();
+        expect(screen.getByRole("link", { name: s.button })).toBeTruthy();
+        expect(screen.queryByText(getStrings().receivingAccount.change.submit)).toBeNull();
+      });
+
+      it("a query can't switch the message on: without the callback's cookie it is the usual screen", async () => {
+        signedInMinutesAgo = 11;
+        userAgent = IN_LINE;
+        holder();
+        render(await ChangePromptPayPage(props({ from: "settings", openExternalBrowser: "1", freshNotProven: "1", tp_fresh_not_proven: "1" })));
+        expect(screen.queryByText(s.notProven.title)).toBeNull();
+        expect(screen.getByRole("link", { name: s.button })).toBeTruthy();
+      });
     });
 
     it("is still not found for anyone but the Money holder", async () => {

@@ -19,6 +19,19 @@ vi.mock("@/server/data/account-promptpay", () => ({ getMyPromptPayFor: () => min
 vi.mock("./actions", () => ({ setMyPromptPayAction: vi.fn(), removeMyPromptPayAction: vi.fn() }));
 vi.mock("../../trips/_components/read-qr", () => ({ readQrInBrowser: vi.fn() }));
 
+// SUC-59 safety net: the callback's cookie after an unproven forced login, and the browser it came from.
+let notProvenCookie: string | undefined;
+let userAgent = "";
+const IN_LINE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.20.0";
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name === "tp_fresh_not_proven" && notProvenCookie ? { value: notProvenCookie } : undefined) }),
+  headers: async () => ({ get: (name: string) => (name === "user-agent" ? userAgent : null) }),
+}));
+vi.mock("@/server/env", async (original) => ({
+  ...(await original<typeof import("@/server/env")>()),
+  readAppOriginEnv: () => ({ APP_ORIGIN: "https://trippuan.example" }),
+}));
+
 const { default: MyPromptPayPage } = await import("./page");
 const props = (query: Record<string, string> = {}) => ({ searchParams: Promise.resolve(query) }) as PageProps<"/account/promptpay">;
 const t = getStrings().myPromptPay;
@@ -26,6 +39,8 @@ const t = getStrings().myPromptPay;
 afterEach(() => {
   cleanup();
   signedInMinutesAgo = 0;
+  notProvenCookie = undefined;
+  userAgent = "";
 });
 
 describe("My PromptPay page (SUC-38)", () => {
@@ -87,6 +102,22 @@ describe("My PromptPay page (SUC-38)", () => {
       render(await MyPromptPayPage(props({ reauth: "1" })));
       expect(screen.getByText(s.title)).toBeTruthy();
       expect(lineHref().searchParams.get("returnTo")).toBe("/account/promptpay");
+    });
+
+    it("after an unproven forced login inside LINE, offers this screen in the phone's browser instead (SUC-59)", async () => {
+      signedInMinutesAgo = 11; // an unproven session is never fresh
+      notProvenCookie = "1";
+      userAgent = IN_LINE;
+      mine.mockResolvedValueOnce({ kind: "phone", masked: "xxx-xxx-5432" as MaskedPromptPayId, last4: "5432" });
+      render(await MyPromptPayPage(props({ from: "t1" })));
+      expect(screen.getByText(s.notProven.inLine)).toBeTruthy();
+      const open = new URL(screen.getByRole("link", { name: s.notProven.openInBrowser }).getAttribute("href")!);
+      expect(open.origin).toBe("https://trippuan.example");
+      expect(open.pathname).toBe("/account/promptpay");
+      expect(open.searchParams.get("from")).toBe("t1");
+      expect(open.searchParams.get("openExternalBrowser")).toBe("1");
+      expect(screen.queryByRole("link", { name: s.button })).toBeNull();
+      expect(screen.queryByRole("button", { name: t.save })).toBeNull();
     });
 
     it("shows the form once signed in again", async () => {

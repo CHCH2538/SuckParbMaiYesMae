@@ -82,6 +82,32 @@ describe("FreshSignIn", () => {
     expect(screen.getByRole("link", { name: t.button })).toBeTruthy();
   });
 
+  describe("after a forced LINE login came back unproven (SUC-59 safety net)", () => {
+    const PHONE_BROWSER = "https://trippuan.example/trips/example/promptpay?openExternalBrowser=1";
+
+    it("inside LINE: says why, and offers ONE way on, the phone's browser, never the LINE button again", () => {
+      render(<FreshSignIn reason="promptpay" startUrl={START} cancelHref="/trips/example" notProven={{ openInPhoneBrowserUrl: PHONE_BROWSER }} />);
+      const banner = screen.getByRole("status");
+      expect(banner.textContent).toContain(t.notProven.title);
+      expect(banner.textContent).toContain(t.notProven.inLine);
+      expect(screen.getByRole("link", { name: t.notProven.openInBrowser }).getAttribute("href")).toBe(PHONE_BROWSER);
+      // No loop: nothing on the screen starts LINE Login again, and nothing goes there by itself.
+      expect(screen.queryByRole("link", { name: t.button })).toBeNull();
+      expect(document.querySelector('a[href^="/auth/line/start"]')).toBeNull();
+      expect(document.querySelector("meta[http-equiv]")).toBeNull();
+      expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([t.notProven.openInBrowser, t.cancel]);
+    });
+
+    it("outside LINE: the same title, and the ordinary LINE button", () => {
+      render(<FreshSignIn reason="promptpay" startUrl={START} cancelHref="/" notProven={{ openInPhoneBrowserUrl: null }} />);
+      const banner = screen.getByText(t.notProven.outside).closest("[role=status]")!;
+      expect(banner.textContent).toContain(t.notProven.title);
+      expect(banner.textContent).toContain(t.notProven.outside);
+      expect(screen.getByRole("link", { name: t.button }).getAttribute("href")).toBe(START);
+      expect(screen.queryByRole("link", { name: t.notProven.openInBrowser })).toBeNull();
+    });
+  });
+
   it("hides the icon plate from screen readers", () => {
     const { container } = render(<FreshSignIn reason="promptpay" startUrl={START} cancelHref="/" />);
     const plate = container.querySelector("b");
