@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Query, Users, type Models } from "node-appwrite";
 import { z } from "zod";
 import { matchesDeletePhrase } from "@/app/(app)/account/_components/delete-phrase";
+import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
 import { locales } from "@/strings";
 import { createAdminClient } from "../appwrite";
 import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows";
@@ -11,7 +12,8 @@ import { deleteClaimsOn } from "./claims";
 import { moneyRecords } from "./members";
 import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
 import { inTransaction } from "./pool-expenses";
-import { clearPendingHolderIf, getPoolWalletRow } from "./pool-wallets";
+import { clearPendingHolderIf, getPoolWalletRow, moneyHolderLock } from "./pool-wallets";
+import { REMOVED_PROMPTPAY_ID } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { getTripRecord, type TripRecord } from "./trips";
 
@@ -62,7 +64,20 @@ export const accountDeletion: {
 // ---------------------------------------------------------------- blockers
 
 export type DeleteBlockerRole = "creator" | "holder" | "both";
-export type DeleteBlockerRecord = { tripId: string; tripName: string; role: DeleteBlockerRole };
+/**
+ * What the person does first, so there is always a way out: the Trip creator can always delete the Trip
+ * (deleteTrip) and closes it only in the Settling phase (closeTrip) and only once it is brought back from
+ * the archive; a Money holder asks the Trip creator, who can change the Money holder only before money
+ * moved through the Pool wallet (moneyHolderLock) and not while the Trip is archived.
+ */
+export type DeleteBlockerTodo = "close" | "closeLater" | "unarchive" | "handOver" | "askCreator";
+export type DeleteBlockerRecord = { tripId: string; tripName: string; role: DeleteBlockerRole; todo: DeleteBlockerTodo };
+
+async function todoOf(db: Db, trip: TripRecord, creator: boolean): Promise<DeleteBlockerTodo> {
+  const archived = trip.archivedAt !== null;
+  if (creator) return archived ? "unarchive" : tripPhaseInfo(trip, bangkokToday()).phase === "settling" ? "close" : "closeLater";
+  return !archived && !(await moneyHolderLock.hasMoneyMoved(db, trip.id)) ? "handOver" : "askCreator";
+}
 
 /** Every Trip that isn't Closed (archived ones included) where the person is Trip creator or Money holder. */
 async function blockersOf(db: Db, userId: string): Promise<DeleteBlockerRecord[]> {
@@ -77,7 +92,9 @@ async function blockersOf(db: Db, userId: string): Promise<DeleteBlockerRecord[]
     const creator = trip.creatorUserId === userId;
     const holderId = (await getPoolWalletRow(db, tripId))?.moneyHolderMemberId;
     const holder = holderId !== undefined && holderId === memberIdIn.get(tripId);
-    if (creator || holder) blockers.push({ tripId, tripName: trip.name, role: creator && holder ? "both" : creator ? "creator" : "holder" });
+    if (!creator && !holder) continue;
+    const role = creator && holder ? "both" : creator ? "creator" : "holder";
+    blockers.push({ tripId, tripName: trip.name, role, todo: await todoOf(db, trip, creator) });
   }
   return blockers;
 }
@@ -143,8 +160,10 @@ async function leaveTrip(db: Db, userId: string, member: MembershipRow, ghostId:
     await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: memberId, data: { ...unlinked, leftAt }, transactionId });
     // The same stand-in ID, so the Trip still shows who created it, as a former member.
     if (isCreator) await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: tripId, data: { creatorUserId: ghostId }, transactionId });
-    // Only in a Closed Trip (blockers): nobody pays into it any more. Empty reads as no account set.
-    if (isHolder) await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.poolWallets, rowId: wallet.$id, data: { promptPayId: "" }, transactionId });
+    // Only in a Closed Trip (blockers): nobody pays into it any more. Every reader takes it as no account.
+    if (isHolder) {
+      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.poolWallets, rowId: wallet.$id, data: { promptPayId: REMOVED_PROMPTPAY_ID }, transactionId });
+    }
     await addChange(db, { tripId, memberId, memberName: FORMER_MEMBER_NAME, action: "account_deleted", targetId: memberId }, transactionId);
   });
 }

@@ -4,6 +4,7 @@ import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows"
 import type { MutationContext } from "./mutation";
 import { isAdvanceRow, listAllExpenseRows, type ExpenseRow } from "./pool-expenses";
 import { getPoolWalletRow } from "./pool-wallets";
+import { tripPromptPayIdOf } from "./receiving-account";
 import { TABLES } from "./schema";
 import { getTripRecord } from "./trips";
 
@@ -107,6 +108,7 @@ async function tripData(ctx: Ctx, me: MembershipRow): Promise<MyTripData | null>
     listEvery<SideExpenseRow>(db, TABLES.sideExpenses, [Query.equal("tripId", tripId), Query.equal("paidByMemberId", memberId)]),
   ]);
   const isMoneyHolder = wallet?.moneyHolderMemberId === memberId;
+  const receivingId = isMoneyHolder ? tripPromptPayIdOf(wallet.promptPayId) : null;
   return {
     id: trip.id,
     name: trip.name,
@@ -123,7 +125,7 @@ async function tripData(ctx: Ctx, me: MembershipRow): Promise<MyTripData | null>
       isTripCreator: trip.creatorUserId === ctx.actor!.userId,
       isMoneyHolder,
     },
-    ...(isMoneyHolder && wallet.promptPayId ? { receivingPromptPayId: wallet.promptPayId } : {}),
+    ...(receivingId ? { receivingPromptPayId: receivingId.value } : {}),
     payments: payments
       .filter((p) => p.memberId === memberId || p.recordedByMemberId === memberId)
       .map((p) => ({

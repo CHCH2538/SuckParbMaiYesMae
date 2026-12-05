@@ -15,8 +15,9 @@ import { matchesDeletePhrase } from "./delete-phrase";
 export type DeleteBlocker = {
   tripId: string;
   tripName: string;
-  /** creator: close the Trip first (no handover exists). holder: ask the Trip creator to close it. */
   role: "creator" | "holder" | "both";
+  /** What to do first, chosen by the server (account.blocked.todo): there is always a way. */
+  todo: "close" | "closeLater" | "unarchive" | "handOver" | "askCreator";
   /** The Trip, where they close it (the Trip home or its settings). */
   href: string;
 };
@@ -101,7 +102,7 @@ export function DeleteAccountSheet({ blockers, action, closeHref, freshSignInSlo
         <p className="m-0 mt-2 text-body text-pretty">{t.blocked.lead}</p>
         <List className="mt-2">
           {blockers.map((b) => (
-            <ListRow key={b.tripId} href={b.href} title={b.tripName} sub={t.blocked[b.role]} chevron />
+            <ListRow key={b.tripId} href={b.href} title={b.tripName} sub={`${t.blocked.role[b.role]} · ${t.blocked.todo[b.todo]}`} chevron />
           ))}
         </List>
       </>

@@ -40,11 +40,29 @@ export const account = {
   blocked: {
     title: "Can't delete your account yet",
     lead: "A Trip that isn't Closed needs its Trip creator and Money holder. Sort these out first, then come back.",
-    /** No handover of the Trip creator exists: closing the Trip is the way. */
-    creator: "You're the Trip creator · Close the Trip first",
-    /** Only the Trip creator closes a Trip. */
-    holder: "You're the Money holder · Ask the Trip creator to close it",
-    both: "You're the Trip creator and Money holder · Close the Trip first",
+    /** Who they are in the Trip, before "·" and what to do. */
+    role: {
+      creator: "You're the Trip creator",
+      holder: "You're the Money holder",
+      both: "You're the Trip creator and Money holder",
+    },
+    /**
+     * What to do first, chosen by the server for each Trip. There is always a way: the Trip creator can
+     * always delete the Trip (no handover of the Trip creator exists), and only the Trip creator closes,
+     * brings back or deletes a Trip or changes its Money holder.
+     */
+    todo: {
+      /** Trip creator, Settling phase. */
+      close: "Close the Trip, or delete it",
+      /** Trip creator, before the Settling phase: a Trip closes only then. */
+      closeLater: "Close it once settling starts, or delete it now",
+      /** Trip creator, archived Trip. */
+      unarchive: "Bring the Trip back and close it, or delete it",
+      /** Money holder, before any money moved: the holder can still change. */
+      handOver: "Ask the Trip creator to change the Money holder, or to close or delete the Trip",
+      /** Money holder once money moved, or the Trip is archived. */
+      askCreator: "Ask the Trip creator to close or delete the Trip",
+    },
     /** Not "Close": it would read as "close the Trip". */
     ok: "OK",
   },
