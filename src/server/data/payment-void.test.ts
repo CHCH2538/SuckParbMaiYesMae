@@ -193,6 +193,17 @@ describe("voidPayment", () => {
     expect(fake.tables("change_history").some((c) => c.action === "payment_voided")).toBe(false);
   });
 
+  it("refuses while a new Money holder is asked and hasn't answered", async () => {
+    const { tripId, paymentId } = await savedTwice();
+    // The Money holder lock refuses a proposal once money has moved, so set the open request on the row:
+    // the void must refuse even if one is somehow open.
+    fake.tables("pool_wallets").find((w) => w.tripId === tripId)!.pendingHolderMemberId = memberIdOf("กาย");
+    await expect(voidPayment.execute(prae(), { tripId, paymentId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await getVoidPaymentFor(prae(), tripId, paymentId)).toBeNull();
+    expect(fake.tables("payments").every((p) => !p.voidedAt)).toBe(true);
+    expect(fake.tables("change_history").some((c) => c.action === "payment_voided")).toBe(false);
+  });
+
   it("refuses on a Closed Trip and an archived one", async () => {
     const { tripId, paymentId } = await savedTwice();
     fake.tables("trips")[0]!.closedAt = "2027-01-20T00:00:00.000Z";

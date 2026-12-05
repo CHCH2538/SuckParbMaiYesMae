@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { isPayingEarly } from "@/domain/collections";
-import { isVoidablePayment } from "@/domain/payments";
+import { isVoidablePayment, isVoidedPayment } from "@/domain/payments";
 import type { Satang } from "@/domain/money";
 import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
@@ -312,7 +312,8 @@ export const recordPayment = defineMutation({
       if (!saved) throw error;
       const isSame =
         saved.tripId === input.tripId && saved.collectionId === input.collectionId && saved.memberId === input.memberId && saved.amountSatang === input.amount;
-      if (!isSame) throw new ForbiddenError("recordPayment");
+      // A voided payment doesn't count: "saved" would be a false answer.
+      if (!isSame || isVoidedPayment(saved)) throw new ForbiddenError("recordPayment");
     }
     return { paymentId };
   },
