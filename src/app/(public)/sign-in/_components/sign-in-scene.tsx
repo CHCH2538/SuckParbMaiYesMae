@@ -179,7 +179,9 @@ export function SignInScene({ error, startUrl, languageSwitch }: Props) {
         className="absolute top-[58px] right-[58px] size-11 rotate-[18deg] border-[3px] border-tomato"
       />
 
-      <header className="relative px-6 pt-8 pr-[104px]">
+      {/* Short screens (an iPhone SE, or any phone inside LINE's browser): the decoration gives up some air
+          so the LINE button stays on screen with the language switch above it. */}
+      <header className="relative px-6 pt-8 pr-[104px] [@media(max-height:700px)]:pt-5">
         {/* The brand's wordmark file, never retyped (docs/brand/README.md). Paper on cobalt: the -on-dark file. */}
         <h1>
           <Image
@@ -196,7 +198,11 @@ export function SignInScene({ error, startUrl, languageSwitch }: Props) {
         {languageSwitch ? <div className="mt-4">{languageSwitch}</div> : null}
       </header>
 
-      <div aria-hidden="true" className="relative px-[30px] pt-7 pb-16">
+      {/* Decoration only: under 600px tall (a small phone inside LINE) the pass steps aside for the button. */}
+      <div
+        aria-hidden="true"
+        className="relative px-[30px] pt-7 pb-16 [@media(max-height:700px)]:pt-4 [@media(max-height:700px)]:pb-8 [@media(max-height:600px)]:hidden"
+      >
         <BoardingPass />
       </div>
 

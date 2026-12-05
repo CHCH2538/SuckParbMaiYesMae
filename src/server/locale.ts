@@ -31,6 +31,23 @@ export async function setLocaleCookie(locale: Locale): Promise<void> {
 }
 
 /**
+ * Marks a language picked while signed out (the switch on Sign in). Signing in within about 10 minutes
+ * saves it to the person's prefs over the saved one (sign-in-locale.ts); after that it lapses, so an old
+ * cookie on a shared device never overrides anyone's saved language. Name only, never a secret.
+ */
+export const LOCALE_CHOSEN_COOKIE = "tp_locale_chosen";
+
+export async function markSignedOutChoice(locale: Locale): Promise<void> {
+  (await cookies()).set(LOCALE_CHOSEN_COOKIE, locale, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 10 * 60,
+  });
+}
+
+/**
  * The language for this request, from the tp_locale cookie. Every page, layout and loading screen
  * awaits it first, so the components under it (useStrings) and server helpers (getRequestStrings)
  * get this language. Outside a request (tests, scripts) it is Thai.
