@@ -20,24 +20,29 @@ import { advanceHref, advancePaybackEntry, myAdvanceRowData, myAdvancesPath } fr
 import { ApprovalsBlock } from "./approvals/_components/approvals-block";
 import { SavedToast } from "./collections/[collectionId]/_components/saved-toast";
 import { startSettlementAction } from "./settlement/actions";
+import { closeTripAction } from "./settlement/close-actions";
 import { SettlementSection } from "./settlement/_components/settlement-section";
+import { partyLabel } from "./settlement/_components/settlement-parts";
 import { settlementPath, uiTransferOf } from "./settlement/view-data";
 import { PoolLogList } from "./pool-log/_components/pool-log-list";
 import { itineraryDayAnchor, nextItinerary } from "./itinerary/_components/itinerary-order";
 import { SideExpensesSection } from "./side-expenses/_components/side-expense-list";
 import { sideExpenseRowData, sideExpensesPath } from "./side-expenses/row-data";
 import { SpendingSection } from "./_components/spending/spending-section";
+import { CloseTripSection, CloseTripSheet } from "./_components/close-trip";
 import { TripHome } from "./_components/trip-home";
 
 /** `?deleted=<number>` from deleteCollectionAction: a Collection number (1–1000), nothing else. */
 const DELETED = /^[1-9]\d{0,3}$/;
+/** The "ปิดทริป" link's id: focus comes back to it when the close sheet shuts. */
+const CLOSE_OPENER_ID = "close-trip";
 /** How many of the latest Side expenses the Trip home shows. */
 const HOME_SIDE_EXPENSES = 3;
 
 // S06 Trip home: every Member of the Trip sees it; anyone else gets "not found".
 export default async function TripPage({ params, searchParams }: PageProps<"/trips/[tripId]">) {
   const { tripId } = await params;
-  const { deleted, deletedAdvance } = await searchParams;
+  const { deleted, deletedAdvance, close, closed } = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
   await requireActor(tripPath);
   const ctx = await getDataContext();
@@ -57,9 +62,10 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
     getItineraryFor(ctx, tripId, today),
   ]);
   if (!home) notFound();
-  // SUC-27: the Settlement, in the Settling phase only (TripHome places it there).
+  // SUC-27: the Settlement, in the Settling phase (TripHome places it there); SUC-28: a Closed Trip's, read-only.
+  const phase = home.phaseInfo.phase;
   const [settlement, myPromptPay] =
-    home.phaseInfo.phase === "settling" ? await Promise.all([getSettlementFor(ctx, tripId, { today }), getMyPromptPayFor(ctx)]) : [null, null];
+    phase === "settling" || phase === "closed" ? await Promise.all([getSettlementFor(ctx, tripId, { today }), getMyPromptPayFor(ctx)]) : [null, null];
 
   const strings = getStrings();
   const collectionPath = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
@@ -110,6 +116,30 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const nextItems = plan ? nextItinerary(plan.items, plan.startDate, plan.endDate, plan.today) : [];
   const itinerary = plan && (nextItems.length > 0 || plan.items.length === 0) ? nextItems : undefined;
   let settlementSlot;
+  let closeSheet;
+  let closedSettlement;
+  if (settlement && !isTryAgain(settlement) && settlement.started) {
+    const received = settlement.transfers.filter((x) => x.status === "received").length;
+    const total = settlement.transfers.length;
+    closedSettlement = { href: settlementPath(tripId), received, total };
+    // SUC-28: the Trip creator closes it, from the sheet the section opens (`?close=1`).
+    if (phase === "settling" && home.viewer.isCreator && close === "1") {
+      closeSheet = (
+        <CloseTripSheet
+          tripId={tripId}
+          version={settlement.version}
+          open={settlement.transfers
+            .filter((x) => x.status !== "received")
+            .map((x) => ({ transferId: x.transferId, from: partyLabel(x.from, "from"), to: partyLabel(x.to, "to"), satang: x.satang, status: x.status === "sent" ? "sent" : "todo" }))}
+          total={total}
+          action={closeTripAction.bind(null, tripId)}
+          closeHref={tripPath}
+          openerId={CLOSE_OPENER_ID}
+        />
+      );
+    }
+  }
+  // TripHome shows settlementSlot in the Settling phase only; Closed gets the row into it (closedSettlement).
   if (settlement && isTryAgain(settlement)) {
     settlementSlot = <Banner live="alert" title={getStrings().settlement.tryAgain} />;
   } else if (settlement?.started) {
@@ -117,14 +147,25 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
     // Money still to come to the viewer's own account (not the Pool wallet's): the way in to add a PromptPay.
     const receives = transfers.some((x) => x.status !== "received" && x.to.kind === "member" && x.to.isMe);
     settlementSlot = (
-      <SettlementSection
-        started
-        transfers={transfers}
-        listHref={settlementPath(tripId)}
-        myPromptPaySlot={
-          receives && !myPromptPay ? <MyPromptPayRow current={null} href={`/account/promptpay?from=${encodeURIComponent(tripId)}`} /> : undefined
-        }
-      />
+      <>
+        <SettlementSection
+          started
+          transfers={transfers}
+          listHref={settlementPath(tripId)}
+          myPromptPaySlot={
+            receives && !myPromptPay ? <MyPromptPayRow current={null} href={`/account/promptpay?from=${encodeURIComponent(tripId)}`} /> : undefined
+          }
+        />
+        <CloseTripSection
+          canClose={home.viewer.isCreator}
+          received={closedSettlement!.received}
+          total={closedSettlement!.total}
+          // starterNames: the Trip creator first (then the Money holder).
+          creatorName={settlement.starterNames[0] ?? ""}
+          sheetHref={home.viewer.isCreator ? `${tripPath}?close=1` : undefined}
+          openerId={CLOSE_OPENER_ID}
+        />
+      </>
     );
   } else if (settlement) {
     settlementSlot = (
@@ -164,6 +205,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         sideExpensesSlot={sideExpensesSlot}
         myAdvancesSlot={myAdvancesSlot}
         settlementSlot={settlementSlot}
+        closedSettlement={phase === "closed" ? closedSettlement : undefined}
         moneyHolderRequest={
           holderRequest ? { requestedBy: holderRequest.requestedBy, href: `${tripPath}/members#holder-request` } : undefined
         }
@@ -184,7 +226,10 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
           newItinerary: plan?.canEdit ? `${itineraryPath}?item=new` : undefined,
         }}
       />
-      {deletedNumber !== null ? (
+      {closeSheet}
+      {closed === "1" && phase === "closed" ? (
+        <SavedToast message={strings.closeTrip.toast} clearHref={tripPath} aboveTabBar />
+      ) : deletedNumber !== null ? (
         <SavedToast message={format(strings.collections.deleted, { number: deletedNumber })} aboveTabBar />
       ) : deletedAdvance === "1" ? (
         <SavedToast message={strings.advances.toast.deleted} clearHref={tripPath} aboveTabBar />

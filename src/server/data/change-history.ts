@@ -43,7 +43,9 @@ export type ChangeAction =
   /** SUC-27: the Settlement started or settled (targetId: the Trip), or one transfer marked received (targetId: its row). */
   | "settlement_started"
   | "settlement_transfer_received"
-  | "settlement_settled";
+  | "settlement_settled"
+  /** SUC-28: the Trip creator closed the Trip (targetId: the Trip). Field `openTransfers`: how many were still open. */
+  | "trip_closed";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.

@@ -104,7 +104,8 @@ function tileProps(trip: TripCard): TripTileProps {
   const status: TripTileProps["status"] = trip.archived
     ? { text: strings.tripLifecycle.archived.pill, variant: "line", icon: Archive }
     : trip.closed
-      ? { text: strings.trip.phase.closed, variant: "line", icon: Lock }
+      ? // SUC-28: solid, so a Closed Trip's pill differs from an Archived one's outline.
+        { text: strings.trip.phase.closed, variant: "paid", icon: Lock }
       : trip.viewerRemainingSatang === null
         ? undefined
         : toPay > 0
