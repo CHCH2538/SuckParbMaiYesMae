@@ -20,5 +20,7 @@ export const botReminder = {
   perMemberVaries: "Amounts differ. Tap Pay now to see yours.",
   pay: "Pay now",
   alt: "{trip}: {title} · {collection}, due {date} · {paid} · Not paid yet: {names}",
+  /** When the card names nobody (one Member owes, SUC-55): no unpaid list. */
+  altNoNames: "{trip}: {title} · {collection}, due {date} · {paid}",
   altPerMember: "{trip}: {title} · {collection}, due {date} · {amount} each · {paid} · Not paid yet: {names}",
 } as const satisfies Strings["botReminder"];

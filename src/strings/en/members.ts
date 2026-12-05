@@ -33,7 +33,7 @@ export const members = {
     pendingHolderSub: "{name} has to add their own PromptPay and accept before it changes.",
     cancelRequest: "Cancel request",
     holderLocked: "Can't change the Money holder now",
-    holderLockedWhy: "Locked, because the first money into the Pool wallet is confirmed.",
+    holderLockedWhy: "Locked, because money has gone into or out of the Pool wallet.",
     holderNeedsLine: "They need to join with LINE before they can be Money holder.",
     remove: "Remove {name} from the Trip",
     removeOk: "You can remove them: no money recorded yet.",
@@ -52,7 +52,7 @@ export const members = {
   holder: {
     title: "Ask {name} to be Money holder",
     help: "The Money holder takes the Pool wallet money into their own account. {name} has to add their own PromptPay and accept before it changes.",
-    lockNote: "You can change this until the first money into the Pool wallet is confirmed.",
+    lockNote: "You can change this until money goes into or out of the Pool wallet.",
     submit: "Ask {name}",
   },
   // The Member the Trip creator asked to become Money holder.

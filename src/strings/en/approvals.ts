@@ -80,6 +80,8 @@ export const approvals = {
         required: "Enter the amount received",
         invalid: "Use numbers, like 5,000",
         too_small: "Enter more than ฿0",
+        // SUC-56 M4: the Settlement started after this Slip was sent.
+        settling: "Settling up has started, so this Slip can't be confirmed. Tap “Reject”, then have them send the transfers on the Settlement page instead.",
         member_removed: "Whoever sent this Slip has left the Trip, so it can't be confirmed. Tap “Reject” to clear it.",
       },
       checkedBank: {
