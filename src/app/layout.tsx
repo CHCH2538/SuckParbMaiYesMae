@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anuphan, Unbounded } from "next/font/google";
+import { connection } from "next/server";
 import { getLocale, stringsFor } from "@/server/locale";
 import { StringsProvider } from "@/strings/client";
 import "./globals.css";
@@ -29,6 +30,9 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Next stamps its own scripts with the nonce from this request's Content-Security-Policy (SUC-58),
+  // which only works when the page is rendered per request: no page is prerendered at build time.
+  await connection();
   // SUC-30: the person's language for every client component below. Thai is already in the client
   // bundle, so only another language's catalogue is sent along.
   const locale = await getLocale();

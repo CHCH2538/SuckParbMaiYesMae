@@ -31,6 +31,11 @@ describe("proxy: the LIFF endpoint, / with liff.state (SUC-42, ADR 0003)", () =>
     expect(response?.headers.get("x-middleware-request-x-nonce")).toBe("abc123");
   });
 
+  it("inside LINE: the entry gets the CSP nonce, so Next can stamp its scripts", () => {
+    const response = proxy(request(endpoint("/trips/t1/invite"), IN_LINE));
+    expect(response.headers.get("x-middleware-request-content-security-policy")).toMatch(/'nonce-[^']+'/);
+  });
+
   it("inside LINE, even with a target it won't follow: the entry sends that one to / itself", () => {
     const response = proxy(request(endpoint("//evil.example"), IN_LINE));
     expect(isRewrite(response)).toBe(true);
