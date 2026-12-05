@@ -22,6 +22,7 @@ _Avoid_: Post-trip, wrap-up
 
 **Closed**:
 The final state of a Trip, in which its records can no longer be changed.
+The group link is the one thing a Closed Trip still lets go of: its Trip creator can unlink its LINE group so the group can link to the next Trip.
 _Avoid_: Archived, locked, finished
 
 **Archived Trip**:

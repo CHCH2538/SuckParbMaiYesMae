@@ -16,8 +16,9 @@ import { lifecycleOpenerIds, TripLifecycleSection } from "./_components/trip-lif
 import { archiveTripAction, deleteTripAction, unarchiveTripAction } from "./actions";
 
 // S17 Trip settings: the Trip creator only. Anyone else gets "not found", the same as a Trip they can't
-// see. The look and the LINE group link (SUC-16) only while the Trip accepts changes; archive, bring
-// back and delete (SUC-46) in every phase, Closed or archived too.
+// see. The look only while the Trip accepts changes; the LINE group link (SUC-16) on a Closed Trip too,
+// so it can let the group go (SUC-28), never on an archived one; archive, bring back and delete
+// (SUC-46) in every phase, Closed or archived too.
 export default async function TripSettingsPage({ params, searchParams }: PageProps<"/trips/[tripId]/settings">) {
   const { tripId } = await params;
   const query = await searchParams;
@@ -58,13 +59,15 @@ export default async function TripSettingsPage({ params, searchParams }: PagePro
               <ReceivingAccountRow kind={account.kind} masked={account.masked} href={`/trips/${trip.id}/promptpay?from=settings`} />
             </div>
           ) : null}
-          <Section title={strings.lineGroup.row}>
-            <List>
-              <ListRow href={`/trips/${trip.id}/line-group`} title={strings.lineGroup.title} chevron />
-            </List>
-          </Section>
         </>
       ) : null}
+      {trip.archived ? null : (
+        <Section title={strings.lineGroup.row}>
+          <List>
+            <ListRow href={`/trips/${trip.id}/line-group`} title={strings.lineGroup.title} chevron />
+          </List>
+        </Section>
+      )}
       <TripLifecycleSection
         tripId={trip.id}
         archived={trip.archived}

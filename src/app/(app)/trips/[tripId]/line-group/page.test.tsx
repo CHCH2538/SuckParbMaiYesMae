@@ -32,7 +32,7 @@ describe("ผูกกลุ่ม LINE (SUC-16)", () => {
   });
 
   it("offers a code when there is none, and asks for one", async () => {
-    getGroupLink.mockResolvedValueOnce({ isLinked: false, code: null });
+    getGroupLink.mockResolvedValueOnce({ isLinked: false, code: null, closed: false });
     render(await open());
     expect(screen.getByText(t.notLinked)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: t.getCode })));
@@ -40,7 +40,7 @@ describe("ผูกกลุ่ม LINE (SUC-16)", () => {
   });
 
   it("shows the whole message to type, with its expiry time in Bangkok", async () => {
-    getGroupLink.mockResolvedValueOnce({ isLinked: false, code: { code: "730215", expiresAt: "2027-01-10T03:10:00.000Z" } });
+    getGroupLink.mockResolvedValueOnce({ isLinked: false, code: { code: "730215", expiresAt: "2027-01-10T03:10:00.000Z" }, closed: false });
     render(await open());
     expect((screen.getByLabelText(t.message) as HTMLInputElement).value).toBe("ผูกทริป 730215");
     expect(screen.getByText("ใช้ได้ถึง 10:10 น.")).toBeTruthy();
@@ -48,10 +48,29 @@ describe("ผูกกลุ่ม LINE (SUC-16)", () => {
   });
 
   it("lets the Trip creator unlink a linked group", async () => {
-    getGroupLink.mockResolvedValueOnce({ isLinked: true, code: null });
+    getGroupLink.mockResolvedValueOnce({ isLinked: true, code: null, closed: false });
     render(await open());
     expect(screen.getByText(t.linked)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: t.unlink })));
     expect(unlink).toHaveBeenCalledWith({ tripId: "t1" });
+  });
+
+  it("on a Closed Trip, offers only the unlink: no steps and no code (SUC-28)", async () => {
+    getGroupLink.mockResolvedValueOnce({ isLinked: true, code: null, closed: true });
+    render(await open());
+    expect(screen.getByText(t.linked)).toBeTruthy();
+    expect(screen.getByText(t.closedLinkedBody)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t.getCode })).toBeNull();
+    expect(screen.queryByText(`2. ${t.step2}`)).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: t.unlink })));
+    expect(unlink).toHaveBeenCalledWith({ tripId: "t1" });
+  });
+
+  it("on a Closed Trip with no group, says it can't link one", async () => {
+    getGroupLink.mockResolvedValueOnce({ isLinked: false, code: null, closed: true });
+    render(await open());
+    expect(screen.getByText(t.notLinked)).toBeTruthy();
+    expect(screen.getByText(t.closedBody)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

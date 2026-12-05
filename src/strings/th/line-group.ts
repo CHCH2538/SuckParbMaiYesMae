@@ -21,6 +21,9 @@ export const lineGroup = {
   groupSees: "ทุกคนในกลุ่มที่ผูกไว้ พิมพ์ “แอป” แล้วจะเห็นชื่อทริป จำนวนสมาชิก และชื่อคนถือเงิน",
   unlink: "เลิกผูก",
   unlinked: "เลิกผูกกลุ่มแล้ว",
+  // A Closed Trip (SUC-28): it can only let its group go, so the group is free for the next Trip.
+  closedLinkedBody: "ทริปนี้ปิดแล้ว เลิกผูกกลุ่มได้ เพื่อใช้กลุ่มนี้กับทริปถัดไป",
+  closedBody: "ทริปนี้ปิดแล้ว ผูกกลุ่มใหม่ไม่ได้",
   // "ผูกทริป" from the bot's join message (SUC-47): pick which of my Trips to link to the group.
   picker: {
     title: "ผูกทริปกับกลุ่ม LINE",
