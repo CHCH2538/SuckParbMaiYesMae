@@ -29,3 +29,15 @@ export function advanceApproversOf(payerId: string, members: readonly MemberRow[
   if (byRole.length > 0) return { memberIds: byRole, anyOtherMember: false };
   return { memberIds: members.filter(canDecide).map((m) => m.$id), anyOtherMember: true };
 }
+
+/**
+ * The Members an Advance recorded at `recordedAt` is decided among (PM, SUC-60): those who had joined by
+ * then. A Member joined when their row was made or, for a claimed Name-only Member, when the claim was
+ * last written (`claimedAt`, by Member ID, from listClaimedAt), whichever is later. So nobody decides an
+ * Advance from a LINE account that joined after it, a second account of the payer's included. A time
+ * that can't be read keeps the Member out.
+ */
+export function membersWhenRecorded(recordedAt: string, members: readonly MemberRow[], claimedAt: ReadonlyMap<string, string>): MemberRow[] {
+  const recorded = Date.parse(recordedAt);
+  return members.filter((m) => Math.max(Date.parse(m.$createdAt), Date.parse(claimedAt.get(m.$id) ?? m.$createdAt)) <= recorded);
+}

@@ -41,6 +41,8 @@ export const share = {
   settlementStarted: {
     title: "The Trip's over. Time to settle up",
     alt: "{trip}: {title} · Spent {total} · {count} {count|transfer|transfers}",
+    /** Under 3 Members the total is left out (group rule, M6). */
+    altNoSpent: "{trip}: {title} · {count} {count|transfer|transfers}",
     spent: "Spent in total",
     transfers: "Transfers",
     transfersValue: "{count} {count|transfer|transfers}",
@@ -60,6 +62,7 @@ export const share = {
   settlementClosed: {
     title: "All settled. Trip closed",
     alt: "{trip}: {title} · Spent {total}",
+    altNoSpent: "{trip}: {title}",
     everyone: "Everyone's settled up",
     spent: "Spent in total",
     open: "See the Trip summary",
