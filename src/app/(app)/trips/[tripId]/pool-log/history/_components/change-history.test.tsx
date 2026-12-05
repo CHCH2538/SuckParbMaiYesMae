@@ -91,7 +91,7 @@ const items = () => screen.getAllByRole("listitem").filter((li) => li.querySelec
 describe("ChangeHistory", () => {
   it("says it is read-only and the same for everyone, then groups changes by day", () => {
     render(<ChangeHistory changes={[slipConfirmed, manual, edited, deleted]} />);
-    expect(screen.getByText(/แก้ไขหรือลบไม่ได้/)).toBeTruthy();
+    expect(screen.getByText("ทุกการเพิ่ม แก้ไข และลบในทริปนี้ ทั้งรายการเงิน สมาชิก และลิงก์เชิญ ประวัตินี้แก้ไขหรือลบไม่ได้")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["15 ม.ค.", "10 ม.ค.", "9 ม.ค."]);
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -257,6 +257,7 @@ describe("ChangeHistory: Members, Invite links, rejected Slips and sent marks (S
       "แพร rejected กาย's Slip",
       "แพร marked a transfer to กาย as sent",
     ]);
+    expect(screen.getByText("Every add, edit and delete in this Trip: money records, Members and Invite links. Nobody can edit or delete this list.")).toBeTruthy();
     expect(screen.getAllByText("Deleted")).toHaveLength(1);
     expect(within(items()[5]!).getByText("Amount ฿10,000")).toBeTruthy();
   });

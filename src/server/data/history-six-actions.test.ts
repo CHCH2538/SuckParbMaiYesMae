@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { as, at, fake, guy, memberIdOf, prae, resetSlipTrip, send, setup, slipImage, slipRow, stranger, ton } from "@/test/slip-trip";
+import { callTool } from "@/server/mcp/registry";
+import { TOOLS } from "@/server/mcp/tools";
+import { as, at, fake, guy, memberIdOf, mint, prae, resetSlipTrip, send, setup, slipImage, slipRow, stranger, ton } from "@/test/slip-trip";
 import { createInviteLink, turnOffInviteLink } from "./invites";
 import { addNameOnlyMember, moneyRecords, removeMember } from "./members";
-import { ForbiddenError } from "./mutation";
+import { ForbiddenError, type MutationContext } from "./mutation";
 import { recordPayment } from "./payments";
 import { getChangeHistoryFor } from "./pool-log";
 import { SCHEMA } from "./schema";
@@ -145,6 +148,62 @@ describe("Invite links", () => {
     await expect(turnOffInviteLink.execute(ton(), { tripId })).rejects.toThrow("boom");
     expect(since(from)).toEqual([]);
     expect(tokenOf(tripId)).toBe(old);
+  });
+});
+
+describe("who sees a rejected Slip in the Change history (PM, option b)", () => {
+  /** กาย's Slip, rejected by แพร (the Money holder). */
+  async function rejected() {
+    const ids = await setup();
+    await send(guy(), { ...ids, image: await slipImage("REF6102") });
+    await rejectSlip.execute(prae(), { tripId: ids.tripId, slipId: slipRow().$id, reason: "ไม่ชัด" });
+    return ids;
+  }
+  const sees = async (ctx: MutationContext, tripId: string) => (await getChangeHistoryFor(ctx, tripId))!.changes.some((c) => c.subject.kind === "slip");
+
+  it("shows it to the sender and the Money holder, and to nobody else: no gap, no placeholder", async () => {
+    const { tripId } = await rejected();
+    expect(await sees(guy(), tripId)).toBe(true);
+    expect(await sees(prae(), tripId)).toBe(true);
+    expect(await sees(ton(), tripId)).toBe(false);
+    expect(await sees(mint(), tripId)).toBe(false);
+    // The other Members' history is the same as if it never happened.
+    const others = (await getChangeHistoryFor(mint(), tripId))!.changes;
+    expect(others.map((c) => c.changeId)).toEqual(
+      (await getChangeHistoryFor(prae(), tripId))!.changes.filter((c) => c.subject.kind !== "slip").map((c) => c.changeId),
+    );
+  });
+
+  it("shows it to whoever rejected it, after they stopped being the Money holder", async () => {
+    const { tripId } = await rejected();
+    // As if ต้น had held the money and rejected it before แพร took over.
+    fake.tables("change_history").find((r) => r.action === "slip_rejected")!.memberId = memberIdOf("ต้น");
+    expect(await sees(ton(), tripId)).toBe(true);
+    expect(await sees(prae(), tripId)).toBe(true);
+    expect(await sees(mint(), tripId)).toBe(false);
+  });
+
+  it("never counts it for someone who can't see it: paging and one record's history", async () => {
+    const { tripId } = await rejected();
+    const all = (await getChangeHistoryFor(mint(), tripId))!;
+    const exact = (await getChangeHistoryFor(mint(), tripId, { limit: all.changes.length }))!;
+    expect(exact.hasMore).toBe(false);
+    expect((await getChangeHistoryFor(prae(), tripId, { limit: all.changes.length }))!.hasMore).toBe(true);
+    // Narrowed to กาย (the reject row's subject): nothing of his, so the whole list, unnamed.
+    const narrowed = (await getChangeHistoryFor(mint(), tripId, { record: memberIdOf("กาย") }))!;
+    expect(narrowed.record).toBeUndefined();
+    expect(narrowed.changes.some((c) => c.subject.kind === "slip")).toBe(false);
+  });
+
+  it("Claude's get_change_history read gets the same filter", async () => {
+    const { tripId } = await rejected();
+    const read = async (ctx: MutationContext) => {
+      const outcome = await callTool(TOOLS, "get_change_history", { tripId }, { ctx, grantId: randomUUID(), scopes: ["trips:read"] });
+      if (outcome.kind !== "ok") throw new Error(outcome.kind);
+      return JSON.stringify(outcome.data);
+    };
+    expect(await read(guy())).toContain('"kind":"slip"');
+    expect(await read(mint())).not.toContain('"kind":"slip"');
   });
 });
 

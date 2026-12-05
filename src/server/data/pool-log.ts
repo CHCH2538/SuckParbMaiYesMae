@@ -12,7 +12,7 @@ import { getRequestStrings } from "@/strings/use-strings";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
 import type { ChangeAction as StoredAction } from "./change-history";
 import { keptName, shownName } from "./member-name";
-import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows } from "./collections";
+import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows, poolWalletRoles } from "./collections";
 import type { MutationContext } from "./mutation";
 import {
   everyoneOf,
@@ -562,6 +562,14 @@ function toChangeFields(json: string | null, subject: ChangeSubject, refs: Refs,
 }
 
 /**
+ * PM (SUC-61, option b): a rejected Slip is shown only to its sender (targetId), whoever rejected it
+ * (memberId) and the Money holder now. Everyone else's history leaves it out, with no gap.
+ */
+function isShownTo(row: ChangeRow, viewerId: string, holderId: string | null): boolean {
+  return row.action !== "slip_rejected" || viewerId === row.targetId || viewerId === row.memberId || viewerId === holderId;
+}
+
+/**
  * The Trip's Change history: every create, edit and delete of a Collection, payment or Pool expense,
  * newest first, with who did it and each field before and after. `record` narrows it to one record.
  */
@@ -573,14 +581,17 @@ export async function getChangeHistoryFor(
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const [refs, payments, rows, memberRows, expenses, categories] = await Promise.all([
+  const [refs, payments, everyRow, memberRows, expenses, categories, { holderId }] = await Promise.all([
     loadRefs(ctx.db, tripId, me.$id),
     listPaymentRowsOfTrip(ctx.db, tripId, undefined, { withVoided: true }),
     listChangeRows(ctx.db, tripId),
     listMemberRows(ctx.db, tripId),
     listExpenseRows(ctx.db, tripId),
     listCategories(ctx.db, tripId),
+    poolWalletRoles(ctx.db, tripId),
   ]);
+  // Before anything is named, counted or paged: a row the viewer may not see leaves no trace.
+  const rows = everyRow.filter((row) => isShownTo(row, me.$id, holderId));
   const paymentById = new Map(payments.map((p) => [p.$id, p]));
   const names: ExpenseNames = {
     // "everyone" is the Members who haven't left (SUC-26).

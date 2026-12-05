@@ -79,7 +79,7 @@ export const poolLog = {
 
   history: {
     title: "Change history",
-    note: "Every add, edit and delete of a money record in this Trip. Everyone sees the same list, and nobody can edit or delete it.",
+    note: "Every add, edit and delete in this Trip: money records, Members and Invite links. Nobody can edit or delete this list.",
     only: "Only: {subject}",
     showAll: "Show all",
     empty: {
