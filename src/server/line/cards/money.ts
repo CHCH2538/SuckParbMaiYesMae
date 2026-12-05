@@ -19,6 +19,8 @@ import { botLocale, botStrings } from "../reply-language";
  * - statusReply group input has no pendingApprovals (the Money holder's count is 1:1 only).
  * - statusReply shows "สลิปไม่ผ่าน" only in 1:1 (the Money holder: everyone's; a Member: their own); elsewhere
  *   those names sit under ยังไม่จ่าย.
+ * - statusReply group countOnly Collections (one Member owes them) have no names and no amount field:
+ *   the paid count only, as on the group Pool card (SUC-63).
  * - poolCard group Pool log rows have no amount (a Payment row would pair a name with what they paid).
  * - poolCard group shows no Pool amount (head, Shortfall, collected) while the Pool is short (SUC-57 L9),
  *   nor while a Collection is open (SUC-51):
@@ -515,8 +517,25 @@ type StatusBase = {
   today: string;
   links: { /** S06 Trip home, for the "none open" card. */ trip: string };
 };
+/**
+ * An open Collection a group sees by its paid count only (SUC-55 H1: one Member owes it, so a name or an
+ * amount would be theirs). As on the group Pool card: the label, due date and "จ่ายแล้ว N จาก M คน".
+ */
+export type StatusCountCollection = {
+  label: string;
+  /** "YYYY-MM-DD". */
+  dueDate: string;
+  paidCount: number;
+  memberCount: number;
+  /** S08 Collection detail. */
+  url: string;
+};
 /** A group: counts and names only. No pendingApprovals: the Money holder's queue is 1:1 only. */
-export type StatusGroupInput = StatusBase & { audience: "group" };
+export type StatusGroupInput = StatusBase & {
+  audience: "group";
+  /** Open Collections shown by count only, never with names (SUC-63). */
+  countOnly?: StatusCountCollection[];
+};
 /** A 1:1 chat. pendingApprovals only when the asker is the current Money holder. */
 export type StatusUserInput = StatusBase & {
   audience: "user";
@@ -653,6 +672,28 @@ function statusAlt(c: StatusCollection, input: StatusReplyInput, ownQueue: boole
   return parts.join(" · ");
 }
 
+/** A count-only Collection (group): the status bubble with no amount per person and no names. */
+function statusCountBubble(c: StatusCountCollection, input: StatusGroupInput): Flex {
+  const s = t().status;
+  return bubble("mega", {
+    header: head(input.trip.name, s.title, resolveTripColors(input.trip.themeKey)),
+    body: body([
+      text(c.label, { size: "15px", weight: "bold" }),
+      text(dueWords(c.dueDate, input.today), { size: "13px", color: C.muted, margin: "2px" }),
+      bar(c.memberCount ? c.paidCount / c.memberCount : 0),
+      text(paidWords(c.paidCount, c.memberCount), { weight: "bold", margin: "6px" }),
+      text(s.namesInApp, { size: "13px", color: C.muted, margin: "6px" }),
+    ]),
+    footer: foot(button(t().openInApp, c.url)),
+  });
+}
+
+const statusCountAlt = (c: StatusCountCollection, input: StatusGroupInput): string =>
+  [
+    format(t().status.altCount, { label: c.label, due: dueWords(c.dueDate, input.today), count: paidWords(c.paidCount, c.memberCount) }),
+    t().status.namesInApp,
+  ].join(" · ");
+
 /**
  * B: status ("ใครจ่ายแล้ว" / "สถานะ"). One bubble per open Collection (a carousel when more than one),
  * members grouped ยังไม่จ่าย / รอ…ตรวจ / จ่ายแล้ว with counts. No Balance anywhere. In 1:1 the Money
@@ -663,7 +704,23 @@ export function statusReply(input: StatusReplyInput): LineMessage {
   const s = t().status;
   const approvals = input.audience === "user" ? input.pendingApprovals : undefined;
   const ownQueue = approvals !== undefined;
-  const open = [...input.collections].sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 12);
+  // Full bubbles and, in a group, count-only ones (SUC-63): "none open" only when neither has any.
+  const open = [
+    ...input.collections.map((c) => ({
+      dueDate: c.dueDate,
+      bubble: (a: typeof approvals) => statusBubble(c, input, a),
+      alt: () => statusAlt(c, input, ownQueue),
+    })),
+    ...(input.audience === "group"
+      ? (input.countOnly ?? []).map((c) => ({
+          dueDate: c.dueDate,
+          bubble: () => statusCountBubble(c, input),
+          alt: () => statusCountAlt(c, input),
+        }))
+      : []),
+  ]
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 12);
 
   if (open.length === 0) {
     const last = input.lastCollection;
@@ -693,11 +750,11 @@ export function statusReply(input: StatusReplyInput): LineMessage {
   const alt = [
     ...(approvals && approvals.count > 0 ? [format(s.altApprovals, { count: approvals.count })] : []),
     ...(open.length > 1 ? [format(s.altMany, { count: open.length })] : []),
-    ...open.map((c) => statusAlt(c, input, ownQueue)),
+    ...open.map((c) => c.alt()),
   ].join(" · ");
 
   // The approvals box sits on the first bubble only: it is about the Money holder's queue, not one Collection.
-  const bubbles = open.map((c, i) => statusBubble(c, input, i === 0 ? approvals : approvals && { ...approvals, count: 0 }));
+  const bubbles = open.map((c, i) => c.bubble(i === 0 ? approvals : approvals && { ...approvals, count: 0 }));
   return flex(alt, bubbles.length === 1 ? bubbles[0]! : { type: "carousel", contents: bubbles });
 }
 
