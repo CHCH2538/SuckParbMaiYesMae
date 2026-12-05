@@ -20,7 +20,7 @@ import {
 import { bahtAmount, choice, receivedDate } from "./fields";
 import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
-import { rowId } from "./trips";
+import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
  * Payments into the Pool wallet (SUC-10, SUC-11). A confirmed payment is money in: the Pool log's
@@ -101,6 +101,8 @@ export type PayView =
   | { state: "slip_waiting" }
   /** A new Money holder is asked and hasn't answered: whose account the QR should pay is unknown, so no QR. */
   | { state: "holder_changing" }
+  /** SUC-56: a Closed or archived Trip records no payment, so offering a QR would take money that is never recorded. */
+  | { state: "trip_ended" }
   /** SUC-26: a Left member sends no Slip, so gets no QR: the Money holder records what they pay. */
   | { state: "view_only" };
 
@@ -114,8 +116,10 @@ export async function getPayFor(ctx: Ctx, tripId: string, collectionId: string, 
   const { db } = ctx;
   const me = await actorMemberRow(ctx, tripId);
   if (!me) return null;
-  const collection = await getCollectionRow(db, tripId, collectionId);
-  if (!collection) return null;
+  const [collection, trip] = await Promise.all([getCollectionRow(db, tripId, collectionId), getTripRecord(db, tripId)]);
+  if (!collection || !trip) return null;
+  // The same rule the Slip and recordPayment paths use: no QR where a payment can never be recorded.
+  if (!acceptsChanges(trip)) return { state: "trip_ended" };
   if (isLeftMember(me)) return { state: "view_only" };
 
   const [owedSatang, { rows: mine }] = await Promise.all([

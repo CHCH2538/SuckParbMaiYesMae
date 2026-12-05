@@ -59,6 +59,8 @@ export const collections = {
 
   detail: {
     perMember: "{amount} ต่อคน",
+    /** In place of the Pay button on a Closed or archived Trip: no QR, as a payment there can't be recorded. */
+    tripEndedNoPay: "ทริปนี้ปิดหรือเก็บไว้แล้ว เลยจ่ายผ่านแอปไม่ได้",
     due: "ภายใน {date}",
     collected: "เข้ากองกลางแล้ว จาก {total} · {paid} จาก {count} คน",
     /** The progress bar's name: it measures money, so it says money (the people count is in `collected`). */
