@@ -20,6 +20,8 @@ export type MoneyHolderSectionProps = {
    * viewer IS the Money holder: without it the account row has no link and says who can change it.
    */
   changeHref?: string;
+  /** A Closed Trip is read-only (SUC-28): no change link, and no "only {name} can change it" line. */
+  closed?: boolean;
   /** The Members screen (S16), where the Trip creator changes who holds the money until it locks. */
   membersHref: string;
 };
@@ -39,7 +41,7 @@ function WalletTile() {
  * locked. Account: only the Money holder gets a way into the change flow; anyone else (the Trip
  * creator, when someone else holds the money) is told who can change it. No second change flow here.
  */
-export function MoneyHolderSection({ holder, lockedOn, promptPay, changeHref, membersHref }: MoneyHolderSectionProps) {
+export function MoneyHolderSection({ holder, lockedOn, promptPay, changeHref, closed = false, membersHref }: MoneyHolderSectionProps) {
   const strings = getStrings();
   const t = strings.moneyHolder;
   const account = strings.receivingAccount;
@@ -77,12 +79,10 @@ export function MoneyHolderSection({ holder, lockedOn, promptPay, changeHref, me
             lead={<WalletTile />}
             title={account.row.title}
             sub={accountSub}
-            href={changeHref}
-            chevron={Boolean(changeHref)}
           />
         </List>
       )}
-      {changeHref ? null : (
+      {changeHref || closed ? null : (
         <p className="m-0 mt-2 max-w-[36ch] text-small text-pretty text-ink-muted">
           {format(t.onlyHolder, { name: holder.name })}
         </p>

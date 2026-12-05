@@ -72,12 +72,13 @@ describe("MoneyHolderSection", () => {
     expect(within(section).queryByText("เปลี่ยนคนถือเงินได้ในหน้าสมาชิก")).toBeNull();
   });
 
-  it("says no PromptPay is set yet, and lets the Money holder set it", () => {
+  // Every Pool wallet has a PromptPay (dev-lead): null is a data error, and the change screen has no
+  // account to show, so the row never links there.
+  it("says no PromptPay is set yet, with no link even for the Money holder", () => {
     const section = renderSection({ promptPay: null });
-    const account = within(section).getByRole("link", { name: /พร้อมเพย์รับเงิน/ });
-    expect(account.getAttribute("href")).toBe("/trips/t1/promptpay?from=settings");
-    expect(account.textContent).toContain("ยังไม่ได้ใส่");
-    expect(account.textContent).not.toContain("xxx");
+    expect(within(section).getByText("ยังไม่ได้ใส่")).toBeTruthy();
+    expect(within(section).queryByRole("link", { name: /พร้อมเพย์รับเงิน/ })).toBeNull();
+    expect(section.textContent).not.toContain("xxx");
   });
 
   it("says no PromptPay is set yet to anyone else, with no link", () => {
@@ -85,5 +86,11 @@ describe("MoneyHolderSection", () => {
     expect(within(section).getByText("ยังไม่ได้ใส่")).toBeTruthy();
     expect(within(section).queryByRole("link", { name: /พร้อมเพย์รับเงิน/ })).toBeNull();
     expect(within(section).getByText("เฉพาะแพรเปลี่ยนบัญชีรับเงินได้")).toBeTruthy();
+  });
+
+  it("on a Closed Trip shows the account read-only, without saying who can change it", () => {
+    const section = renderSection({ changeHref: undefined, closed: true });
+    expect(within(section).queryByRole("link", { name: /พร้อมเพย์รับเงิน/ })).toBeNull();
+    expect(within(section).queryByText(/เปลี่ยนบัญชีรับเงินได้/)).toBeNull();
   });
 });
