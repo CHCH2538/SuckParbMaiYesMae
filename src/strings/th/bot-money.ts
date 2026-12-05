@@ -47,6 +47,8 @@ export const botMoney = {
      */
     payersNone: "ยังไม่มีใครจ่าย",
     payersCount: "จ่ายแล้ว {count} คน",
+    /** Group, under the open Collection, in place of the amounts (SUC-51). */
+    amountInApp: "ดูจำนวนเงินในแอป",
     altHeadCount: "กองกลางทริป “{name}” {count}",
   },
 
