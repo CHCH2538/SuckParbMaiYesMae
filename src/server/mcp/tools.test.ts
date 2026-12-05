@@ -1,0 +1,158 @@
+import { randomUUID } from "node:crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import { at, fake, guy, memberIdOf, mint, prae, resetSlipTrip, send, setup, slipImage, slipRow, stranger, ton } from "@/test/slip-trip";
+import type { MutationContext } from "../data/mutation";
+import { recordPayment } from "../data/payments";
+import { recordPoolExpense } from "../data/pool-expenses";
+import { startSettlement } from "../data/settlement";
+import type { Scope } from "../oauth/config";
+import { callTool, defineTool, type ToolOutcome } from "./registry";
+import { TOOLS } from "./tools";
+import { z } from "zod";
+
+/** The read tools against real data in the fake DB: what Claude gets back, and what it never does. */
+
+/** A fresh grant per call, so the per-grant limit never gets in the way here (protocol.test covers it). */
+const run = (ctx: MutationContext, name: string, args: Record<string, unknown> = {}, scopes: Scope[] = ["trips:read"]) =>
+  callTool(TOOLS, name, args, { ctx, grantId: randomUUID(), scopes });
+
+const dataOf = (outcome: ToolOutcome) => {
+  if (outcome.kind !== "ok") throw new Error(`expected ok, got ${JSON.stringify(outcome)}`);
+  return outcome.data;
+};
+
+/**
+ * setup(): ต้น's Trip (his PromptPay 0812345678), แพร Money holder (0898765432), กาย, มิ้นท์, น้อง; a
+ * ฿10,000 Collection. Plus: กาย's Slip waits, a ฿1,000 Pool expense for all, and the Trip is Settling
+ * with the Settlement started, so a payer's transfer into the Pool wallet carries a QR.
+ */
+async function busyTrip() {
+  const { tripId, collectionId } = await setup();
+  await recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("ต้น"), amount: "100", receivedDate: "2026-12-03", method: "cash" });
+  const { expenseId } = await recordPoolExpense.execute(prae(), { tripId, title: "ราเมน", amount: "1,000", spentOn: "2026-12-03", categoryId: "food", note: "ร้านเปิดดึก", chargedTo: "all" });
+  await send(guy(), { tripId, collectionId, image: await slipImage("REF0200") });
+  return { tripId, collectionId, expenseId, slipId: slipRow().$id };
+}
+
+beforeEach(resetSlipTrip);
+
+describe("the registry", () => {
+  it("has one scope and one set of hints per tool: every PR 2 tool reads, with trips:read", () => {
+    for (const [, tool] of TOOLS) {
+      expect(tool.scope).toBe("trips:read");
+      expect(tool.hints).toEqual({ readOnlyHint: true });
+    }
+  });
+
+  it("scope gate: a tool needing trips:write is refused for a read-only grant before anything runs", async () => {
+    let ran = false;
+    const tools = new Map([
+      ["write_thing", defineTool({ title: "w", description: "w", scope: "trips:write", hints: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }, args: z.object({}).strict(), handler: async () => ((ran = true), {}) })],
+    ]);
+    const outcome = await callTool(tools, "write_thing", {}, { ctx: ton(), grantId: "g", scopes: ["trips:read"] });
+    expect(outcome).toEqual({ kind: "insufficient_scope" });
+    expect(ran).toBe(false);
+    expect(await callTool(tools, "write_thing", {}, { ctx: ton(), grantId: "g", scopes: ["trips:read", "trips:write"] })).toEqual({ kind: "ok", data: {} });
+  });
+
+  it("looks names up in the fixed map only: prototype keys are unknown tools", async () => {
+    for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) expect(await run(ton(), name)).toEqual({ kind: "unknown_tool" });
+  });
+});
+
+describe("read tools", () => {
+  it("answer a Member, and give a non-Member not_found for every Trip tool", async () => {
+    const { tripId, collectionId, expenseId } = await busyTrip();
+    expect(dataOf(await run(guy(), "list_trips")).trips).toEqual([expect.objectContaining({ id: tripId, name: "ญี่ปุ่น" })]);
+    expect(dataOf(await run(guy(), "get_trip", { tripId }))).toMatchObject({ trip: { tripId, name: "ญี่ปุ่น" } });
+    expect(dataOf(await run(guy(), "list_members", { tripId })).members).toHaveLength(5);
+    expect(dataOf(await run(guy(), "list_collections", { tripId })).collections).toEqual([expect.objectContaining({ id: collectionId })]);
+    expect(dataOf(await run(guy(), "get_collection", { tripId, collectionId }))).toMatchObject({ id: collectionId });
+    expect(dataOf(await run(guy(), "get_pool_log", { tripId, direction: "out", limit: 5 })).entries).toEqual([expect.objectContaining({ title: "ราเมน" })]);
+    expect(dataOf(await run(guy(), "get_change_history", { tripId, recordId: expenseId })).changes).not.toHaveLength(0);
+    expect(dataOf(await run(guy(), "list_side_expenses", { tripId }))).toMatchObject({ sideExpenses: [] });
+
+    const calls: Array<[string, Record<string, unknown>]> = [
+      ["get_trip", { tripId }],
+      ["list_members", { tripId }],
+      ["list_collections", { tripId }],
+      ["get_collection", { tripId, collectionId }],
+      ["get_balance", { tripId }],
+      ["get_balance", { tripId, memberId: memberIdOf("กาย") }],
+      ["get_pool_log", { tripId }],
+      ["get_change_history", { tripId }],
+      ["list_side_expenses", { tripId }],
+      ["get_pool_expense", { tripId, expenseId }],
+      ["get_settlement", { tripId }],
+      ["list_slips_to_review", { tripId }],
+    ];
+    for (const [name, args] of calls) expect([name, await run(stranger(), name, args)]).toEqual([name, { kind: "tool_error", code: "not_found" }]);
+    expect(dataOf(await run(stranger(), "list_trips")).trips).toEqual([]);
+  });
+
+  it("get_balance: one Member's records, or every Member's Balance as a list (not a Map)", async () => {
+    const { tripId } = await busyTrip();
+    expect(dataOf(await run(guy(), "get_balance", { tripId, memberId: memberIdOf("กาย") }))).toMatchObject({ member: { displayName: "กาย" }, isViewer: true });
+    const all = dataOf(await run(guy(), "get_balance", { tripId }));
+    expect(all.balances).toEqual(expect.arrayContaining([expect.objectContaining({ memberId: memberIdOf("กาย"), hasShares: true })]));
+    expect(JSON.parse(JSON.stringify(all)).balances).toHaveLength(5);
+  });
+
+  it("get_pool_expense: whether it has a Receipt, never the image link, and not the edit form", async () => {
+    const { tripId, expenseId } = await busyTrip();
+    fake.tables("pool_expenses").find((e) => e.$id === expenseId)!.receiptFileId = "receipt-file";
+    const view = dataOf(await run(prae(), "get_pool_expense", { tripId, expenseId }));
+    expect(view).toMatchObject({ expense: { title: "ราเมน", note: "ร้านเปิดดึก", hasReceipt: true }, canManage: true });
+    expect(JSON.stringify(view)).not.toMatch(/imageSrc|\/api\/|receipt-file/);
+    expect(view).not.toHaveProperty("form");
+  });
+
+  it("list_slips_to_review: the Money holder only; amount, from whom, when and the check result, no image or URL", async () => {
+    const { tripId, collectionId, slipId } = await busyTrip();
+    expect(await run(guy(), "list_slips_to_review", { tripId })).toEqual({ kind: "tool_error", code: "not_found" });
+    const view = dataOf(await run(prae(), "list_slips_to_review", { tripId }));
+    expect(view).toEqual({
+      isHolderChanging: false,
+      slips: [
+        {
+          slipId,
+          memberName: "กาย",
+          collection: { id: collectionId, number: 1, name: null },
+          owedSatang: 1_000_000,
+          sentAt: expect.any(String),
+          check: { qrUnreadable: false, holderChanged: false, forEarlierHolder: false },
+        },
+      ],
+    });
+    expect(JSON.stringify(view)).not.toMatch(/imageSrc|\/api\/|https?:/);
+  });
+
+  it("get_settlement: a payer's transfer keeps only the masked PromptPay, never the QR payload", async () => {
+    const { tripId } = await busyTrip();
+    at("2027-04-10T03:00:00.000Z");
+    await startSettlement.execute(ton(), { tripId });
+    const views = await Promise.all([ton(), prae(), guy(), mint()].map(async (ctx) => dataOf(await run(ctx, "get_settlement", { tripId }))));
+    const masked = views.flatMap((v) => (v.transfers as Array<Record<string, unknown>>).filter((t) => "maskedPromptPayId" in t));
+    expect(masked).not.toHaveLength(0);
+    for (const t of masked) expect(t.maskedPromptPayId).toBe("xxx-xxx-5432");
+    for (const v of views) expect(JSON.stringify(v)).not.toMatch(/"qr"|payload/);
+  });
+
+  it("never returns a PromptPay ID from any tool, to anyone in the Trip", async () => {
+    const { tripId, collectionId, expenseId } = await busyTrip();
+    at("2027-04-10T03:00:00.000Z");
+    await startSettlement.execute(ton(), { tripId });
+    const out: string[] = [];
+    for (const ctx of [ton(), prae(), guy(), mint()]) {
+      for (const [name] of TOOLS) {
+        const args = { tripId, collectionId, expenseId, memberId: memberIdOf("แพร") };
+        const allowed = Object.keys(TOOLS.get(name)!.args.shape);
+        out.push(JSON.stringify(await run(ctx, name, Object.fromEntries(Object.entries(args).filter(([key]) => allowed.includes(key))))));
+      }
+    }
+    const all = out.join("\n");
+    // The payload form is 0066 + the number without its 0, so look for the last nine digits.
+    expect(all).not.toContain("812345678");
+    expect(all).not.toContain("898765432");
+  });
+});

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "../data/mutation";
 import { fakeTablesDb } from "@/test/fake-tables-db";
-import { resolveBearer } from "./bearer";
+import { resolveBearer, resolveBearerGrant } from "./bearer";
 import { clearClientMetadataCache } from "./client-metadata";
 import { allowClaude, deleteClaudeGrantsOf, deleteExpiredOAuthRows, denyRedirect, disconnectClaude, listClaudeConnectionsFor, MAX_ALLOWS_PER_HOUR, MAX_LIVE_GRANTS } from "../data/claude-grants";
 import { revoke, token, type OAuthDeps } from "./token-endpoint";
@@ -287,6 +287,18 @@ describe("resolveBearer", () => {
     expect(await call({ headers: { authorization: `Basic ${access_token}` } })).toBeNull();
     expect(await call({ headers: { authorization: `Bearer ${access_token}x` } })).toBeNull();
     expect(await call({ headers: { authorization: `bearer ${access_token}` } })).toEqual(me);
+  });
+
+  it("resolveBearerGrant also names the grant and the scopes it was given, for /api/mcp's scope gate and rate limit", async () => {
+    const grantOf = async (accessToken: string) =>
+      resolveBearerGrant(new Request(RESOURCE, { headers: { authorization: `Bearer ${accessToken}` } }), deps());
+    const read = await grantOf((await connect()).access_token);
+    expect(read).toEqual({ actor: me, grantId: fake.tables("claude_grants")[0]!.$id, scopes: ["trips:read"] });
+    const exchanged = await exchange(await codeFor(me, { scope: "trips:read trips:write" }, true));
+    if (!exchanged.ok) throw new Error(exchanged.error);
+    const write = await grantOf(exchanged.body.access_token);
+    expect(write?.scopes).toEqual(["trips:read", "trips:write"]);
+    expect(await grantOf("x".repeat(43))).toBeNull();
   });
 });
 

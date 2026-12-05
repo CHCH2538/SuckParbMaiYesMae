@@ -17,6 +17,8 @@ const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session" | "cr
   "/api/cron/slip-drafts": "cron-secret",
   "/api/health": "none",
   "/api/line/webhook": "line-signature",
+  // SUC-29: the MCP endpoint acts only for the person behind a live access token (Bearer header only).
+  "/api/mcp": "oauth-grant",
   // SUC-29: a revoke ends only the grant of the token presented; a token exchange needs the code + verifier.
   "/api/oauth/revoke": "oauth-grant",
   "/api/oauth/token": "oauth-grant",
