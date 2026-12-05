@@ -1,0 +1,78 @@
+// The account page (S18, SUC-54, PDPA): the signed-in person's profile from LINE, their language, their
+// PromptPay, a download of their own data, and deleting their account. Deleting never changes anyone's
+// money: in every Trip the person becomes a Left member under a neutral name, their LINE ID, picture
+// and PromptPay go, and the records the others rely on stay. A Trip creator or Money holder of a Trip
+// that isn't Closed is told what to do first. Calm words: it's their right, not an alarm.
+export const account = {
+  title: "บัญชี",
+
+  profile: {
+    /** Under the LINE display name. */
+    sub: "เข้าสู่ระบบด้วย LINE",
+    note: "แก้ชื่อหรือรูปได้ในแอป LINE",
+  },
+
+  language: "ภาษา",
+
+  /** The section over the My PromptPay row (the row's title is myPromptPay.row.title). */
+  settlement: "เคลียร์เงิน",
+  promptPaySub: "ใช้รับเงินตอนเคลียร์เงิน ในทุกทริปของคุณ",
+
+  data: {
+    title: "ข้อมูลของฉัน",
+    lead: "ไฟล์ JSON ไฟล์เดียว มีโปรไฟล์ของคุณ ทริปที่คุณอยู่ และรายการที่คุณบันทึก",
+    download: "ดาวน์โหลดข้อมูลของฉัน",
+  },
+
+  /** The quiet way in, at the foot of the page. The danger style waits for the confirm. */
+  deleteLink: "ลบบัญชี",
+  deleteHelp: "ลบชื่อ รูป และพร้อมเพย์ของคุณออกจากทริปป่วน เงินในทริปยังอยู่ครบ",
+
+  /**
+   * The name a deleted person shows under, in every Trip they were in (Members, Pool log, Settlement,
+   * Change history). Dev uses this in place of their name.
+   */
+  formerMember: "อดีตสมาชิก",
+
+  /** A Trip that isn't Closed still needs this person: what to do first, per Trip. */
+  blocked: {
+    title: "ยังลบบัญชีไม่ได้",
+    lead: "ทริปที่ยังไม่ปิดต้องมีคนสร้างทริปและคนถือเงินอยู่ จัดการทริปเหล่านี้ก่อน แล้วกลับมาลบบัญชีได้",
+    /** No handover of the Trip creator exists: closing the Trip is the way. */
+    creator: "คุณเป็นคนสร้างทริป · ปิดทริปก่อน",
+    /** Only the Trip creator closes a Trip. */
+    holder: "คุณเป็นคนถือเงิน · ให้คนสร้างทริปปิดทริปก่อน",
+    both: "คุณเป็นคนสร้างทริปและคนถือเงิน · ปิดทริปก่อน",
+    /** Not ปิด: it would read as "close the Trip". */
+    ok: "ตกลง",
+  },
+
+  confirm: {
+    title: "ลบบัญชีถาวร?",
+    lead: "ลบแล้วเอากลับมาไม่ได้ สิ่งที่จะเกิดขึ้น:",
+    money: "เงินและรายการในทุกทริปยังอยู่ครบ ยอดของสมาชิกคนอื่นไม่เปลี่ยน",
+    left: "คุณจะเป็นสมาชิกที่ออกจากทริปแล้วในทุกทริป ชื่อของคุณจะแสดงเป็น “{name}”",
+    removed: "ไอดี LINE รูปโปรไฟล์ และพร้อมเพย์ของคุณจะถูกลบ",
+    signOut: "คุณจะออกจากระบบทันที",
+    keepFirst: "อยากเก็บข้อมูลไว้ กดยกเลิก แล้วดาวน์โหลดข้อมูลของฉันก่อน",
+    /** Typed to confirm. Either language's phrase is accepted (matchesDeletePhrase). */
+    phrase: "ลบบัญชี",
+    /** The quotes are part of the label; the phrase is typed without them. */
+    field: "พิมพ์ “{phrase}” เพื่อยืนยัน",
+    fieldHelp: "ปุ่มลบจะกดได้เมื่อพิมพ์ตรงกัน",
+    mismatch: "ยังพิมพ์ไม่ตรง",
+    submit: "ลบบัญชีถาวร",
+    pending: "กำลังลบ…",
+    cancel: "ยกเลิก",
+    failed: "ลบบัญชีไม่สำเร็จ ลองอีกครั้ง",
+    /** The server found a blocking Trip after the sheet opened. */
+    blockedLate: "มีทริปที่ยังต้องมีคุณอยู่ ปิดหน้านี้แล้วเปิดใหม่ เพื่อดูว่าต้องทำอะไรก่อน",
+  },
+
+  /** After the delete: signed out, the whole screen. */
+  deleted: {
+    title: "ลบบัญชีแล้ว",
+    body: "ทริปที่คุณเคยอยู่ยังเก็บรายการเงินไว้ให้สมาชิกคนอื่น",
+    action: "ไปหน้าเข้าสู่ระบบ",
+  },
+} as const;
