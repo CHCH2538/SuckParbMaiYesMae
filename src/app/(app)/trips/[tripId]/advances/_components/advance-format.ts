@@ -2,6 +2,7 @@
 import { Check, CircleCheckBig, Clock, X, type LucideIcon } from "lucide-react";
 import type { PillVariant } from "@/components/tp";
 import type { Satang } from "@/domain/money";
+import type { ApproversView } from "@/server/data/advances";
 import { format, getStrings } from "@/strings";
 import type { ExpenseActionResult } from "../../expenses/_components/types";
 import type { Advance, AdvanceState } from "./types";
@@ -36,6 +37,23 @@ export const ADVANCE_PILL: Record<AdvanceState, { variant: PillVariant; icon: Lu
 /** "ต้นหรือแพร": the people who can approve, by name. One name when the Trip creator holds the money. */
 export function approversText(names: readonly string[]): string {
   return [...new Set(names)].join(getStrings().advances.approversJoin);
+}
+
+/**
+ * The one line on who approves a waiting Advance, by who approves it: the form's help line for its
+ * payer, the detail's explanation for the payer (`mine`) or for anyone else.
+ */
+export function approversLine(approvers: ApproversView, where: { form: true } | { form?: false; payerName: string; mine: boolean }): string {
+  const t = getStrings().advances;
+  const e = t.detail.explain;
+  if (where.form) {
+    if (approvers.kind === "nobody") return t.form.helpNoApprover;
+    if (approvers.kind === "anyOtherMember") return t.form.helpAnyMember;
+    return format(t.form.help, { approvers: approversText(approvers.names) });
+  }
+  if (approvers.kind === "nobody") return e.pendingNoApprover;
+  if (approvers.kind === "anyOtherMember") return where.mine ? e.pendingMineAnyMember : format(e.pendingAnyMember, { name: where.payerName });
+  return format(where.mine ? e.pendingMine : e.pending, { approvers: approversText(approvers.names) });
 }
 
 /** "บีม" or "บีม (ฉัน)". */
