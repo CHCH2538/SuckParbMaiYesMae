@@ -6,6 +6,7 @@ import { isHolderChangeFlagged } from "@/domain/slips";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
 import { format, getStrings } from "@/strings";
+import { checkLimit, SLIP_IMAGES_PER_TRIP_PER_DAY } from "../limits";
 import type { SlipCheck, SlipChecker } from "../slip-check";
 import { cleanSlipImage } from "../slip-image";
 import { actorMemberRow, getCollectionRow, isLeftMember, listMemberRows, owedSatangOf, standingOf, writerMemberRow } from "./collections";
@@ -259,7 +260,8 @@ const receiveInput = z.object({
  * received. It is cleaned (type from its bytes, no metadata), its QR read, stored privately, and the
  * Slip then waits for the Money holder, is refused as used, or waits as a draft for "send anyway".
  * Refusals throw like a mutation: ForbiddenError, or InvalidInputError with `slip` codes
- * settling, holder_changing, already_waiting, nothing_owed, not_image or too_big.
+ * settling, holder_changing, already_waiting, nothing_owed, not_image, too_big or too_many_today (the
+ * Trip's daily cap on stored Slip images, SUC-60).
  */
 export async function receiveSlip(db: Db, rawInput: z.input<typeof receiveInput>, deps: SlipDeps): Promise<SlipOutcome> {
   const parsed = receiveInput.safeParse(rawInput);
@@ -284,6 +286,10 @@ export async function receiveSlip(db: Db, rawInput: z.input<typeof receiveInput>
     qrKey: check.qr === "ok" ? check.qrKey : null,
     ...holderFacts(facts, check),
   };
+  // SUC-60: counted just before an image is stored, so one Trip can't fill storage in a day.
+  if (!(await checkLimit(db, "slip-images", input.tripId, { perDay: SLIP_IMAGES_PER_TRIP_PER_DAY }, input.now))) {
+    throw invalid("receiveSlip", "slip", "too_many_today");
+  }
   await deps.images.put(slipId, cleaned.jpeg);
   try {
     if (check.qr === "unreadable") {

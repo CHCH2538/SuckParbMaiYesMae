@@ -1,12 +1,14 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { TablesDB } from "node-appwrite";
+import { bangkokToday } from "@/domain/trip-phase";
 import { countRateLimitHit, deleteRateLimitRowsBefore } from "../data/rate-limits";
 
 /**
- * Abuse limits (SUC-40, SUC-52): every number that stops one person or one script from filling storage
- * or flooding the app, and the one per-minute limiter. Callers: runAction (every Server Action write),
- * the LINE webhook, createTrip, the Slip and Receipt uploads, and later the MCP connection (SUC-29).
+ * Abuse limits (SUC-40, SUC-52, SUC-60): every number that stops one person or one script from filling
+ * storage or flooding the app, and the one limiter (per minute or per day). Callers: runAction (every
+ * Server Action write), the LINE webhook, createTrip, the Slip and Receipt uploads, receiveSlip, and
+ * later the MCP connection (SUC-29).
  */
 
 // ---------------------------------------------------------------- the numbers
@@ -31,6 +33,20 @@ export const BOT_EVENTS_PER_MINUTE = 20;
  */
 export const MAX_TRIPS_CREATED_PER_HOUR = 5;
 
+/**
+ * Images from a LINE group whose sender LINE doesn't name (no user ID), per group per minute (SUC-60).
+ * Counted before anything is downloaded. A linked group of friends sends a Slip now and then; 10 a
+ * minute is far past that, and caps what a script in a group can make the bot download and scan.
+ */
+export const GROUP_IMAGES_WITHOUT_USER_PER_MINUTE = 10;
+
+/**
+ * Slip images stored per Trip per Bangkok day (SUC-60), from the app and the bot together, drafts with
+ * an unreadable QR included. A group is rarely over 20 people: each sending a Slip and a retake for two
+ * Collections in one day is 80. Over it, receiveSlip refuses (`slip` / `too_many_today`) until tomorrow.
+ */
+export const SLIP_IMAGES_PER_TRIP_PER_DAY = 100;
+
 /** A person can be a Member of at most this many Trips that are not Closed or archived (SUC-40). */
 export const MAX_OPEN_TRIPS = 20;
 
@@ -51,38 +67,38 @@ export function hashedRowId(prefix: string, parts: readonly unknown[]): string {
   return `${prefix}-${digest.slice(0, 35 - prefix.length)}`;
 }
 
-// ---------------------------------------------------------------- the per-minute limiter
+// ---------------------------------------------------------------- the limiter
 
 const MINUTE_MS = 60_000;
 
+/** How many hits a window takes: per clock minute, or per Bangkok day (SUC-60). */
+export type Limit = { perMinute: number } | { perDay: number };
+
 /**
- * Counts one hit for `key` (a person's ID, a grant's ID) in `scope` and says whether it is within
- * `perMinute` for the current minute. True: go on. False: refuse, quietly.
+ * Counts one hit for `key` (a person's ID, a grant's ID, a Trip's ID) in `scope` and says whether it is
+ * within the limit for the current window: the minute, or the day in Bangkok. True: go on. False: refuse.
  *
- * A fixed window per minute, in the `rate_limits` table so it holds across Vercel instances. The count
- * only goes up by Appwrite's atomic increment, so a burst at one moment is counted exactly. The key is
- * hashed into the row ID and never stored. If the counter can't be reached the hit is let through (and
- * logged by name): a limiter outage must not stop every write in the app.
+ * A fixed window, in the `rate_limits` table so it holds across Vercel instances. The count only goes up
+ * by Appwrite's atomic increment, so a burst at one moment is counted exactly. The key is hashed into
+ * the row ID and never stored. If the counter can't be reached the hit is let through (and logged by
+ * name): a limiter outage must not stop every write in the app.
  */
-export async function checkLimit(
-  db: TablesDB,
-  scope: string,
-  key: string,
-  limit: { perMinute: number },
-  now: Date = new Date(),
-): Promise<boolean> {
-  const window = Math.floor(now.getTime() / MINUTE_MS);
+export async function checkLimit(db: TablesDB, scope: string, key: string, limit: Limit, now: Date = new Date()): Promise<boolean> {
+  const [window, max] = "perDay" in limit ? [`day-${bangkokToday(now)}`, limit.perDay] : [Math.floor(now.getTime() / MINUTE_MS), limit.perMinute];
   try {
-    return (await countRateLimitHit(db, scope, hashedRowId("rl", [scope, key, window]))) <= limit.perMinute;
+    return (await countRateLimitHit(db, scope, hashedRowId("rl", [scope, key, window]))) <= max;
   } catch (error) {
     console.error(`Rate limit ${scope} unavailable:`, error instanceof Error ? error.name : "unknown error");
     return true;
   }
 }
 
-/** For the daily cron: deletes counters more than an hour old. Returns how many went. */
+/**
+ * For the daily cron: deletes counters more than a day old. Returns how many went. A day's counter is
+ * created during its day, so it is never swept before that day is over.
+ */
 export async function deleteOldLimitWindows(db: TablesDB, now: Date = new Date()): Promise<number> {
-  return deleteRateLimitRowsBefore(db, new Date(now.getTime() - 60 * MINUTE_MS).toISOString());
+  return deleteRateLimitRowsBefore(db, new Date(now.getTime() - 24 * 60 * MINUTE_MS).toISOString());
 }
 
 // ---------------------------------------------------------------- uploads

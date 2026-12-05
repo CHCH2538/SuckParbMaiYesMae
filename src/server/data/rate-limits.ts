@@ -3,7 +3,7 @@ import { Query, type TablesDB } from "node-appwrite";
 import { DATABASE_ID, TABLES } from "./schema";
 
 /**
- * Storage for the per-minute limiter (SUC-52): one `rate_limits` row per window, its ID chosen by
+ * Storage for the limiter (SUC-52, SUC-60): one `rate_limits` row per window, its ID chosen by
  * src/server/limits (checkLimit), which owns every rule. This file only counts and sweeps.
  */
 

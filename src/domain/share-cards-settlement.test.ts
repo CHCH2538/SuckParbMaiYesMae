@@ -18,9 +18,9 @@ const sizes = (node: unknown): number[] => [...JSON.stringify(node).matchAll(/"s
 
 const colors = resolveTripColors("tomato");
 const url = "https://liff.line.me/1234567890-AbCdEfGh/trips/t1/settlement";
-const started = { tripName: "โตเกียว 5 วัน", colors, totalSpentSatang: 4_250_000, transferCount: 5, url };
+const started = { tripName: "โตเกียว 5 วัน", colors, totalSpentSatang: 4_250_000, memberCount: 6, transferCount: 5, url };
 const progress = { tripName: "โตเกียว 5 วัน", colors, doneCount: 2, totalCount: 5, url };
-const closed = { tripName: "โตเกียว 5 วัน", colors, totalSpentSatang: 4_250_000, url };
+const closed = { tripName: "โตเกียว 5 วัน", colors, totalSpentSatang: 4_250_000, memberCount: 6, url };
 
 describe("settlementStartedCard (C6)", () => {
   it("says the Trip is over, what was spent and how many transfers, with one button to the link", () => {
@@ -43,7 +43,7 @@ describe("settlementStartedCard (C6)", () => {
 
   it("with no transfers is the closed card instead: there is nothing to settle", () => {
     const card = settlementStartedCard({ ...started, transferCount: 0 });
-    expect(card).toEqual(settlementClosedCard({ tripName: started.tripName, colors, totalSpentSatang: started.totalSpentSatang, url }));
+    expect(card).toEqual(settlementClosedCard({ tripName: started.tripName, colors, totalSpentSatang: started.totalSpentSatang, memberCount: started.memberCount, url }));
   });
 
   it("matches its snapshot", () => {
@@ -105,6 +105,48 @@ describe("settlementClosedCard (C7b)", () => {
 
   it("matches its snapshot", () => {
     expect(settlementClosedCard(closed)).toMatchSnapshot();
+  });
+});
+
+describe("the group rule for the total spent (SUC-55, M6): with 2 Members each could work out the other's share", () => {
+  it("C6 shows the spent row and its altText part only from 3 Members; the transfers row stays", () => {
+    const two = settlementStartedCard({ ...started, memberCount: 2 });
+    const text = readable(two).join("\n");
+    expect(text).not.toContain("ใช้ไปทั้งหมด");
+    expect(text).not.toContain("฿");
+    expect(readable(two.contents)).toContain("5 รายการ");
+    expect(two.altText).toBe("โตเกียว 5 วัน: ทริปจบแล้ว ได้เวลาเคลียร์เงิน · 5 รายการโอน");
+    const three = settlementStartedCard({ ...started, memberCount: 3 });
+    expect(readable(three).join("\n")).toContain("ใช้ไปทั้งหมด");
+    expect(three.altText).toContain("฿42,500");
+  });
+
+  it("C7b shows the spent row and its altText part only from 3 Members; the words stay", () => {
+    const two = settlementClosedCard({ ...closed, memberCount: 2 });
+    const text = readable(two).join("\n");
+    expect(text).not.toContain("ใช้ไปทั้งหมด");
+    expect(text).not.toContain("฿");
+    expect(readable(two.contents)).toContain("ทุกคนเคลียร์ครบแล้ว");
+    expect(two.altText).toBe("โตเกียว 5 วัน: เคลียร์ครบ ปิดทริป");
+    const three = settlementClosedCard({ ...closed, memberCount: 3 });
+    expect(readable(three).join("\n")).toContain("฿42,500");
+    expect(three.altText).toContain("฿42,500");
+  });
+
+  it("C6 with no transfers and 2 Members is the 2-Member C7b", () => {
+    expect(settlementStartedCard({ ...started, memberCount: 2, transferCount: 0 })).toEqual(settlementClosedCard({ ...closed, memberCount: 2 }));
+  });
+});
+
+describe("the head (C1, C2, C6, C7)", () => {
+  it("keeps the title clear of the corner disc: it sits in a box with 56px padding at the end, the kicker does not", () => {
+    for (const card of [settlementStartedCard(started), settlementProgressCard(progress), settlementClosedCard(closed)]) {
+      const header = (card.contents as { header: { contents: Array<Record<string, unknown>> } }).header;
+      const [, kicker, titleBox] = header.contents as [unknown, Record<string, unknown>, Record<string, unknown>];
+      expect(kicker.type).toBe("text");
+      expect(titleBox).toMatchObject({ type: "box", paddingEnd: "56px", margin: "2px" });
+      expect(readable(titleBox)).toHaveLength(1);
+    }
   });
 });
 

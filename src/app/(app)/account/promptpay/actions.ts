@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
+import { needsFreshSignIn } from "@/server/auth/fresh-sign-in";
 import { runAction } from "@/server/data";
 import { removeMyPromptPay, setMyPromptPay } from "@/server/data/account-promptpay";
-import { doneHrefOf, fromTripOf } from "./hrefs";
+import { doneHrefOf, fromTripOf, screenHrefOf } from "./hrefs";
 
 const field = (formData: FormData, name: string) => {
   const value = formData.get(name);
@@ -19,6 +20,8 @@ const field = (formData: FormData, name: string) => {
  */
 export async function setMyPromptPayAction(from: string | undefined, _state: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const result = await runAction(setMyPromptPay, { promptPayId: field(formData, "promptPayId"), promptPayQr: field(formData, "promptPayQr") });
+  // A change on a sign-in too old (SUC-48): this screen asks for a fresh one.
+  if (needsFreshSignIn(result)) redirect(screenHrefOf(fromTripOf(from), { reauth: true }));
   if (!result.ok) return result;
   revalidatePath("/account/promptpay");
   redirect(doneHrefOf(fromTripOf(from), result.data));

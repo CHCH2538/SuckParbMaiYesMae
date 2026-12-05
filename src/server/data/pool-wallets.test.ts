@@ -25,9 +25,37 @@ const GUY = "U11111111111111111111111111111111";
 
 let fake = fakeTablesDb();
 const as = (actor: MutationContext["actor"]): MutationContext => ({ actor, db: fake.db });
-const ton = () => as({ userId: TON, name: "ต้น" });
-const prae = () => as({ userId: PRAE, name: "แพร" });
-const guy = () => as({ userId: GUY, name: "กาย" });
+/** Signed in with LINE just now (SUC-48: a fresh sign-in), unless the test says otherwise. */
+const signedInAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const ton = (signedInAt = signedInAgo(0)) => as({ userId: TON, name: "ต้น", signedInAt });
+const prae = (signedInAt = signedInAgo(0)) => as({ userId: PRAE, name: "แพร", signedInAt });
+const REAUTH = [{ path: "signIn", code: "reauth" }];
+/** The issues a refused change came back with (an InvalidInputError). */
+async function issuesOf(change: Promise<unknown>) {
+  const error = await change.catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(InvalidInputError);
+  return (error as InvalidInputError).issues;
+}
+/**
+ * The actor signed in 9 minutes ago and the clock crosses 10 minutes between authorize and run: both
+ * start by reading the Trip, so the second read moves time on 2 minutes. Fake timers must be on.
+ */
+function crossingTenMinutesBeforeRun(actor: (signedInAt: string) => MutationContext) {
+  const ctx = actor(signedInAgo(9));
+  let tripReads = 0;
+  const db = new Proxy(fake.db, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      if (prop !== "getRow") return value;
+      return (args: { tableId: string }) => {
+        if (args.tableId === "trips" && ++tripReads === 2) vi.setSystemTime(Date.now() + 2 * 60_000);
+        return (value as (a: unknown) => Promise<unknown>).call(target, args);
+      };
+    },
+  });
+  return { ctx: { ...ctx, db }, tripReads: () => tripReads };
+}
+const guy = () => as({ userId: GUY, name: "กาย", signedInAt: signedInAgo(0) });
 
 /** A Trip by ต้น (Money holder, PromptPay 0812345678) with แพร and กาย (LINE) and จูน (Name-only Member). */
 async function trip() {
@@ -84,6 +112,42 @@ describe("proposeMoneyHolder", () => {
     for (const memberId of ["m-june", tonMemberId, "m-else", "missing"]) {
       await expect(proposeMoneyHolder.execute(ton(), { tripId, memberId })).rejects.toBeInstanceOf(ForbiddenError);
     }
+  });
+});
+
+describe("acceptMoneyHolder: sets where Pool money goes, so it needs a fresh LINE sign-in (SUC-48)", () => {
+  const accept = (ctx: MutationContext, tripId: string) => issuesOf(acceptMoneyHolder.execute(ctx, { tripId, promptPayId: "0899991234" }));
+
+  it("accepts with a sign-in 9 minutes old; refuses one 11 minutes old, or none, with reauth, changing nothing", async () => {
+    const { tripId, tonMemberId } = await trip();
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: "m-prae" });
+    expect(await accept(prae(signedInAgo(11)), tripId)).toEqual(REAUTH);
+    expect(await accept(as({ userId: PRAE, name: "แพร" }), tripId)).toEqual(REAUTH);
+    expect(wallet()).toMatchObject({ moneyHolderMemberId: tonMemberId, promptPayId: "0812345678", pendingHolderMemberId: "m-prae" });
+    await acceptMoneyHolder.execute(prae(signedInAgo(9)), { tripId, promptPayId: "0899991234" });
+    expect(wallet()).toMatchObject({ moneyHolderMemberId: "m-prae", promptPayId: "0899991234" });
+  });
+
+  it("refuses in run when the sign-in turns 10 minutes old after authorize passed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { tripId, tonMemberId } = await trip();
+      await proposeMoneyHolder.execute(ton(), { tripId, memberId: "m-prae" });
+      const crossing = crossingTenMinutesBeforeRun(prae);
+      expect(await accept(crossing.ctx, tripId)).toEqual(REAUTH);
+      expect(crossing.tripReads()).toBe(2);
+      expect(wallet()).toMatchObject({ moneyHolderMemberId: tonMemberId, promptPayId: "0812345678" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still tells anyone who wasn't asked 'not allowed', fresh or not", async () => {
+    const { tripId } = await trip();
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: "m-prae" });
+    await expect(acceptMoneyHolder.execute(as({ userId: GUY, name: "กาย", signedInAt: signedInAgo(11) }), { tripId, promptPayId: "0899991234" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 });
 
@@ -383,6 +447,59 @@ describe("changeReceivingAccount (SUC-48)", () => {
     expect(wallet().promptPayId).toBe("140000898765432");
     expect(await getReceivingAccountFor(ton(), tripId)).toEqual({ kind: "ewallet", masked: "xxx-xxxx-xxxx-5432", last4: "5432" });
     expect(JSON.stringify(changes())).not.toContain("140000898765432");
+  });
+
+  describe("needs a fresh LINE sign-in (SUC-48, security LOW from #116)", () => {
+    const change = (ctx: MutationContext, input: object) => issuesOf(changeReceivingAccount.execute(ctx, input));
+
+    it("changes with a sign-in 9 minutes old; refuses one 11 minutes old with reauth, changing nothing", async () => {
+      const { tripId } = await trip();
+      expect(await change(ton(signedInAgo(11)), { tripId, promptPayId: "0898765432" })).toEqual(REAUTH);
+      expect(wallet().promptPayId).toBe("0812345678");
+      expect(changes()).toHaveLength(0);
+      await changeReceivingAccount.execute(ton(signedInAgo(9)), { tripId, promptPayId: "0898765432" });
+      expect(wallet().promptPayId).toBe("0898765432");
+    });
+
+    it("refuses in run when the sign-in turns 10 minutes old after authorize passed", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const { tripId } = await trip();
+        const crossing = crossingTenMinutesBeforeRun(ton);
+        expect(await change(crossing.ctx, { tripId, promptPayId: "0898765432" })).toEqual(REAUTH);
+        expect(crossing.tripReads()).toBe(2);
+        expect(wallet().promptPayId).toBe("0812345678");
+        expect(changes()).toHaveLength(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("refuses an actor with no sign-in time (the bot, a connection)", async () => {
+      const { tripId } = await trip();
+      expect(await change(as({ userId: TON, name: "ต้น" }), { tripId, promptPayId: "0898765432" })).toEqual(REAUTH);
+      expect(wallet().promptPayId).toBe("0812345678");
+    });
+
+    it("asks for a sign-in before saying the account is the same one (no guessing the full number)", async () => {
+      const { tripId } = await trip();
+      expect(await change(ton(signedInAgo(11)), { tripId, promptPayId: "0812345678" })).toEqual(REAUTH);
+    });
+
+    it("still tells anyone who isn't the Money holder 'not allowed', fresh or not", async () => {
+      const { tripId } = await trip();
+      const stalePrae = as({ userId: PRAE, name: "แพร", signedInAt: signedInAgo(11) });
+      await expect(changeReceivingAccount.execute(stalePrae, { tripId, promptPayId: "0898765432" })).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("setting the account for the first time, when making the Trip, needs no fresh sign-in", async () => {
+      await createTrip.execute(as({ userId: TON, name: "ต้น", signedInAt: signedInAgo(60) }), {
+        details: { name: "ญี่ปุ่น", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
+        look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+        promptPayId: "0812345678",
+      });
+      expect(wallet().promptPayId).toBe("0812345678");
+    });
   });
 
   it("refuses an archived Trip, and shows the change screen to nobody there (SUC-46)", async () => {

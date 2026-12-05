@@ -25,6 +25,7 @@ import { countPendingApprovals, getPayFor } from "./payments";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { confirmSlip, getSlipDecisionFor, listSlipsToReviewFor, rejectSlip } from "./slip-review";
 import { getSlipPageFor, myRejectionsFor, receiveSlip, sendUnreadableSlip } from "./slips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 beforeEach(resetSlipTrip);
 
@@ -134,7 +135,7 @@ describe("check b: pay A's QR, B takes over, then the Slip arrives (security)", 
     expect((await getPayFor(guy(), tripId, collectionId))!.state).toBe("owes");
     at("2026-12-05T03:00:00.000Z");
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
-    await acceptMoneyHolder.execute(mint(), { tripId, promptPayId: "0811111111" });
+    await acceptMoneyHolder.execute(signedInJustNow(mint()), { tripId, promptPayId: "0811111111" });
     at("2026-12-05T04:00:00.000Z");
     // The request can't set the flag.
     await send(guy(), { tripId, collectionId, image: await slipImage("REF0300"), holderChanged: false });
@@ -156,7 +157,7 @@ describe("check b: pay A's QR, B takes over, then the Slip arrives (security)", 
     const { tripId } = await setup();
     at("2026-12-05T03:00:00.000Z");
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
-    await acceptMoneyHolder.execute(mint(), { tripId, promptPayId: "0811111111" });
+    await acceptMoneyHolder.execute(signedInJustNow(mint()), { tripId, promptPayId: "0811111111" });
     at("2026-12-06T03:00:00.000Z");
     const { collectionId } = await createCollection.execute(ton(), { tripId, amount: "500", dueDate: "2027-01-15" });
     await send(guy(), { tripId, collectionId, image: await slipImage("REF0301") });
