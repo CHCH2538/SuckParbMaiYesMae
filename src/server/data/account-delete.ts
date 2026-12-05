@@ -4,6 +4,7 @@ import { Query, Users, type Models } from "node-appwrite";
 import { z } from "zod";
 import { matchesDeletePhrase } from "@/app/(app)/account/_components/delete-phrase";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
+import { REMOVED_PROMPTPAY_ID } from "@/server/crypto/promptpay-cipher";
 import { locales } from "@/strings";
 import { createAdminClient } from "../appwrite";
 import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows";
@@ -14,7 +15,6 @@ import { moneyRecords } from "./members";
 import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
 import { inTransaction } from "./pool-expenses";
 import { clearPendingHolderIf, getPoolWalletRow, moneyHolderLock } from "./pool-wallets";
-import { REMOVED_PROMPTPAY_ID } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { getTripRecord, type TripRecord } from "./trips";
 
@@ -122,15 +122,23 @@ async function rename(db: Db, tableId: string, tripId: string, memberId: string,
   }
 }
 
-/** Takes the person out of one Trip without touching its money. */
+/**
+ * Takes the person out of one Trip without touching its money. `ghostId` is this Trip's own stand-in for
+ * their user ID, so rows of different Trips can't be linked to one person.
+ */
 async function leaveTrip(db: Db, userId: string, member: MembershipRow, ghostId: string): Promise<void> {
   const { tripId, $id: memberId } = member;
+  const [trip, wallet] = await Promise.all([getTripRecord(db, tripId), getPoolWalletRow(db, tripId)]);
+  const isCreator = trip?.creatorUserId === userId;
+  const isHolder = wallet?.moneyHolderMemberId === memberId;
+  // Checked again for this Trip just before its writes: one that isn't Closed still needs them (blockers).
+  if (trip && trip.closedAt === null && (isCreator || isHolder)) throw new ForbiddenError(deleteAccount.name);
+
   await rename(db, TABLES.changeHistory, tripId, memberId, "memberId", "memberName");
   await rename(db, TABLES.slips, tripId, memberId, "decidedByMemberId", "decidedByName");
   await rename(db, TABLES.poolExpenses, tripId, memberId, "decidedByMemberId", "decidedByName");
   await rename(db, TABLES.poolExpenses, tripId, memberId, "receiptWaivedByMemberId", "receiptWaivedByName");
 
-  const trip: TripRecord | null = await getTripRecord(db, tripId);
   const unlinked = { userId: ghostId, name: FORMER_MEMBER_NAME };
   if (!trip) {
     // Being deleted (SUC-46): its delete job removes the row; until then it carries no LINE user ID.
@@ -141,9 +149,6 @@ async function leaveTrip(db: Db, userId: string, member: MembershipRow, ghostId:
   }
 
   await clearPendingHolderIf(db, tripId, memberId);
-  const wallet = await getPoolWalletRow(db, tripId);
-  const isCreator = trip.creatorUserId === userId;
-  const isHolder = wallet?.moneyHolderMemberId === memberId;
 
   // removeMember's rule: nothing recorded, not the Trip creator or Money holder. Nothing relies on the row.
   if (!isCreator && !isHolder && !(await moneyRecords.hasMoneyRecorded(db, tripId, memberId))) {
@@ -189,15 +194,15 @@ export const deleteAccount = defineMutation({
     if (!(await allowedNow(ctx))) throw new ForbiddenError(deleteAccount.name);
     const { db } = ctx;
     const userId = ctx.actor!.userId;
-    const ghostId = newGhostId();
-
-    for (const member of await membershipRowsOf(db, userId)) await leaveTrip(db, userId, member, ghostId);
+    for (const member of await membershipRowsOf(db, userId)) await leaveTrip(db, userId, member, newGhostId());
     // A Trip they created without a Member row of their own (none are made that way, but never keep the ID).
     for (const trip of await listEvery<Models.Row>(db, TABLES.trips, [Query.equal("creatorUserId", userId), Query.select(["$id"])])) {
-      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: trip.$id, data: { creatorUserId: ghostId } });
+      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: trip.$id, data: { creatorUserId: newGhostId() } });
     }
     await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, queries: [Query.equal("userId", userId)] });
     await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.claims, queries: [Query.equal("userId", userId)] });
+    // A sign-in waiting for "continue as <name>" (5 minutes) holds their LINE profile.
+    await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.pendingSignIns, queries: [Query.equal("lineUserId", userId)] });
     await deleteClaudeGrantsOf(db, userId);
     await accountDeletion.deleteUser(userId);
   },

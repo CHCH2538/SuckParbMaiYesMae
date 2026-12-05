@@ -1,14 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { openPromptPayId, REMOVED_PROMPTPAY_ID } from "@/server/crypto/promptpay-cipher";
 import { as, at, fake, GUY, guy, memberIdOf, MINT, mint, PRAE, prae, resetSlipTrip, setup, TON, ton } from "@/test/slip-trip";
 import { accountDeletion, deleteAccount, getDeleteBlockersFor } from "./account-delete";
 import { setMyPromptPay } from "./account-promptpay";
 import { listBalancesFor } from "./balance";
 import { joinTrip } from "./members";
 import { ForbiddenError, InvalidInputError } from "./mutation";
-import { recordPayment } from "./payments";
+import { getPayFor, recordPayment } from "./payments";
+import { recordPoolExpense } from "./pool-expenses";
 import { getReceivingAccountFor, proposeMoneyHolder } from "./pool-wallets";
-import { maskedAccountOf, REMOVED_PROMPTPAY_ID, tripPromptPayIdOf } from "./receiving-account";
+import { maskedAccountOf, tripPromptPayIdOf } from "./receiving-account";
 import { TABLES } from "./schema";
+import { getSettlementFor, startSettlement, type SettlementView } from "./settlement";
+import { createTrip } from "./trips";
 
 // SUC-54 delete my account. ต้น created the Trip, แพร holds the money, กาย and มิ้นท์ are Members, น้อง is
 // name-only; one ฿10,000 Collection (the shared Slip-trip set-up).
@@ -241,12 +245,91 @@ describe("REMOVED_PROMPTPAY_ID: a Closed Trip's receiving account once its Money
     expect(tripPromptPayIdOf(REMOVED_PROMPTPAY_ID)).toBeNull();
     expect(maskedAccountOf(REMOVED_PROMPTPAY_ID)).toBeNull();
     expect(tripPromptPayIdOf("0898765432")).toEqual(expect.objectContaining({ value: "0898765432" }));
+    // SUC-53's cipher passes it through, neither opening nor sealing it.
+    expect(openPromptPayId("pool_wallets.promptPayId", REMOVED_PROMPTPAY_ID)).toBe(REMOVED_PROMPTPAY_ID);
   });
 
-  it("shows the Money holder's change screen in its no-receiving-account state", async () => {
+  it("shows the Money holder's change screen in its no-receiving-account state (pool-wallets)", async () => {
     const { tripId } = await setup();
     expect(await getReceivingAccountFor(prae(), tripId)).not.toBeNull();
     fake.tables("pool_wallets")[0]!.promptPayId = REMOVED_PROMPTPAY_ID;
     expect(await getReceivingAccountFor(prae(), tripId)).toBeNull();
+  });
+
+  it("never gives a Pay QR for it (payments): a Closed Trip ends first, and an open one has no QR to give", async () => {
+    const { tripId, collectionId } = await setup();
+    expect(await getPayFor(guy(), tripId, collectionId)).toEqual(expect.objectContaining({ state: "owes", payload: expect.any(String) }));
+    fake.tables("pool_wallets")[0]!.promptPayId = REMOVED_PROMPTPAY_ID;
+    await expect(getPayFor(guy(), tripId, collectionId)).rejects.toThrow("no usable PromptPay ID");
+    trip().closedAt = "2027-05-01T00:00:00.000Z";
+    expect(await getPayFor(guy(), tripId, collectionId)).toEqual({ state: "trip_ended" });
+  });
+
+  it("never gives a Settlement QR into the Pool wallet for it (settlement)", async () => {
+    // Everyone paid ฿100 and the Pool spent ฿900: a Shortfall แพร covered, so ต้น pays the Pool ฿80.
+    const ids = await setup();
+    const { tripId } = ids;
+    for (const name of ["ต้น", "แพร", "กาย", "มิ้นท์", "น้อง"]) {
+      await recordPayment.execute(prae(), { ...ids, memberId: memberIdOf(name), amount: "100", receivedDate: "2026-12-02", method: "cash" });
+    }
+    await recordPoolExpense.execute(prae(), { tripId, title: "ข้าว", amount: "900", spentOn: "2026-12-03", categoryId: "food", chargedTo: "all" });
+    at("2027-04-10T03:00:00.000Z");
+    await startSettlement.execute(ton(), { tripId });
+    const toPool = async () => ((await getSettlementFor(ton(), tripId)) as SettlementView).transfers.find((t) => t.to.kind === "pool" && t.from.kind === "member" && t.from.isMe)!;
+    expect((await toPool()).qr).toBeDefined();
+
+    fake.tables("pool_wallets")[0]!.promptPayId = REMOVED_PROMPTPAY_ID;
+    expect((await toPool()).qr).toBeUndefined();
+  });
+});
+
+describe("deleteAccount: what else goes, and what survives a cut-off", () => {
+  it("deletes the claims the person made, and nobody else's", async () => {
+    await setup();
+    fake.tables("claims").push(
+      { $id: "c-guy", tripId: "elsewhere", memberId: "m1", userId: GUY, name: "กาย", status: "pending" },
+      { $id: "c-mint", tripId: "elsewhere", memberId: "m2", userId: MINT, name: "มิ้นท์", status: "pending" },
+    );
+    await deleteAccount.execute(guy(), CONFIRM);
+    expect(fake.tables("claims").map((c) => c.$id)).toEqual(["c-mint"]);
+  });
+
+  it("deletes a sign-in of theirs still waiting for 'continue as', and nobody else's", async () => {
+    await setup();
+    fake.tables("pending_sign_ins").push(
+      { $id: "p-guy", lineUserId: GUY, displayName: "กาย", pictureUrl: "https://example.test/guy.jpg", returnTo: "/" },
+      { $id: "p-mint", lineUserId: MINT, displayName: "มิ้นท์", pictureUrl: null, returnTo: "/" },
+    );
+    await deleteAccount.execute(guy(), CONFIRM);
+    expect(fake.tables("pending_sign_ins").map((p) => p.$id)).toEqual(["p-mint"]);
+  });
+
+  it("gives each Trip its own stand-in ID, so their rows in different Trips can't be linked", async () => {
+    const { tripId } = await guyPaid();
+    const { tripId: ownTripId } = await createTrip.execute(guy(), {
+      details: { name: "เขาใหญ่", destination: "Khao Yai", startDate: "2027-02-01", endDate: "2027-02-02" },
+      look: { code: "KYI", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+      promptPayId: "0811111111",
+    });
+    fake.tables("trips").find((t) => t.$id === ownTripId)!.closedAt = "2027-03-01T00:00:00.000Z";
+
+    await deleteAccount.execute(guy(), CONFIRM);
+
+    const standIn = (id: string) => fake.tables("members").find((m) => m.tripId === id && m.name === FORMER)!.userId;
+    expect(standIn(tripId)).not.toBe(standIn(ownTripId));
+    expect(fake.tables("trips").find((t) => t.$id === ownTripId)!.creatorUserId).toBe(standIn(ownTripId));
+  });
+
+  it("keeps the Appwrite account when a step fails part way, so trying again finishes the delete", async () => {
+    await guyPaid();
+    const failing = vi.spyOn(fake.db, "createTransaction").mockRejectedValueOnce(Object.assign(new Error("boom"), { code: 500 }));
+    await expect(deleteAccount.execute(guy(), CONFIRM)).rejects.toThrow("boom");
+    expect(deletedUsers).toEqual([]);
+    expect(fake.tables("members").some((m) => m.userId === GUY)).toBe(true); // still linked: found again next time
+
+    failing.mockRestore();
+    await deleteAccount.execute(guy(), CONFIRM);
+    expect(deletedUsers).toEqual([GUY]);
+    expect(everyTable()).not.toContain(GUY);
   });
 });
