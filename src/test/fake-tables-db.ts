@@ -25,8 +25,9 @@ const UNIQUE: Record<string, string[][]> = {
 
 /**
  * An in-memory stand-in for the TablesDB calls the data layer uses. It understands the Query
- * strings node-appwrite builds (equal, lessThan, greaterThan, isNull and isNotNull filter; limit and cursorAfter
- * page, in the order rows were created; select and order are ignored),
+ * strings node-appwrite builds (equal, lessThan, greaterThan, isNull and isNotNull filter; orderAsc and
+ * orderDesc sort, by one column, as text; limit and cursorAfter page, by default in the order rows were
+ * created; select is ignored),
  * stages rows in transactions, stamps `$createdAt` from the clock, and refuses a row that breaks a
  * unique index (on create and on update) like the real database.
  */
@@ -83,8 +84,12 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       return row;
     },
     async listRows({ tableId, queries = [] }: { tableId: string; queries?: string[] }) {
-      const matching = table(tableId).filter((r) => matches(r, queries));
-      const paging = queries.map((q) => JSON.parse(q) as { method: string; values?: unknown[] });
+      const paging = queries.map((q) => JSON.parse(q) as { method: string; attribute?: string; values?: unknown[] });
+      const order = paging.find((q) => q.method === "orderAsc" || q.method === "orderDesc");
+      const sign = order?.method === "orderDesc" ? -1 : 1;
+      const key = (r: Row) => String(r[order?.attribute ?? ""] ?? "");
+      const filtered = table(tableId).filter((r) => matches(r, queries));
+      const matching = order ? filtered.toSorted((a, b) => sign * key(a).localeCompare(key(b))) : filtered;
       const after = paging.find((q) => q.method === "cursorAfter")?.values?.[0];
       const limit = paging.find((q) => q.method === "limit")?.values?.[0] as number | undefined;
       const start = after === undefined ? 0 : matching.findIndex((r) => r.$id === after) + 1;

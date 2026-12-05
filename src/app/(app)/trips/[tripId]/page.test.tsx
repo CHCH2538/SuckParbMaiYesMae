@@ -2,8 +2,9 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOAST_ANNOUNCE_DELAY } from "@/components/tp/toast";
+import { formatThaiDate } from "@/domain/thai-date";
 import type { TripHomeView } from "@/server/data/trip-home";
-import { getStrings } from "@/strings";
+import { format, getStrings } from "@/strings";
 
 class NotFound extends Error {}
 vi.mock("next/navigation", () => ({
@@ -480,6 +481,7 @@ describe("the Settlement (SUC-27, Settling phase)", () => {
     startedAt: "2027-04-08T03:00:00.000Z",
     settled: false,
     settledAt: null,
+    recalculatedOn: null,
     version: "0123456789abcdef",
     canStart: false,
     starterNames: ["ต้น", "แพร"],
@@ -523,6 +525,18 @@ describe("the Settlement (SUC-27, Settling phase)", () => {
     const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("/trips/t1/settlement?transfer=aaaaaaaaaaaaaaaaaaaaaaaa");
     expect(hrefs).toContain("/account/promptpay?from=t1");
+  });
+
+  it("says when the transfers were worked out again, only when the data layer gives a day", async () => {
+    settling();
+    getSettlementFor.mockResolvedValueOnce(settlementView());
+    render(await TripPage(props()));
+    expect(screen.queryByText(strings.settlement.recalculated.body)).toBeNull();
+    cleanup();
+    settling();
+    getSettlementFor.mockResolvedValueOnce(settlementView({ recalculatedOn: "2027-04-10" }));
+    render(await TripPage(props()));
+    expect(screen.getByText(format(strings.settlement.recalculated.title, { date: formatThaiDate("2027-04-10") }))).toBeTruthy();
   });
 
   it("asks to try again when the reads disagreed", async () => {
