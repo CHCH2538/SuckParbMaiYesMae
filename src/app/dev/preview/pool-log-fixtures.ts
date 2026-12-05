@@ -114,6 +114,12 @@ const spend = (
   ...extra,
 });
 
+/** SUC-63: a short Latin title beside "ขาดใบเสร็จ" must stay whole ("test", not "tes / t"); a long one wraps. */
+export const RECEIPT_MISSING_ENTRIES: PoolLogEntry[] = [
+  spend("r2", "test", FOOD, "2027-04-04T08:10:00Z", 15_000, 2, { isIncomplete: true }),
+  spend("r1", "ค่าตั๋วรถไฟชินคันเซ็นไปเกียวโตไปกลับ", TRANSPORT, "2027-04-04T07:00:00Z", 2_840_000, 6, { isIncomplete: true }),
+];
+
 /** ui-v1 S12: the trip days (3–4 เม.ย.) over the Collection payments. Newest first. */
 export const STAGE2_ENTRIES: PoolLogEntry[] = [
   spend("x4", "ราเมนอิจิรัน", FOOD, "2027-04-04T05:40:00Z", 594_000),

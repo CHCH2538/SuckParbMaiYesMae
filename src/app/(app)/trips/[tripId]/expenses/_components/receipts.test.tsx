@@ -174,6 +174,13 @@ describe("the incomplete mark and the waiver line", () => {
     expect(screen.queryByText("ขาดใบเสร็จ")).toBeNull();
   });
 
+  it("keeps a short title whole beside the mark, so the pill wraps instead (SUC-63)", () => {
+    render(<ReceiptMarkedTitle missing>test</ReceiptMarkedTitle>);
+    const title = screen.getByText("test");
+    expect(title.hasAttribute("data-receipt-title")).toBe(true);
+    expect(title.className).toContain("[overflow-wrap:break-word]");
+  });
+
   it("names who waived it, for every Member", () => {
     render(<ReceiptWaivedLine by={{ memberId: "m1", displayName: "ต้น" }} at="2027-04-12T06:05:00Z" />);
     expect(screen.getByText("ไม่มีใบเสร็จ · ต้น ยกเว้นให้")).toBeTruthy();

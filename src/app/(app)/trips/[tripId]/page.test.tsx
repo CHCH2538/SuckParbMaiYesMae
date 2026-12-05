@@ -57,7 +57,8 @@ vi.mock("@/server/data/account-promptpay", () => ({ getMyPromptPayFor: () => get
 vi.mock("./settlement/actions", () => ({ startSettlementAction: vi.fn() }));
 vi.mock("./settlement/close-actions", () => ({ closeTripAction: vi.fn() }));
 
-const { default: TripPage } = await import("./page");
+const page = await import("./page");
+const { default: TripPage } = page;
 const strings = getStrings();
 
 const home = (overrides: Partial<TripHomeView> = {}): TripHomeView => ({
@@ -609,5 +610,23 @@ describe("the Settlement (SUC-27, Settling phase)", () => {
     expect(screen.getByText("ปิดตอนได้รับ 0 จาก 1 รายการ")).toBeTruthy();
     expect(screen.queryByRole("link", { name: strings.closeTrip.section.button })).toBeNull();
     expect(await screen.findByText(strings.closeTrip.toast)).toBeTruthy();
+  });
+});
+
+// SUC-63 item 5: back to the Trip home from one of its screens (a Link, not the browser's back) reused
+// nothing, so every back showed the skeleton for seconds. The page now asks the browser to keep it for a
+// short while. Short: another Member's change shows within it; this person's own changes clear it at once
+// (every Server Action revalidates: server-actions-revalidate.test.ts).
+describe("Trip home on back navigation (SUC-63)", () => {
+  it("is kept in the browser for about 30 seconds, never more than a minute", () => {
+    expect(page.unstable_dynamicStaleTime).toBeGreaterThanOrEqual(15);
+    expect(page.unstable_dynamicStaleTime).toBeLessThanOrEqual(60);
+    expect(Number.isInteger(page.unstable_dynamicStaleTime)).toBe(true);
+  });
+
+  it("uses a page option this Next.js still reads (an upgrade that drops it turns this red)", async () => {
+    const { parseAppSegmentConfig } = await import("next/dist/build/segment-config/app/app-segment-config");
+    const read = parseAppSegmentConfig({ unstable_dynamicStaleTime: page.unstable_dynamicStaleTime }, "/trips/[tripId]");
+    expect(read.unstable_dynamicStaleTime).toBe(page.unstable_dynamicStaleTime);
   });
 });

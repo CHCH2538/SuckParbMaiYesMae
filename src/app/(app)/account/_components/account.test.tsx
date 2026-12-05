@@ -37,10 +37,20 @@ describe("AccountOverview", () => {
         me={{ name: "นุ่น" }}
         language={<div data-testid="language">switch</div>}
         promptPayHref="/account/promptpay"
+        claudeHref="/account/claude"
         exportHref="/account/export"
         deleteHref="/account?delete=1"
       />,
     );
+
+  // SUC-63: the Claude connections page (SUC-29) had no way in. Shown in LINE and on the website alike.
+  it("links to the Claude connections page", () => {
+    renderIt();
+    expect(screen.getByRole("heading", { name: "Claude" })).toBeTruthy();
+    const row = screen.getByRole("link", { name: /เชื่อมกับ Claude/ });
+    expect(row.getAttribute("href")).toBe("/account/claude");
+    expect(row.textContent).toContain("ดูหรือยกเลิก Claude ที่เชื่อมไว้");
+  });
 
   it("shows the LINE profile, the language slot and My PromptPay", () => {
     renderIt();

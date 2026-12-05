@@ -762,7 +762,7 @@ exports[`snapshots > poolCard, group 1`] = `
           "wrap": true,
         },
         {
-          "backgroundColor": "#FFD84D",
+          "backgroundColor": "#B64437",
           "contents": [
             {
               "backgroundColor": "#0A0F2C",

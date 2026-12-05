@@ -3,7 +3,7 @@ import { fakeSlipImages } from "@/test/fake-slip-images";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import { createCollection } from "../data/collections";
 import { createGroupLinkCode, linkGroup } from "../data/group-links";
-import { joinTrip } from "../data/members";
+import { addNameOnlyMember, joinTrip } from "../data/members";
 import type { Actor, MutationContext } from "../data/mutation";
 import { recordPayment, voidPayment } from "../data/payments";
 import { recordPoolExpense } from "../data/pool-expenses";
@@ -190,18 +190,20 @@ describe("in a linked group", () => {
         amounts: { [memberIdOf(tripId, "ต้น")]: "0", [memberIdOf(tripId, "มิ้นท์")]: "0" },
       });
 
-    it("status leaves it out in a group: no amount, and not กาย as unpaid", async () => {
+    it("status shows it in a group by count only (SUC-63): no amount, and not กาย as unpaid", async () => {
       const { tripId } = await newTrip();
       await linkTo(tripId);
       await topUp(tripId);
       await say("สถานะ", { userId: MINT.userId, groupId: GROUP });
-      expect(json()).not.toContain("เติมเงิน");
       expect(json()).not.toMatch(/฿|1,800/);
-      // Collection 1 is still listed as before.
+      // Collection 1 is still listed as before; the top-up says only its count, with no names.
+      expect(altText()).toContain("ใครจ่ายแล้ว 2 รอบที่เปิดอยู่");
       expect(altText()).toContain("ยังไม่จ่าย ต้น, มิ้นท์, กาย");
+      expect(altText()).toContain("เติมเงิน (ภายใน 1 ก.พ.): จ่ายแล้ว 0 จาก 1 คน");
+      expect(altText().split("เติมเงิน")[1]).not.toMatch(/ต้น|มิ้นท์|กาย/);
     });
 
-    it("status with only it open says none is open in a group, and the last one is a shared Collection", async () => {
+    it("status with only it open says it is open, by count only like the Pool card: never none open, nor กาย (SUC-63)", async () => {
       const { tripId, collectionId } = await newTrip();
       await linkTo(tripId);
       await pay(tripId, collectionId, "ต้น", "1,000");
@@ -209,10 +211,11 @@ describe("in a linked group", () => {
       await pay(tripId, collectionId, "กาย", "2,345");
       await topUp(tripId);
       await say("สถานะ", { userId: MINT.userId, groupId: GROUP });
-      expect(altText()).toContain("ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่");
-      expect(altText()).toContain("รอบล่าสุด เก็บเงินรอบที่ 1 จ่ายครบ 3 จาก 3 คน");
-      expect(json()).not.toContain("เติมเงิน");
+      expect(json()).not.toContain("ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่");
+      expect(altText()).toContain("เติมเงิน");
+      expect(altText()).toContain("จ่ายแล้ว 0 จาก 1 คน");
       expect(json()).not.toContain("กาย");
+      expect(json()).not.toMatch(/฿|1,800/);
     });
 
     it("pool in a group shows its progress by count only, never ฿0 of ฿1,800", async () => {
@@ -403,6 +406,60 @@ describe("in a linked group", () => {
     expect(json()).not.toContain("โตเกียว");
     expect(json()).not.toContain("มิ้นท์");
     expect(json()).not.toContain(tripId);
+  });
+});
+
+describe("who paid in a group (SUC-63)", () => {
+  /** The phone test: ต้น's Trip with one Name-only Member; only บีม owes the ฿30,000. */
+  async function phoneTrip() {
+    const { tripId } = await createTrip.execute(as(TON), {
+      details: { name: "ทริปทดสอบ", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
+      look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+      promptPayId: "0812345678",
+    });
+    await addNameOnlyMember.execute(as(TON), { tripId, name: "บีม" });
+    await linkTo(tripId);
+    return tripId;
+  }
+  const openCollection = (tripId: string) =>
+    createCollection.execute(as(TON), { tripId, name: "", amount: "30,000", dueDate: "2027-01-15", amounts: { [memberIdOf(tripId, "ต้น")]: "0" } });
+
+  it("with a Collection open, says it is open and how many paid, and points to it in the app, as the Pool card does", async () => {
+    const tripId = await phoneTrip();
+    const { collectionId } = await openCollection(tripId);
+
+    await say("กองกลาง", { userId: TON.userId, groupId: GROUP });
+    const poolAlt = altText();
+    await say("ใครจ่ายแล้ว", { userId: TON.userId, groupId: GROUP });
+    expect(json()).not.toContain("ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่");
+    expect(poolAlt).toContain("จ่ายแล้ว 0 จาก 1 คน · เก็บเงินรอบที่ 1");
+    expect(altText()).toBe("ใครจ่ายแล้ว · เก็บเงินรอบที่ 1 (ภายใน 15 ม.ค.): จ่ายแล้ว 0 จาก 1 คน · ดูว่าใครจ่ายแล้วในแอป");
+    expect(json()).toContain("ดูว่าใครจ่ายแล้วในแอป");
+    expect(json()).toContain(`${LIFF}/trips/${tripId}/collections/${collectionId}`);
+  });
+
+  it("names no one and shows no amount, in the card or its alt text", async () => {
+    const tripId = await phoneTrip();
+    await openCollection(tripId);
+    await say("ใครจ่ายแล้ว", { userId: TON.userId, groupId: GROUP });
+    for (const shown of [json(), altText()]) {
+      expect(shown).not.toContain("บีม");
+      expect(shown).not.toContain("ต้น");
+      expect(shown).not.toMatch(/฿|บาท|30,000|\d,\d{3}/);
+    }
+  });
+
+  it("with no Collection open, says none is open", async () => {
+    const tripId = await phoneTrip();
+    await say("ใครจ่ายแล้ว", { userId: TON.userId, groupId: GROUP });
+    expect(altText()).toBe("ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่");
+
+    const { collectionId } = await openCollection(tripId);
+    await pay(tripId, collectionId, "บีม", "30,000");
+    await say("ใครจ่ายแล้ว", { userId: TON.userId, groupId: GROUP });
+    expect(altText()).toBe("ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่");
+    expect(json()).not.toContain("บีม");
+    expect(json()).not.toMatch(/฿|30,000/);
   });
 });
 

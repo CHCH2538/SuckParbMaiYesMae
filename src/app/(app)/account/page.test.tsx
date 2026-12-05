@@ -59,3 +59,15 @@ describe("Account page: deleting needs a fresh sign-in (SUC-54, SUC-59)", () => 
     expect(screen.queryByRole("link", { name: s.button })).toBeNull();
   });
 });
+
+describe("Account page: the way in to Claude connections (SUC-63)", () => {
+  it.each([
+    ["on the website", ""],
+    ["inside LINE", IN_LINE],
+  ])("links to /account/claude %s", async (_where, ua) => {
+    userAgent = ua;
+    render(await AccountPage(props()));
+    const row = screen.getByRole("link", { name: new RegExp(getStrings().claudeConnection.settings.title) });
+    expect(row.getAttribute("href")).toBe("/account/claude");
+  });
+});

@@ -4,7 +4,7 @@ import { useActionState, useCallback, useEffect, useId, useRef, useState, type R
 import { useRouter } from "next/navigation";
 import { RadioGroup } from "radix-ui";
 import { Check, History, Plus, TriangleAlert, Wallet, X } from "lucide-react";
-import { Banner, Button, CheckChoices, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
+import { AmountField, Banner, Button, CheckChoices, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
 import { formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { splitEqually } from "@/domain/split";
 import type { ActionResult } from "@/lib/action-result";
@@ -300,15 +300,12 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
 
         {paidBySlot}
 
-        <Field
+        <AmountField
           label={t.form.amountLabel}
           name="amount"
-          prefix="฿"
-          inputMode="decimal"
-          autoComplete="off"
           placeholder="0"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onValueChange={setAmount}
           error={errors.fields.get("amount")}
           help={amountHelp}
         />

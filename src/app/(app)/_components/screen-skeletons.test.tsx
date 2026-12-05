@@ -15,6 +15,16 @@ import SettingsLoading from "@/app/(app)/trips/[tripId]/settings/loading";
 import LineGroupLoading from "@/app/(app)/trips/[tripId]/line-group/loading";
 import JoinLoading from "@/app/(app)/join/[token]/loading";
 import NewTripLoading from "@/app/(app)/trips/new/loading";
+import ReceivingAccountLoading from "@/app/(app)/trips/[tripId]/promptpay/loading";
+import ItineraryLoading from "@/app/(app)/trips/[tripId]/itinerary/loading";
+import SettlementLoading from "@/app/(app)/trips/[tripId]/settlement/loading";
+import ApprovalsLoading from "@/app/(app)/trips/[tripId]/approvals/loading";
+import MyAdvancesLoading from "@/app/(app)/trips/[tripId]/advances/loading";
+import AdvanceLoading from "@/app/(app)/trips/[tripId]/advances/[advanceId]/loading";
+import SideExpensesLoading from "@/app/(app)/trips/[tripId]/side-expenses/loading";
+import SideExpenseLoading from "@/app/(app)/trips/[tripId]/side-expenses/[sideExpenseId]/loading";
+import PoolExpenseLoading from "@/app/(app)/trips/[tripId]/expenses/[expenseId]/loading";
+import BalanceLoading from "@/app/(app)/trips/[tripId]/balance/[memberId]/loading";
 
 const s = getStrings();
 
@@ -34,6 +44,17 @@ const SCREENS: [string, () => Promise<ReactNode>, string | null][] = [
   ["LINE group", LineGroupLoading, s.lineGroup.title],
   ["S05 Join", JoinLoading, null],
   ["S03 Create trip", NewTripLoading, s.createTrip.title],
+  // SUC-63: the generic skeleton, for screens that used to fall back to the Trip home's.
+  ["Change receiving account", ReceivingAccountLoading, s.receivingAccount.change.title],
+  ["Itinerary", ItineraryLoading, s.itinerary.title],
+  ["Settlement", SettlementLoading, s.settlement.list.screenTitle],
+  ["Approvals", ApprovalsLoading, s.approvals.title],
+  ["My Advances", MyAdvancesLoading, s.advances.mine.title],
+  ["An Advance", AdvanceLoading, s.advances.detail.title],
+  ["Side expenses", SideExpensesLoading, s.sideExpenses.list.title],
+  ["A Side expense", SideExpenseLoading, s.sideExpenses.detail.title],
+  ["A Pool expense", PoolExpenseLoading, s.expenses.detail.title],
+  ["A Member's Balance", BalanceLoading, null],
 ];
 
 describe.each(SCREENS)("%s loading", (_name, Loading, title) => {
