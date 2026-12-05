@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Banner, buttonVariants, TopBar } from "@/components/tp";
@@ -9,6 +10,7 @@ import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getCollectionFor } from "@/server/data/collections";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
+import { acceptsSlips } from "@/server/data/settlement";
 import { getTripFor } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
 import { leftPayNote } from "../../../_components/left-pill";
@@ -48,8 +50,10 @@ export default async function CollectionPage({ params, searchParams }: PageProps
 
   const t = getStrings().collections;
   const name = view.name ?? format(t.defaultName, { number: view.number });
-  // While a new Money holder is asked, nothing can be recorded (the server refuses too).
-  const canRecord = view.canManage && !view.isHolderChangePending;
+  // While a new Money holder is asked, or once the Settlement has started (SUC-56 M5), nothing can be
+  // recorded (the server refuses too).
+  const isSettling = view.canManage && !(await acceptsSlips(ctx.db, tripId));
+  const canRecord = view.canManage && !view.isHolderChangePending && !isSettling;
   const me = view.members.find((m) => m.isViewer);
   const recording =
     canRecord && typeof query.member === "string"
@@ -123,6 +127,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
       {view.canManage && view.isHolderChangePending ? (
         <Banner variant="info" title={t.detail.holderPendingTitle} body={t.detail.holderPendingBody} className="mt-2 mb-4" />
       ) : null}
+      {isSettling ? <Banner variant="info" title={t.detail.settlingTitle} body={t.detail.settlingBody} className="mt-2 mb-4" /> : null}
       {accountChanged ? <AccountChangedNotice {...accountChanged} className="mt-2 mb-4" /> : null}
       {celebration ? <CelebrationShare share={celebration} /> : null}
       <CollectionDetail
@@ -160,6 +165,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
           closeHref={path}
           openerId={openerId.record(recording.memberId)}
           holderName={view.holderName ?? undefined}
+          requestKey={randomUUID()}
         />
       ) : null}
       {isEditing ? (

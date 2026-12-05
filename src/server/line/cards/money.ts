@@ -1,4 +1,5 @@
 import "server-only";
+import { groupMayShowAmounts } from "@/domain/group-disclosure";
 import { bahtParts, formatBaht, splitSatang, type Satang } from "@/domain/money";
 import { formatThaiDate, formatThaiTime } from "@/domain/thai-date";
 import { resolveTripColors, type TripColors } from "@/domain/trip-theme";
@@ -326,10 +327,10 @@ function logRow(row: PoolLogRowGroup, satang: Satang | null): Flex {
 export function poolCard(input: PoolCardInput): LineMessage {
   const s = t().pool;
   const colors = resolveTripColors(input.trip.themeKey);
-  // Group rule (SUC-51): no Pool amount while a Collection is open (a total before and after a Payment
-  // gives that Payment by difference), nor with fewer than 2 payers (one payer's total is their own
-  // payment). The head gives progress by count instead.
-  const countOnly = input.audience === "group" && (input.collect.kind === "open" || input.payerCount < 2);
+  // Group rule (SUC-51, SUC-56 M6): no Pool amount while a Collection is open (a total before and after a
+  // Payment gives that Payment by difference), nor below the group-disclosure payer minimum (with 2
+  // payers, each works out the other's amount from the total). The head gives progress by count instead.
+  const countOnly = input.audience === "group" && (input.collect.kind === "open" || !groupMayShowAmounts(input.payerCount));
   // Not even that there is a Shortfall then: with the spending shown, it gives what was collected.
   const shortfall = input.poolSatang < 0 && !countOnly;
   const spend = spendRows(input.spending ?? []);
