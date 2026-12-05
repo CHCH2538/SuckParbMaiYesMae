@@ -111,6 +111,8 @@ export const poolLog = {
     member: {
       create: "{actor} added {member}",
       delete: "{actor} removed {member} from the Trip",
+      /** No actor: the person who joined is the subject. */
+      joined: "{member} joined with the Invite link",
     },
     inviteLink: {
       create: "{actor} made a new Invite link",

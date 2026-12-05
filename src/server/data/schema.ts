@@ -301,6 +301,9 @@ export const SCHEMA: TableSpec[] = [
           "invite_link_turned_off",
           "slip_rejected",
           "settlement_transfer_sent",
+          // SUC-61. Joined by the Invite link (new, a claim at once, or a claim approved later). targetId and
+          // memberId: the joiner's Member row. Never the token, the invite or a LINE user ID.
+          "member_joined",
         ],
       },
       // The Collection, payment, Pool expense or Side expense that changed; the Trip itself for trip_archived/unarchived.

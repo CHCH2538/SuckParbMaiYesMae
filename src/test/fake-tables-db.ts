@@ -31,7 +31,7 @@ const UNIQUE: Record<string, string[][]> = {
  * created; select is ignored), increments a column atomically, deletes rows by queries,
  * stages creates, updates and deletes in transactions (applied on commit, dropped on rollback), stamps
  * `$createdAt` from the clock, and refuses a row that breaks a
- * unique index (on create and on update) like the real database.
+ * unique index (on create, on update, and again at a transaction's commit) like the real database.
  */
 export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => boolean } = {}) {
   const tables = new Map<string, Row[]>();
@@ -52,11 +52,35 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
         return true;
       });
 
-  const assertUnique = (tableId: string, row: Row) => {
+  const assertUnique = (tableId: string, row: Row, rows: readonly Row[] = table(tableId)) => {
     for (const columns of UNIQUE[tableId] ?? []) {
       if (columns.some((c) => row[c] === null || row[c] === undefined)) continue;
-      if (table(tableId).some((r) => r.$id !== row.$id && columns.every((c) => r[c] === row[c]))) {
+      if (rows.some((r) => r.$id !== row.$id && columns.every((c) => r[c] === row[c]))) {
         throw Object.assign(new Error("duplicate"), { code: 409 });
+      }
+    }
+  };
+
+  /**
+   * Like Appwrite at commit: the staged writes, in order, against the rows as they are now. A unique
+   * index broken by a row written since staging throws 409, before anything is applied.
+   */
+  const assertCommittable = (staged: readonly Staged[]) => {
+    const after = new Map<string, Row[]>();
+    const rowsOf = (id: string) => after.get(id) ?? after.set(id, [...table(id)]).get(id)!;
+    for (const s of staged) {
+      const rows = rowsOf(s.tableId);
+      if (s.deleted) {
+        after.set(s.tableId, rows.filter((r) => r.$id !== s.row.$id));
+      } else if (s.update) {
+        const index = rows.findIndex((r) => r.$id === s.row.$id);
+        if (index === -1) continue;
+        const merged = { ...rows[index]!, ...s.update };
+        assertUnique(s.tableId, merged, rows);
+        rows[index] = merged;
+      } else {
+        assertUnique(s.tableId, s.row, rows);
+        rows.push(s.row);
       }
     }
   };
@@ -71,6 +95,7 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       const staged = transactions.get(transactionId) ?? [];
       transactions.delete(transactionId);
       if (commit) {
+        assertCommittable(staged);
         for (const s of staged) {
           if (s.deleted) tables.set(s.tableId, table(s.tableId).filter((r) => r.$id !== s.row.$id));
           else if (s.update) Object.assign(table(s.tableId).find((r) => r.$id === s.row.$id) ?? {}, s.update);

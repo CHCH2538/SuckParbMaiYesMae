@@ -239,16 +239,17 @@ export const joinTrip = defineMutation({
         }
         throw error;
       }
-      if (!pending) await bindClaim(db, claimId, target.$id, userId, joinTrip.name);
+      if (!pending) await bindClaim(db, { claimId, tripId, memberId: target.$id, userId }, joinTrip.name);
       return { tripId, pending };
     }
 
     try {
-      await db.createRow({
-        databaseId: DATABASE_ID,
-        tableId: TABLES.members,
-        rowId: ID.unique(),
-        data: { tripId, userId, name: name.slice(0, 80) },
+      // Change history (SUC-61): member_joined, the joiner as its Member, in the same transaction.
+      const memberId = ID.unique();
+      const memberName = name.slice(0, 80);
+      await inTransaction(db, async (transactionId) => {
+        await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: memberId, data: { tripId, userId, name: memberName }, transactionId });
+        await addChange(db, { tripId, memberId, memberName, action: "member_joined", targetId: memberId }, transactionId);
       });
     } catch (error) {
       // The unique (tripId, userId) index: a second tap got there first, and the person is in.

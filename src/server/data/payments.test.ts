@@ -87,7 +87,7 @@ describe("recordPayment: who may record", () => {
     fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
     await expect(recordPayment.execute(ton(), payment(tripId, collectionId))).rejects.toBeInstanceOf(ForbiddenError);
     expect(fake.tables("payments")).toEqual([]);
-    expect(fake.tables("change_history").filter((c) => !String(c.action).startsWith("promptpay_")).map((c) => c.action)).toEqual(["member_added", "collection_created"]);
+    expect(fake.tables("change_history").filter((c) => !String(c.action).startsWith("promptpay_")).map((c) => c.action)).toEqual(["member_joined", "member_joined", "member_added", "collection_created"]);
   });
 
   it("refuses a Member or Collection of another Trip", async () => {

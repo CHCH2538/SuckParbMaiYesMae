@@ -429,6 +429,8 @@ export type ChangeSubject =
   | { kind: "poolExpense"; recordId: string; title: string }
   /** SUC-61: a Member added or removed; a removed one by the name the remove row kept. */
   | { kind: "member"; recordId: string; member: PoolLogMemberRef }
+  /** SUC-61: someone joined by the Invite link (create); they are also the row's actor. */
+  | { kind: "memberJoined"; recordId: string; member: PoolLogMemberRef }
   /** SUC-61: the Invite link made (create) or turned off (edit). recordId: the Trip. */
   | { kind: "inviteLink"; recordId: string }
   /** SUC-61: a Slip rejected (edit), by its sender. recordId: the sender; no Slip ID, no reason. */
@@ -484,6 +486,7 @@ const ACTIONS: Partial<Record<StoredAction, ChangeEntry["action"]>> = {
   invite_link_turned_off: "edit",
   slip_rejected: "edit",
   settlement_transfer_sent: "create",
+  member_joined: "create",
 };
 
 const value = z.union([z.string(), z.number(), z.array(z.string()), z.null()]).optional();
@@ -635,6 +638,8 @@ export async function getChangeHistoryFor(
     let subject: ChangeSubject;
     if (row.action === "member_added" || row.action === "member_removed") {
       subject = { kind: "member", recordId: row.targetId, member: memberRef(row.targetId) };
+    } else if (row.action === "member_joined") {
+      subject = { kind: "memberJoined", recordId: row.targetId, member: memberRef(row.targetId) };
     } else if (row.action === "invite_link_created" || row.action === "invite_link_turned_off") {
       subject = { kind: "inviteLink", recordId: row.targetId };
     } else if (row.action === "slip_rejected") {
