@@ -12,10 +12,12 @@ type Props = {
   isLinked: boolean;
   /** The live one-time code and its expiry time (Bangkok, HH:MM), or null when there is none. */
   code: { code: string; expiresAt: string } | null;
+  /** A Closed Trip (SUC-28): no code to get, only the unlink. */
+  closed: boolean;
 };
 
 /** ผูกกลุ่ม LINE for the Trip creator: get a code to type in the group, or unlink the group. */
-export function LineGroupPanel({ tripId, isLinked, code }: Props) {
+export function LineGroupPanel({ tripId, isLinked, code, closed }: Props) {
   const t = getStrings().lineGroup;
   const [toast, setToast] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -50,40 +52,44 @@ export function LineGroupPanel({ tripId, isLinked, code }: Props) {
         <span>{t.row}</span>
         <Pill variant={isLinked ? "paid" : "unpaid"}>{isLinked ? t.linked : t.notLinked}</Pill>
       </div>
-      <p className="m-0 mt-3">{isLinked ? t.linkedBody : t.lead}</p>
+      <p className="m-0 mt-3">{closed ? (isLinked ? t.closedLinkedBody : t.closedBody) : isLinked ? t.linkedBody : t.lead}</p>
       <p className="m-0 mt-2 text-small text-ink-muted">{t.groupSees}</p>
 
-      <Section title={`1. ${t.step1}`} as="h2">
-        <p className="m-0 mt-1 text-small text-ink-muted">{t.step1Body}</p>
-      </Section>
+      {closed ? null : (
+        <>
+          <Section title={`1. ${t.step1}`} as="h2">
+            <p className="m-0 mt-1 text-small text-ink-muted">{t.step1Body}</p>
+          </Section>
 
-      <Section title={`2. ${t.step2}`} as="h2">
-        <p className="m-0 mt-1 text-small text-ink-muted">{t.step2Body}</p>
-        {code ? (
-          <>
-            <Field
-              label={t.message}
-              value={command}
-              readOnly
-              help={format(t.expires, { time: code.expiresAt })}
-              onFocus={(event) => event.target.select()}
-              className="mt-3"
-            />
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <Button variant="secondary" icon={Copy} onClick={copy}>
-                {t.copy}
+          <Section title={`2. ${t.step2}`} as="h2">
+            <p className="m-0 mt-1 text-small text-ink-muted">{t.step2Body}</p>
+            {code ? (
+              <>
+                <Field
+                  label={t.message}
+                  value={command}
+                  readOnly
+                  help={format(t.expires, { time: code.expiresAt })}
+                  onFocus={(event) => event.target.select()}
+                  className="mt-3"
+                />
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <Button variant="secondary" icon={Copy} onClick={copy}>
+                    {t.copy}
+                  </Button>
+                  <Button variant="ghost" icon={KeyRound} busy={pending} onClick={() => run(() => createGroupLinkCodeAction({ tripId }))}>
+                    {t.newCode}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <Button block icon={KeyRound} busy={pending} className="mt-3" onClick={() => run(() => createGroupLinkCodeAction({ tripId }))}>
+                {t.getCode}
               </Button>
-              <Button variant="ghost" icon={KeyRound} busy={pending} onClick={() => run(() => createGroupLinkCodeAction({ tripId }))}>
-                {t.newCode}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <Button block icon={KeyRound} busy={pending} className="mt-3" onClick={() => run(() => createGroupLinkCodeAction({ tripId }))}>
-            {t.getCode}
-          </Button>
-        )}
-      </Section>
+            )}
+          </Section>
+        </>
+      )}
 
       {isLinked ? (
         <div className="mt-auto pt-6">
