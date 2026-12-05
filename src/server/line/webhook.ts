@@ -10,6 +10,7 @@ import { getMoneyHolderName } from "../data/pool-wallets";
 import type { SlipDeps } from "../data/slips";
 import { isMember, listTripsFor, type TripRecord } from "../data/trips";
 import { claimUnlinkedNotice } from "../data/unlinked-notices";
+import { BOT_EVENTS_PER_MINUTE, checkLimit } from "../limits";
 import { slipReply } from "./cards/slip-replies";
 import type { LineClient, LineMessage } from "./client";
 import type { AppLinks } from "./links";
@@ -118,7 +119,25 @@ const one = async (message: Promise<LineMessage | null> | LineMessage | null): P
   return m ? [m] : [];
 };
 
+/** Group text the bot stays silent on (SUC-36): not the link command, a help word or a keyword. */
+function isGroupChatter(e: BotEvent): boolean {
+  if (e.type !== "message" || e.message.type !== "text" || e.source.type !== "group") return false;
+  const text = e.message.text.trim();
+  return !LINK_COMMAND.test(text) && !isHelp(text) && !commandOf(text);
+}
+
+/**
+ * SUC-52: a LINE user past BOT_EVENTS_PER_MINUTE is skipped with no reply, so a flood is never
+ * amplified. Chatter the bot ignores anyway isn't counted, and an event with no user (a join) isn't either.
+ */
+async function withinBotLimit(deps: BotDeps, e: BotEvent): Promise<boolean> {
+  const userId = e.source.userId;
+  if (!userId || isGroupChatter(e)) return true;
+  return checkLimit(deps.db, "bot", userId, { perMinute: BOT_EVENTS_PER_MINUTE });
+}
+
 async function answer(deps: BotDeps, e: BotEvent): Promise<LineMessage[]> {
+  if (!(await withinBotLimit(deps, e))) return [];
   if (e.type === "join") return one(e.source.type === "group" ? joinedMessage({ newTrip: deps.links.newTrip(), linkTrip: deps.links.linkTrip() }) : null);
   if (e.type === "postback") return slipPostbackReply(deps, e.source, e.postback.data);
   if (e.message.type === "image") return slipImageReply(deps, e.source, e.message.id);

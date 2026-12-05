@@ -6,7 +6,7 @@ import { runAction } from "@/server/data";
 import { appwriteSlipImages } from "@/server/data/slip-images";
 import { sendSlip, sendUnreadableSlip, type SlipOutcome } from "@/server/data/slips";
 import { inAppSlipCheck } from "@/server/slip-check";
-import { SLIP_MAX_BYTES } from "@/server/slip-image";
+import { readImageUpload } from "@/server/limits";
 
 // S09 upload / S10 (SUC-12). The page binds tripId and collectionId; the data layer checks them like any
 // other input. The form sends the image or a draft's slipId, never an amount: what a Slip stands for
@@ -26,11 +26,9 @@ export async function sendSlipAction(
     if (typeof slipId !== "string") return invalid("slipId", "invalid");
     result = await runAction(sendUnreadableSlip, { tripId, collectionId, slipId });
   } else {
-    const file = formData.get("slip");
-    if (!(file instanceof File) || file.size === 0) return invalid("slip", "required");
-    if (file.size > SLIP_MAX_BYTES) return invalid("slip", "too_big");
-    const image = new Uint8Array(await file.arrayBuffer());
-    result = await runAction(sendSlip({ images: appwriteSlipImages(), check: inAppSlipCheck }), { tripId, collectionId, image });
+    const upload = await readImageUpload(formData.get("slip"));
+    if (!upload.ok) return invalid("slip", upload.code);
+    result = await runAction(sendSlip({ images: appwriteSlipImages(), check: inAppSlipCheck }), { tripId, collectionId, image: upload.bytes });
   }
   if (result.ok && result.data.outcome === "sent") revalidatePath("/trips/[tripId]", "layout");
   return result;
