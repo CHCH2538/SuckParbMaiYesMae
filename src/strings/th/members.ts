@@ -31,7 +31,7 @@ export const members = {
     pendingHolderSub: "{name}ต้องใส่พร้อมเพย์ของตัวเองแล้วกดตกลง ถึงจะเปลี่ยน",
     cancelRequest: "ยกเลิกคำขอ",
     holderLocked: "เปลี่ยนคนถือเงินไม่ได้แล้ว",
-    holderLockedWhy: "ล็อกแล้ว เพราะยืนยันเงินเข้ากองกลางครั้งแรกแล้ว",
+    holderLockedWhy: "ล็อกแล้ว เพราะมีเงินเข้าหรือออกกองกลางแล้ว",
     holderNeedsLine: "ต้องเข้าร่วมด้วย LINE ก่อน ถึงจะเป็นคนถือเงินได้",
     remove: "ลบ{name}ออกจากทริป",
     removeOk: "ลบได้ เพราะยังไม่มีรายการเงิน",
@@ -50,7 +50,7 @@ export const members = {
   holder: {
     title: "ขอให้{name}เป็นคนถือเงิน",
     help: "คนถือเงินรับเงินกองกลางเข้าบัญชีตัวเอง {name}ต้องใส่พร้อมเพย์ของตัวเองแล้วกดตกลงก่อน ถึงจะเปลี่ยน",
-    lockNote: "เปลี่ยนได้จนกว่าจะยืนยันเงินเข้ากองกลางครั้งแรก",
+    lockNote: "เปลี่ยนได้จนกว่าจะมีเงินเข้าหรือออกกองกลาง",
     submit: "ส่งคำขอให้{name}",
   },
   // The Member the Trip creator asked to become Money holder.

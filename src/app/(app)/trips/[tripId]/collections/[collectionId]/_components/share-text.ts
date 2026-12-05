@@ -1,3 +1,4 @@
+import { groupMayShowPerPersonAmount } from "@/domain/group-disclosure";
 import { formatBaht, type Satang } from "@/domain/money";
 import { formatThaiDate } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
@@ -24,8 +25,11 @@ export function collectionShareText({
   return same === undefined ? format(t.textNoAmount, values) : format(t.text, { ...values, amount: formatBaht(same) });
 }
 
-/** The one amount every paying Member owes, or undefined when amounts differ (or nobody pays). */
+/**
+ * The one amount every paying Member owes, or undefined when amounts differ, or when fewer than 2
+ * Members pay: one Member's amount never goes to the group (SUC-55).
+ */
 export function samePerMember(owedSatang: readonly Satang[]): Satang | undefined {
   const paying = owedSatang.filter((satang) => satang > 0);
-  return paying.length > 0 && paying.every((satang) => satang === paying[0]) ? paying[0] : undefined;
+  return groupMayShowPerPersonAmount(paying.length) && paying.every((satang) => satang === paying[0]) ? paying[0] : undefined;
 }
