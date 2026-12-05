@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { getRedirectUrl, getRewrittenUrl, isRewrite } from "next/experimental/testing/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { proxy } from "./proxy";
+import { liffEndpointResponse } from "./server/liff-endpoint";
 
 const LIFF_ID = "1234567890-AbCdEfGh";
 const IN_LINE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari Line/15.2.0 LIFF";
@@ -21,6 +22,13 @@ describe("proxy: the LIFF endpoint, / with liff.state (SUC-42, ADR 0003)", () =>
     expect(new URL(getRewrittenUrl(response)!).pathname).toBe("/liff-endpoint");
     expect(getRedirectUrl(response)).toBeNull();
     expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("inside LINE: the entry page gets the request headers it is given (SUC-58's CSP nonce rides on them)", () => {
+    const requestHeaders = new Headers({ "x-nonce": "abc123" });
+    const response = liffEndpointResponse(request(endpoint("/trips/t1/invite"), IN_LINE), requestHeaders);
+    expect(response && isRewrite(response)).toBe(true);
+    expect(response?.headers.get("x-middleware-request-x-nonce")).toBe("abc123");
   });
 
   it("inside LINE, even with a target it won't follow: the entry sends that one to / itself", () => {

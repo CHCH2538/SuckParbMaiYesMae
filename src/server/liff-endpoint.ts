@@ -14,12 +14,15 @@ export const LIFF_ENTRY_PATH = "/liff-endpoint";
  * data, reads no session and sets no cookie, and starts LIFF there so the SDK keeps its session.
  * Elsewhere: straight to the target in one hop, as before. Referrer-Policy for every response to `/`
  * with `liff.state` is set in next.config.ts.
+ *
+ * `requestHeaders` go on to the entry page, as the proxy's NextResponse.next() passes them (SUC-58's
+ * CSP nonce rides on them, so Next can stamp the entry's scripts).
  */
-export function liffEndpointResponse(request: NextRequest): NextResponse | null {
+export function liffEndpointResponse(request: NextRequest, requestHeaders: Headers = request.headers): NextResponse | null {
   const { pathname, searchParams } = request.nextUrl;
   if (pathname !== "/" || !searchParams.has("liff.state")) return null;
   if (isInsideLine(request.headers.get("user-agent")) && isLiffId(process.env.NEXT_PUBLIC_LIFF_ID)) {
-    return NextResponse.rewrite(new URL(LIFF_ENTRY_PATH, request.url));
+    return NextResponse.rewrite(new URL(LIFF_ENTRY_PATH, request.url), { request: { headers: requestHeaders } });
   }
   const target = liffStateTarget(searchParams);
   return target ? NextResponse.redirect(new URL(target, request.url)) : null;
