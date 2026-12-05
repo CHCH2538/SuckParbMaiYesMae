@@ -10,6 +10,7 @@ import {
   type DefaultCategoryKey,
 } from "@/domain/expense-categories";
 import type { Satang } from "@/domain/money";
+import { isCountedPayment } from "@/domain/payments";
 import { poolWalletFigures, topUpPerMember } from "@/domain/pool-wallet";
 import { splitEqually } from "@/domain/split";
 import { bangkokDay } from "@/domain/thai-date";
@@ -232,10 +233,13 @@ export async function listCategories(db: Db, tripId: string): Promise<ExpenseCat
   ];
 }
 
+/** A confirmed payment's row, to sum: a voided one (SUC-56 M5) counts nowhere. */
+type CountedRow = Models.Row & { amountSatang: number; status: "confirmed"; voidedAt?: string | null };
+
 /** Confirmed money in; Pool expenses and (SUC-22) Advance repayments out, as the Pool log totals them. */
 async function poolSatangOf(db: Db, tripId: string, expenses: readonly ExpenseRow[]): Promise<Satang> {
   const [{ rows: payments }, repayments] = await Promise.all([
-    db.listRows<Models.Row & { amountSatang: number }>({
+    db.listRows<CountedRow>({
       databaseId: DATABASE_ID,
       tableId: TABLES.payments,
       queries: [Query.equal("tripId", tripId), Query.equal("status", "confirmed"), Query.limit(ROW_LIMIT)],
@@ -243,7 +247,7 @@ async function poolSatangOf(db: Db, tripId: string, expenses: readonly ExpenseRo
     }),
     listRepaymentRows(db, tripId),
   ]);
-  const inSatang = payments.reduce((sum, p) => sum + p.amountSatang, 0);
+  const inSatang = payments.filter(isCountedPayment).reduce((sum, p) => sum + p.amountSatang, 0);
   const outSatang = expenses.reduce((sum, e) => sum + e.amountSatang, 0) + repaidSatangOf(repayments);
   return poolWalletFigures({ inSatang, outSatang }).walletSatang;
 }
@@ -399,7 +403,7 @@ export async function getTopUpFor(ctx: Ctx, tripId: string): Promise<{ shortfall
   const [members, expenses, payments, repayments] = await Promise.all([
     listMemberRows(db, tripId),
     listExpenseRows(db, tripId),
-    db.listRows<Models.Row & { amountSatang: number }>({
+    db.listRows<CountedRow>({
       databaseId: DATABASE_ID,
       tableId: TABLES.payments,
       queries: [Query.equal("tripId", tripId), Query.equal("status", "confirmed"), Query.limit(ROW_LIMIT)],
@@ -408,7 +412,7 @@ export async function getTopUpFor(ctx: Ctx, tripId: string): Promise<{ shortfall
     listRepaymentRows(db, tripId),
   ]);
   const { shortfallSatang } = poolWalletFigures({
-    inSatang: payments.rows.reduce((sum, p) => sum + p.amountSatang, 0),
+    inSatang: payments.rows.filter(isCountedPayment).reduce((sum, p) => sum + p.amountSatang, 0),
     outSatang: expenses.reduce((sum, e) => sum + e.amountSatang, 0) + repaidSatangOf(repayments),
   });
   if (shortfallSatang === 0) return null;
