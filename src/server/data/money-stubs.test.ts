@@ -36,15 +36,15 @@ describe("SUC-10 placeholders", () => {
     ).toBe(true);
   });
 
-  it("moneyHolderLock.hasConfirmedPayment reads payments once they exist", async () => {
-    const answer = await moneyHolderLock.hasConfirmedPayment(everythingRecorded, "t1");
+  it("moneyHolderLock.hasMoneyMoved reads payments once they exist", async () => {
+    const answer = await moneyHolderLock.hasMoneyMoved(everythingRecorded, "t1");
     if (paymentTables.length === 0) {
       expect(answer).toBe(false);
       return;
     }
     expect(
       answer,
-      `schema.ts now has ${paymentTables.join(", ")}, but moneyHolderLock.hasConfirmedPayment (pool-wallets.ts) still returns a constant. ` +
+      `schema.ts now has ${paymentTables.join(", ")}, but moneyHolderLock.hasMoneyMoved (pool-wallets.ts) still returns a constant. ` +
         "Make it read confirmed payments: the Money holder must lock after the first one.",
     ).toBe(true);
   });

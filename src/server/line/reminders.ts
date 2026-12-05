@@ -1,6 +1,7 @@
 import "server-only";
 import type { TablesDB } from "node-appwrite";
 import { collectionTotals } from "@/domain/collections";
+import { groupMayShowPerPersonAmount } from "@/domain/group-disclosure";
 import { bangkokToday } from "@/domain/trip-phase";
 import { listAmountRows, listCollectionsDueOn, listMemberRows, standingOf } from "../data/collections";
 import { tablesDb } from "../data/db";
@@ -71,6 +72,8 @@ export async function sendCollectionReminders(deps: Deps, now: Date = new Date()
 
     const { paidCount, memberCount } = collectionTotals(standings);
     const owing = new Set(standings.filter((s) => s.owedSatang > 0).map((s) => s.owedSatang));
+    // SUC-55 (H1): with one Member owing, an amount or their name as unpaid is their own amount.
+    const mayShow = groupMayShowPerPersonAmount(memberCount);
     const card = collectionReminderCard({
       tripName: trip.name,
       themeKey: tripThemeKey(trip.look),
@@ -79,10 +82,10 @@ export async function sendCollectionReminders(deps: Deps, now: Date = new Date()
       daysLeft,
       dueDate: collection.dueDate,
       // Only when every Member owes the same: never one Member's amount in a group.
-      ...(owing.size === 1 ? { perMemberSatang: [...owing][0]! } : {}),
+      ...(mayShow && owing.size === 1 ? { perMemberSatang: [...owing][0]! } : {}),
       paidCount,
       memberCount,
-      unpaid: unpaid.map((s) => ({ displayName: s.member.name })),
+      unpaid: mayShow ? unpaid.map((s) => ({ displayName: s.member.name })) : [],
       payUrl: deps.links.pay(trip.id, collection.$id),
     });
     const result = await sendPush({ db, line: deps.line }, { tripId: trip.id, type: "reminder", messages: [card] });

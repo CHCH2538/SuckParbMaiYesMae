@@ -4,10 +4,12 @@ import { z } from "zod";
 import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { bangkokDay } from "@/domain/thai-date";
 import { requireFreshSignIn } from "../auth/fresh-sign-in";
+import { listRepaymentRows } from "./advance-repayments";
 import { addChange } from "./change-history";
 import { isLeftMember } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasConfirmedPayment } from "./payments";
+import { listExpenseRows } from "./pool-expenses";
 import { maskedAccountOf, receivingAccountFields, receivingAccountOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { acceptsChanges, creatorOfOpenTrip, getTripRecord, rowId } from "./trips";
@@ -68,14 +70,24 @@ export async function getPendingHolderMemberId(db: Ctx["db"], tripId: string): P
 }
 
 /**
- * The Money holder is fixed once the first payment into the Pool wallet is confirmed.
- * Kept on an object so tests can stand in for confirmed payments.
+ * The Money holder is fixed once any money has moved through the Pool wallet: a confirmed payment in,
+ * or a Pool expense or an Advance pay-back out (what the Pool log and poolWalletOf count). The Settlement
+ * gives the Pool wallet's money and its Shortfall to whoever is Money holder now, so a change after that
+ * would hand one person's money or Shortfall to another (SUC-56 M2). The one place this rule lives:
+ * proposeMoneyHolder, acceptMoneyHolder and S16 (listMembersFor) all ask it.
+ * Kept on an object so tests can stand in for it.
  */
 export const moneyHolderLock: {
-  /** True once any payment into the Pool wallet is confirmed (payments.ts, SUC-10). */
-  hasConfirmedPayment(db: Ctx["db"], tripId: string): Promise<boolean>;
+  hasMoneyMoved(db: Ctx["db"], tripId: string): Promise<boolean>;
 } = {
-  hasConfirmedPayment: (db, tripId) => hasConfirmedPayment(db, tripId),
+  hasMoneyMoved: async (db, tripId) => {
+    const [paidIn, expenses, repayments] = await Promise.all([
+      hasConfirmedPayment(db, tripId),
+      listExpenseRows(db, tripId),
+      listRepaymentRows(db, tripId),
+    ]);
+    return paidIn || expenses.length > 0 || repayments.length > 0;
+  },
 };
 
 async function getMemberOfTrip(db: Ctx["db"], tripId: string, memberId: string): Promise<MemberRow | null> {
@@ -148,15 +160,15 @@ const tripInput = z.object({ tripId: rowId });
 
 /**
  * The Trip creator asks a Member who signed in with LINE to become Money holder. Nothing changes
- * until they accept. Asking someone else replaces the request. Only until the first payment into
- * the Pool wallet is confirmed.
+ * until they accept. Asking someone else replaces the request. Only until money first moves through
+ * the Pool wallet (moneyHolderLock).
  */
 export const proposeMoneyHolder = defineMutation({
   name: "proposeMoneyHolder",
   input: z.object({ tripId: rowId, memberId: rowId }),
   authorize: async (ctx, input) => {
     if (!(await creatorOfOpenTrip(ctx, input.tripId))) return false;
-    if (await moneyHolderLock.hasConfirmedPayment(ctx.db, input.tripId)) return false;
+    if (await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId)) return false;
     const [member, holderId] = await Promise.all([
       getMemberOfTrip(ctx.db, input.tripId, input.memberId),
       getMoneyHolderMemberId(ctx.db, input.tripId),
@@ -164,6 +176,8 @@ export const proposeMoneyHolder = defineMutation({
     return member !== null && member.userId !== null && !isLeftMember(member) && member.$id !== holderId;
   },
   run: async ({ db }, input) => {
+    // Checked again just before the write: money may have moved since authorize.
+    if (await moneyHolderLock.hasMoneyMoved(db, input.tripId)) throw new ForbiddenError("proposeMoneyHolder");
     const wallet = await getPoolWalletRow(db, input.tripId);
     if (!wallet) throw new Error("Pool wallet missing");
     await setPending(db, wallet, input.memberId);
@@ -179,12 +193,12 @@ export const acceptMoneyHolder = defineMutation({
   input: z.object({ tripId: rowId, promptPayId }),
   authorize: async (ctx, input) => {
     if (!(await openRequestFor(ctx, input.tripId))) return false;
-    return !(await moneyHolderLock.hasConfirmedPayment(ctx.db, input.tripId));
+    return !(await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId));
   },
   run: async (ctx, input) => {
     // Re-read just before writing: the request may have been cancelled or the lock reached since.
     const request = await openRequestFor(ctx, input.tripId);
-    if (!request || (await moneyHolderLock.hasConfirmedPayment(ctx.db, input.tripId))) throw new ForbiddenError("acceptMoneyHolder");
+    if (!request || (await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId))) throw new ForbiddenError("acceptMoneyHolder");
     const { moneyHolderMemberId, promptPayId: oldPromptPayId, holderSince = null } = request.wallet;
     // holderSince changes in the same write as the holder: a Slip check never sees one without the other.
     await ctx.db.updateRow({
@@ -198,9 +212,9 @@ export const acceptMoneyHolder = defineMutation({
         holderSince: new Date().toISOString(),
       },
     });
-    // And once more after writing: a payment confirmed in the meantime went to the old Money holder,
+    // And once more after writing: money that moved in the meantime went through the old Money holder,
     // so the change is put back and refused.
-    if (await moneyHolderLock.hasConfirmedPayment(ctx.db, input.tripId)) {
+    if (await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId)) {
       await ctx.db.updateRow({
         databaseId: DATABASE_ID,
         tableId: TABLES.poolWallets,

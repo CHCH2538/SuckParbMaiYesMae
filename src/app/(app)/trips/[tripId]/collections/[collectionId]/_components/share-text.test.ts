@@ -15,4 +15,9 @@ describe("collectionShareText", () => {
     expect(text).toBe("เก็บเงินรอบที่ 1\nภายใน 15 ม.ค.\nกดจ่ายได้เลย https://example.test/trips/t1/collections/c1/pay");
     expect(text).not.toContain("฿");
   });
+
+  it("leaves the amount out when only one Member owes: it would be theirs (SUC-55)", () => {
+    const text = collectionShareText({ ...base, owedSatang: [0, 180000, 0] });
+    expect(text).toBe("เก็บเงินรอบที่ 1\nภายใน 15 ม.ค.\nกดจ่ายได้เลย https://example.test/trips/t1/collections/c1/pay");
+  });
 });
