@@ -21,7 +21,7 @@ export const reauth = {
    * inside the LINE app). Inside LINE: open this screen in the phone's browser. Elsewhere: sign in again.
    */
   notProven: {
-    title: "ต้องเข้าสู่ระบบ LINE แบบเต็มก่อน",
+    title: "ต้องให้ LINE ถามรหัสผ่านก่อน",
     inLine: "เปิดหน้านี้ในเบราว์เซอร์ของโทรศัพท์เพื่อทำต่อ ที่นั่น LINE จะถามรหัสผ่านหรือให้สแกน QR",
     outside: "LINE ยังไม่ได้ถามรหัสผ่านหรือ QR กดปุ่มด้านล่างเพื่อเข้าสู่ระบบอีกครั้ง",
     openInBrowser: "เปิดในเบราว์เซอร์ของโทรศัพท์",

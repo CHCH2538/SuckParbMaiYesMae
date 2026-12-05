@@ -23,10 +23,10 @@ export const reauth = {
    * inside the LINE app). Inside LINE: open this screen in the phone's browser. Elsewhere: sign in again.
    */
   notProven: {
-    title: "This change needs a full LINE sign-in",
+    title: "LINE needs to ask for your password first",
     inLine: "Open this page in your phone's browser to continue. LINE will ask for your password or a QR code there.",
     outside: "LINE didn't ask for your password or a QR code. Tap the button below to sign in again.",
-    openInBrowser: "Open in my phone's browser",
+    openInBrowser: "Open in your phone's browser",
   },
   /** Back from LINE, signed in: the banner over the form. */
   done: {
