@@ -192,14 +192,19 @@ export const proposeMoneyHolder = defineMutation({
 export const acceptMoneyHolder = defineMutation({
   name: "acceptMoneyHolder",
   input: z.object({ tripId: rowId, promptPayId }),
+  // Accepting sets where Pool money goes, so it needs a LINE sign-in in the last 10 minutes (SUC-48),
+  // `reauth` otherwise. Anyone who wasn't asked is just "not allowed".
   authorize: async (ctx, input) => {
     if (!(await openRequestFor(ctx, input.tripId))) return false;
-    return !(await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId));
+    if (await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId)) return false;
+    requireFreshSignIn(ctx.actor, "acceptMoneyHolder");
+    return true;
   },
   run: async (ctx, input) => {
     // Re-read just before writing: the request may have been cancelled or the lock reached since.
     const request = await openRequestFor(ctx, input.tripId);
     if (!request || (await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId))) throw new ForbiddenError("acceptMoneyHolder");
+    requireFreshSignIn(ctx.actor, "acceptMoneyHolder");
     const { moneyHolderMemberId, promptPayId: oldPromptPayId, holderSince = null } = request.wallet;
     // holderSince changes in the same write as the holder: a Slip check never sees one without the other.
     await ctx.db.updateRow({
