@@ -48,7 +48,8 @@ export function JoinForm({ token, inviterName, unclaimed, maxOpenTrips }: Props)
         router.refresh();
         return;
       }
-      setError(getStrings().members.errors[result.error === "failed" ? "failed" : "forbidden"]);
+      if (result.error === "rate_limited") setError(getStrings().limits.tryLater);
+      else setError(getStrings().members.errors[result.error === "failed" ? "failed" : "forbidden"]);
       router.refresh();
     });
   };

@@ -23,6 +23,8 @@ const getCollectionFor = vi.fn(async (): Promise<CollectionView | null> => null)
 vi.mock("@/server/data/collections", () => ({ getCollectionFor: () => getCollectionFor() }));
 const accountChanged = vi.fn(async (): Promise<{ holderName: string; changedOn: string } | null> => null);
 vi.mock("@/server/data/pool-wallets", () => ({ getAccountChangedNotice: () => accountChanged() }));
+const acceptsSlips = vi.fn(async () => true);
+vi.mock("@/server/data/settlement", () => ({ acceptsSlips: () => acceptsSlips() }));
 const tripState = { closed: false, archived: false };
 vi.mock("@/server/data/trips", () => ({
   getTripFor: async () => ({
@@ -223,6 +225,23 @@ describe("Collection page (S08)", () => {
     expect(screen.getByText(t.detail.holderPendingTitle)).toBeTruthy();
     expect(screen.queryByText(t.detail.record)).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says why nothing can be recorded once the Settlement has started, with no record buttons or sheet (SUC-56 M5)", async () => {
+    getCollectionFor.mockResolvedValueOnce(view());
+    acceptsSlips.mockResolvedValueOnce(false);
+    render(await CollectionPage(props({ member: "m2" })));
+    expect(screen.getByText(t.detail.settlingTitle)).toBeTruthy();
+    expect(screen.getByText(t.detail.settlingBody)).toBeTruthy();
+    expect(screen.queryByText(t.detail.record)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says nothing about the Settlement to a plain Member", async () => {
+    getCollectionFor.mockResolvedValueOnce(view({ canManage: false }));
+    acceptsSlips.mockResolvedValueOnce(false);
+    render(await CollectionPage(props()));
+    expect(screen.queryByText(t.detail.settlingTitle)).toBeNull();
   });
 
   it("offers edit, and delete only while nothing is paid, to the Trip creator or Money holder", async () => {

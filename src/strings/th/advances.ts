@@ -1,6 +1,6 @@
 // Advances (SUC-22): a Member pays a trip cost with their own money and records it. Once the Trip
-// creator or the Money holder approves it, the Pool wallet owes that Member the amount: cleared at the
-// Settlement, or paid back earlier by the Money holder.
+// creator or the Money holder approves it (any other Member, when the payer is both), the Pool wallet
+// owes that Member the amount: cleared at the Settlement, or paid back earlier by the Money holder.
 // Thai terms: สำรองจ่าย (Advance), กองกลาง (Pool wallet), คนถือเงิน (Money holder), คนสร้างทริป (Trip creator),
 // ยอด (Balance), เคลียร์เงิน (Settlement), บันทึกกองกลาง (Pool log), ประวัติการแก้ไข (Change history),
 // ใบเสร็จ (Receipt), หาร (split). "กองกลางติดเงิน{name}" says the Pool wallet owes them.
@@ -50,8 +50,10 @@ export const advances = {
     titlePlaceholder: "เช่น ค่าน้ำแข็ง",
     /** {approvers}: "ต้นหรือแพร". */
     help: "นับเมื่อ{approvers}อนุมัติ แล้วกองกลางจะติดเงินคุณเท่านี้ คืนให้ตอนเคลียร์เงิน",
-    /** Nobody but the payer may approve, and the payer never can: one person is Trip creator and Money holder. */
-    helpNoApprover: "ต้องให้คนอื่นอนุมัติ แต่ทริปนี้ยังไม่มีใครอนุมัติให้คุณได้ จึงยังไม่นับในยอดของใคร",
+    /** The payer is both Trip creator and Money holder: any other Member approves it. */
+    helpAnyMember: "นับเมื่อคนอื่นในทริปคนไหนก็ได้อนุมัติ แล้วกองกลางจะติดเงินคุณเท่านี้ คืนให้ตอนเคลียร์เงิน",
+    /** The payer is both, and nobody else in the Trip can approve (a Trip of one Member). */
+    helpNoApprover: "ทริปนี้ยังไม่มีคนอื่นที่อนุมัติให้ได้ สำรองจ่ายจึงยังไม่นับ ชวนเพื่อนเข้าทริปก่อนแล้วให้เพื่อนอนุมัติ",
     /** Editing a rejected Advance sends it back to be approved. */
     editRejected: "แก้ตามเหตุผลแล้วบันทึก จะส่งไปรออนุมัติอีกครั้ง",
     /** The Trip creator or Money holder edits an approved Advance. */
@@ -77,8 +79,11 @@ export const advances = {
       /** {approvers}: "ต้นหรือแพร". */
       pending: "ยังไม่นับในยอดของใคร รอ{approvers}อนุมัติ",
       pendingMine: "ยังไม่นับ รอ{approvers}อนุมัติ แก้หรือลบได้จนกว่าจะอนุมัติ",
-      /** The payer's own, when nobody else can approve it (they are Trip creator and Money holder). */
-      pendingNoApprover: "ยังไม่นับ ต้องให้คนอื่นอนุมัติ แต่ทริปนี้ยังไม่มีใครอนุมัติให้คุณได้",
+      /** {name}, the payer, is Trip creator and Money holder: the viewer, another Member, may approve it. */
+      pendingAnyMember: "ยังไม่นับในยอดของใคร {name}เป็นทั้งคนสร้างทริปและคนถือเงิน เลยให้คนอื่นในทริปอนุมัติแทน",
+      pendingMineAnyMember: "ยังไม่นับ รอคนอื่นในทริปคนไหนก็ได้อนุมัติ แก้หรือลบได้จนกว่าจะอนุมัติ",
+      /** The payer's own, when nobody else in the Trip can approve it (a Trip of one Member). */
+      pendingNoApprover: "ยังไม่นับ ทริปนี้ยังไม่มีคนอื่นที่อนุมัติให้ได้ ชวนเพื่อนเข้าทริปก่อนแล้วให้เพื่อนอนุมัติ",
       approved: "กองกลางติดเงิน{name} {amount} คืนให้ตอนเคลียร์เงิน",
       partlyPaidBack: "คืนแล้ว {paid} กองกลางยังติดเงิน{name} {left} คืนให้ตอนเคลียร์เงิน",
       paidBack: "คืนเงินให้{name}ครบแล้ว ไม่ต้องคืนตอนเคลียร์เงิน",
