@@ -149,7 +149,5 @@ export const poolLog = {
     reasonFrom: "เหตุผลจาก{name}",
     /** Who made a change, when that Member has since been removed from the Trip. */
     removedMember: "{name} (ออกจากทริปแล้ว)",
-    /** The same, for a change recorded before names were kept. */
-    formerMember: "อดีตสมาชิก",
   },
 } as const;

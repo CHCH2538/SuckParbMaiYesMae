@@ -212,7 +212,8 @@ export function MemberSheet({
         close();
         return;
       }
-      setError(result.error === "forbidden" ? t.errors.forbidden : t.errors.failed);
+      const deletedAccount = result.error === "invalid" && result.issues.some((issue) => issue.code === "account_deleted");
+      setError(result.error === "forbidden" ? t.errors.forbidden : deletedAccount ? l.sheet.cantBringBackDeleted : t.errors.failed);
     });
   };
   // The SUC-26 forms post FormData (hidden tripId and memberId), then end like every action.
@@ -283,7 +284,7 @@ export function MemberSheet({
                 {l.confirm.submit}
               </Button>
             </div>
-          ) : current === "actions" && member?.isLeft && bringBackAction ? (
+          ) : current === "actions" && member?.isLeft && !member.isDeletedAccount && bringBackAction ? (
             <Button type="submit" form={backFormId} variant="secondary" block icon={Undo2} busy={pending} busyLabel={l.sheet.bringBackPending}>
               {format(l.sheet.bringBack, { name })}
             </Button>
@@ -308,7 +309,9 @@ export function MemberSheet({
               <form id={backFormId} action={bringBack}>
                 {ids}
                 <p className="m-0 mt-3 text-pretty">{format(l.sheet.leftNote, { name })}</p>
-                {bringBackAction ? (
+                {member.isDeletedAccount ? (
+                  <p className="m-0 mt-1 text-small text-pretty text-ink-muted">{l.sheet.cantBringBackDeleted}</p>
+                ) : bringBackAction ? (
                   <p className="m-0 mt-1 text-small text-pretty text-ink-muted">{format(l.sheet.bringBackSub, { name })}</p>
                 ) : null}
               </form>

@@ -151,7 +151,5 @@ export const poolLog = {
     reasonFrom: "Reason from {name}",
     /** Who made a change, when that Member has since been removed from the Trip. */
     removedMember: "{name} (left the Trip)",
-    /** The same, for a change recorded before names were kept. */
-    formerMember: "Former Member",
   },
 } as const satisfies Strings["poolLog"];

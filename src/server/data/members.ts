@@ -5,7 +5,7 @@ import { addChange } from "./change-history";
 import { AlreadyClaimedError, bindClaim, createClaim, deleteClaimsOn, listPendingClaims } from "./claims";
 import { actorMemberRow, isLeftMember, poolWalletRoles } from "./collections";
 import { findInviteTripId, inviteToken } from "./invites";
-import { shownName } from "./member-name";
+import { isDeletedAccount, shownName } from "./member-name";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasMoneyRecorded as hasPaymentRecorded } from "./payments";
 import { hasAdvancePaid, hasExpenseShare, inTransaction } from "./pool-expenses";
@@ -90,6 +90,8 @@ export type MemberView = {
   hasMoneyRecorded: boolean;
   /** SUC-26: a Left member. Always set by listMembersFor. */
   isLeft?: boolean;
+  /** SUC-54: a Left member whose account was deleted: they can't be brought back. Always set by listMembersFor. */
+  isDeletedAccount?: boolean;
 };
 
 export type MembersPage = {
@@ -129,6 +131,7 @@ export async function listMembersFor(ctx: Ctx, tripId: string): Promise<MembersP
       isNameOnly: row.userId === null,
       hasMoneyRecorded: await moneyRecords.hasMoneyRecorded(db, tripId, row.$id),
       isLeft: isLeftMember(row),
+      isDeletedAccount: isDeletedAccount(row),
     })),
   );
   const nameOf = new Map(rows.map((r) => [r.$id, r.name]));
@@ -345,7 +348,10 @@ async function leavingNow(ctx: Ctx, tripId: string, memberId: string) {
 async function returningNow(ctx: Ctx, tripId: string, memberId: string) {
   if (!(await creatorOfOpenTrip(ctx, tripId))) return null;
   const [me, member] = await Promise.all([actorMemberRow(ctx, tripId), getMemberOfTrip(ctx.db, tripId, memberId)]);
-  return me && member && isLeftMember(member) ? { me, member } : null;
+  if (!me || !member || !isLeftMember(member)) return null;
+  // SUC-54: nobody can sign in as a deleted account, so it would only be charged in "everyone" again.
+  if (isDeletedAccount(member)) throw new InvalidInputError(bringBackMember.name, [{ path: "memberId", code: "account_deleted" }]);
+  return { me, member };
 }
 
 /** Sets or clears `leftAt`, with its Change history row in the same transaction. */
