@@ -73,7 +73,7 @@ describe("fetchClientMetadata", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("keeps a good document for a day, not a failed fetch", async () => {
+  it("keeps a good document for a day, and a failed fetch for a minute", async () => {
     vi.useFakeTimers();
     try {
       const fetcher = vi.fn(async () => jsonResponse(document()));
@@ -85,9 +85,13 @@ describe("fetchClientMetadata", () => {
       expect(fetcher).toHaveBeenCalledTimes(2);
 
       const failing = vi.fn(async () => new Response("", { status: 500 }));
-      await fetchClientMetadata(CLAUDE_CODE, failing);
-      await fetchClientMetadata(CLAUDE_CODE, failing);
-      expect(failing).toHaveBeenCalledTimes(2);
+      await expect(fetchClientMetadata(CLAUDE_CODE, failing)).resolves.toBeNull();
+      await expect(fetchClientMetadata(CLAUDE_CODE, failing)).resolves.toBeNull();
+      expect(failing).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(60_000 + 1);
+      const recovered = vi.fn(async () => jsonResponse(document({ client_id: CLAUDE_CODE })));
+      await expect(fetchClientMetadata(CLAUDE_CODE, recovered)).resolves.toMatchObject({ clientId: CLAUDE_CODE });
+      expect(recovered).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

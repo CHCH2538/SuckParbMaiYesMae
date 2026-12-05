@@ -25,7 +25,8 @@ export async function handleToken(request: Request, deps: () => OAuthDeps = oaut
   if (!form) return json({ error: "invalid_request" }, 400);
   try {
     const result = await token(deps(), form);
-    return result.ok ? json(result.body) : json({ error: result.error }, 400);
+    if (result.ok) return json(result.body);
+    return result.status === 429 ? json({ error: result.error }, 429, { "Retry-After": "60" }) : json({ error: result.error }, 400);
   } catch (error) {
     console.error("oauth token failed:", error instanceof Error ? error.name : "unknown error");
     return json({ error: "server_error" }, 500);

@@ -1,9 +1,16 @@
 import "server-only";
-import { deleteGrant, findActiveActor, getGrant, getLiveToken, issueTokens, spend, type OAuthDeps, type TokenResponse } from "../data/oauth-tokens";
+import { findActiveActor, getGrant, getLiveToken, issueTokens, revokeGrant, spend, type GrantRow, type OAuthDeps, type TokenResponse } from "../data/oauth-tokens";
+import { checkLimit } from "../limits";
 import { mcpResource } from "./config";
 import { pkceMatches } from "./tokens";
 
 export type { OAuthDeps } from "../data/oauth-tokens";
+
+/**
+ * Token calls (code exchange and refresh) per connection per minute. Claude refreshes about once an
+ * hour; 6 a minute leaves room for retries and stops a script from filling oauth_tokens.
+ */
+export const TOKEN_CALLS_PER_MINUTE = 6;
 
 /**
  * POST /api/oauth/token and /api/oauth/revoke (SUC-29), apart from HTTP. Public clients only: no
@@ -13,9 +20,19 @@ export type { OAuthDeps } from "../data/oauth-tokens";
 
 export type TokenError = "invalid_request" | "invalid_grant" | "unsupported_grant_type" | "invalid_scope" | "invalid_target";
 
-export type TokenResult = { ok: true; body: TokenResponse } | { ok: false; error: TokenError };
+/** `status: 429` only for a call over TOKEN_CALLS_PER_MINUTE; every other refusal is a 400. */
+export type TokenResult = { ok: true; body: TokenResponse } | { ok: false; error: TokenError; status?: 429 };
 
 const fail = (error: TokenError): TokenResult => ({ ok: false, error });
+
+/**
+ * RFC 6749 has no error code for a rate limit (slow_down is the device flow's, RFC 8628), so: HTTP 429
+ * with invalid_request. Counted per grant before any check that could spend or write, so the call
+ * over the limit changes nothing but the counter.
+ */
+const SLOW_DOWN: TokenResult = { ok: false, error: "invalid_request", status: 429 };
+const overLimit = async (db: OAuthDeps["db"], grant: GrantRow, now: Date) =>
+  !(await checkLimit(db, "oauth-token", grant.$id, { perMinute: TOKEN_CALLS_PER_MINUTE }, now));
 
 /** One value of a form field, or undefined when missing, empty or given more than once. */
 function field(form: URLSearchParams, name: string): string | undefined {
@@ -46,6 +63,7 @@ async function exchangeCode({ db, users, now = new Date() }: OAuthDeps, form: UR
   const row = await getLiveToken(db, code, ["code"], now);
   const grant = row ? await getGrant(db, row.grantId) : null;
   if (!row || !grant) return fail("invalid_grant");
+  if (await overLimit(db, grant, now)) return SLOW_DOWN;
   if (grant.clientId !== clientId || row.redirectUri !== redirectUri || grant.resource !== resource) return fail("invalid_grant");
   if (!row.codeChallenge || !pkceMatches(verifier, row.codeChallenge)) return fail("invalid_grant");
   if (!(await findActiveActor(users, grant.userId))) return fail("invalid_grant");
@@ -65,6 +83,7 @@ async function refresh({ db, users, now = new Date() }: OAuthDeps, form: URLSear
   const row = await getLiveToken(db, refreshToken, ["refresh"], now);
   const grant = row ? await getGrant(db, row.grantId) : null;
   if (!row || !grant) return fail("invalid_grant");
+  if (await overLimit(db, grant, now)) return SLOW_DOWN;
   if (grant.clientId !== clientId || grant.resource !== mcpResource()) return fail("invalid_grant");
   // A refresh may ask for less than was granted, never more. The tokens carry the grant's scope.
   const scope = field(form, "scope");
@@ -89,6 +108,6 @@ export async function revoke({ db, now = new Date() }: OAuthDeps, form: URLSearc
   const clientId = field(form, "client_id");
   const row = await getLiveToken(db, secret, ["access", "refresh"], now);
   const grant = row ? await getGrant(db, row.grantId) : null;
-  if (grant && (clientId === undefined || clientId === grant.clientId)) await deleteGrant(db, grant.$id);
+  if (grant && (clientId === undefined || clientId === grant.clientId)) await revokeGrant(db, grant.$id);
   return true;
 }

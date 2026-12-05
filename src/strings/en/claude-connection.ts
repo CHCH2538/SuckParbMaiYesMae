@@ -1,44 +1,43 @@
 // Claude connection (SUC-29): the consent screen at /oauth/authorize and the settings list at
-// /account/claude. The app asking is named by its host (claude.ai), which can't be faked; the name its
-// own document gives is shown beside it, never alone. `{name}`, `{host}` and `{date}` are filled in.
+// /account/claude. Same keys and placeholders as th/claude-connection.ts.
 import type { Strings } from "@/strings";
 
 export const claudeConnection = {
   consent: {
     pageTitle: "Connect to Claude",
-    title: "Let {name} see your Trips?",
+    title: "Let {name} see your trips?",
     from: "From {host}",
     signedInAs: "Signed in as {name}",
-    loopback: "This app runs on this computer. Allow only if you just connected from Claude Code on this computer.",
-    returnsTo: "You'll go back to {host} after",
+    loopback: "This app runs on this computer. Allow it only if you just started the connection from Claude Code on this computer.",
+    returnsTo: "When you're done, you'll go back to {host}",
 
-    readTitle: "See your Trips",
-    readBody: "The Trips you're in, their Members, Collections, expenses and everyone's Balance",
-    privacy: "Trip data you can see, including other Members' names and amounts, will be sent to Claude",
-    writeLabel: "Let it make changes for you too",
-    writeSub: "Record expenses, add Collections and manage Members. Leave it off and Claude can only look.",
+    readTitle: "See your trips",
+    readBody: "The trips you're in, their Members, collections, expenses and everyone's balances",
+    privacy: "The trip data you can see, including other Members' names and amounts, will be sent to Claude.",
+    writeLabel: "Also let it make changes for you",
+    writeSub: "Record expenses, start collections and manage Members. Leave this off and Claude can only look.",
 
     allow: "Allow",
     allowing: "Connecting…",
     deny: "Don't allow",
-    manage: "Disconnect any time in Claude settings",
+    manage: "You can disconnect any time in Claude settings.",
 
     notClaude: {
       title: "Only Claude can connect",
-      body: "This link didn't come from Claude, so Trip Puan didn't send anything.",
+      body: "This link didn't come from Claude, so Trip Puan sent nothing anywhere.",
     },
     invalid: {
       title: "Can't open this request",
-      body: "The connect link is incomplete or wrong. Connect again from Claude.",
+      body: "The connect link is incomplete or wrong. Try connecting again from Claude.",
     },
     tooMany: "You already have 10 Claude connections. Disconnect one you don't use in settings first.",
-    rateLimited: "Too many tries. Wait a bit and try again.",
+    rateLimited: "Too many tries. Wait a moment and try again.",
     failed: "Couldn't connect. Try again.",
   },
 
   settings: {
     title: "Connect to Claude",
-    lead: "A connected Claude can see your Trips. Disconnect it and it stops working right away.",
+    lead: "A connected Claude can see your trips. Disconnect it and it stops working at once.",
     readOnly: "View only",
     readWrite: "View and edit",
     connectedOn: "Connected {date}",

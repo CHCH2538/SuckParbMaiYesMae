@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
+import { getActor } from "@/server/auth/session";
 import { runAction } from "@/server/data";
 import type { RawParams } from "@/server/oauth/authorization-request";
 import { allowClaude, denyRedirect } from "@/server/data/claude-grants";
@@ -17,8 +18,12 @@ export async function allowAction(params: unknown, _state: ActionResult | null, 
   redirect(result.data);
 }
 
-/** SUC-29 Deny: access_denied to the redirect URI only once it is checked to be the client's own. */
+/**
+ * SUC-29 Deny: access_denied to the redirect URI only once it is checked to be the client's own.
+ * Signed-in people only, like the page: otherwise anyone could make the server fetch client metadata.
+ */
 export async function denyAction(params: unknown): Promise<ActionResult> {
+  if (!(await getActor())) return { ok: false, error: "forbidden" };
   const url = typeof params === "object" && params !== null ? await denyRedirect(params as RawParams) : null;
   if (!url) return { ok: false, error: "invalid", issues: [{ path: "request", code: "invalid_request" }] };
   redirect(url);
