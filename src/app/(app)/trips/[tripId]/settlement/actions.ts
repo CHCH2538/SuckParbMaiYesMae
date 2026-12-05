@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/server/data";
 import { markTransferReceived, markTransferSent, startSettlement } from "@/server/data/settlement";
 import type { SettlementActionResult } from "./_components/types";
+import { transferHref } from "./view-data";
 
 // SUC-27 Settlement. The page binds tripId; bound values come back from the browser, so the data layer
 // checks them like any other input. The sheet's forms send only `transferId` and `version`: who pays
@@ -34,19 +36,24 @@ function refused(result: Exclude<ActionResult<unknown>, { ok: true }>): Settleme
   return result;
 }
 
-async function onTransfer(mutation: typeof markTransferSent | typeof markTransferReceived, tripId: string, formData: FormData): Promise<SettlementActionResult> {
-  const result = await runAction(mutation, { tripId, transferId: text(formData, "transferId"), version: text(formData, "version") });
+const sheetInput = (tripId: string, formData: FormData) => ({ tripId, transferId: text(formData, "transferId"), version: text(formData, "version") });
+
+/** S15 "โอนแล้ว": the payer's heads-up. FormData `transferId`, `version`. */
+export async function markTransferSentAction(tripId: string, _state: SettlementActionResult | null, formData: FormData): Promise<SettlementActionResult> {
+  const result = await runAction(markTransferSent, sheetInput(tripId, formData));
   if (!result.ok) return refused(result);
   saved();
   return { ok: true, data: undefined };
 }
 
-/** S15 "โอนแล้ว": the payer's heads-up. FormData `transferId`, `version`. */
-export async function markTransferSentAction(tripId: string, _state: SettlementActionResult | null, formData: FormData): Promise<SettlementActionResult> {
-  return onTransfer(markTransferSent, tripId, formData);
-}
-
-/** S15 "ได้รับแล้ว": the receiver closes the transfer. FormData `transferId`, `version`. */
+/**
+ * S15 "ได้รับแล้ว": the receiver closes the transfer. FormData `transferId`, `version`. On success it opens
+ * the received transfer's sheet with `celebrate=1`: the person who tapped sees the celebration once; any
+ * later visit, and everyone else, gets its still end frame.
+ */
 export async function receiveTransferAction(tripId: string, _state: SettlementActionResult | null, formData: FormData): Promise<SettlementActionResult> {
-  return onTransfer(markTransferReceived, tripId, formData);
+  const result = await runAction(markTransferReceived, sheetInput(tripId, formData));
+  if (!result.ok) return refused(result);
+  saved();
+  redirect(`${transferHref(tripId, result.data.transferId)}&celebrate=1`);
 }
