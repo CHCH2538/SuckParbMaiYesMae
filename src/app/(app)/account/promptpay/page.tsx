@@ -1,10 +1,9 @@
-import { TopBar } from "@/components/tp";
-import { isFreshSignIn } from "@/server/auth/fresh-sign-in";
+import { FreshSignIn, TopBar } from "@/components/tp";
+import { freshSignInHref, isFreshSignIn } from "@/server/auth/fresh-sign-in";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getMyPromptPayFor } from "@/server/data/account-promptpay";
 import { getStrings } from "@/strings";
-import { FreshSignInNeeded } from "../../_components/fresh-sign-in-needed";
 import { SavedToast } from "../../trips/[tripId]/collections/[collectionId]/_components/saved-toast";
 import { MyPromptPay } from "./_components/my-promptpay";
 import { removeMyPromptPayAction, setMyPromptPayAction } from "./actions";
@@ -30,7 +29,7 @@ export default async function MyPromptPayPage({ searchParams }: PageProps<"/acco
     <main className="flex flex-1 flex-col">
       <TopBar title={t.title} backHref={back} />
       {needsFresh ? (
-        <FreshSignInNeeded body={getStrings().signIn.fresh.myPromptPay} returnTo={screenHrefOf(from)} cancelHref={back} />
+        <FreshSignIn reason="myPromptPay" startUrl={freshSignInHref(screenHrefOf(from))} cancelHref={back} />
       ) : (
         <MyPromptPay
           current={current}

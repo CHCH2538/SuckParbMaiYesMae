@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 import { listBalancesFor } from "./balance";
 import { findCelebrationToShareFor } from "./celebrations-sent";
 import { getNewPoolExpenseFor, getTopUpFor, recordPoolExpense } from "./pool-expenses";
@@ -44,7 +45,7 @@ async function savedTwice() {
   const token = fake.tables("invites")[0]!.token as string;
   for (const ctx of [prae(), guy()]) await joinTrip.execute(ctx, { token });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: "0898765432" });
   const { collectionId } = await createCollection.execute(ton(), {
     tripId,
     amount: "1,000",

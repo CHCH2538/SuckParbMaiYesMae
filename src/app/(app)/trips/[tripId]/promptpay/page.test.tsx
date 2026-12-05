@@ -45,20 +45,20 @@ describe("Change receiving account page (SUC-48)", () => {
   });
 
   describe("with a sign-in over 10 minutes old (SUC-48)", () => {
-    const s = getStrings().signIn.fresh;
+    const s = getStrings().reauth;
 
     it("asks for a fresh LINE sign-in that comes back to this same screen, instead of the form", async () => {
       signedInMinutesAgo = 11;
       account.mockResolvedValueOnce({ kind: "phone", masked: "xxx-xxx-5678" as MaskedPromptPayId, last4: "5678" });
       render(await ChangePromptPayPage(props({ from: "settings" })));
       expect(screen.getByText(s.title)).toBeTruthy();
-      expect(screen.getByText(s.receivingAccount)).toBeTruthy();
+      expect(screen.getByText(s.reason.promptpay)).toBeTruthy();
       const line = screen.getByRole("link", { name: s.button });
       const href = new URL(line.getAttribute("href")!, "https://trippuan.example");
       expect(href.pathname).toBe("/auth/line/start");
       expect(href.searchParams.get("fresh")).toBe("1");
       expect(href.searchParams.get("returnTo")).toBe("/trips/t1/promptpay?from=settings");
-      expect(screen.getByRole("link", { name: s.later }).getAttribute("href")).toBe("/trips/t1/settings");
+      expect(screen.getByRole("link", { name: s.cancel }).getAttribute("href")).toBe("/trips/t1/settings");
       expect(screen.queryByText(getStrings().receivingAccount.change.submit)).toBeNull();
     });
 

@@ -2,10 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { Check, X } from "lucide-react";
-import { Banner, Button, Field, Section, Toast } from "@/components/tp";
+import { Banner, Button, Field, LineSignInLink, Section, Toast } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
 import { format, getStrings } from "@/strings";
-import { LineSignInLink } from "@/components/tp";
 import { acceptMoneyHolderAction, declineMoneyHolderRequestAction } from "../actions";
 
 type Props = {
@@ -79,8 +78,8 @@ export function HolderRequest({ tripId, request, reauthHref }: Props) {
           {error ? <Banner live="alert" title={error} className="mt-3" /> : null}
           {needsLine ? (
             <div className="mt-3 flex flex-col gap-3">
-              <Banner variant="info" title={t.signIn.fresh.title} body={t.signIn.fresh.holderAccept} />
-              <LineSignInLink href={reauthHref} label={t.signIn.fresh.button} busyLabel={t.signIn.fresh.going} />
+              <Banner variant="info" title={t.reauth.title} body={r.reauth} />
+              <LineSignInLink href={reauthHref} label={t.reauth.button} busyLabel={t.reauth.busy} />
             </div>
           ) : null}
           <Field
