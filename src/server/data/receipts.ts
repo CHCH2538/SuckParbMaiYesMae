@@ -2,11 +2,11 @@ import "server-only";
 import { ID, type Models } from "node-appwrite";
 import { z } from "zod";
 import { isPoolExpenseComplete } from "@/domain/receipts";
-import { format, getStrings } from "@/strings";
 import { cleanSlipImage } from "../slip-image";
 import { addChange } from "./change-history";
 import { advanceApproversOf } from "./advance-approvers";
 import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWalletRoles, writerMemberRow } from "./collections";
+import { keptName } from "./member-name";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import type { ReceiptImages } from "./receipt-images";
 import { DATABASE_ID, TABLES } from "./schema";
@@ -189,7 +189,7 @@ export function receiptViewOf(row: ReceiptRow, members: ReadonlyArray<{ $id: str
   if (row.receiptWaivedAt) {
     const now = members.find((m) => m.$id === row.receiptWaivedByMemberId)?.name;
     const kept = row.receiptWaivedByName;
-    const byName = now ?? (kept ? format(getStrings().poolLog.history.removedMember, { name: kept }) : "");
+    const byName = now ?? (kept ? keptName(kept) : "");
     receiptWaiver = { byName, at: row.receiptWaivedAt };
   }
   return {

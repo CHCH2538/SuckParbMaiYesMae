@@ -12,6 +12,7 @@ import { addChange, type FieldChange } from "./change-history";
 import { listClaimedAt } from "./claims";
 import { actorMemberRow, isLeftMember, listMemberRows, poolWalletRoles, writerMemberRow } from "./collections";
 import { bahtAmount, choice, requiredText, spentOn } from "./fields";
+import { shownName } from "./member-name";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import {
   chargedMemberIds,
@@ -849,7 +850,7 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
       shares: order.map((memberId) => ({ member: memberRef(memberId, members, me.$id), satang: satangOf.get(memberId)! })),
       chargedToAll,
       ...(decided && {
-        decision: { byName: advance.decidedByName!, at: advance.decidedAt!, ...(advance.rejectReason ? { reason: advance.rejectReason } : {}) },
+        decision: { byName: shownName(advance.decidedByName!), at: advance.decidedAt!, ...(advance.rejectReason ? { reason: advance.rejectReason } : {}) },
       }),
       repayments: repayments
         .toSorted((a, b) => a.$createdAt.localeCompare(b.$createdAt))

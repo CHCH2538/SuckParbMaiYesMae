@@ -5,11 +5,11 @@ import type { Satang } from "@/domain/money";
 import { isHolderChangeFlagged } from "@/domain/slips";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
-import { format, getStrings } from "@/strings";
 import { checkLimit, SLIP_IMAGES_PER_TRIP_PER_DAY } from "../limits";
 import type { SlipCheck, SlipChecker } from "../slip-check";
 import { cleanSlipImage } from "../slip-image";
 import { actorMemberRow, getCollectionRow, isLeftMember, listMemberRows, owedSatangOf, standingOf, writerMemberRow } from "./collections";
+import { keptName } from "./member-name";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 import { acceptsSlips } from "./settlement";
@@ -431,7 +431,7 @@ export async function getSlipPageFor(ctx: Ctx, tripId: string, collectionId: str
 function deciderName(slip: SlipRow, members: ReadonlyArray<{ $id: string; name: string }>): string {
   const now = members.find((m) => m.$id === slip.decidedByMemberId)?.name;
   if (now) return now;
-  return slip.decidedByName ? format(getStrings().poolLog.history.removedMember, { name: slip.decidedByName }) : "";
+  return slip.decidedByName ? keptName(slip.decidedByName) : "";
 }
 
 /** A rejection the viewer should see on the Trip home: who rejected it, why and when. */
