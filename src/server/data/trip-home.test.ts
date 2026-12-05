@@ -8,6 +8,7 @@ import { recordPoolExpense } from "./pool-expenses";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { getTripHomeFor } from "./trip-home";
 import { createTrip } from "./trips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
 const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
@@ -39,7 +40,7 @@ async function newTrip() {
   await joinTrip.execute(guy(), { token });
   await addNameOnlyMember.execute(ton(), { tripId, name: "น้อง" });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: "0898765432" });
   // Made second but due first: the home sorts by due date.
   const { collectionId: c2 } = await createCollection.execute(prae(), { tripId, name: "ค่าที่พัก", amount: "5,000", dueDate: "2027-03-01" });
   const { collectionId: c1 } = await createCollection.execute(ton(), {

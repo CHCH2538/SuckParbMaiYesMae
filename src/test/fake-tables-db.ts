@@ -1,8 +1,8 @@
 import type { TablesDB } from "node-appwrite";
 
 type Row = Record<string, unknown> & { $id: string };
-/** A row created in a transaction, or (`deleted`) one it deletes: neither happens until the commit. */
-type Staged = { tableId: string; row: Row; deleted?: true };
+/** A staged create (`row`), a staged update of row `row.$id` (`update`), or a staged delete of it (`deleted`). */
+type Staged = { tableId: string; row: Row; update?: object; deleted?: true };
 
 /** The unique indexes in schema.ts. Like the real ones, a row with an empty (null) column never collides. */
 const UNIQUE: Record<string, string[][]> = {
@@ -29,7 +29,8 @@ const UNIQUE: Record<string, string[][]> = {
  * strings node-appwrite builds (equal, lessThan, greaterThan, isNull and isNotNull filter; orderAsc and
  * orderDesc sort, by one column, as text; limit and cursorAfter page, by default in the order rows were
  * created; select is ignored), increments a column atomically, deletes rows by queries,
- * stages created and deleted rows in transactions, stamps `$createdAt` from the clock, and refuses a row that breaks a
+ * stages creates, updates and deletes in transactions (applied on commit, dropped on rollback), stamps
+ * `$createdAt` from the clock, and refuses a row that breaks a
  * unique index (on create and on update) like the real database.
  */
 export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => boolean } = {}) {
@@ -71,8 +72,9 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       transactions.delete(transactionId);
       if (commit) {
         for (const s of staged) {
-          if (!s.deleted) table(s.tableId).push(s.row);
-          else tables.set(s.tableId, table(s.tableId).filter((r) => r.$id !== s.row.$id));
+          if (s.deleted) tables.set(s.tableId, table(s.tableId).filter((r) => r.$id !== s.row.$id));
+          else if (s.update) Object.assign(table(s.tableId).find((r) => r.$id === s.row.$id) ?? {}, s.update);
+          else table(s.tableId).push(s.row);
         }
       }
       return { $id: transactionId };
@@ -82,7 +84,7 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       // Like Appwrite: when it was created, and an ever-growing sequence number.
       const row = { $createdAt: new Date().toISOString(), $sequence: String(nextSequence++), ...data, $id: rowId } as Row;
       // Like Appwrite: a row ID already taken, committed or staged, is a 409.
-      const staged = [...transactions.values()].flat().filter((s) => s.tableId === tableId && !s.deleted).map((s) => s.row);
+      const staged = [...transactions.values()].flat().filter((s) => s.tableId === tableId && !s.update && !s.deleted).map((s) => s.row);
       if ([...table(tableId), ...staged].some((r) => r.$id === rowId)) throw Object.assign(new Error("duplicate"), { code: 409 });
       assertUnique(tableId, row);
       if (transactionId) transactions.get(transactionId)!.push({ tableId, row });
@@ -107,10 +109,15 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       if (!row) throw Object.assign(new Error("not found"), { code: 404 });
       return structuredClone(row);
     },
-    async updateRow({ tableId, rowId, data }: { tableId: string; rowId: string; data: object }) {
+    async updateRow({ tableId, rowId, data, transactionId }: { tableId: string; rowId: string; data: object; transactionId?: string }) {
       const row = table(tableId).find((r) => r.$id === rowId);
       if (!row) throw Object.assign(new Error("not found"), { code: 404 });
       assertUnique(tableId, { ...row, ...data });
+      // Like Appwrite: in a transaction the update waits for the commit, and others still read the row as it was.
+      if (transactionId) {
+        transactions.get(transactionId)!.push({ tableId, row: { $id: rowId }, update: data });
+        return { ...structuredClone(row), ...data };
+      }
       Object.assign(row, data);
       return row;
     },

@@ -11,7 +11,9 @@ const jobs = {
   signIns: vi.fn(async () => 1),
   tripDeletions: vi.fn(async () => 1),
   limits: vi.fn(async () => 1),
+  oauth: vi.fn(async () => 1),
 };
+vi.mock("@/server/data/claude-grants", () => ({ deleteExpiredOAuthRows: () => jobs.oauth() }));
 vi.mock("@/server/data/slips", () => ({ deleteExpiredSlipDrafts: () => jobs.drafts() }));
 vi.mock("@/server/data/slip-picks", () => ({ deleteExpiredSlipPicks: () => jobs.picks() }));
 vi.mock("@/server/data/sign-ins", () => ({ deleteExpiredSignIns: () => jobs.signIns() }));
@@ -28,7 +30,7 @@ describe("daily cleanup cron (SUC-57 L3)", () => {
   it("runs every job and adds up what they deleted", async () => {
     const response = await call();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ deleted: 5 });
+    expect(await response.json()).toEqual({ deleted: 6 });
   });
 
   it("still sweeps pending Trip deletes (and the rest) when the jobs before them fail", async () => {
@@ -38,9 +40,10 @@ describe("daily cleanup cron (SUC-57 L3)", () => {
     const response = await call();
     expect(jobs.tripDeletions).toHaveBeenCalled();
     expect(jobs.limits).toHaveBeenCalled();
+    expect(jobs.oauth).toHaveBeenCalled();
     // A failed run shows as failed in the cron log, with what the others managed.
     expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ deleted: 2 });
+    expect(await response.json()).toEqual({ deleted: 3 });
     // Which job and the error's name only, never its message (it could echo a row).
     expect(console.error).toHaveBeenCalledWith("Cron cleanup failed: slip drafts", "TypeError");
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("U0123");

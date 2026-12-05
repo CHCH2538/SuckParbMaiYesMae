@@ -22,6 +22,7 @@ import {
   ton,
 } from "@/test/slip-trip";
 import { fakeSlipJpeg, slipQrText } from "@/test/fake-slip";
+import { checkLimit, SLIP_IMAGES_PER_TRIP_PER_DAY } from "../limits";
 import { ForbiddenError } from "./mutation";
 import { countPendingApprovals, getPayFor, recordPayment } from "./payments";
 import { proposeMoneyHolder } from "./pool-wallets";
@@ -195,6 +196,28 @@ describe("receiveSlip: the shared intake (app and bot, SUC-17)", () => {
     await receiveSlip(fake.db, { tripId, collectionId: null, memberId: memberIdOf("กาย"), bytes: await slipImage("REF0611"), now }, slipDeps());
     await receiveSlip(fake.db, { tripId, collectionId: null, memberId: memberIdOf("มิ้นท์"), bytes: await slipImage("REF0612"), now }, slipDeps());
     expect(await countPendingApprovals(fake.db, tripId)).toEqual({ count: 3, memberIds: [memberIdOf("กาย"), memberIdOf("มิ้นท์")] });
+  });
+});
+
+describe("receiveSlip: a daily cap on stored Slip images per Trip (SUC-60)", () => {
+  it("stores up to SLIP_IMAGES_PER_TRIP_PER_DAY images a Bangkok day, then refuses with a plain reason and stores nothing", async () => {
+    const { tripId, collectionId } = await setup();
+    const memberId = memberIdOf("กาย");
+    const today = new Date("2026-12-03T05:00:00.000Z");
+    // Earlier today, from the app or the bot: all but one of the day's images.
+    for (let i = 0; i < SLIP_IMAGES_PER_TRIP_PER_DAY - 1; i++) await checkLimit(fake.db, "slip-images", tripId, { perDay: SLIP_IMAGES_PER_TRIP_PER_DAY }, today);
+    // The last one is stored (an unreadable draft counts too).
+    expect((await receiveSlip(fake.db, { tripId, collectionId, memberId, bytes: await slipImage(null), now: today }, slipDeps())).outcome).toBe("unreadable");
+    const stored = bucket.files.size;
+    expect(stored).toBe(1);
+    expect(await issuesOf(receiveSlip(fake.db, { tripId, collectionId, memberId, bytes: await slipImage("REF0700"), now: today }, slipDeps()))).toEqual([
+      { path: "slip", code: "too_many_today" },
+    ]);
+    expect(bucket.files.size).toBe(stored);
+    expect(fake.tables("payments")).toHaveLength(0);
+    // The next day in Bangkok (from 17:00 UTC), the Trip sends again.
+    const tomorrow = new Date("2026-12-03T17:00:00.000Z");
+    expect((await receiveSlip(fake.db, { tripId, collectionId, memberId, bytes: await slipImage("REF0701"), now: tomorrow }, slipDeps())).outcome).toBe("sent");
   });
 });
 

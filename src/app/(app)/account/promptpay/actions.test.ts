@@ -47,6 +47,11 @@ describe("setMyPromptPayAction (SUC-38)", () => {
     expect(await setMyPromptPayAction("t1", null, form({ promptPayId: "0898765432" }))).toEqual(refusal);
     expect(redirect).not.toHaveBeenCalled();
   });
+
+  it("sends a change on a sign-in too old back to this screen, which asks for a fresh one (SUC-48)", async () => {
+    runAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "signIn", code: "reauth" }] });
+    await expect(setMyPromptPayAction("t1", null, form({ promptPayId: "0898765432" }))).rejects.toThrow("redirect /account/promptpay?from=t1&reauth=1");
+  });
 });
 
 describe("removeMyPromptPayAction (SUC-38)", () => {

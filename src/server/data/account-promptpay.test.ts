@@ -22,10 +22,12 @@ const PRAE_NATIONAL_ID = "1101700230708";
 
 let fake = fakeTablesDb();
 const as = (actor: MutationContext["actor"]): MutationContext => ({ actor, db: fake.db });
-const ton = () => as({ userId: TON, name: "ต้น" });
-const prae = () => as({ userId: PRAE, name: "แพร" });
-const guy = () => as({ userId: GUY, name: "กาย" });
-const outsider = () => as({ userId: OUTSIDER, name: "คนนอก" });
+/** Signed in with LINE just now (SUC-48: a fresh sign-in), unless the test says otherwise. */
+const signedInAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const ton = () => as({ userId: TON, name: "ต้น", signedInAt: signedInAgo(0) });
+const prae = (signedInAt = signedInAgo(0)) => as({ userId: PRAE, name: "แพร", signedInAt });
+const guy = () => as({ userId: GUY, name: "กาย", signedInAt: signedInAgo(0) });
+const outsider = () => as({ userId: OUTSIDER, name: "คนนอก", signedInAt: signedInAgo(0) });
 
 /** Trip dates 2027-04-03..07: Settling from 2027-04-08 (Bangkok day). */
 const SETTLING = "2027-04-10";
@@ -148,6 +150,32 @@ describe("setMyPromptPay (SUC-38)", () => {
     expect(await setMyPromptPay.execute(prae(), { promptPayId: PRAE_NATIONAL_ID })).toBe("changed");
     // Another person's number being the same is no concern of this one's.
     expect(await setMyPromptPay.execute(guy(), { promptPayId: PRAE_NATIONAL_ID })).toBe("saved");
+  });
+
+  describe("a change needs a fresh LINE sign-in; a first save doesn't (SUC-48)", () => {
+    const REAUTH = ["reauth"];
+
+    it("saves the first number on an old sign-in, then refuses changing it until signed in again", async () => {
+      expect(await setMyPromptPay.execute(prae(signedInAgo(60)), { promptPayId: PRAE_PHONE })).toBe("saved");
+      expect(await codesOf(setMyPromptPay.execute(prae(signedInAgo(11)), { promptPayId: PRAE_NATIONAL_ID }))).toEqual(REAUTH);
+      // Before `same`, too: an old session can't test guesses against the number on file.
+      expect(await codesOf(setMyPromptPay.execute(prae(signedInAgo(11)), { promptPayId: PRAE_PHONE }))).toEqual(REAUTH);
+      expect(stored()).toEqual([expect.objectContaining({ promptPayId: PRAE_PHONE })]);
+      expect(await setMyPromptPay.execute(prae(signedInAgo(9)), { promptPayId: PRAE_NATIONAL_ID })).toBe("changed");
+    });
+
+    it("a number added after a removal is a change, so it needs one too; removing doesn't", async () => {
+      await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE });
+      await removeMyPromptPay.execute(prae(signedInAgo(60)), {});
+      expect(stored()[0]).toMatchObject({ promptPayId: null });
+      expect(await codesOf(setMyPromptPay.execute(prae(signedInAgo(60)), { promptPayId: PRAE_NATIONAL_ID }))).toEqual(REAUTH);
+      expect(stored()[0]).toMatchObject({ promptPayId: null });
+    });
+
+    it("refuses a change from an actor with no sign-in time (the bot, a connection)", async () => {
+      await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE });
+      expect(await codesOf(setMyPromptPay.execute(as({ userId: PRAE, name: "แพร" }), { promptPayId: PRAE_NATIONAL_ID }))).toEqual(REAUTH);
+    });
   });
 
   it("ignores any userId sent in the input: the row is the session's", async () => {

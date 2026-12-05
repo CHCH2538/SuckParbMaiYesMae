@@ -14,6 +14,7 @@ import { getSettlementFor, markTransferReceived, markTransferSent, startSettleme
 import { recordSideExpense } from "./side-expenses";
 import { archiveTrip } from "./trip-lifecycle";
 import { createTrip } from "./trips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
 const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
@@ -65,7 +66,7 @@ async function everyRecordTrip() {
   const token = fake.tables("invites")[0]!.token as string;
   for (const ctx of [prae(), guy(), mint()]) await joinTrip.execute(ctx, { token });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: "0898765432" });
   const { collectionId } = await createCollection.execute(ton(), { tripId, name: "", amount: "1,000", dueDate: "2027-01-05" });
   at("2027-01-02T03:00:00Z");
   const pay = (name: string, amount: string) =>
@@ -528,7 +529,8 @@ describe("recalculatedOn: the Bangkok day of the latest money-record change afte
     at("2027-01-14T03:00:00Z");
     await markTransferReceived.execute(guy(), { tripId, transferId: idOf("แพร", "Guy"), version });
     await bringBackMember.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
-    await changeReceivingAccount.execute(prae(), { tripId, promptPayId: "0811111111" });
+    // Changing it needs a fresh LINE sign-in (SUC-48): signed in just now.
+    await changeReceivingAccount.execute(as({ userId: PRAE, name: "แพร", signedInAt: new Date().toISOString() }), { tripId, promptPayId: "0811111111" });
     expect(actions(tripId)).toEqual(expect.arrayContaining(["settlement_transfer_received", "member_brought_back", "promptpay_changed"]));
     expect((await viewOf(guy(), tripId)).recalculatedOn).toBeNull();
   });
