@@ -1,10 +1,10 @@
 import { FreshSignIn, LanguageSwitch, TopBar } from "@/components/tp";
 import { setLocaleAction } from "@/app/locale-action";
+import { freshSignInHref, isFreshSignIn } from "@/server/auth/fresh-sign-in";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
-import { getDeleteBlockersFor, isFreshSignInFor, type DeleteBlockerRecord } from "@/server/data/account-delete";
-import { getLocale } from "@/server/locale";
-import { getStrings } from "@/strings";
+import { getDeleteBlockersFor, type DeleteBlockerRecord } from "@/server/data/account-delete";
+import { getLocale, getRequestStrings } from "@/server/locale";
 import { AccountOverview, accountOpenerIds } from "./_components/account-overview";
 import { DeleteAccountSheet, type DeleteBlocker } from "./_components/delete-account-sheet";
 import { deleteAccountAction } from "./actions";
@@ -25,19 +25,18 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
   const query = await searchParams;
   const actor = await requireActor(HERE);
   const locale = await getLocale();
-  const t = getStrings().account;
+  const t = getRequestStrings().account;
 
   let sheet = null;
   if (query.delete === "1") {
-    const ctx = await getDataContext();
-    const [blockers, fresh] = await Promise.all([getDeleteBlockersFor(ctx), isFreshSignInFor(ctx)]);
-    const startUrl = `/auth/line/start?${new URLSearchParams({ returnTo: DELETE_HREF })}`;
+    const blockers = await getDeleteBlockersFor(await getDataContext());
+    const fresh = isFreshSignIn(actor);
     sheet = (
       <DeleteAccountSheet
         blockers={(blockers ?? []).map(blockerOf)}
         action={deleteAccountAction}
         closeHref={HERE}
-        freshSignInSlot={fresh ? undefined : <FreshSignIn reason="deleteAccount" startUrl={startUrl} cancelHref={HERE} />}
+        freshSignInSlot={fresh ? undefined : <FreshSignIn reason="deleteAccount" startUrl={freshSignInHref(DELETE_HREF)} cancelHref={HERE} />}
         openerId={accountOpenerIds.delete}
       />
     );

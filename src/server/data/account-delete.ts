@@ -7,6 +7,7 @@ import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
 import { REMOVED_PROMPTPAY_ID } from "@/server/crypto/promptpay-cipher";
 import { locales } from "@/strings";
 import { createAdminClient } from "../appwrite";
+import { requireFreshSignIn } from "../auth/fresh-sign-in";
 import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows";
 import { addChange } from "./change-history";
 import { deleteClaimsOn } from "./claims";
@@ -40,14 +41,9 @@ export const FORMER_MEMBER_NAME = locales.th.account.formerMember;
 
 /** Kept on an object so tests can stand in for each outside step. */
 export const accountDeletion: {
-  /** Whether the session's LINE sign-in is recent enough to delete the account with. */
-  isFreshSignIn(ctx: Ctx): Promise<boolean>;
   /** Deletes the Appwrite account: its name, LINE picture (prefs) and every session. */
   deleteUser(userId: string): Promise<void>;
 } = {
-  // TODO(SUC-59): use the server's "is this session fresh?" check once it lands. Until then this refuses
-  // (fail closed): no account can be deleted without a fresh LINE sign-in.
-  isFreshSignIn: async () => false,
   deleteUser: async (userId) => {
     try {
       await new Users(createAdminClient()).delete({ userId });
@@ -99,11 +95,6 @@ async function blockersOf(db: Db, userId: string): Promise<DeleteBlockerRecord[]
 /** For the account page: what the signed-in person must hand over first. Null when signed out. */
 export async function getDeleteBlockersFor(ctx: Ctx): Promise<DeleteBlockerRecord[] | null> {
   return ctx.actor ? blockersOf(ctx.db, ctx.actor.userId) : null;
-}
-
-/** For the account page: whether to show the fresh sign-in in place of the confirm. */
-export async function isFreshSignInFor(ctx: Ctx): Promise<boolean> {
-  return ctx.actor !== null && (await accountDeletion.isFreshSignIn(ctx));
 }
 
 // ---------------------------------------------------------------- the delete
@@ -173,8 +164,15 @@ async function leaveTrip(db: Db, userId: string, member: MembershipRow, ghostId:
 /** Not a LINE user ID nor any account's ID: nobody can sign in as it, and it is never empty (claimable). */
 const newGhostId = () => `deleted-${randomBytes(14).toString("hex")}`;
 
-const allowedNow = async (ctx: Ctx) =>
-  ctx.actor !== null && (await accountDeletion.isFreshSignIn(ctx)) && (await blockersOf(ctx.db, ctx.actor.userId)).length === 0;
+/**
+ * Signed in, through LINE in the last 10 minutes (SUC-59; refused with `reauth` otherwise), and no Trip
+ * that isn't Closed still needs them.
+ */
+async function allowedNow(ctx: Ctx): Promise<boolean> {
+  if (!ctx.actor) return false;
+  requireFreshSignIn(ctx.actor, "deleteAccount");
+  return (await blockersOf(ctx.db, ctx.actor.userId)).length === 0;
+}
 
 /**
  * The signed-in person deletes their own account. `confirm` is the typed phrase (matchesDeletePhrase,

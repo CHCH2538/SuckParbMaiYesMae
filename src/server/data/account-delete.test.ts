@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openPromptPayId, REMOVED_PROMPTPAY_ID } from "@/server/crypto/promptpay-cipher";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 import { as, at, fake, GUY, guy, memberIdOf, MINT, mint, PRAE, prae, resetSlipTrip, setup, TON, ton } from "@/test/slip-trip";
 import { accountDeletion, deleteAccount, getDeleteBlockersFor } from "./account-delete";
 import { setMyPromptPay } from "./account-promptpay";
 import { listBalancesFor } from "./balance";
 import { joinTrip } from "./members";
-import { ForbiddenError, InvalidInputError } from "./mutation";
+import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { getPayFor, recordPayment } from "./payments";
 import { recordPoolExpense } from "./pool-expenses";
 import { getReceivingAccountFor, proposeMoneyHolder } from "./pool-wallets";
@@ -19,13 +20,15 @@ import { createTrip } from "./trips";
 
 const FORMER = "อดีตสมาชิก";
 const CONFIRM = { confirm: "ลบบัญชี" };
+const REAUTH = [{ path: "signIn", code: "reauth" }];
+/** Deleting needs a LINE sign-in in the last 10 minutes (SUC-59). */
+const fresh = signedInJustNow;
 
 let deletedUsers: string[];
 
 beforeEach(() => {
   resetSlipTrip();
   deletedUsers = [];
-  vi.spyOn(accountDeletion, "isFreshSignIn").mockResolvedValue(true);
   vi.spyOn(accountDeletion, "deleteUser").mockImplementation(async (userId) => void deletedUsers.push(userId));
 });
 
@@ -43,33 +46,47 @@ async function guyPaid() {
 }
 
 describe("deleteAccount: the gate", () => {
-  it("refuses until the sign-in is fresh, and the seam refuses by default (TODO SUC-59)", async () => {
+  it("needs a LINE sign-in in the last 10 minutes: refuses one 11 minutes old, or none, with reauth, changing nothing", async () => {
     await setup();
-    vi.mocked(accountDeletion.isFreshSignIn).mockRestore();
-    expect(await accountDeletion.isFreshSignIn(guy())).toBe(false);
-
     const before = everyTable();
-    await expect(deleteAccount.execute(guy(), CONFIRM)).rejects.toBeInstanceOf(ForbiddenError);
+    const reauthOf = (ctx: MutationContext) => deleteAccount.execute(ctx, CONFIRM).catch((e: unknown) => (e as InvalidInputError).issues);
+    expect(await reauthOf(guy())).toEqual(REAUTH);
+    const signedIn = fresh(guy());
+    at(new Date(Date.now() + 11 * 60_000).toISOString());
+    expect(await reauthOf(signedIn)).toEqual(REAUTH);
     expect(everyTable()).toBe(before);
     expect(deletedUsers).toEqual([]);
+
+    const nineMinutesAgo = fresh(guy());
+    at(new Date(Date.now() + 9 * 60_000).toISOString());
+    await deleteAccount.execute(nineMinutesAgo, CONFIRM);
+    expect(deletedUsers).toEqual([GUY]);
   });
 
   it("checks the sign-in again just before writing", async () => {
     await setup();
-    vi.mocked(accountDeletion.isFreshSignIn).mockResolvedValueOnce(true).mockResolvedValue(false);
     const before = everyTable();
-    await expect(deleteAccount.execute(guy(), CONFIRM)).rejects.toBeInstanceOf(ForbiddenError);
+    const signedIn = fresh(guy());
+    // The first read after `authorize` checked the sign-in: 11 minutes pass before `run` checks it again.
+    const listRows = fake.db.listRows.bind(fake.db);
+    vi.spyOn(fake.db, "listRows").mockImplementationOnce(async (args) => {
+      at(new Date(Date.now() + 11 * 60_000).toISOString());
+      return listRows(args as never);
+    });
+    const error = await deleteAccount.execute(signedIn, CONFIRM).catch((e: unknown) => e);
+    expect((error as InvalidInputError).issues).toEqual(REAUTH);
     expect(everyTable()).toBe(before);
+    expect(deletedUsers).toEqual([]);
   });
 
   it("needs the typed phrase, in either language", async () => {
     await setup();
-    const error = await deleteAccount.execute(guy(), { confirm: "ลบ" }).catch((e: unknown) => e);
+    const error = await deleteAccount.execute(fresh(guy()), { confirm: "ลบ" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(InvalidInputError);
     expect((error as InvalidInputError).issues).toEqual([expect.objectContaining({ path: "confirm" })]);
-    await expect(deleteAccount.execute(guy(), {})).rejects.toBeInstanceOf(InvalidInputError);
+    await expect(deleteAccount.execute(fresh(guy()), {})).rejects.toBeInstanceOf(InvalidInputError);
 
-    await deleteAccount.execute(guy(), { confirm: "  Delete   MY account " });
+    await deleteAccount.execute(fresh(guy()), { confirm: "  Delete   MY account " });
     expect(deletedUsers).toEqual([GUY]);
   });
 
@@ -87,8 +104,8 @@ describe("blockers: a Trip that isn't Closed still needs its Trip creator and Mo
     expect(await getDeleteBlockersFor(as(null))).toBeNull();
 
     const before = everyTable();
-    await expect(deleteAccount.execute(ton(), CONFIRM)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(deleteAccount.execute(prae(), CONFIRM)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(deleteAccount.execute(fresh(ton()), CONFIRM)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(deleteAccount.execute(fresh(prae()), CONFIRM)).rejects.toBeInstanceOf(ForbiddenError);
     expect(everyTable()).toBe(before);
     expect(deletedUsers).toEqual([]);
   });
@@ -131,7 +148,7 @@ describe("deleteAccount never changes anyone's money", () => {
     const before = await balances(tripId);
     const payments = JSON.stringify(fake.tables("payments"));
 
-    await deleteAccount.execute(guy(), CONFIRM);
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
 
     expect(row(guyId)).toEqual(expect.objectContaining({ name: FORMER, leftAt: "2026-12-03T03:00:00.000Z" }));
     expect(row(guyId)!.userId).not.toBe(GUY);
@@ -145,7 +162,7 @@ describe("deleteAccount never changes anyone's money", () => {
   it("writes the delete to the Change history with no personal data", async () => {
     const { tripId } = await guyPaid();
     const guyId = memberIdOf("กาย");
-    await deleteAccount.execute(guy(), CONFIRM);
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
 
     const written = fake.tables("change_history").filter((c) => c.action === "account_deleted");
     expect(written).toEqual([expect.objectContaining({ tripId, memberId: guyId, memberName: FORMER, targetId: guyId, fields: null, reason: null })]);
@@ -158,7 +175,7 @@ describe("deleteAccount never changes anyone's money", () => {
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: mintId });
     const before = await balances(tripId);
 
-    await deleteAccount.execute(mint(), CONFIRM);
+    await deleteAccount.execute(fresh(mint()), CONFIRM);
 
     expect(row(mintId)).toBeUndefined();
     expect(fake.tables("pool_wallets")[0]!.pendingHolderMemberId ?? null).toBeNull();
@@ -169,14 +186,14 @@ describe("deleteAccount never changes anyone's money", () => {
   it("removes their own PromptPay", async () => {
     await setup();
     await setMyPromptPay.execute(guy(), { promptPayId: "0811111111" });
-    await deleteAccount.execute(guy(), CONFIRM);
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
     expect(fake.tables("account_promptpay")).toEqual([]);
   });
 
   it("keeps a deleted Member from being claimed by the Invite link", async () => {
     const { tripId } = await guyPaid();
     const guyId = memberIdOf("กาย");
-    await deleteAccount.execute(guy(), CONFIRM);
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
     const token = fake.tables("invites")[0]!.token as string;
     const someone = as({ userId: "U44444444444444444444444444444444", name: "ใครสักคน" });
     await expect(joinTrip.execute(someone, { token, claimMemberId: guyId })).rejects.toBeInstanceOf(ForbiddenError);
@@ -193,7 +210,7 @@ describe("deleteAccount in a Closed Trip", () => {
     trip().closedAt = "2027-05-01T00:00:00.000Z";
     const before = await balances(tripId, ton());
 
-    await deleteAccount.execute(prae(), CONFIRM);
+    await deleteAccount.execute(fresh(prae()), CONFIRM);
 
     expect(fake.tables("pool_wallets")[0]).toEqual(expect.objectContaining({ moneyHolderMemberId: praeId, promptPayId: REMOVED_PROMPTPAY_ID }));
     expect(row(praeId)).toEqual(expect.objectContaining({ name: FORMER }));
@@ -212,7 +229,7 @@ describe("deleteAccount in a Closed Trip", () => {
     trip().closedAt = "2027-05-01T00:00:00.000Z";
     const before = await balances(tripId);
 
-    await deleteAccount.execute(ton(), CONFIRM);
+    await deleteAccount.execute(fresh(ton()), CONFIRM);
 
     expect(trip().creatorUserId).not.toBe(TON);
     expect(trip().creatorUserId).toBe(row(tonId)!.userId); // still shown as the Trip creator
@@ -232,7 +249,7 @@ describe("deleteAccount and Claude connections (SUC-29)", () => {
       { $id: "t-mint", grantId: "g-mint", kind: "access" },
     );
 
-    await deleteAccount.execute(guy(), CONFIRM);
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
 
     expect(fake.tables("claude_grants").map((g) => g.$id)).toEqual(["g-mint"]);
     expect(fake.tables("oauth_tokens").map((t) => t.$id)).toEqual(["t-mint"]);
@@ -290,7 +307,7 @@ describe("deleteAccount: what else goes, and what survives a cut-off", () => {
       { $id: "c-guy", tripId: "elsewhere", memberId: "m1", userId: GUY, name: "กาย", status: "pending" },
       { $id: "c-mint", tripId: "elsewhere", memberId: "m2", userId: MINT, name: "มิ้นท์", status: "pending" },
     );
-    await deleteAccount.execute(guy(), CONFIRM);
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
     expect(fake.tables("claims").map((c) => c.$id)).toEqual(["c-mint"]);
   });
 
@@ -300,7 +317,7 @@ describe("deleteAccount: what else goes, and what survives a cut-off", () => {
       { $id: "p-guy", lineUserId: GUY, displayName: "กาย", pictureUrl: "https://example.test/guy.jpg", returnTo: "/" },
       { $id: "p-mint", lineUserId: MINT, displayName: "มิ้นท์", pictureUrl: null, returnTo: "/" },
     );
-    await deleteAccount.execute(guy(), CONFIRM);
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
     expect(fake.tables("pending_sign_ins").map((p) => p.$id)).toEqual(["p-mint"]);
   });
 
@@ -313,7 +330,7 @@ describe("deleteAccount: what else goes, and what survives a cut-off", () => {
     });
     fake.tables("trips").find((t) => t.$id === ownTripId)!.closedAt = "2027-03-01T00:00:00.000Z";
 
-    await deleteAccount.execute(guy(), CONFIRM);
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
 
     const standIn = (id: string) => fake.tables("members").find((m) => m.tripId === id && m.name === FORMER)!.userId;
     expect(standIn(tripId)).not.toBe(standIn(ownTripId));
@@ -323,12 +340,12 @@ describe("deleteAccount: what else goes, and what survives a cut-off", () => {
   it("keeps the Appwrite account when a step fails part way, so trying again finishes the delete", async () => {
     await guyPaid();
     const failing = vi.spyOn(fake.db, "createTransaction").mockRejectedValueOnce(Object.assign(new Error("boom"), { code: 500 }));
-    await expect(deleteAccount.execute(guy(), CONFIRM)).rejects.toThrow("boom");
+    await expect(deleteAccount.execute(fresh(guy()), CONFIRM)).rejects.toThrow("boom");
     expect(deletedUsers).toEqual([]);
     expect(fake.tables("members").some((m) => m.userId === GUY)).toBe(true); // still linked: found again next time
 
     failing.mockRestore();
-    await deleteAccount.execute(guy(), CONFIRM);
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
     expect(deletedUsers).toEqual([GUY]);
     expect(everyTable()).not.toContain(GUY);
   });

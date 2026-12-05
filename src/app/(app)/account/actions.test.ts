@@ -32,6 +32,12 @@ describe("deleteAccountAction (SUC-54)", () => {
     expect(endSession).toHaveBeenCalledOnce();
   });
 
+  it("sends someone whose sign-in went stale back to the sheet, which asks for a fresh LINE sign-in", async () => {
+    runAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "signIn", code: "reauth" }] });
+    await expect(deleteAccountAction(null, form({ confirm: "ลบบัญชี" }))).rejects.toThrow("redirect /account?delete=1");
+    expect(endSession).not.toHaveBeenCalled();
+  });
+
   it("returns a refusal as it is, still signed in", async () => {
     const refusal = { ok: false, error: "forbidden" };
     runAction.mockResolvedValueOnce(refusal);
