@@ -86,6 +86,7 @@ function ClosedBody({ props, t }: { props: TripHomeProps; t: Strings }) {
           sub={format(c.membersSub, { count: props.trip.memberCount })}
         />
       </List>
+      {props.closedShareSlot ? <div className="mt-4">{props.closedShareSlot}</div> : null}
       <p className="m-0 mt-4 flex items-center gap-2 text-small text-ink-muted">
         <Icon icon={Lock} size={16} />
         {c.locked}

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { ArrowRight, Trash2 } from "lucide-react";
+import { ArrowRight, Ban, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, Pill, Reason } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { bangkokDay, formatThaiDate, formatThaiTime } from "@/domain/thai-date";
-import { format, getStrings } from "@/strings";
+import { format, getStrings, type Strings as AllStrings } from "@/strings";
 import { customCollectionName, memberName } from "../../_components/pool-log-list";
 import type { ChangeEntry, ChangeField, ChangeSubject } from "../../_components/types";
 import { useStrings } from "@/strings/use-strings";
@@ -17,24 +17,28 @@ const collectionLabel = (subject: CollectionSubject, t: Strings) =>
   format(t.history.collection, { number: subject.collection.collectionNumber });
 
 /** "แพร ยืนยันสลิปของนุ่น", "ต้น แก้ไขเก็บเงินรอบที่ 2": who, the verb, and what. */
-export function changeTitle(change: ChangeEntry, t: Strings): string {
+export function changeTitle(change: ChangeEntry, t: Strings, v: AllStrings["voidPayment"]): string {
   const actor = memberName(change.actor, t);
   const { subject } = change;
+  // Only a payment is ever voided (SUC-56 M5); anything else would read as removed.
+  const action = change.action === "void" ? "delete" : change.action;
   switch (subject.kind) {
     case "collectionPayment": {
       const member = memberName(subject.member, t);
       const template =
-        change.action === "create"
-          ? subject.via === "slip"
-            ? t.history.payment.createSlip
-            : t.history.payment.createManual
-          : t.history.payment[change.action];
+        change.action === "void"
+          ? v.history.title
+          : action === "create"
+            ? subject.via === "slip"
+              ? t.history.payment.createSlip
+              : t.history.payment.createManual
+            : t.history.payment[action];
       return format(template, { actor, member });
     }
     case "collection":
-      return format(t.history.collectionChange[change.action], { actor, collection: collectionLabel(subject, t) });
+      return format(t.history.collectionChange[action], { actor, collection: collectionLabel(subject, t) });
     case "poolExpense":
-      return format(t.history.expense[change.action], { actor, title: subject.title });
+      return format(t.history.expense[action], { actor, title: subject.title });
   }
 }
 
@@ -102,6 +106,7 @@ function side(field: ChangeField, value: "before" | "after", t: Strings): { node
 }
 
 function FieldLine({ change, field, t }: { change: ChangeEntry; field: ChangeField; t: Strings }) {
+  const v = useStrings().voidPayment;
   const label = fieldLabel(field, change.subject, t);
   const blank = { node: t.history.blank, text: t.history.blank };
   const before = side(field, "before", t);
@@ -120,10 +125,10 @@ function FieldLine({ change, field, t }: { change: ChangeEntry; field: ChangeFie
       </>
     );
     spoken = format(t.history.sr.edit, { field: label, before: b.text, after: a.text });
-  } else if (change.action === "delete") {
+  } else if (change.action === "delete" || change.action === "void") {
     const b = before ?? blank;
     shown = <del className="text-ink-muted decoration-2">{b.node}</del>;
-    spoken = format(t.history.sr.delete, { field: label, value: b.text });
+    spoken = format(change.action === "void" ? v.history.sr : t.history.sr.delete, { field: label, value: b.text });
   } else {
     const a = after ?? blank;
     shown = <span className="font-semibold">{a.node}</span>;
@@ -152,7 +157,8 @@ export type ChangeRowProps = {
  * carries a "ลบแล้ว" pill; create and edit say it in the verb. Nothing here can be pressed.
  */
 export function ChangeRow({ change, day }: ChangeRowProps) {
-  const t = useStrings().poolLog;
+  const strings = useStrings();
+  const t = strings.poolLog;
   const custom = "collection" in change.subject ? customCollectionName(change.subject.collection) : null;
   const sub = [custom, formatThaiTime(change.at, day ?? bangkokDay(change.at))].filter(Boolean).join(" · ");
 
@@ -161,10 +167,14 @@ export function ChangeRow({ change, day }: ChangeRowProps) {
       <Avatar name={change.actor.displayName} size="md" />
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
-          <p className="m-0 min-w-0 text-[16px] leading-[1.35] font-semibold">{changeTitle(change, t)}</p>
+          <p className="m-0 min-w-0 text-[16px] leading-[1.35] font-semibold">{changeTitle(change, t, strings.voidPayment)}</p>
           {change.action === "delete" ? (
             <Pill variant="alert" icon={Trash2} className="shrink-0">
               {t.history.deleted}
+            </Pill>
+          ) : change.action === "void" ? (
+            <Pill variant="alert" icon={Ban} className="shrink-0">
+              {strings.voidPayment.voided}
             </Pill>
           ) : null}
         </div>

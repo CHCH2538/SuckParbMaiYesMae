@@ -5,6 +5,7 @@ import { buttonVariants, Icon, TopBar } from "@/components/tp";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getNewAdvanceFor } from "@/server/data/advances";
+import { canVoidPaymentsFor, getVoidPaymentFor } from "@/server/data/payments";
 import { canRecordPoolExpenseFor, getNewPoolExpenseFor } from "@/server/data/pool-expenses";
 import { getPoolLogFor } from "@/server/data/pool-log";
 import { recordAdvanceAction } from "../advances/actions";
@@ -17,12 +18,16 @@ import { PoolExpenseForm } from "../expenses/_components/pool-expense-form";
 import { POOL_LOG_LIMIT, poolLogHref, poolLogMoreHref, readPoolLogFilters } from "./_components/pool-log-href";
 import { PoolLogScreen } from "./_components/pool-log-screen";
 import { getLocale, getRequestStrings } from "@/server/locale";
+import { VoidPaymentSheet } from "./_components/void-payment-sheet";
+import { voidPaymentAction } from "./actions";
 
 // S12 Pool log: every Member of the Trip sees the same list; anyone else gets "not found". Search,
 // filters and paging come in the URL; the data layer drops a Member, Collection or category not in the
 // Trip. For the Trip creator or Money holder of an open Trip, "เพิ่มรายจ่าย" opens S11 (`?expense=new`).
 // SUC-22: any Member of an open Trip records an Advance (`?advance=new`): through the Trip home's
 // "สำรองจ่ายของฉัน" (every Member), or S11's "who paid" switch (the Trip creator and Money holder).
+// SUC-56 M5: for the Money holder, a payment recorded by hand opens the void sheet (`?void=<paymentId>`)
+// instead of its Collection; the data layer decides who may and which, and the sheet links the Collection.
 export default async function PoolLogPage({ params, searchParams }: PageProps<"/trips/[tripId]/pool-log">) {
   await getLocale();
   const { tripId } = await params;
@@ -33,13 +38,20 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
   const ctx = await getDataContext();
   const isAdding = query.expense === "new";
   const isAddingAdvance = !isAdding && query.advance === "new";
-  const [view, canRecord, form, advanceForm] = await Promise.all([
+  const voiding = !isAdding && !isAddingAdvance && typeof query.void === "string" ? query.void : null;
+  const [view, canRecord, form, advanceForm, canVoid, voidForm] = await Promise.all([
     getPoolLogFor(ctx, tripId, readPoolLogFilters(query)),
     canRecordPoolExpenseFor(ctx, tripId),
     isAdding ? getNewPoolExpenseFor(ctx, tripId) : null,
     isAddingAdvance ? getNewAdvanceFor(ctx, tripId) : null,
+    canVoidPaymentsFor(ctx, tripId),
+    voiding ? getVoidPaymentFor(ctx, tripId, voiding) : null,
   ]);
   if (!view) notFound();
+  // The search and filters stay on while a sheet is open and after it closes.
+  const here = poolLogHref(basePath, view.filters);
+  const withParam = (param: string) => `${here}${here.includes("?") ? "&" : "?"}${param}`;
+  const collectionHref = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
 
   const entries = view.entries.map((entry) =>
     entry.kind === "advanceRepayment"
@@ -49,16 +61,24 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
           href:
             entry.kind === "poolExpense"
               ? `${tripPath}/expenses/${encodeURIComponent(entry.expenseId)}`
-              : `${tripPath}/collections/${encodeURIComponent(entry.collection.collectionId)}`,
+              : canVoid && entry.isVoidable
+                ? withParam(`void=${encodeURIComponent(entry.entryId)}`)
+                : collectionHref(entry.collection.collectionId),
         },
   );
+
   const canShowMore = view.hasMore && (view.filters.limit ?? POOL_LOG_LIMIT.start) < POOL_LOG_LIMIT.max;
   const t = getRequestStrings();
-  // The search and filters stay on while S11 is open and after it closes.
-  const here = poolLogHref(basePath, view.filters);
-  const addHref = `${here}${here.includes("?") ? "&" : "?"}expense=new`;
-  const addAdvanceHref = `${here}${here.includes("?") ? "&" : "?"}advance=new`;
-  const toast = query.added === "1" ? t.expenses.toast.added : query.deletedExpense === "1" ? t.expenses.toast.deleted : null;
+  const addHref = withParam("expense=new");
+  const addAdvanceHref = withParam("advance=new");
+  const toast =
+    query.added === "1"
+      ? t.expenses.toast.added
+      : query.deletedExpense === "1"
+        ? t.expenses.toast.deleted
+        : query.voided === "1"
+          ? t.voidPayment.toast
+          : null;
 
   return (
     <main className="flex flex-1 flex-col pb-8">
@@ -110,6 +130,15 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
           action={recordAdvanceAction.bind(null, tripId)}
           closeHref={here}
           poolExpenseHref={advanceForm.isCreatorOrHolder ? addHref : undefined}
+        />
+      ) : null}
+      {voidForm ? (
+        <VoidPaymentSheet
+          key={voidForm.paymentId}
+          payment={voidForm}
+          action={voidPaymentAction.bind(null, tripId, voidForm.paymentId)}
+          closeHref={here}
+          collectionHref={collectionHref(voidForm.collectionId)}
         />
       ) : null}
       {toast ? <SavedToast message={toast} clearHref={here} /> : null}

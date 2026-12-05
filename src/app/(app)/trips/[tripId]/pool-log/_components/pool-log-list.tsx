@@ -31,7 +31,8 @@ export type PoolLogRowProps = {
 
 /** One movement: tile (round in, square out), who and what, the signed amount and its direction in words. */
 export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
-  const t = useStrings().poolLog;
+  const strings = useStrings();
+  const t = strings.poolLog;
   const direction = ENTRY_DIRECTION[entry.kind];
   const day = showDay ? formatThaiDate(bangkokDay(entry.at)) : null;
 
@@ -44,7 +45,7 @@ export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
         entry.via === "slip"
           ? format(t.row.slip, { name: entry.confirmedByName })
           : join(format(t.row.manual, { name: entry.confirmedByName }), entry.method && t.method[entry.method]);
-      sub = join(day, customCollectionName(entry.collection), by, entry.isEdited && t.row.edited);
+      sub = join(day, customCollectionName(entry.collection), by, entry.isEdited && t.row.edited, entry.isVoided && strings.voidPayment.voided);
       break;
     }
     case "poolExpense": {
@@ -66,6 +67,10 @@ export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
     }
   }
 
+  const amount = <Amount satang={direction === "in" ? entry.satang : -entry.satang} plus={direction === "in"} size="sm" />;
+  // SUC-56 M5: a voided payment stays in the list, its amount struck through; the second line says why.
+  const isVoided = entry.kind === "collectionPayment" && entry.isVoided;
+
   return (
     <ListRow
       href={entry.href}
@@ -75,7 +80,7 @@ export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
       sub={sub}
       end={
         <>
-          <Amount satang={direction === "in" ? entry.satang : -entry.satang} plus={direction === "in"} size="sm" />
+          {isVoided ? <del className="text-ink-muted decoration-2">{amount}</del> : amount}
           <span className="text-small text-ink-muted">{direction === "in" ? t.row.in : t.row.out}</span>
         </>
       }

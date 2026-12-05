@@ -23,14 +23,16 @@ Since #103, `liff.init` runs only when the URL fragment holds LINE's tokens. The
    - With a valid target, the entry calls `liff.init`. The SDK makes its own redirect to the path and saves its LIFF session in browser storage. This is LINE's documented LIFF flow.
    - Outside LINE, or with no LIFF ID, the proxy redirects as today.
 2. **`liff.ts`.**
-   - After a successful init, set `tp:liff-session` in sessionStorage.
+   - On the endpoint, `liff.init` never returns. The SDK (2.32.0) saves its session, then does `location.replace` to the `liff.state` path and waits forever.
+   - So on the endpoint, `tp:liff-init-pending` holds the SHA-256 of the checked target instead of `"1"`. Never the target itself: an Invite link carries its token there. A page load at exactly that path is the SDK's own redirect, which comes only after it saved its session: that load sets `tp:liff-session`.
+   - Anywhere else, a successful init sets `tp:liff-session`.
    - On later loads in that tab, init is allowed when the fragment has LINE's tokens or that flag is set. The SDK reuses its saved session and doesn't log in.
 3. **No change** to `canShare`, the fallback, or `shareToLine`.
 
 **The no-loop guarantee from #103 still holds:**
 
-- `tp:liff-init-pending` stays. An init that leaves the page means LIFF never starts again in that tab.
-- If the pending flag is already set when the endpoint loads, the entry does a plain `location.replace(target)` with no SDK.
+- `tp:liff-init-pending` stays. Set to `"1"`, it means an init left the page: LIFF never starts again in that tab. No path equals `"1"`.
+- A login hop comes back to the endpoint, not the target. Finding the pending flag set, the endpoint resets it to `"1"` and does a plain `location.replace(target)` with no SDK.
 - So a tab makes at most one LINE login hop, ever.
 
 On the endpoint, `liff.init` may let the SDK keep its own LIFF session (its tokens) in browser storage. We never read it, and it is never sent to our server. The one exception is ADR 0005's ID-token read, behind `LIFF_SIGN_IN`.

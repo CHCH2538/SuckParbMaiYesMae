@@ -97,6 +97,8 @@ describe("getPoolLogFor", () => {
       method: "transfer",
       confirmedByName: "ต้น",
       isEdited: false,
+      isVoided: false,
+      isVoidable: true,
     });
     expect(view.entries[2]).toMatchObject({
       member: { displayName: "Guy", isViewer: true },

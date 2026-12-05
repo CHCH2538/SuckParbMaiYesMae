@@ -1,5 +1,6 @@
 import "server-only";
 import { Query, type Models } from "node-appwrite";
+import { isVoidedPayment } from "@/domain/payments";
 import { actorMemberRow } from "./collections";
 import type { MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
@@ -16,7 +17,7 @@ type Db = Ctx["db"];
 
 export type CelebrationKind = "collection" | "all";
 export type CelebrationResult = "sent" | "quota" | "no-group" | "failed" | "type-off";
-type PaymentRow = Models.Row & { tripId: string; recordedByMemberId: string | null };
+type PaymentRow = Models.Row & { tripId: string; recordedByMemberId: string | null; voidedAt?: string | null };
 type CelebrationRow = Models.Row & {
   tripId: string;
   collectionId: string | null;
@@ -71,6 +72,8 @@ export async function findCelebrationToShareFor(ctx: Ctx, tripId: string, paymen
   if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(paymentId).success) return null;
   const [trip, me, payment] = await Promise.all([getTripRecord(ctx.db, tripId), actorMemberRow(ctx, tripId), getPaymentRow(ctx.db, paymentId)]);
   if (!trip || !acceptsChanges(trip) || !me || !payment || payment.tripId !== tripId || payment.recordedByMemberId !== me.$id) return null;
+  // SUC-56 M5: a voided payment earned nothing to celebrate.
+  if (isVoidedPayment(payment)) return null;
   const { rows } = await ctx.db.listRows<CelebrationRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.celebrationsSent,
