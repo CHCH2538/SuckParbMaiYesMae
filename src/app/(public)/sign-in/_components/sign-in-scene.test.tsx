@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { getStrings } from "@/strings";
+import { StringsProvider } from "@/strings/client";
 import { SignInScene } from "./sign-in-scene";
 
 const s = getStrings().signIn;
@@ -57,5 +58,19 @@ describe("SignInScene (S01, direction C)", () => {
     expect(screen.getByRole("alert").textContent).toContain(s.failed);
     expect(screen.getByText(s.failedHelp)).toBeTruthy();
     expect(screen.getByRole("link", { name: s.retryButton })).toBeTruthy();
+  });
+
+  it("reads in the person's language (SUC-30): English from a tp_locale cookie, before sign-in", () => {
+    render(
+      <StringsProvider locale="en" strings={getStrings("en")}>
+        <SignInScene error="cancelled" startUrl={START} />
+      </StringsProvider>,
+    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(" · Sign in");
+    expect(screen.getByText("Trip money? We'll keep track.")).toBeTruthy();
+    expect(screen.getByText("Next Trip")).toBeTruthy();
+    expect(screen.getByText("Not signed in yet")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByText("We only see your LINE name and profile picture.")).toBeTruthy();
   });
 });
