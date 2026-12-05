@@ -98,7 +98,7 @@ export async function getDeleteBlockersFor(ctx: Ctx): Promise<DeleteBlockerRecor
 // ---------------------------------------------------------------- the delete
 
 /** Change history rows about a receiving account carry its masked number: dropped with the name. */
-const PROMPTPAY_ACTIONS = new Set(["promptpay_set", "promptpay_changed"]);
+const PROMPTPAY_ACTIONS = new Set(["promptpay_set", "promptpay_changed", "promptpay_change_requested", "promptpay_change_cancelled"]);
 
 /** Puts the FORMER_MEMBER marker in `nameColumn` of every row of the Trip where `byColumn` is the Member. */
 async function rename(db: Db, tableId: string, tripId: string, memberId: string, byColumn: string, nameColumn: string): Promise<void> {
