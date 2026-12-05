@@ -59,7 +59,7 @@ export async function countMembers(db: Ctx["db"], tripId: string): Promise<numbe
 export const moneyRecords: {
   /**
    * True when anything is recorded for the Member: a payment, an expense share or an Advance. Such a
-   * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments (SUC-10),
+   * Member cannot be removed, and a claim on them waits for the Trip creator. Reads payments and Slips that are not rejected (SUC-10, SUC-56 M3),
    * Pool expense shares (SUC-20, Advances' shares included), Advances paid (SUC-22) and Side expenses
    * paid or shared (SUC-23). A repayment goes only to an Advance's payer, so it needs no check of its own.
    */
@@ -275,19 +275,25 @@ export const addNameOnlyMember = defineMutation({
 export const removeMember = defineMutation({
   name: "removeMember",
   input: z.object({ tripId: rowId, memberId: rowId }),
-  authorize: async (ctx, input) => {
-    const trip = await creatorOfOpenTrip(ctx, input.tripId);
-    if (!trip) return false;
-    const member = await getMemberOfTrip(ctx.db, input.tripId, input.memberId);
-    if (!member || member.userId === trip.creatorUserId) return false;
-    if ((await getMoneyHolderMemberId(ctx.db, input.tripId)) === member.$id) return false;
-    return !(await moneyRecords.hasMoneyRecorded(ctx.db, input.tripId, member.$id));
-  },
-  run: async ({ db }, input) => {
+  authorize: async (ctx, input) => (await removableNow(ctx, input.tripId, input.memberId)) !== null,
+  run: async (ctx, input) => {
+    const { db } = ctx;
+    // Read again: a payment or a Slip may have been recorded since `authorize` (SUC-56 M3).
+    if (!(await removableNow(ctx, input.tripId, input.memberId))) throw new ForbiddenError("removeMember");
     await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: input.memberId });
     await Promise.all([clearPendingHolderIf(db, input.tripId, input.memberId), deleteClaimsOn(db, input.memberId)]);
   },
 });
+
+/** The Member the Trip creator of an open Trip may remove right now: nothing recorded, not the creator or Money holder. */
+async function removableNow(ctx: Ctx, tripId: string, memberId: string) {
+  const trip = await creatorOfOpenTrip(ctx, tripId);
+  if (!trip) return null;
+  const member = await getMemberOfTrip(ctx.db, tripId, memberId);
+  if (!member || member.userId === trip.creatorUserId) return null;
+  if ((await getMoneyHolderMemberId(ctx.db, tripId)) === member.$id) return null;
+  return (await moneyRecords.hasMoneyRecorded(ctx.db, tripId, member.$id)) ? null : member;
+}
 
 // ---------------------------------------------------------------- SUC-26: Left members
 
