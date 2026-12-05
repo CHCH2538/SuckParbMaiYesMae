@@ -6,6 +6,7 @@ import type { Satang } from "@/domain/money";
 import { splitEqually } from "@/domain/split";
 import { bangkokToday } from "@/domain/trip-phase";
 import { getStrings } from "@/strings";
+import { advanceApproversOf, type ApproverRoles } from "./advance-approvers";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
 import { addChange, type FieldChange } from "./change-history";
 import { actorMemberRow, isLeftMember, listMemberRows, poolWalletRoles, writerMemberRow } from "./collections";
@@ -47,7 +48,8 @@ import { acceptsChanges, getTripRecord, rowId } from "./trips";
  *
  * - Any Member of an open Trip records one; it waits (`pending`) and counts nowhere until approved.
  * - The Trip creator or Money holder approves it, or rejects it with a reason. Never the payer:
- *   nobody approves money owed to themselves.
+ *   nobody approves money owed to themselves. When the payer is both, any other Member does
+ *   (advance-approvers.ts, the one rule).
  * - Until approved, only the payer edits or deletes it (editing a rejected one sends it back to wait).
  *   Once approved, only the Trip creator or Money holder does, again never the payer.
  * - An approved Advance is not money out of the Pool wallet (the Member's own money paid). It is cleared
@@ -101,6 +103,7 @@ type Standing = {
   /** The Trip creator or the Money holder. */
   isManager: boolean;
   isHolder: boolean;
+  roles: ApproverRoles;
 };
 
 /**
@@ -112,23 +115,31 @@ async function standingIn(ctx: Ctx, tripId: string): Promise<Standing | null> {
   const [trip, me, { holderId }] = await Promise.all([getTripRecord(ctx.db, tripId), writerMemberRow(ctx, tripId), poolWalletRoles(ctx.db, tripId)]);
   if (!trip || !acceptsChanges(trip) || !me) return null;
   const isHolder = me.$id === holderId;
-  return { me, isHolder, isManager: isHolder || me.userId === trip.creatorUserId };
+  return { me, isHolder, isManager: isHolder || me.userId === trip.creatorUserId, roles: { creatorUserId: trip.creatorUserId, holderId } };
 }
+
+type StandingOn = Standing & {
+  advance: AdvanceRow;
+  /** The actor approves or rejects this Advance (advanceApproversOf), whatever its status. */
+  isApprover: boolean;
+};
 
 /** The actor and the Advance, as they are now. */
-async function standingOn(ctx: Ctx, tripId: string, expenseId: string): Promise<(Standing & { advance: AdvanceRow }) | null> {
-  const [standing, advance] = await Promise.all([standingIn(ctx, tripId), getAdvanceRow(ctx.db, tripId, expenseId)]);
-  return standing && advance ? { ...standing, advance } : null;
+async function standingOn(ctx: Ctx, tripId: string, expenseId: string): Promise<StandingOn | null> {
+  const [standing, advance, members] = await Promise.all([standingIn(ctx, tripId), getAdvanceRow(ctx.db, tripId, expenseId), listMemberRows(ctx.db, tripId)]);
+  if (!standing || !advance) return null;
+  const isApprover = advanceApproversOf(advance.paidByMemberId, members, standing.roles).memberIds.includes(standing.me.$id);
+  return { ...standing, advance, isApprover };
 }
 
-const isPayer = (s: Standing & { advance: AdvanceRow }) => s.advance.paidByMemberId === s.me.$id;
+const isPayer = (s: StandingOn) => s.advance.paidByMemberId === s.me.$id;
 
 /** Edit or delete: the payer until it is approved; after that the Trip creator or Money holder, not the payer. */
-const mayChange = (s: Standing & { advance: AdvanceRow }) => (s.advance.advanceStatus === "approved" ? s.isManager && !isPayer(s) : isPayer(s));
-/** Approve or reject: a waiting Advance, by the Trip creator or Money holder, not the payer. */
-const mayDecide = (s: Standing & { advance: AdvanceRow }) => s.advance.advanceStatus === "pending" && s.isManager && !isPayer(s);
+const mayChange = (s: StandingOn) => (s.advance.advanceStatus === "approved" ? s.isManager && !isPayer(s) : isPayer(s));
+/** Approve or reject: a waiting Advance, by one of its approvers (never the payer). */
+const mayDecide = (s: StandingOn) => s.advance.advanceStatus === "pending" && s.isApprover;
 /** Pay back early: an approved Advance, by the Money holder, never their own (the Settlement settles that one). */
-const mayRepay = (s: Standing & { advance: AdvanceRow }) => s.advance.advanceStatus === "approved" && s.isHolder && !isPayer(s);
+const mayRepay = (s: StandingOn) => s.advance.advanceStatus === "approved" && s.isHolder && !isPayer(s);
 
 /**
  * What a viewer saw of an Advance: its fields, split, status, Receipt and what was paid back. The page
@@ -497,14 +508,18 @@ const categoryOf = (categories: readonly ExpenseCategory[], categoryId: string):
   categories.find((c) => c.categoryId === categoryId) ?? { categoryId, name: getStrings().expenses.categories.other };
 
 /**
- * Who may approve an Advance this payer records, by name: the Trip creator, then the Money holder,
- * never the payer. Empty when the payer is both.
+ * Who approves an Advance, as the screens say it (advanceApproversOf):
+ * - `named`: the Trip creator, then the Money holder, by name (never the payer);
+ * - `anyOtherMember`: the payer is both, so any other Member;
+ * - `nobody`: the payer is both and nobody else can (a Trip of one Member): it can't be approved yet.
  */
-async function approverNamesOf(db: Db, tripId: string, members: readonly MemberRow[], payerId: string): Promise<string[]> {
-  const [trip, { holderId }] = await Promise.all([getTripRecord(db, tripId), poolWalletRoles(db, tripId)]);
-  const creatorId = members.find((m) => m.userId === trip?.creatorUserId)?.$id;
-  const ids = [...new Set([creatorId, holderId])].filter((id): id is string => Boolean(id) && id !== payerId);
-  return ids.flatMap((id) => members.find((m) => m.$id === id)?.name ?? []);
+export type ApproversView = { kind: "named"; names: string[] } | { kind: "anyOtherMember" } | { kind: "nobody" };
+
+function approversViewOf(payerId: string, members: readonly MemberRow[], roles: ApproverRoles): ApproversView {
+  const { memberIds, anyOtherMember } = advanceApproversOf(payerId, members, roles);
+  if (memberIds.length === 0) return { kind: "nobody" };
+  if (anyOtherMember) return { kind: "anyOtherMember" };
+  return { kind: "named", names: memberIds.flatMap((id) => members.find((m) => m.$id === id)?.name ?? []) };
 }
 
 export type NewAdvanceForm = {
@@ -512,8 +527,8 @@ export type NewAdvanceForm = {
   categories: ExpenseCategory[];
   defaultCategoryId: string;
   today: string;
-  /** Who will approve it: the Trip creator and the Money holder, minus the viewer (the payer). */
-  approverNames: string[];
+  /** Who will approve it: the viewer is the payer. */
+  approvers: ApproversView;
   /** The Trip creator or the Money holder: the "who paid" switch to S11, and "เพิ่มหมวด". */
   isCreatorOrHolder: boolean;
 };
@@ -529,7 +544,7 @@ export async function getNewAdvanceFor(ctx: Ctx, tripId: string): Promise<NewAdv
     categories,
     defaultCategoryId: categories[0]!.categoryId,
     today: bangkokToday(),
-    approverNames: await approverNamesOf(ctx.db, tripId, inTripOrder(members), now.me.$id),
+    approvers: approversViewOf(now.me.$id, inTripOrder(members), now.roles),
     isCreatorOrHolder: now.isManager,
   };
 }
@@ -567,7 +582,7 @@ export type PendingAdvance = {
   recordedAt: string;
   shareCount: number;
   chargedToAll: boolean;
-  /** False for the viewer's own Advance: someone else decides it. */
+  /** The viewer is one of its approvers: never on their own Advance, which someone else decides. */
   canDecide: boolean;
   /** Approving needs a Receipt or a waiver; without either it can only be rejected. */
   hasReceiptOrWaiver: boolean;
@@ -581,16 +596,23 @@ export type PendingAdvance = {
   version: string;
 };
 
-/** S14 "Advances to approve": the waiting Advances, oldest first. For the Trip creator or Money holder of an open Trip (null otherwise). */
+/**
+ * S14 "Advances to approve": the waiting Advances, oldest first, in an open Trip. The Trip creator and
+ * the Money holder get every one (their own too, never to decide). Any other Member who approves
+ * someone's Advances here (every other Member, when one person is both) gets those they decide, and an
+ * empty list once none wait. Null for everyone else.
+ */
 export async function listPendingAdvancesFor(ctx: Ctx, tripId: string): Promise<PendingAdvance[] | null> {
   if (!rowId.safeParse(tripId).success) return null;
   const now = await standingIn(ctx, tripId);
-  if (!now?.isManager) return null;
+  if (!now) return null;
   const { db } = ctx;
   const [rows, memberRows, categories] = await Promise.all([listAllExpenseRows(db, tripId), listMemberRows(db, tripId), listCategories(db, tripId)]);
+  const decides = (payerId: string) => advanceApproversOf(payerId, memberRows, now.roles).memberIds.includes(now.me.$id);
+  if (!now.isManager && !memberRows.some((m) => decides(m.$id))) return null;
   const pending = rows
     .map(asAdvance)
-    .filter((a): a is AdvanceRow => a?.advanceStatus === "pending")
+    .filter((a): a is AdvanceRow => a?.advanceStatus === "pending" && (now.isManager || decides(a.paidByMemberId)))
     .toSorted((a, b) => a.$createdAt.localeCompare(b.$createdAt));
   const members = inTripOrder(memberRows);
   const [shares, repayments] = await Promise.all([Promise.all(pending.map((a) => listShareRows(db, a.$id))), listRepaymentRows(db, tripId)]);
@@ -605,7 +627,7 @@ export async function listPendingAdvancesFor(ctx: Ctx, tripId: string): Promise<
     recordedAt: a.$createdAt,
     shareCount: shares[i]!.length,
     chargedToAll: isChargedToAll(shares[i]!, members),
-    canDecide: a.paidByMemberId !== now.me.$id,
+    canDecide: decides(a.paidByMemberId),
     hasReceiptOrWaiver: hasReceiptOrWaiver(a),
     shares: splitMemberIds(shares[i]!, members).map((memberId) => ({ memberId, satang: shares[i]!.find((s) => s.memberId === memberId)!.amountSatang })),
     receipt: receiptViewOf(a, members).receipt,
@@ -700,8 +722,8 @@ export type AdvanceView = {
   } & ReceiptView;
   /** The signed-in Member. */
   viewer: ExpenseMember;
-  /** Who approves it: the Trip creator and the Money holder, minus the payer (empty when the payer is both). */
-  approverNames: string[];
+  /** Who approves it. */
+  approvers: ApproversView;
   /** The edit form's props, for whoever may edit it now (`canEdit`); null otherwise. */
   form: {
     /** Members in Trip order, then any Left member in the stored split. */
@@ -730,8 +752,9 @@ export type AdvanceView = {
 };
 
 /**
- * One Advance. Its payer, the Trip creator and the Money holder always see it; other Members only once
- * it is approved (until then it counts for nobody). Null for anyone else, or a Pool expense's ID.
+ * One Advance. Its payer and its approvers always see it (the Trip creator and the Money holder, or
+ * every other Member when the payer is both); other Members only once it is approved (until then it
+ * counts for nobody). Null for anyone else, or a Pool expense's ID.
  */
 export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string): Promise<AdvanceView | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(expenseId).success) return null;
@@ -750,8 +773,9 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
     isEditedAdvance(db, tripId, expenseId),
     canAttachReceiptFor(ctx, tripId, expenseId),
   ]);
-  const isManager = me.$id === holderId || me.userId === trip?.creatorUserId;
-  if (advance.advanceStatus !== "approved" && advance.paidByMemberId !== me.$id && !isManager) return null;
+  const roles: ApproverRoles = { creatorUserId: trip?.creatorUserId, holderId };
+  const isApprover = advanceApproversOf(advance.paidByMemberId, memberRows, roles).memberIds.includes(me.$id);
+  if (advance.advanceStatus !== "approved" && advance.paidByMemberId !== me.$id && !isApprover) return null;
 
   const members = inTripOrder(memberRows);
   const satangOf = new Map(stored.map((s) => [s.memberId, s.amountSatang]));
@@ -817,7 +841,7 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
       ...receipt,
     },
     viewer: memberRef(me.$id, members, me.$id),
-    approverNames: await approverNamesOf(db, tripId, members, advance.paidByMemberId),
+    approvers: approversViewOf(advance.paidByMemberId, members, roles),
     form,
     canAttachReceipt,
     canWaiveReceipt,

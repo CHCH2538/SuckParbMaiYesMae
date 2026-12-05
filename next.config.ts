@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { ENFORCED_BASELINE_HEADERS } from "./src/server/security/csp";
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -6,8 +7,8 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
-  // Partial CSP: framing, base and plugin rules now; script-src needs nonces and comes later.
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+  // The Content-Security-Policy lives in one module; the proxy sends the full policy with its nonce.
+  ...ENFORCED_BASELINE_HEADERS,
 ];
 
 const nextConfig: NextConfig = {

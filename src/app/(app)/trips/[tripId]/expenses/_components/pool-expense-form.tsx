@@ -532,6 +532,8 @@ function CategoryAdder({ addCategory, categories, onChosen, onExisting, t }: Cat
       case "failed":
       case "forbidden":
         return setError(t.categoryIssues.failed);
+      case "rate_limited":
+        return setError(getStrings().limits.tryLater);
     }
   };
 

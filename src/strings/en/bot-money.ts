@@ -49,6 +49,8 @@ export const botMoney = {
      */
     payersNone: "No one has paid yet",
     payersCount: "{count} {count|person|people} paid",
+    /** Group, under the open Collection, in place of the amounts (SUC-51). */
+    amountInApp: "Amounts are in the app",
     altHeadCount: "Pool wallet for “{name}”: {count}",
   },
 

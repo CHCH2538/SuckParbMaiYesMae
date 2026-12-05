@@ -54,7 +54,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
     listSlipsToReviewFor(ctx, tripId),
     myRejectionsFor(ctx, tripId),
     listSideExpensesFor(ctx, tripId),
-    // SUC-22: the Advances the viewer (Trip creator or Money holder) may decide; null for anyone else.
+    // SUC-22: the waiting Advances S14 shows the viewer (canDecide: theirs to decide); null when none ever are.
     listPendingAdvancesFor(ctx, tripId),
     // SUC-22: the viewer's own Advances only, any status, and whether they may record one now.
     listMyAdvancesFor(ctx, tripId),

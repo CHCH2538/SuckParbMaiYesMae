@@ -11,7 +11,8 @@ import { format, getStrings } from "@/strings";
 import { categoryIcon, memberLabel, perPersonText } from "../../expenses/_components/expense-format";
 import { LeftPill } from "../../../_components/left-pill";
 import { AdvanceDecision } from "./advance-decision";
-import { advancePaidBack, advanceState, approversText } from "./advance-format";
+import type { ApproversView } from "@/server/data/advances";
+import { advancePaidBack, advanceState, approversLine } from "./advance-format";
 import { AdvanceStatusPill } from "./advance-row";
 import type { Advance, AdvanceFormAction } from "./types";
 
@@ -20,11 +21,11 @@ export type AdvanceDetailProps = {
   advance: Advance;
   /**
    * Who may approve it, for "รอต้นหรือแพรอนุมัติ": the Trip creator and the Money holder, never the
-   * payer. Empty only when the payer is both.
+   * payer; any other Member when the payer is both; nobody in a Trip of one Member.
    */
-  approverNames: string[];
+  approvers: ApproversView;
   /**
-   * Trip creator or Money holder, while it is pending and the Trip isn't Closed, and never on their
+   * One of its approvers, while it is pending and the Trip isn't Closed, and never on their
    * own Advance. `hasReceiptOrWaiver` false: approve gives way to what it needs; reject still works.
    */
   decide?: { approveAction: AdvanceFormAction; rejectHref: string; hasReceiptOrWaiver: boolean };
@@ -74,7 +75,7 @@ function DangerIcon() {
   );
 }
 
-export function AdvanceDetail({ tripId, advance, approverNames, decide, payBackHref, manage, historyHref, backHref, receiptSlot }: AdvanceDetailProps) {
+export function AdvanceDetail({ tripId, advance, approvers, decide, payBackHref, manage, historyHref, backHref, receiptSlot }: AdvanceDetailProps) {
   const t = getStrings().advances;
   const d = t.detail;
   const state = advanceState(advance);
@@ -84,13 +85,9 @@ export function AdvanceDetail({ tripId, advance, approverNames, decide, payBackH
   const counted = decision.status === "approved";
   const count = advance.shares.length;
   const perPerson = count > 0 ? perPersonText(advance.shares.map((s) => ({ memberId: s.member.memberId, satang: s.satang }))) : null;
-  const approvers = approversText(approverNames);
 
   const explain = {
-    pending:
-      approverNames.length === 0
-        ? d.explain.pendingNoApprover
-        : format(payer.isViewer ? d.explain.pendingMine : d.explain.pending, { approvers }),
+    pending: approversLine(approvers, { payerName: payer.displayName, mine: Boolean(payer.isViewer) }),
     approved: format(d.explain.approved, { name: payer.displayName, amount: formatBaht(advance.satang) }),
     partlyPaidBack: format(d.explain.partlyPaidBack, { name: payer.displayName, paid: formatBaht(paidSatang), left: formatBaht(owedSatang) }),
     paidBack: format(d.explain.paidBack, { name: payer.displayName }),

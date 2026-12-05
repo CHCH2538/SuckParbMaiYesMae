@@ -1,5 +1,6 @@
 import "server-only";
 import type { PaymentStatus } from "@/domain/collections";
+import { groupMayShowPerPersonAmount } from "@/domain/group-disclosure";
 import type { Satang } from "@/domain/money";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
@@ -73,7 +74,7 @@ function stateOf(status: PaymentStatus, isOwnRejection: boolean): StatusMemberSt
 
 /** A Collection is open while someone who owes on it hasn't paid it in full. */
 const isOpen = (c: HomeCollectionView) => c.paidCount < c.memberCount;
-const latestCollection = (home: TripHomeView) => home.collections.toSorted((a, b) => b.collectionNumber - a.collectionNumber)[0];
+const latestCollection = (home: Pick<TripHomeView, "collections">) => home.collections.toSorted((a, b) => b.collectionNumber - a.collectionNumber)[0];
 const tripOf = (home: TripHomeView) => ({ name: home.trip.name, themeKey: tripThemeKey(home.trip.look) });
 
 /**
@@ -86,9 +87,16 @@ async function countPayers(db: Deps["db"], tripId: string): Promise<number> {
   return new Set((await listPaymentRowsOfTrip(db, tripId, "confirmed")).map((p) => p.memberId)).size;
 }
 
-function groupCollected(c: { sharedAmountSatang: Satang | null; paidCount: number }): Satang | null {
-  return c.sharedAmountSatang === null ? null : c.paidCount * c.sharedAmountSatang;
+function groupCollected(c: { sharedAmountSatang: Satang | null; paidCount: number; memberCount: number }): Satang | null {
+  // SUC-55 (H1): with one Member owing, the shared amount is that Member's own.
+  return c.sharedAmountSatang === null || !groupMayShowPerPersonAmount(c.memberCount) ? null : c.paidCount * c.sharedAmountSatang;
 }
+
+/**
+ * SUC-55 (H1): a group's status leaves out a Collection only one Member owes. Its amount would be
+ * theirs, and so would their name as unpaid; the status card has no form that hides both.
+ */
+const groupMayList = (c: HomeCollectionView) => groupMayShowPerPersonAmount(c.memberCount);
 
 async function status(
   deps: Deps,
@@ -98,7 +106,8 @@ async function status(
   isRejected: (c: HomeCollectionView) => boolean,
 ): Promise<LineMessage> {
   const tripId = home.trip.tripId;
-  const collections = home.collections.filter(isOpen).map(
+  const listed = audience === "group" ? home.collections.filter(groupMayList) : home.collections;
+  const collections = listed.filter(isOpen).map(
     (c): StatusCollection => ({
       label: c.name,
       perPersonSatang: c.sharedAmountSatang,
@@ -118,7 +127,7 @@ async function status(
       url: deps.links.collection(tripId, c.collectionId),
     }),
   );
-  const last = latestCollection(home);
+  const last = latestCollection({ collections: listed });
   const base = {
     trip: tripOf(home),
     moneyHolderName: home.moneyHolderName,
@@ -179,6 +188,13 @@ function balance(deps: Deps, home: TripHomeView, audience: Audience, isRejected:
   });
 }
 
+/**
+ * What the Collections asked for, as a group may see it (SUC-55 H1): a Collection only one Member owes
+ * is left out, since its total is that Member's own amount.
+ */
+const groupTargetOf = (home: TripHomeView): Satang =>
+  home.collections.filter((c) => groupMayShowPerPersonAmount(c.memberCount)).reduce((sum, c) => sum + c.totalSatang, 0);
+
 function collectBlock(home: TripHomeView, audience: Audience): PoolCollect {
   // The open Collection due first; once every one is paid, all of them added up.
   const open = home.collections.find(isOpen);
@@ -195,11 +211,12 @@ function collectBlock(home: TripHomeView, audience: Audience): PoolCollect {
   }
   const last = latestCollection(home);
   if (!last) return { kind: "none" };
+  // Everyone has paid, so the target is collected; a group isn't told about any overpayment on top.
+  const target = audience === "group" ? groupTargetOf(home) : home.pool.targetSatang;
   return {
     kind: "all",
-    // Everyone has paid, so the target is collected; a group isn't told about any overpayment on top.
-    collectedSatang: audience === "group" ? home.pool.targetSatang : home.pool.collectedSatang,
-    targetSatang: home.pool.targetSatang,
+    collectedSatang: audience === "group" ? target : home.pool.collectedSatang,
+    targetSatang: target,
     paidCount: last.paidCount,
     memberCount: last.memberCount,
   };
@@ -214,16 +231,23 @@ function pool(
   payerCount: number,
 ): LineMessage {
   const row = getStrings().poolLog.row;
-  const rows = entries.map((e) => ({
+  // SUC-55 (H1): a group sees no row for a Collection only one Member owes, which would name them.
+  const owing = new Map(home.collections.map((c) => [c.collectionId, c.memberCount]));
+  const shown = audience === "group" ? entries.filter((e) => groupMayShowPerPersonAmount(owing.get(e.collection.collectionId) ?? 0)) : entries;
+  const rows = shown.map((e) => ({
     direction: "in" as const,
     title: format(row.payment, { name: e.member.displayName, number: e.collection.collectionNumber }),
     date: bangkokDay(e.at),
     satang: e.satang,
   }));
+  // Below zero is a Shortfall: walletSatang alone is floored at 0, so the card could never show one.
+  const inPool = home.pool.walletSatang - home.pool.shortfallSatang;
   const base = {
     trip: tripOf(home),
-    // Below zero is a Shortfall: walletSatang alone is floored at 0, so the card could never show one.
-    poolSatang: home.pool.walletSatang - home.pool.shortfallSatang,
+    // A group counts in only what the Collections it may see asked for (M6, SUC-55): an overpayment, a
+    // payment with no Collection or a Collection only one Member owes would move the figure, and the
+    // group could pin that amount on its payer.
+    poolSatang: audience === "group" ? inPool - Math.max(0, home.pool.collectedSatang - groupTargetOf(home)) : inPool,
     collect: collectBlock(home, audience),
     // SUC-25: top categories by amount; the card folds the rest.
     spending: home.spending.categories.map((c) => ({ label: c.name, satang: c.satang })),

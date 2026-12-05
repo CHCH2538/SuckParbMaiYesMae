@@ -2,6 +2,7 @@ import "server-only";
 import { Query } from "node-appwrite";
 import type { ActionResult } from "@/lib/action-result";
 import { getActor } from "../auth/session";
+import { checkLimit, WRITES_PER_MINUTE } from "../limits";
 import { memoizeFor } from "../memoize";
 import { tablesDb } from "./db";
 import { ForbiddenError, InvalidInputError, type Mutation, type MutationContext } from "./mutation";
@@ -28,10 +29,16 @@ export async function runMutation<Result>(mutation: Mutation<Result>, rawInput: 
 /**
  * For Server Actions: runs the mutation and returns an ActionResult instead of throwing, so a form
  * can show field errors. Unexpected errors are logged by name only and come back as "failed".
+ * A signed-in person past WRITES_PER_MINUTE gets "rate_limited" before anything is read or checked
+ * (SUC-52). Signed-out calls aren't counted: there is no one to key them by, and authorize refuses them.
  */
 export async function runAction<Result>(mutation: Mutation<Result>, rawInput: unknown): Promise<ActionResult<Result>> {
   try {
-    return { ok: true, data: await runMutation(mutation, rawInput) };
+    const ctx = await getDataContext();
+    if (ctx.actor && !(await checkLimit(ctx.db, "write", ctx.actor.userId, { perMinute: WRITES_PER_MINUTE }))) {
+      return { ok: false, error: "rate_limited" };
+    }
+    return { ok: true, data: await mutation.execute(ctx, rawInput) };
   } catch (error) {
     if (error instanceof InvalidInputError) return { ok: false, error: "invalid", issues: [...error.issues] };
     if (error instanceof ForbiddenError) return { ok: false, error: "forbidden" };
