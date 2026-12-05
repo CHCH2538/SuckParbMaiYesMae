@@ -15,7 +15,7 @@ import type { NextRequest, NextResponse } from "next/server";
  */
 const ENFORCED = true;
 
-const POLICY_HEADER = ENFORCED ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only";
+export const POLICY_HEADER = ENFORCED ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only";
 
 /** Every outside source the browser may reach, by name, with why. Nothing else is allowed. */
 const LINE_SOURCES = {
