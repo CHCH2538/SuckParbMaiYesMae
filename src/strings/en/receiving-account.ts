@@ -6,6 +6,8 @@ import type { Strings } from "@/strings";
 export const receivingAccount = {
   /** Kind of PromptPay ID, before the masked value. */
   kind: { phone: "Mobile", "national-id": "National ID", ewallet: "e-Wallet ID" },
+  /** SUC-53: the server can't save a PromptPay right now (no key in Production). Every screen that saves one. */
+  unavailable: "Can't save PromptPay right now. Try again later.",
   upload: {
     or: "or",
     button: "Upload my QR",
