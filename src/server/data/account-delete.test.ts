@@ -321,6 +321,13 @@ describe("deleteAccount: what else goes, and what survives a cut-off", () => {
     expect(fake.tables("pending_sign_ins").map((p) => p.$id)).toEqual(["p-mint"]);
   });
 
+  it("deletes the fresh sign-ins that hold their LINE user ID (SUC-59), and nobody else's", async () => {
+    await setup();
+    fake.tables("fresh_sessions").push({ $id: "f-guy", userId: GUY }, { $id: "f-guy-2", userId: GUY }, { $id: "f-mint", userId: MINT });
+    await deleteAccount.execute(fresh(guy()), CONFIRM);
+    expect(fake.tables("fresh_sessions").map((f) => f.$id)).toEqual(["f-mint"]);
+  });
+
   it("gives each Trip its own stand-in ID, so their rows in different Trips can't be linked", async () => {
     const { tripId } = await guyPaid();
     const { tripId: ownTripId } = await createTrip.execute(guy(), {

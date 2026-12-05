@@ -201,6 +201,8 @@ export const deleteAccount = defineMutation({
     await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.claims, queries: [Query.equal("userId", userId)] });
     // A sign-in waiting for "continue as <name>" (5 minutes) holds their LINE profile.
     await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.pendingSignIns, queries: [Query.equal("lineUserId", userId)] });
+    // The fresh sign-in this delete needed (SUC-59) holds their LINE user ID until the daily cleanup.
+    await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.freshSessions, queries: [Query.equal("userId", userId)] });
     await deleteClaudeGrantsOf(db, userId);
     await accountDeletion.deleteUser(userId);
   },
