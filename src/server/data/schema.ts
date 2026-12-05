@@ -644,8 +644,10 @@ export const SCHEMA: TableSpec[] = [
   },
   {
     // SUC-38: a person's own PromptPay, for Settlement transfers to them. One per account (their LINE
-    // user ID), reused across Trips, so it is not Trip data and the Trip delete job leaves it: the
-    // person removes it themselves (the row is deleted, not blanked). An account delete must remove it.
+    // user ID), reused across Trips, so it is not Trip data and the Trip delete job leaves it.
+    // The person removes the number themselves: it is blanked (null) and the row kept with only userId
+    // and changedAt, so a number added later counts as a change (SUC-48's notice); every read takes a
+    // row without a number as none set. PDPA: an account delete (when it exists) must delete the row.
     // Only Members who owe this person in a Trip's Settling phase ever get it, inside a QR.
     id: TABLES.accountPromptPay,
     name: "Account PromptPay",
@@ -654,9 +656,11 @@ export const SCHEMA: TableSpec[] = [
       // Normalized digits only, as pool_wallets.promptPayId: a Thai mobile number, a national ID, or a
       // 15-digit e-Wallet ID read from the person's own QR. No QR image, bank or account name.
       // Never queried, never logged, masked in the UI. Not encrypted (free plan; accepted risk, SUC-31).
-      { key: "promptPayId", type: "varchar", size: 15, required: true },
-      // SUC-48: when the person last changed the number (not a first save), so whoever owes them sees it
-      // for 7 days. Read only through getPayeeAccountChangedFor's gate.
+      // Null once removed (removeMyPromptPay).
+      { key: "promptPayId", type: "varchar", size: 15, required: false },
+      // SUC-48: when the person last changed the number (not a first save; a number added after a removed
+      // one is a change), so whoever owes them sees it for 7 days. Read only through
+      // getPayeeAccountChangedFor's gate.
       { key: "changedAt", type: "datetime", required: false },
     ],
     indexes: [{ key: "user", type: "unique", columns: ["userId"] }],
