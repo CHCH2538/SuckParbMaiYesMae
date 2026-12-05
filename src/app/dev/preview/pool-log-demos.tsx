@@ -13,6 +13,7 @@ import {
   POOL_ENTRIES,
   POOL_OPTIONS,
   POOL_TOTALS,
+  RECEIPT_MISSING_ENTRIES,
   STAGE2_ENTRIES,
   STAGE2_OPTIONS,
   STAGE2_TOTALS,
@@ -111,6 +112,19 @@ export function PoolLogDemos() {
           <PoolLogScreen
             totals={STAGE2_TOTALS}
             entries={STAGE2_ENTRIES.slice(0, 6)}
+            filters={{}}
+            filterOptions={STAGE2_OPTIONS}
+            basePath={BASE}
+            historyHref={HISTORY}
+            moreHref={poolLogMoreHref(BASE, {})}
+          />
+        </Screen>
+      </State>
+      <State label="SUC-63 no Receipt: a short title stays whole, the pill wraps under it">
+        <Screen title="บันทึกกองกลาง" back="#poollog">
+          <PoolLogScreen
+            totals={STAGE2_TOTALS}
+            entries={RECEIPT_MISSING_ENTRIES}
             filters={{}}
             filterOptions={STAGE2_OPTIONS}
             basePath={BASE}

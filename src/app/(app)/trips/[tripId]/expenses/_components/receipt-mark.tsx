@@ -30,7 +30,10 @@ export function ReceiptMarkedTitle({ children, missing }: { children: ReactNode;
   if (!missing) return <>{children}</>;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {children}
+      {/* ListRow's title breaks anywhere, which lets a flex item shrink to one letter ("tes / t" beside the
+          pill, SUC-63). break-word keeps a word whole, so the pill wraps under instead; a long unbroken
+          name still breaks at the row edge. */}
+      <span data-receipt-title className="[overflow-wrap:break-word]">{children}</span>
       {/* A space so a screen reader says the title and the pill as two phrases; flex hides it. */}{" "}
       <ReceiptMissingPill />
     </span>
