@@ -39,6 +39,8 @@ export const share = {
   settlementStarted: {
     title: "ทริปจบแล้ว ได้เวลาเคลียร์เงิน",
     alt: "{trip}: {title} · ใช้ไปทั้งหมด {total} · {count} รายการโอน",
+    /** Under 3 Members the total is left out (group rule, M6). */
+    altNoSpent: "{trip}: {title} · {count} รายการโอน",
     spent: "ใช้ไปทั้งหมด",
     transfers: "รายการโอน",
     transfersValue: "{count} รายการ",
@@ -58,6 +60,7 @@ export const share = {
   settlementClosed: {
     title: "เคลียร์ครบ ปิดทริป",
     alt: "{trip}: {title} · ใช้ไปทั้งหมด {total}",
+    altNoSpent: "{trip}: {title}",
     everyone: "ทุกคนเคลียร์ครบแล้ว",
     spent: "ใช้ไปทั้งหมด",
     open: "ดูสรุปทริป",
