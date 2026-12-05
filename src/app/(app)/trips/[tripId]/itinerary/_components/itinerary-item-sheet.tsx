@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { Link2, Trash2, Users } from "lucide-react";
 import { Banner, Button, Field, Icon, SelectField, Sheet, TextAreaField, buttonVariants } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format, type Strings } from "@/strings";
 import { formErrors } from "../../collections/_components/issues";
 import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 import { MAP_URL_MAX, NOTE_MAX, TITLE_MAX, dayLabel, dayNumber, isMapUrl, tripDays, type ItineraryEntry } from "./itinerary-order";
+import { useStrings } from "@/strings/client";
 
 export type ItineraryItemSheetProps = {
   /** Sent as the form's hidden `tripId`. */
@@ -39,8 +40,7 @@ export type ItineraryItemSheetProps = {
 };
 
 /** What the browser can say before the server does: a title, and a map link that is http(s). */
-function localIssues(title: string, mapUrl: string): Map<string, string> {
-  const t = getStrings().itinerary.form.issues;
+function localIssues(title: string, mapUrl: string, t: Strings["itinerary"]["form"]["issues"]): Map<string, string> {
   const issues = new Map<string, string>();
   if (!title.trim()) issues.set("title", t.title.required);
   if (mapUrl.trim()) {
@@ -62,7 +62,7 @@ export function ItineraryItemSheet({
   deleteHref,
   openerId,
 }: ItineraryItemSheetProps) {
-  const t = getStrings().itinerary;
+  const t = useStrings().itinerary;
   const f = t.form;
   const router = useRouter();
   useReturnFocus(openerId);
@@ -84,7 +84,7 @@ export function ItineraryItemSheet({
 
   const server = formErrors(state, f.issues, t.failed);
   const forbidden = state?.ok === false && state.error === "forbidden";
-  const local = localIssues(title, mapUrl);
+  const local = localIssues(title, mapUrl, f.issues);
   const fieldError = (path: string) => {
     const mine = checked.all || (path === "mapUrl" && checked.map) ? local.get(path) : undefined;
     return mine ?? server.fields.get(path);

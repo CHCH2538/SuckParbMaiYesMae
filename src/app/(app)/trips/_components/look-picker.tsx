@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { Field, TripTile, TripTiles } from "@/components/tp";
 import { suggestTripCode, tripCodeAirport } from "@/domain/trip-code";
-import { format, getStrings } from "@/strings";
+import { format, type Strings } from "@/strings";
 import { ColourPicker } from "./colour-picker";
 import { shuffleLook, suggestedCode, themeKey, typeCode, type LookDraft } from "./look-draft";
 import { categoryOf, StickerPicker } from "./sticker-picker";
+import { useLocale, useStrings } from "@/strings/client";
+import type { Locale } from "@/strings/locale";
 
 export type LookPickerProps = {
   value: LookDraft;
@@ -19,9 +21,8 @@ export type LookPickerProps = {
 };
 
 /** "ตามปลายทาง (สนามบินฮาเนดะ, โตเกียว) …": the hint naming the airport, when the code is an airport's. */
-function airportHelp(destination: string): string | null {
-  const t = getStrings().createTrip.look;
-  const named = tripCodeAirport(destination);
+function airportHelp(destination: string, t: Strings["createTrip"]["look"], locale: Locale): string | null {
+  const named = tripCodeAirport(destination, locale);
   if (!named) return null;
   const place = named.airport === named.city ? format(t.airport, named) : format(t.airportInCity, named);
   return format(t.codeFollowsAirport, { place });
@@ -32,7 +33,8 @@ function airportHelp(destination: string): string | null {
  * sticker. The same picker on Create trip and Trip settings.
  */
 export function LookPicker({ value, onChange, destination, preview, codeError }: LookPickerProps) {
-  const t = getStrings().createTrip.look;
+  const t = useStrings().createTrip.look;
+  const locale = useLocale();
   const [category, setCategory] = useState(() => categoryOf(value.sticker));
   const suggestion = suggestTripCode(destination);
 
@@ -59,7 +61,7 @@ export function LookPicker({ value, onChange, destination, preview, codeError }:
       ) : null}
     </>
   ) : suggestion ? (
-    airportHelp(destination) ?? t.codeFollows
+    airportHelp(destination, t, locale) ?? t.codeFollows
   ) : (
     t.codeNoSuggestion
   );

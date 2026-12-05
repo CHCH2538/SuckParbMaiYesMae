@@ -16,6 +16,7 @@ import { bahtText, memberLabel, splitLine } from "../../expenses/_components/exp
 import type { ExpenseActionResult } from "../../expenses/_components/types";
 import { SideNote } from "./side-mark";
 import type { ExpenseCategory, ExpenseMember, SideExpenseFormAction } from "./types";
+import { useStrings } from "@/strings/client";
 
 const TITLE_MAX = 80;
 const NOTE_MAX = 200;
@@ -125,7 +126,8 @@ export function SideExpenseForm({
   closeHref,
   openerId,
 }: SideExpenseFormProps) {
-  const t = getStrings().sideExpenses;
+  const strings = useStrings();
+  const t = strings.sideExpenses;
   const router = useRouter();
   useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
@@ -194,7 +196,7 @@ export function SideExpenseForm({
 
   const amountHelp = shares ? (
     <>
-      <span className="block text-[14px] leading-[1.45] font-semibold text-ink">{splitLine(shares)}</span>
+      <span className="block text-[14px] leading-[1.45] font-semibold text-ink">{splitLine(shares, strings.expenses)}</span>
       <span className="mt-0.5 block">
         {others.length > 0 ? format(t.form.owedBack, { count: others.length, amount: formatBaht(owedBack) }) : t.form.owedBackNone}
       </span>
@@ -247,7 +249,7 @@ export function SideExpenseForm({
             <p className="m-0 text-label">{t.form.paidBy}</p>
             <p className="m-0 flex min-h-11 items-center gap-3 text-[15px] leading-[1.35] font-semibold">
               <Avatar name={payer.displayName} size="sm" still />
-              {format(t.form.paidByValue, { name: memberLabel(payer) })}
+              {format(t.form.paidByValue, { name: memberLabel(payer, strings.expenses) })}
             </p>
           </div>
         ) : null}
@@ -304,11 +306,11 @@ export function SideExpenseForm({
                 value: m.memberId,
                 label: m.isLeft ? (
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {memberLabel(m)}{" "}
+                    {memberLabel(m, strings.expenses)}{" "}
                     <Pill icon={LogOut}>{t.form.left}</Pill>
                   </span>
                 ) : (
-                  memberLabel(m)
+                  memberLabel(m, strings.expenses)
                 ),
               }))}
             />

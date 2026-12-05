@@ -10,6 +10,7 @@ import { format, getStrings } from "@/strings";
 import { LeftPill } from "../../../_components/left-pill";
 import type { FormAction } from "../../collections/_components/types";
 import { cancelMoneyHolderRequestAction, proposeMoneyHolderAction, removeMemberAction } from "../actions";
+import { useStrings } from "@/strings/client";
 
 export type SheetStep = "actions" | "remove" | "holder" | "leave";
 
@@ -123,8 +124,8 @@ export function MemberSheet({
   bringBackAction,
   calls,
 }: Props) {
-  const t = getStrings().members;
-  const l = getStrings().leftMember;
+  const t = useStrings().members;
+  const l = useStrings().leftMember;
   const leaveFormId = useId();
   const backFormId = useId();
   const router = useRouter();

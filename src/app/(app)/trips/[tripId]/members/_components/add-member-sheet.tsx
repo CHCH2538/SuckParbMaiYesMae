@@ -4,12 +4,13 @@ import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link as LinkIcon, Plus, Users } from "lucide-react";
 import { Banner, Button, Field, Icon, Sheet, Toast } from "@/components/tp";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { addNameOnlyMemberAction } from "../actions";
+import { useStrings } from "@/strings/client";
 
 /** S16 "add": the Trip creator adds a name-only Member. */
 export function AddMemberSheet({ tripId }: { tripId: string }) {
-  const t = getStrings().members;
+  const t = useStrings().members;
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");

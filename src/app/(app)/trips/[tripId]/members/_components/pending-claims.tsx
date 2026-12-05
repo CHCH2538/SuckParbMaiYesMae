@@ -5,8 +5,9 @@ import { Banner, Button, List, ListRow, RowIcon, Section, Toast } from "@/compon
 import { Check, Clock } from "lucide-react";
 import type { ActionResult } from "@/lib/action-result";
 import type { MembersPage } from "@/server/data/members";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { approveClaimAction, rejectClaimAction } from "../actions";
+import { useStrings } from "@/strings/client";
 
 type Props = { tripId: string; claims: MembersPage["pendingClaims"] };
 
@@ -15,7 +16,7 @@ type Props = { tripId: string; claims: MembersPage["pendingClaims"] };
  * They get in only when the Trip creator says OK. Names only; the claimant's LINE user stays on the server.
  */
 export function PendingClaims({ tripId, claims }: Props) {
-  const t = getStrings().members;
+  const t = useStrings().members;
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [pending, startTransition] = useTransition();
