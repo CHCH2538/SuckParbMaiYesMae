@@ -93,12 +93,13 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       const after = paging.find((q) => q.method === "cursorAfter")?.values?.[0];
       const limit = paging.find((q) => q.method === "limit")?.values?.[0] as number | undefined;
       const start = after === undefined ? 0 : matching.findIndex((r) => r.$id === after) + 1;
-      return { total: matching.length, rows: matching.slice(start, limit === undefined ? undefined : start + limit) };
+      // Copies, as the real database sends: a test that changes the stored row later must not change what was read.
+      return { total: matching.length, rows: matching.slice(start, limit === undefined ? undefined : start + limit).map((r) => structuredClone(r)) };
     },
     async getRow({ tableId, rowId }: { tableId: string; rowId: string }) {
       const row = table(tableId).find((r) => r.$id === rowId);
       if (!row) throw Object.assign(new Error("not found"), { code: 404 });
-      return row;
+      return structuredClone(row);
     },
     async updateRow({ tableId, rowId, data }: { tableId: string; rowId: string; data: object }) {
       const row = table(tableId).find((r) => r.$id === rowId);
