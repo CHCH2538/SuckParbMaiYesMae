@@ -507,6 +507,22 @@ describe("recalculatedOn: the Bangkok day of the latest money-record change afte
     expect((await viewOf(guy(), tripId)).recalculatedOn).toBe("2027-01-15");
   });
 
+  it("counts a payment voided after the start: one that raced it moves a Balance (SUC-56 M5)", async () => {
+    const { tripId } = await started();
+    // voidPayment refuses once the Settlement has started, so only a void that raced the start lands here.
+    fake.tables("change_history").push({
+      $id: "void-race",
+      $createdAt: "2027-01-15T03:00:00.000Z",
+      tripId,
+      memberId: memberIdOf("แพร"),
+      action: "payment_voided",
+      targetId: "p-race",
+      fields: "[]",
+      reason: null,
+    });
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBe("2027-01-15");
+  });
+
   it("ignores what moves no Balance: Settlement marks, PromptPay changes, Left members", async () => {
     const { tripId, version, idOf } = await started();
     at("2027-01-14T03:00:00Z");

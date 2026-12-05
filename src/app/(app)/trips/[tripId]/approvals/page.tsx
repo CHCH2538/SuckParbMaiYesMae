@@ -23,6 +23,7 @@ import { AdvanceQueue, type AdvanceToReview } from "./_components/advance-card";
 import { ConfirmSlipSheet } from "./_components/confirm-slip-sheet";
 import { decisionToastText } from "./_components/decision-toast";
 import { RejectSlipSheet } from "./_components/reject-slip-sheet";
+import { slipBlocker } from "./_components/slip-blocker";
 import { SlipCard, slipOpenerId } from "./_components/slip-card";
 import { confirmSlipAction, rejectSlipAction } from "./actions";
 
@@ -113,7 +114,7 @@ export default async function ApprovalsPage({ params, searchParams }: PageProps<
           ) : undefined;
         }}
       />
-      {confirming && !confirming.isForEarlierHolder ? (
+      {confirming && !slipBlocker(confirming) ? (
         <ConfirmSlipSheet
           key={confirming.slipId}
           slip={confirming}

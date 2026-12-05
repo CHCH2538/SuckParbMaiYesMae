@@ -111,6 +111,8 @@ const home = (overrides: Partial<TripHomeView> = {}): TripHomeView => ({
       method: "cash",
       confirmedByName: "แพร",
       isEdited: false,
+      isVoided: false,
+      isVoidable: true,
     },
   ],
   ...overrides,
@@ -148,6 +150,8 @@ const slipWaiting: NonNullable<Queue>["slips"][number] = {
   holderChanged: false,
   needsBankCheck: false,
   isForEarlierHolder: false,
+  isFromRemovedMember: false,
+  settlingBlocked: false,
 };
 
 afterEach(cleanup);
@@ -227,6 +231,8 @@ describe("Trip home page (S06)", () => {
           holderChanged: false,
           needsBankCheck: false,
           isForEarlierHolder: false,
+          isFromRemovedMember: false,
+          settlingBlocked: false,
         },
       ],
     });

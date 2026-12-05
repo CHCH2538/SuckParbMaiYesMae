@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { isPayingEarly } from "@/domain/collections";
+import { isVoidablePayment, isVoidedPayment } from "@/domain/payments";
 import type { Satang } from "@/domain/money";
 import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
@@ -17,6 +18,7 @@ import {
   owedSatangOf,
   poolWalletRoles,
   standingOf,
+  writerMemberRow,
 } from "./collections";
 import { bahtAmount, choice, receivedDate } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
@@ -37,6 +39,11 @@ type PaymentRow = Models.Row & {
   memberId: string;
   amountSatang: number;
   status: "waiting" | "confirmed";
+  via: "manual" | "slip";
+  method?: "transfer" | "cash" | null;
+  receivedDate?: string;
+  /** SUC-56 M5: set once the Money holder voided it. */
+  voidedAt?: string | null;
 };
 type PoolWalletRow = Models.Row & {
   tripId: string;
@@ -305,7 +312,8 @@ export const recordPayment = defineMutation({
       if (!saved) throw error;
       const isSame =
         saved.tripId === input.tripId && saved.collectionId === input.collectionId && saved.memberId === input.memberId && saved.amountSatang === input.amount;
-      if (!isSame) throw new ForbiddenError("recordPayment");
+      // A voided payment doesn't count: "saved" would be a false answer.
+      if (!isSame || isVoidedPayment(saved)) throw new ForbiddenError("recordPayment");
     }
     return { paymentId };
   },
@@ -319,3 +327,133 @@ async function getPaymentRow(db: Ctx["db"], paymentId: string): Promise<PaymentR
     throw error;
   }
 }
+
+// ---------------------------------------------------------------- void (SUC-56 M5)
+
+/**
+ * The actor's Member row when they may void payments in this Trip: the Money holder (whose account
+ * the money went to, so who knows it never came), not a Left member, of a Trip that accepts changes
+ * (not Closed, not archived), with no new Money holder asked. Not the Trip creator.
+ */
+async function moneyHolderOfOpenTrip(ctx: Ctx, tripId: string) {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
+  const [trip, me, { holderId, pendingHolderId }] = await Promise.all([
+    getTripRecord(ctx.db, tripId),
+    writerMemberRow(ctx, tripId),
+    poolWalletRoles(ctx.db, tripId),
+  ]);
+  if (!trip || !acceptsChanges(trip) || !me || me.$id !== holderId || pendingHolderId !== null) return null;
+  return me;
+}
+
+/** A payment of this Trip the Money holder may void (domain/payments.ts), or null. */
+async function voidablePaymentOf(db: Ctx["db"], tripId: string, paymentId: string): Promise<PaymentRow | null> {
+  const payment = await getPaymentRow(db, paymentId);
+  return payment && payment.tripId === tripId && isVoidablePayment(payment) ? payment : null;
+}
+
+/**
+ * Once the Settlement has started, its transfers are worked out from the payments: a void would move
+ * them after people were told what to pay. The same moment as for Slips and recording (acceptsSlips).
+ */
+const voidSettling = () => new InvalidInputError("voidPayment", [{ path: "payment", code: "settling" }]);
+
+/** One void per payment, ever: a second write of it is a 409 and rolls its transaction back. */
+const voidChangeId = (paymentId: string) => createHash("sha256").update(`${paymentId}|void`).digest("hex").slice(0, 36);
+
+/** The Pool log: whether the viewer may void payments here now, so voidable rows open the confirm sheet. */
+export async function canVoidPaymentsFor(ctx: Ctx, tripId: string): Promise<boolean> {
+  return (await moneyHolderOfOpenTrip(ctx, tripId)) !== null && (await acceptsSlips(ctx.db, tripId));
+}
+
+export type VoidPaymentView = {
+  paymentId: string;
+  memberName: string;
+  collectionId: string;
+  collectionNumber: number;
+  satang: Satang;
+  method: "transfer" | "cash" | null;
+  receivedDate: string;
+};
+
+/** The confirm sheet: the payment as it was recorded. Null unless the viewer may void it now. */
+export async function getVoidPaymentFor(ctx: Ctx, tripId: string, paymentId: string): Promise<VoidPaymentView | null> {
+  if (!rowId.safeParse(paymentId).success || !(await canVoidPaymentsFor(ctx, tripId))) return null;
+  const payment = await voidablePaymentOf(ctx.db, tripId, paymentId);
+  if (!payment) return null;
+  const [members, collection] = await Promise.all([listMemberRows(ctx.db, tripId), getCollectionRow(ctx.db, tripId, payment.collectionId)]);
+  const member = members.find((m) => m.$id === payment.memberId);
+  if (!member || !collection) return null;
+  return {
+    paymentId: payment.$id,
+    memberName: member.name,
+    collectionId: collection.$id,
+    collectionNumber: collection.number,
+    satang: payment.amountSatang,
+    method: payment.method ?? null,
+    receivedDate: payment.receivedDate ?? "",
+  };
+}
+
+/**
+ * SUC-56 M5: the Money holder voids a payment recorded by hand (saved twice, or money that never
+ * came). The row stays, marked voided, and counts nowhere (domain/payments.ts); the Change history
+ * keeps who voided it, the amount, and the reason if one was given. Not once the Settlement has started.
+ */
+export const voidPayment = defineMutation({
+  name: "voidPayment",
+  input: z.object({
+    tripId: rowId,
+    paymentId: rowId,
+    reason: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .transform((reason) => reason || null),
+  }),
+  authorize: async (ctx, input) => {
+    if (!(await moneyHolderOfOpenTrip(ctx, input.tripId))) return false;
+    if (!(await voidablePaymentOf(ctx.db, input.tripId, input.paymentId))) return false;
+    // Only the Money holder learns why: the Settlement has started.
+    if (!(await acceptsSlips(ctx.db, input.tripId))) throw voidSettling();
+    return true;
+  },
+  run: async (ctx, input): Promise<{ paymentId: string }> => {
+    const { db } = ctx;
+    // Re-read just before writing: the holder, the Trip, the payment or the Settlement may have moved.
+    const [me, payment] = await Promise.all([moneyHolderOfOpenTrip(ctx, input.tripId), voidablePaymentOf(db, input.tripId, input.paymentId)]);
+    if (!me || !payment) throw new ForbiddenError("voidPayment");
+    if (!(await acceptsSlips(db, input.tripId))) throw voidSettling();
+    const { $id: transactionId } = await db.createTransaction();
+    try {
+      await db.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.payments,
+        rowId: payment.$id,
+        data: { voidedAt: new Date().toISOString(), voidedByMemberId: me.$id },
+        transactionId,
+      });
+      await addChange(
+        db,
+        {
+          tripId: input.tripId,
+          memberId: me.$id,
+          memberName: me.name,
+          rowId: voidChangeId(payment.$id),
+          action: "payment_voided",
+          targetId: payment.$id,
+          fields: [{ field: "amountSatang", before: payment.amountSatang, memberId: payment.memberId }],
+          ...(input.reason ? { reason: input.reason } : {}),
+        },
+        transactionId,
+      );
+      await db.updateTransaction({ transactionId, commit: true });
+    } catch (error) {
+      await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
+      // Voided by a send at the same moment: done already.
+      if (!isConflict(error)) throw error;
+    }
+    return { paymentId: payment.$id };
+  },
+});

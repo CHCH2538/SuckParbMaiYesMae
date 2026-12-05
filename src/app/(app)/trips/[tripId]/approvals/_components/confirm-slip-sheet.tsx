@@ -12,6 +12,7 @@ import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
 import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
+import { slipSenderName } from "./slip-blocker";
 
 export type ConfirmSlipSheetProps = {
   slip: SlipToReview;
@@ -46,7 +47,7 @@ export function ConfirmSlipSheet({ slip, action, closeHref, openerId, sentTime }
     formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid] [role="checkbox"]')?.focus();
   }, [state]);
 
-  const name = slip.memberName;
+  const name = slipSenderName(slip);
   const received = amount.trim() ? parseBaht(amount) : null;
   let status: string = c.statusHint;
   if (received !== null && received > 0) {

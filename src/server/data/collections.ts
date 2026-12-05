@@ -3,6 +3,7 @@ import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { collectionTotals, nextCollectionNumber, standingOf, type CollectionTotals, type PaymentStatus } from "@/domain/collections";
 import type { Satang } from "@/domain/money";
+import { isCountedPayment } from "@/domain/payments";
 import { bangkokToday } from "@/domain/trip-phase";
 import { addChange } from "./change-history";
 import { bahtAmount, dueDate, memberBahtAmount, optionalName } from "./fields";
@@ -36,6 +37,8 @@ type PaymentRow = Models.Row & {
   method: "transfer" | "cash" | null;
   recordedByMemberId: string | null;
   confirmedAt: string | null;
+  /** SUC-56 M5: voided by the Money holder; it counts nowhere. */
+  voidedAt?: string | null;
 };
 
 /** Enough for any Trip in v1 (the same cap as the Members screen). */
@@ -284,7 +287,7 @@ export async function getCollectionFor(
     const owedSatang = ownAmount.get(member.$id) ?? collection.amountSatang;
     const { paidSatang, status, remainingSatang } = standingOf(owedSatang, mine);
     const latest = mine
-      .filter((p) => p.status === "confirmed" && p.confirmedAt)
+      .filter((p) => isCountedPayment(p) && p.confirmedAt)
       .reduce<PaymentRow | undefined>((last, p) => (!last || p.confirmedAt! >= last.confirmedAt! ? p : last), undefined);
     return {
       memberId: member.$id,
