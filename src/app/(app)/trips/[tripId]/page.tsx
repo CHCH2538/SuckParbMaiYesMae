@@ -43,6 +43,14 @@ const CLOSE_OPENER_ID = "close-trip";
 /** How many of the latest Side expenses the Trip home shows. */
 const HOME_SIDE_EXPENSES = 3;
 
+/**
+ * SUC-63: seconds the browser keeps this page for a Link back to it (every screen's back button), so
+ * going back doesn't wait for the server again. Kept per browser, never shared between people. This
+ * person's own changes clear it at once (every Trip Server Action revalidates); someone else's show on the
+ * next visit after it runs out. Next.js's per-page form of staleTimes.dynamic, for this page only.
+ */
+export const unstable_dynamicStaleTime = 30;
+
 // S06 Trip home: every Member of the Trip sees it; anyone else gets "not found".
 export default async function TripPage({ params, searchParams }: PageProps<"/trips/[tripId]">) {
   await getLocale();
