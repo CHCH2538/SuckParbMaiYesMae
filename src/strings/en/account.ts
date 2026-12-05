@@ -4,6 +4,7 @@
 // and PromptPay go, and the records the others rely on stay. A Trip creator or Money holder of a Trip
 // that isn't Closed is told what to do first. Calm words: it's their right, not an alarm.
 import type { Strings } from "@/strings";
+import { DELETE_PHRASES } from "../delete-phrases";
 
 export const account = {
   title: "Account",
@@ -76,7 +77,7 @@ export const account = {
     signOut: "You're signed out right away",
     keepFirst: "Want a copy? Cancel, then download your data first.",
     /** Typed to confirm. Either language's phrase is accepted (matchesDeletePhrase). */
-    phrase: "delete my account",
+    phrase: DELETE_PHRASES.en,
     /** The quotes are part of the label; the phrase is typed without them. */
     field: "Type “{phrase}” to confirm",
     fieldHelp: "You can delete once it matches",
