@@ -5,6 +5,7 @@ import type { FormAction } from "../../trips/[tripId]/collections/_components/ty
 import { AccountDeleted } from "./account-deleted";
 import { AccountOverview, accountOpenerIds } from "./account-overview";
 import { DeleteAccountSheet, type DeleteAccountSheetProps } from "./delete-account-sheet";
+import { locales } from "@/strings";
 import { matchesDeletePhrase } from "./delete-phrase";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
@@ -76,18 +77,18 @@ const type = (value: string) => fireEvent.change(field(), { target: { value } })
 
 describe("DeleteAccountSheet: blocked", () => {
   const blockers: DeleteAccountSheetProps["blockers"] = [
-    { tripId: "a", tripName: "เชียงใหม่ ปีใหม่", role: "creator", href: "/trips/a" },
-    { tripId: "b", tripName: "ทริปทะเล", role: "holder", href: "/trips/b" },
-    { tripId: "c", tripName: "ญี่ปุ่น 2570", role: "both", href: "/trips/c" },
+    { tripId: "a", tripName: "เชียงใหม่ ปีใหม่", role: "creator", todo: "unarchive", href: "/trips/a" },
+    { tripId: "b", tripName: "ทริปทะเล", role: "holder", todo: "handOver", href: "/trips/b" },
+    { tripId: "c", tripName: "ญี่ปุ่น 2570", role: "both", todo: "close", href: "/trips/c" },
   ];
 
-  it("lists each Trip with what to do first, and holds no form", () => {
+  it("lists each Trip with exactly what to do first, and holds no form", () => {
     render(<DeleteAccountSheet {...base} blockers={blockers} />);
     expect(screen.getByRole("heading", { name: "ยังลบบัญชีไม่ได้" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /เชียงใหม่ ปีใหม่/ }).getAttribute("href")).toBe("/trips/a");
-    expect(screen.getByText("คุณเป็นคนสร้างทริป · ปิดทริปก่อน")).toBeTruthy();
-    expect(screen.getByText("คุณเป็นคนถือเงิน · ให้คนสร้างทริปปิดทริปก่อน")).toBeTruthy();
-    expect(screen.getByText("คุณเป็นคนสร้างทริปและคนถือเงิน · ปิดทริปก่อน")).toBeTruthy();
+    expect(screen.getByText("คุณเป็นคนสร้างทริป · เอาทริปกลับมาแล้วปิดทริป หรือลบทริปทิ้ง")).toBeTruthy();
+    expect(screen.getByText("คุณเป็นคนถือเงิน · ให้คนสร้างทริปเปลี่ยนคนถือเงิน หรือปิดหรือลบทริป")).toBeTruthy();
+    expect(screen.getByText("คุณเป็นคนสร้างทริปและคนถือเงิน · ปิดทริป หรือลบทริปทิ้ง")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: "ลบบัญชีถาวร" })).toBeNull();
     expect(document.querySelector("form")).toBeNull();
@@ -97,6 +98,14 @@ describe("DeleteAccountSheet: blocked", () => {
   it("wins over the fresh sign-in: a blocked person signs in for nothing", () => {
     render(<DeleteAccountSheet {...base} blockers={blockers} freshSignInSlot={<p>sign in again</p>} />);
     expect(screen.queryByText("sign in again")).toBeNull();
+  });
+
+  it("names a way out for every case, in Thai and English: deleting the Trip, or asking its Trip creator to", () => {
+    for (const [locale, wayOut] of [["th", /ลบทริป/], ["en", /delete/]] as const) {
+      const todo = locales[locale].account.blocked.todo;
+      expect(Object.keys(todo).sort()).toEqual(["askCreator", "close", "closeLater", "handOver", "unarchive"]);
+      for (const text of Object.values(todo)) expect(text).toMatch(wayOut);
+    }
   });
 });
 

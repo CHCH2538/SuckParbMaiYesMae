@@ -9,6 +9,7 @@ import { createAdminClient } from "../appwrite";
 import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows";
 import { addChange } from "./change-history";
 import { deleteClaimsOn } from "./claims";
+import { deleteClaudeGrantsOf } from "./claude-grants";
 import { moneyRecords } from "./members";
 import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
 import { inTransaction } from "./pool-expenses";
@@ -41,16 +42,12 @@ export const FORMER_MEMBER_NAME = locales.th.account.formerMember;
 export const accountDeletion: {
   /** Whether the session's LINE sign-in is recent enough to delete the account with. */
   isFreshSignIn(ctx: Ctx): Promise<boolean>;
-  /** Removes the person's Claude connections (SUC-29). */
-  deleteClaudeGrantsOf(userId: string): Promise<void>;
   /** Deletes the Appwrite account: its name, LINE picture (prefs) and every session. */
   deleteUser(userId: string): Promise<void>;
 } = {
   // TODO(SUC-59): use the server's "is this session fresh?" check once it lands. Until then this refuses
   // (fail closed): no account can be deleted without a fresh LINE sign-in.
   isFreshSignIn: async () => false,
-  // TODO(SUC-29): call deleteClaudeGrantsOf(userId) from #183 once it is on main. No grants exist before it.
-  deleteClaudeGrantsOf: async () => undefined,
   deleteUser: async (userId) => {
     try {
       await new Users(createAdminClient()).delete({ userId });
@@ -201,7 +198,7 @@ export const deleteAccount = defineMutation({
     }
     await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, queries: [Query.equal("userId", userId)] });
     await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.claims, queries: [Query.equal("userId", userId)] });
-    await accountDeletion.deleteClaudeGrantsOf(userId);
+    await deleteClaudeGrantsOf(db, userId);
     await accountDeletion.deleteUser(userId);
   },
 });
