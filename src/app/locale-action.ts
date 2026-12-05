@@ -4,10 +4,8 @@ import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE } from "@/server/auth/cookies";
 import { saveMyLocale } from "@/server/data/locale-pref";
-import { isLocale, LOCALE_COOKIE } from "@/strings/locale";
-
-/** About 400 days, the longest a browser keeps a cookie. */
-const LOCALE_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
+import { setLocaleCookie } from "@/server/locale";
+import { isLocale } from "@/strings/locale";
 
 /**
  * The language switch (SUC-30): `<button name="locale" value="th|en">` posts here (Server Action, so
@@ -19,16 +17,9 @@ export async function setLocaleAction(formData: FormData): Promise<void> {
   const locale = formData.get("locale");
   if (!isLocale(locale)) return;
 
-  const jar = await cookies();
-  jar.set(LOCALE_COOKIE, locale, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: LOCALE_COOKIE_MAX_AGE,
-  });
+  await setLocaleCookie(locale);
 
-  const secret = jar.get(SESSION_COOKIE)?.value;
+  const secret = (await cookies()).get(SESSION_COOKIE)?.value;
   if (secret) {
     try {
       await saveMyLocale(secret, locale);

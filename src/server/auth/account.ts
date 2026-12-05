@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { AppwriteException } from "node-appwrite";
+import { isLocale, LOCALE_PREF, type Locale } from "@/strings/locale";
 import type { Actor } from "../data/mutation";
 import type { LineProfile } from "./line";
 
@@ -26,8 +27,11 @@ export type AccountUsersApi = {
   createSession(params: { userId: string }): Promise<{ $id: string; secret: string; expire: string }>;
 };
 
-/** `id`: the Appwrite session ID (not a secret; a fresh session is recorded under a hash of it). */
-export type NewSession = { id: string; secret: string; expiresAt: Date };
+/**
+ * `id`: the Appwrite session ID (not a secret; a fresh session is recorded under a hash of it).
+ * `savedLocale`: the language the person saved in their prefs (SUC-30), or null for none or one we don't know.
+ */
+export type NewSession = { id: string; secret: string; expiresAt: Date; savedLocale: Locale | null };
 
 /** Only the server can set labels, so this marks accounts our LINE sign-in created. */
 export const LINE_ACCOUNT_LABEL = "line";
@@ -124,5 +128,6 @@ export async function signInLineProfile(profile: LineProfile, users: AccountUser
   }
 
   const session = await users.createSession({ userId });
-  return { id: session.$id, secret: session.secret, expiresAt: new Date(session.expire) };
+  const saved = account.prefs[LOCALE_PREF];
+  return { id: session.$id, secret: session.secret, expiresAt: new Date(session.expire), savedLocale: isLocale(saved) ? saved : null };
 }
