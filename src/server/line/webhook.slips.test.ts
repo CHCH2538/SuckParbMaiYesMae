@@ -23,6 +23,7 @@ import { joinTrip, markMemberLeft } from "../data/members";
 import type { Actor } from "../data/mutation";
 import { recordPayment } from "../data/payments";
 import { proposeMoneyHolder } from "../data/pool-wallets";
+import { startSettlement } from "../data/settlement";
 import { deleteExpiredSlipPicks } from "../data/slip-picks";
 import { rejectSlip } from "../data/slip-review";
 import { createTrip } from "../data/trips";
@@ -238,6 +239,15 @@ describe("in a 1:1 chat", () => {
     await sendImage(await slipImage("REF1010"), { userId: MINT });
     expect(last().messages).toEqual([{ type: "text", text: "กำลังเปลี่ยนคนถือเงิน รอคนถือเงินคนใหม่ตอบรับก่อน แล้วค่อยส่งสลิปมาอีกครั้ง" }]);
     expect(slips()).toHaveLength(2);
+  });
+
+  it("once the Settlement has started, a Slip is refused and the sender pointed to its transfers (SUC-56 M4)", async () => {
+    const { tripId } = await setup();
+    at("2027-04-08T03:00:00.000Z");
+    await startSettlement.execute(ton(), { tripId });
+    await sendImage(await slipImage("REF1013"), { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: "ตอนนี้กำลังเคลียร์เงินอยู่ ไม่ต้องส่งสลิปแล้ว โอนตามรายการในหน้าเคลียร์เงินในแอปได้เลย" }]);
+    expect(slips()).toHaveLength(0);
   });
 
   it("someone never signed in is asked to sign in, and someone in no Trip told so; nothing is downloaded", async () => {
