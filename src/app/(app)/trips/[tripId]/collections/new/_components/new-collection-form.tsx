@@ -5,11 +5,12 @@ import { ChevronDown, Wallet } from "lucide-react";
 import { Avatar, Banner, Button, Field, Icon } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { joinNames } from "../../../../_components/left-pill";
 import { DueHelp } from "../../_components/due-help";
 import { formErrors } from "../../_components/issues";
 import type { FormAction } from "../../_components/types";
+import { useStrings } from "@/strings/client";
 
 export type NewCollectionMember = { memberId: string; displayName: string };
 
@@ -60,7 +61,8 @@ function previewTotal(members: NewCollectionMember[], amount: string, overrides:
 
 /** S07: start a Collection. Same amount for everyone, with an optional per-Member override list. */
 export function NewCollectionForm({ members, leftMembers = [], collectionNumber, defaultDueDate, today, topUp, action }: NewCollectionFormProps) {
-  const t = getStrings().collections;
+  const strings = useStrings();
+  const t = strings.collections;
   const [state, formAction, isPending] = useActionState(action, null);
   // Controlled fields: React resets uncontrolled ones after every submit, and an error must keep them.
   // A top-up starts at the suggested amount, as the person would type it ("540").
@@ -175,7 +177,7 @@ export function NewCollectionForm({ members, leftMembers = [], collectionNumber,
       </div>
       {leftMembers.length > 0 ? (
         <p className="m-0 mt-2 text-small text-ink-muted">
-          {format(getStrings().leftMember.newCollectionNote, { names: joinNames(leftMembers.map((m) => m.displayName)) })}
+          {format(strings.leftMember.newCollectionNote, { names: joinNames(leftMembers.map((m) => m.displayName)) })}
         </p>
       ) : null}
 

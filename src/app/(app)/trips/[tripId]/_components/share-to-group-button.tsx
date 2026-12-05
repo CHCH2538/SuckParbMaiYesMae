@@ -6,7 +6,7 @@ import { Button, buttonVariants, Icon, Toast } from "@/components/tp";
 import type { ShareMessage } from "@/domain/share-cards";
 import { canShareToLine, shareToLine } from "@/lib/liff";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
+import { useStrings } from "@/strings/client";
 
 type Props = {
   /** What LINE sends with shareTargetPicker: a share card (C1, C2...) or text. */
@@ -27,7 +27,7 @@ type Props = {
  * message; everywhere else (and until LIFF answers) a plain link to LINE's share URL.
  */
 export function ShareToGroupButton({ messages, fallbackUrl, label, className, onResult }: Props) {
-  const t = getStrings().share;
+  const t = useStrings().share;
   const [canShare, setCanShare] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; isSent: boolean } | null>(null);

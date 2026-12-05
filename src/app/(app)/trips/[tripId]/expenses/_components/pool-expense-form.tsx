@@ -14,6 +14,7 @@ import { joinNames, LeftPill } from "../../../_components/left-pill";
 import { formErrors, type FormErrors } from "../../collections/_components/issues";
 import { bahtText, categoryKey, memberLabel, splitLine } from "./expense-format";
 import type { AddCategoryAction, ExpenseActionResult, ExpenseCategory, ExpenseFormAction, ExpenseMember } from "./types";
+import { useStrings } from "@/strings/client";
 
 const TITLE_MAX = 80;
 const NOTE_MAX = 200;
@@ -168,7 +169,8 @@ export function PoolExpenseForm(props: PoolExpenseFormProps) {
 export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
   const { members, categories, defaultCategoryId, today, initial, addCategory, action, closeHref, paidBySlot, receiptSlot } = props;
   const copy = props.kind === "advance" ? props.copy : null;
-  const t = getStrings().expenses;
+  const strings = useStrings();
+  const t = strings.expenses;
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, null);
   const isEdit = initial !== undefined;
@@ -244,7 +246,7 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
     <>
       {/* The share is what people check: ink and semibold once there is one, muted help before. */}
       <span className={cn("block", shares && "text-[14px] leading-[1.45] font-semibold text-ink")}>
-        {shares ? splitLine(shares) : t.form.amountHelp}
+        {shares ? splitLine(shares, t) : t.form.amountHelp}
       </span>
       {pool && overSatang > 0 ? (
         <span className="mt-1.5 flex items-start gap-1.5 border-l-4 border-sun pl-2 text-[14px] leading-[1.45] font-semibold text-ink">
@@ -389,7 +391,7 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
           {mode === "all" && left.length > 0 ? (
             // Says who ทุกคน leaves out, so the call is never a surprise (SUC-26).
             <p className="m-0 text-small text-ink-muted">
-              {format(getStrings().leftMember.picker.allNote, { names: joinNames(left.map((m) => m.displayName)) })}
+              {format(strings.leftMember.picker.allNote, { names: joinNames(left.map((m) => m.displayName)) })}
             </p>
           ) : null}
           {mode === "some" ? (
@@ -401,12 +403,12 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
                 labelledBy={pickLabelId}
                 value={chosen.filter((id) => !isLeftId(id))}
                 onValueChange={changeGroup(false)}
-                options={current.map((m) => ({ value: m.memberId, label: memberLabel(m) }))}
+                options={current.map((m) => ({ value: m.memberId, label: memberLabel(m, t) }))}
               />
               {left.length > 0 ? (
                 <>
                   <p id={leftLabelId} className="m-0 mt-1.5 text-small text-ink-muted">
-                    {getStrings().leftMember.picker.groupHelp}
+                    {strings.leftMember.picker.groupHelp}
                   </p>
                   <CheckChoices
                     labelledBy={leftLabelId}
@@ -418,7 +420,7 @@ export function ExpenseSheetForm(props: ExpenseSheetFormProps) {
                       value: m.memberId,
                       label: (
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {memberLabel(m)}
+                          {memberLabel(m, t)}
                           {/* A space so a screen reader says the name and the pill as two words; flex hides it. */}{" "}
                           <LeftPill />
                         </span>

@@ -4,8 +4,9 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { LogIn, Plus } from "lucide-react";
 import { Avatar, Banner, Button, RadioChoices, RowIcon } from "@/components/tp";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { joinTripAction } from "../actions";
+import { useStrings } from "@/strings/client";
 
 const NEW_PERSON = "new";
 
@@ -22,7 +23,8 @@ type Props = {
  * someone new is always a choice and is the default, so nobody takes a name by accident.
  */
 export function JoinForm({ token, inviterName, unclaimed, maxOpenTrips }: Props) {
-  const t = getStrings().members.join;
+  const strings = useStrings();
+  const t = strings.members.join;
   const router = useRouter();
   const [choice, setChoice] = useState(NEW_PERSON);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export function JoinForm({ token, inviterName, unclaimed, maxOpenTrips }: Props)
         router.refresh();
         return;
       }
-      setError(getStrings().members.errors[result.error === "failed" ? "failed" : "forbidden"]);
+      setError(strings.members.errors[result.error === "failed" ? "failed" : "forbidden"]);
       router.refresh();
     });
   };

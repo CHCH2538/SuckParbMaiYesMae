@@ -6,10 +6,11 @@ import { ArrowRight, Check } from "lucide-react";
 import { Banner, Button, Icon, Sheet, buttonVariants } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import type { FormAction } from "../[tripId]/collections/_components/types";
 import { emptyPromptPayEntry, type PromptPayEntry, type ReadQr } from "./promptpay-entry";
 import { PromptPayField } from "./promptpay-field";
+import { useStrings } from "@/strings/client";
 
 export type ChangePromptPayFormProps = {
   /** Sent as the form's hidden `tripId`. */
@@ -35,7 +36,8 @@ const idOf = (entry: PromptPayEntry): PromptPayId | null => (entry.kind === "qr"
  * one typed or from a QR, then a sheet that says what changes for Members before anything is saved.
  */
 export function ChangePromptPayForm({ tripId, current, currentLast4, action, readQr, cancelHref }: ChangePromptPayFormProps) {
-  const t = getStrings().receivingAccount;
+  const strings = useStrings();
+  const t = strings.receivingAccount;
   const c = t.change;
   const [entry, setEntry] = useState<PromptPayEntry>(emptyPromptPayEntry);
   const [confirming, setConfirming] = useState(false);
@@ -67,7 +69,7 @@ export function ChangePromptPayForm({ tripId, current, currentLast4, action, rea
         <span className="text-label">{c.current}</span>
         <p className="m-0 flex min-h-[52px] items-center border-2 border-dashed border-ink-muted px-3.5 text-body text-ink-muted">
           <span aria-hidden="true">{current}</span>
-          <span className="sr-only">{format(getStrings().pay.promptPayEnds, { digits: currentLast4 })}</span>
+          <span className="sr-only">{format(strings.pay.promptPayEnds, { digits: currentLast4 })}</span>
         </p>
       </div>
 

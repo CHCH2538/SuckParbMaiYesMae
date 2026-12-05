@@ -10,12 +10,13 @@ import { Amount, Banner, Button, Icon, Reason, buttonVariants } from "@/componen
 import { formatThaiDate } from "@/domain/thai-date";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { formErrors } from "../../../_components/issues";
 import { PICKED_IMAGE_MAX_BYTES, prepareSlipImage } from "@/lib/slip-image";
 import { SlipGlyph, SlipResult, SlipThumb } from "./slip-result";
 import { SlipStatus } from "./slip-status";
 import type { SlipAction, SlipContext, SlipOutcome, SlipView } from "./types";
+import { useStrings } from "@/strings/client";
 
 export type SlipSenderProps = SlipContext & {
   /** Bound by the page to this Trip and Collection. The form sends no IDs. */
@@ -32,7 +33,7 @@ const invalid = (path: string, code: string): Result => ({ ok: false, error: "in
 const objectUrl = (file: File) => (typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null);
 
 export function SlipSender({ action, previousRejection, ...context }: SlipSenderProps) {
-  const t = getStrings().slip;
+  const t = useStrings().slip;
   const router = useRouter();
   const holder = context.holder.displayName;
   const rootRef = useRef<HTMLDivElement>(null);
