@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { List, ListRow, Section, TopBar } from "@/components/tp";
-import { formatThaiDateRange } from "@/domain/thai-date";
+import { formatDateRange } from "@/domain/dates";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getReceivingAccountFor } from "@/server/data/pool-wallets";
@@ -20,7 +20,7 @@ import { getLocale, getRequestStrings } from "@/server/locale";
 // so it can let the group go (SUC-28), never on an archived one; archive, bring back and delete
 // (SUC-46) in every phase, Closed or archived too.
 export default async function TripSettingsPage({ params, searchParams }: PageProps<"/trips/[tripId]/settings">) {
-  await getLocale();
+  const locale = await getLocale();
   const { tripId } = await params;
   const query = await searchParams;
   await requireActor(`/trips/${encodeURIComponent(tripId)}/settings`);
@@ -53,7 +53,7 @@ export default async function TripSettingsPage({ params, searchParams }: PagePro
             tripId={trip.id}
             look={trip.look}
             destination={trip.destination}
-            preview={{ name: trip.name, meta: formatThaiDateRange(trip.startDate, trip.endDate) }}
+            preview={{ name: trip.name, meta: formatDateRange(trip.startDate, trip.endDate, locale) }}
           />
           {account ? (
             <div className="mb-6">

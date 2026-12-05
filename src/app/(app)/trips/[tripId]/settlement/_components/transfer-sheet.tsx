@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { Check, Clock, MessageCircleQuestion, RotateCw, Send } from "lucide-react";
 import { Amount, Banner, Button, Celebration, Icon, Pill, PromptPayQR, Sheet } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { formatThaiTime } from "@/domain/thai-date";
+import { formatTime } from "@/domain/dates";
 import { format } from "@/strings";
 import { useReturnFocus } from "../../collections/_components/return-focus";
 import { AccountChangedNotice, type AccountChangedNoticeProps } from "../../../_components/receiving-account";
 import { PartyFace, actorName, partyName } from "./settlement-parts";
 import { roleOf, type SettlementAction, type SettlementActionResult, type SettlementQr, type SettlementTransfer } from "./types";
-import { useStrings } from "@/strings/client";
+import { useLocale, useStrings } from "@/strings/client";
 
 export type TransferSheetProps = {
   transfer: SettlementTransfer;
@@ -44,6 +44,7 @@ export type TransferSheetProps = {
  * nothing is saved and the only way on is the latest.
  */
 export function TransferSheet(props: TransferSheetProps) {
+  const locale = useLocale();
   const { transfer: x, today, closeHref } = props;
   const t = useStrings().settlement;
   const router = useRouter();
@@ -98,7 +99,7 @@ export function TransferSheet(props: TransferSheetProps) {
           {format(t.done.line, { from: fromName, to: toName, amount: formatBaht(x.satang) })}
         </p>
         {x.receivedAt ? (
-          <p className="m-0 text-small text-ink-muted">{format(t.done.confirmedBy, { name: actorName(x.to), when: formatThaiTime(x.receivedAt, today) })}</p>
+          <p className="m-0 text-small text-ink-muted">{format(t.done.confirmedBy, { name: actorName(x.to), when: formatTime(x.receivedAt, today, locale) })}</p>
         ) : null}
       </div>
     );
@@ -149,7 +150,7 @@ export function TransferSheet(props: TransferSheetProps) {
         {sent ? (
           <p className="m-0 mt-4 flex items-start gap-2 text-[14px] leading-normal font-semibold">
             <Icon icon={Clock} className="mt-0.5 shrink-0" />
-            {format(t.pay.waiting, { name: receiver, when: x.sentAt ? formatThaiTime(x.sentAt, today) : "" })}
+            {format(t.pay.waiting, { name: receiver, when: x.sentAt ? formatTime(x.sentAt, today, locale) : "" })}
           </p>
         ) : (
           <p className="m-0 mt-4 flex items-start gap-2 text-[14px] leading-normal font-medium">
@@ -185,7 +186,7 @@ export function TransferSheet(props: TransferSheetProps) {
           <div className="mt-3">
             {x.status === "sent" && x.sentAt ? (
               <Pill variant="wait" className="h-auto min-h-7 py-1 whitespace-normal">
-                {format(t.receive.sentAt, { name: payer, when: formatThaiTime(x.sentAt, today) })}
+                {format(t.receive.sentAt, { name: payer, when: formatTime(x.sentAt, today, locale) })}
               </Pill>
             ) : (
               <p className="m-0 text-small text-ink-muted">{format(t.receive.notSent, { name: payer })}</p>

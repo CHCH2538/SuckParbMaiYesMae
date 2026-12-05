@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Archive, Clock, Link as LinkIcon, Lock } from "lucide-react";
 import { Avatar, buttonVariants, ResultState, type ResultStateProps } from "@/components/tp";
-import { formatThaiDateRange } from "@/domain/thai-date";
+import { formatDateRange } from "@/domain/dates";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getJoinPreview } from "@/server/data/members";
@@ -20,7 +20,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 // S05 Join trip. The link is /join/<token>. Signed-out visitors are sent through LINE sign-in by the
 // proxy and come back here (returnTo).
 export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
-  await getLocale();
+  const locale = await getLocale();
   const { token } = await params;
   await requireActor(`/join/${encodeURIComponent(token)}`);
   const preview = await getJoinPreview(await getDataContext(), token);
@@ -48,7 +48,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[token]">) {
       <p className="m-0 mt-4 text-small text-ink-muted">{inviterName ? format(t.invitedBy, { name: inviterName }) : t.invited}</p>
       <h1 className="m-0 text-heading">{trip.name}</h1>
       <p className="m-0 text-small text-ink-muted">
-        {trip.destination} · {formatThaiDateRange(trip.startDate, trip.endDate)}
+        {trip.destination} · {formatDateRange(trip.startDate, trip.endDate, locale)}
       </p>
       {unclaimed.length === 0 ? (
         <section className="mt-space-5 border-t-2 border-ink pt-3">

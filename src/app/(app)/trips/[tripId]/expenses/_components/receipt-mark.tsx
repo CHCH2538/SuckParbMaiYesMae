@@ -2,12 +2,12 @@
 import type { ReactNode } from "react";
 import { ReceiptText, ShieldCheck } from "lucide-react";
 import { Icon, Pill } from "@/components/tp";
-import { formatThaiTime } from "@/domain/thai-date";
+import { formatTime } from "@/domain/dates";
 import { cn } from "@/lib/utils";
 import { format } from "@/strings";
 import { memberLabel } from "./expense-format";
 import type { ExpenseMember } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 /**
  * "ขาดใบเสร็จ": a Pool expense with neither a Receipt nor a waiver. The unpaid pill's dashed outline
@@ -50,6 +50,7 @@ export type ReceiptWaivedLineProps = {
  * Solid ink rule on the left and a shield: settled, on purpose, by a named person.
  */
 export function ReceiptWaivedLine({ by, at, className }: ReceiptWaivedLineProps) {
+  const locale = useLocale();
   const t = useStrings().receipts.waived;
   return (
     <p className={cn("m-0 flex items-start gap-2.5 border-l-4 border-ink py-1 pl-3", className)}>
@@ -58,7 +59,7 @@ export function ReceiptWaivedLine({ by, at, className }: ReceiptWaivedLineProps)
         <span className="block text-[15px] leading-[1.4] font-semibold [overflow-wrap:anywhere]">
           {format(t.line, { name: memberLabel(by) })}
         </span>
-        <span className="block text-small text-ink-muted">{format(t.when, { time: formatThaiTime(at, "") })}</span>
+        <span className="block text-small text-ink-muted">{format(t.when, { time: formatTime(at, "", locale) })}</span>
       </span>
     </p>
   );

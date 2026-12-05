@@ -3,14 +3,14 @@ import Link from "next/link";
 import { HandCoins, Lock, Plus } from "lucide-react";
 import { Amount, Icon, List, ListRow, Section, TopBar, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import { memberLabel } from "../../expenses/_components/expense-format";
 import { DayHeading, ResultBlock } from "../../pool-log/_components/day-group";
 import { SideNote, SideTile } from "./side-mark";
 import type { SideExpenseRowData } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 type Strings = ReturnType<typeof getStrings>["sideExpenses"];
 
@@ -41,9 +41,10 @@ export type SideExpenseRowProps = {
  * paid and how many share it, then the whole amount and what it means for the viewer in words.
  */
 export function SideExpenseRow({ row, showDay, id }: SideExpenseRowProps) {
+  const locale = useLocale();
   const t = useStrings().sideExpenses.list.row;
   const mine = viewerLine(row, t);
-  const day = showDay ? formatThaiDate(row.spentOn) : null;
+  const day = showDay ? formatDate(row.spentOn, locale) : null;
   return (
     <ListRow
       id={id}
