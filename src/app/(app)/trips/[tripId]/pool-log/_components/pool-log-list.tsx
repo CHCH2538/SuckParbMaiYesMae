@@ -2,22 +2,23 @@ import type { ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Amount, List, ListRow, RowIcon } from "@/components/tp";
 import { bangkokDay, formatThaiDate } from "@/domain/thai-date";
+import { hasOwnCollectionName } from "@/domain/collection-name";
 import { format, getStrings } from "@/strings";
 import { ReceiptMarkedTitle } from "../../expenses/_components/receipt-mark";
 import { DayHeading, groupByDay } from "./day-group";
 import { ENTRY_DIRECTION, type PoolLogEntry, type PoolLogMemberRef } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 type Strings = ReturnType<typeof getStrings>;
 
 /** "นุ่น" or "นุ่น (ฉัน)". */
-export function memberName(member: PoolLogMemberRef, t: Strings["poolLog"] = getStrings().poolLog): string {
+export function memberName(member: PoolLogMemberRef, t: Strings["poolLog"]): string {
   return member.isViewer ? format(t.viewer, { name: member.displayName }) : member.displayName;
 }
 
-/** A Collection's own name, only when it is not the default "เก็บเงินรอบที่ n". */
+/** A Collection's own name, only when it is not the default "เก็บเงินรอบที่ n" (SUC-30: in any language). */
 export function customCollectionName(collection: { collectionNumber: number; name: string }): string | null {
-  const fallback = format(getStrings().collections.defaultName, { number: collection.collectionNumber });
-  return collection.name.trim() && collection.name !== fallback ? collection.name : null;
+  return hasOwnCollectionName(collection.name, collection.collectionNumber) ? collection.name : null;
 }
 
 const join = (...parts: Array<string | null | false | undefined>) => parts.filter(Boolean).join(" · ");
@@ -30,7 +31,8 @@ export type PoolLogRowProps = {
 
 /** One movement: tile (round in, square out), who and what, the signed amount and its direction in words. */
 export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
-  const t = getStrings().poolLog;
+  const strings = useStrings();
+  const t = strings.poolLog;
   const direction = ENTRY_DIRECTION[entry.kind];
   const day = showDay ? formatThaiDate(bangkokDay(entry.at)) : null;
 
@@ -43,7 +45,7 @@ export function PoolLogRow({ entry, showDay }: PoolLogRowProps) {
         entry.via === "slip"
           ? format(t.row.slip, { name: entry.confirmedByName })
           : join(format(t.row.manual, { name: entry.confirmedByName }), entry.method && t.method[entry.method]);
-      sub = join(day, customCollectionName(entry.collection), by, entry.isEdited && t.row.edited, entry.isVoided && getStrings().voidPayment.voided);
+      sub = join(day, customCollectionName(entry.collection), by, entry.isEdited && t.row.edited, entry.isVoided && strings.voidPayment.voided);
       break;
     }
     case "poolExpense": {

@@ -5,8 +5,9 @@ import { getDataContext } from "@/server/data";
 import { getPayFor } from "@/server/data/payments";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { qrSvg } from "@/server/qr-svg";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { PaySheet } from "./_components/pay-sheet";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 // S09 Pay: the viewer's own amount still owed for this Collection, as a PromptPay QR to the Money
 // holder. Members only ("not found" otherwise). The amount and the QR come from the server's records;
@@ -14,6 +15,7 @@ import { PaySheet } from "./_components/pay-sheet";
 // While a new Money holder is asked, there is no QR: nobody knows yet whose account to pay. While a
 // Slip waits for the Money holder, the Member is not asked to pay again: S10 shows the Slip instead.
 export default async function PayPage({ params }: PageProps<"/trips/[tripId]/collections/[collectionId]/pay">) {
+  await getLocale();
   const { tripId, collectionId } = await params;
   const collectionPath = `/trips/${encodeURIComponent(tripId)}/collections/${encodeURIComponent(collectionId)}`;
   await requireActor(`${collectionPath}/pay`);
@@ -25,7 +27,7 @@ export default async function PayPage({ params }: PageProps<"/trips/[tripId]/col
   if (view.state === "nothing" || view.state === "view_only" || view.state === "trip_ended") redirect(collectionPath);
   if (view.state === "slip_waiting") redirect(`${collectionPath}/slip`);
   if (view.state === "holder_changing") {
-    const t = getStrings().pay;
+    const t = getRequestStrings().pay;
     return (
       <main className="flex flex-1 flex-col">
         <TopBar title={t.title} backHref={collectionPath} />
@@ -37,7 +39,7 @@ export default async function PayPage({ params }: PageProps<"/trips/[tripId]/col
   // A Member only (getPayFor checked): the receiving account changed lately, so an old saved QR is stale.
   const accountChanged = await getAccountChangedNotice(ctx.db, tripId);
   // The sheet's scrim covers this Collection's TopBar, not an empty page (B-25, from a LINE card link).
-  const t = getStrings();
+  const t = getRequestStrings();
   const title = view.collection.name?.trim() || format(t.pay.collection, { number: view.collection.number });
   return (
     <main className="flex flex-1 flex-col">

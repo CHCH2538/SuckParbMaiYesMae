@@ -4,9 +4,10 @@ import { ReceiptText, ShieldCheck } from "lucide-react";
 import { Icon, Pill } from "@/components/tp";
 import { formatThaiTime } from "@/domain/thai-date";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { memberLabel } from "./expense-format";
 import type { ExpenseMember } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 /**
  * "ขาดใบเสร็จ": a Pool expense with neither a Receipt nor a waiver. The unpaid pill's dashed outline
@@ -15,7 +16,7 @@ import type { ExpenseMember } from "./types";
 export function ReceiptMissingPill({ className }: { className?: string }) {
   return (
     <Pill variant="unpaid" icon={ReceiptText} className={className}>
-      {getStrings().receipts.missing.pill}
+      {useStrings().receipts.missing.pill}
     </Pill>
   );
 }
@@ -49,7 +50,7 @@ export type ReceiptWaivedLineProps = {
  * Solid ink rule on the left and a shield: settled, on purpose, by a named person.
  */
 export function ReceiptWaivedLine({ by, at, className }: ReceiptWaivedLineProps) {
-  const t = getStrings().receipts.waived;
+  const t = useStrings().receipts.waived;
   return (
     <p className={cn("m-0 flex items-start gap-2.5 border-l-4 border-ink py-1 pl-3", className)}>
       <Icon icon={ShieldCheck} size={20} className="mt-0.5 shrink-0" />

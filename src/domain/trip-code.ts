@@ -3,6 +3,7 @@
  * main airport (Mumbai → BOM) and follows the destination until the Trip creator types their own.
  * Used in the browser (live suggestion) and on the server (validation), so no server-only imports.
  */
+import type { Locale } from "@/strings/locale";
 
 export function isTripCode(value: string): boolean {
   return /^[A-Z]{3}$/.test(value);
@@ -207,7 +208,60 @@ const AIRPORT_NAMES: Readonly<Record<string, string>> = {
   YYZ: "เพียร์สัน",
 };
 
+/** The same airports in English (SUC-30), where the name isn't the city's. */
+const AIRPORT_NAMES_EN: Readonly<Record<string, string>> = {
+  BKK: "Suvarnabhumi",
+  UTP: "U-Tapao",
+  HND: "Haneda",
+  KIX: "Kansai",
+  CTS: "New Chitose",
+  NGO: "Chubu",
+  OKA: "Naha",
+  ICN: "Incheon",
+  PUS: "Gimhae",
+  TPE: "Taoyuan",
+  PVG: "Pudong",
+  TFU: "Tianfu",
+  KMG: "Changshui",
+  CAN: "Baiyun",
+  SZX: "Bao'an",
+  XIY: "Xianyang",
+  CKG: "Jiangbei",
+  UBN: "Chinggis Khaan",
+  SIN: "Changi",
+  DPS: "Ngurah Rai",
+  CGK: "Soekarno-Hatta",
+  HAN: "Noi Bai",
+  SGN: "Tan Son Nhat",
+  CXR: "Cam Ranh",
+  VTE: "Wattay",
+  MNL: "Ninoy Aquino",
+  CEB: "Mactan-Cebu",
+  MPH: "Caticlan",
+  BOM: "Chhatrapati Shivaji",
+  DEL: "Indira Gandhi",
+  KTM: "Tribhuvan",
+  PBH: "Paro",
+  CMB: "Bandaranaike",
+  MLE: "Velana",
+  DOH: "Hamad",
+  NAV: "Nevsehir",
+  LHR: "Heathrow",
+  CDG: "Charles de Gaulle",
+  FCO: "Fiumicino",
+  MXP: "Malpensa",
+  VCE: "Marco Polo",
+  AMS: "Schiphol",
+  KEF: "Keflavik",
+  ARN: "Arlanda",
+  JFK: "JFK",
+  ORD: "O'Hare",
+  YYZ: "Pearson",
+};
+
 const isLatin = (name: string) => /^[a-z' ]+$/.test(name);
+const isThai = (name: string) => /[฀-๿]/.test(name);
+const titleCase = (name: string) => name.replace(/(^|[ '-])([a-z])/g, (_, before: string, letter: string) => before + letter.toUpperCase());
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Every name, longest first, so "chiang rai" wins over a shorter name inside it. */
@@ -235,14 +289,22 @@ export function suggestTripCode(destination: string): string | null {
 }
 
 /**
- * Where suggestTripCode's code comes from, in Thai: the airport and the city it serves
- * (โตเกียว → ฮาเนดะ, โตเกียว). Null when the code is not an airport's (the first three letters).
+ * Where suggestTripCode's code comes from: the airport and the city it serves, in Thai
+ * (โตเกียว → ฮาเนดะ, โตเกียว) or English (Haneda, Tokyo). Null when the code is not an airport's (the
+ * first three letters).
  */
-export function tripCodeAirport(destination: string): { airport: string; city: string } | null {
+export function tripCodeAirport(destination: string, locale: Locale = "th"): { airport: string; city: string } | null {
   const code = airportIn(normalized(destination));
   const names = PLACES.find(([c]) => c === code)?.[1];
-  const city = names?.find((name) => !isLatin(name));
-  if (!code || !city) return null;
+  if (!code || !names) return null;
+  if (locale === "en") {
+    const english = names.find((name) => !isThai(name));
+    if (!english) return null;
+    const city = titleCase(english);
+    return { airport: AIRPORT_NAMES_EN[code] ?? city, city };
+  }
+  const city = names.find((name) => !isLatin(name));
+  if (!city) return null;
   return { airport: AIRPORT_NAMES[code] ?? city, city };
 }
 

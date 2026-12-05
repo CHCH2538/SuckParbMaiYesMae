@@ -11,6 +11,7 @@ import { format, getStrings } from "@/strings";
 import type { FormAction } from "../[tripId]/collections/_components/types";
 import { emptyPromptPayEntry, type PromptPayEntry, type ReadQr } from "./promptpay-entry";
 import { PromptPayField } from "./promptpay-field";
+import { useStrings } from "@/strings/client";
 
 /** The account on file now: masked only, with its last 4 digits for screen readers and the "same" check. */
 export type MyPromptPayCurrent = { kind: PromptPayId["kind"]; masked: MaskedPromptPayId; last4: string };
@@ -28,7 +29,7 @@ export type MyPromptPayRowProps = {
  * is owed money, and on the website Account (S18). Says what is on file, or why to add one.
  */
 export function MyPromptPayRow({ current, href, className }: MyPromptPayRowProps) {
-  const t = getStrings();
+  const t = useStrings();
   const r = t.myPromptPay.row;
   return (
     <List className={className}>
@@ -91,7 +92,8 @@ function errorOf(state: ActionResult | null, t: ReturnType<typeof getStrings>["m
  * sheet saying payers will get no QR). Removing loses no money, so it is the normal button style.
  */
 export function MyPromptPayForm({ current, saveAction, removeAction, readQr, cancelHref }: MyPromptPayFormProps) {
-  const t = getStrings().myPromptPay;
+  const strings = useStrings();
+  const t = strings.myPromptPay;
   const [editing, setEditing] = useState(current === null);
   const [entry, setEntry] = useState<PromptPayEntry>(emptyPromptPayEntry);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -150,9 +152,9 @@ export function MyPromptPayForm({ current, saveAction, removeAction, readQr, can
               <span aria-hidden="true" className="block font-display text-[19px] leading-[1.3] font-bold whitespace-nowrap">
                 {current.masked}
               </span>
-              <span className="block text-small text-ink-muted">{getStrings().receivingAccount.kind[current.kind]}</span>
+              <span className="block text-small text-ink-muted">{strings.receivingAccount.kind[current.kind]}</span>
               <span className="sr-only">
-                {format(getStrings().receivingAccount.confirm.toSr, { kind: getStrings().receivingAccount.kind[current.kind], digits: current.last4 })}
+                {format(strings.receivingAccount.confirm.toSr, { kind: strings.receivingAccount.kind[current.kind], digits: current.last4 })}
               </span>
             </span>
             {!editing ? (

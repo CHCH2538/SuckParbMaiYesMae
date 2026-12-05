@@ -6,11 +6,12 @@ import { Check, Clock, MessageCircleQuestion, RotateCw, Send } from "lucide-reac
 import { Amount, Banner, Button, Celebration, Icon, Pill, PromptPayQR, Sheet } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiTime } from "@/domain/thai-date";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { useReturnFocus } from "../../collections/_components/return-focus";
 import { AccountChangedNotice, type AccountChangedNoticeProps } from "../../../_components/receiving-account";
 import { PartyFace, actorName, partyName } from "./settlement-parts";
 import { roleOf, type SettlementAction, type SettlementActionResult, type SettlementQr, type SettlementTransfer } from "./types";
+import { useStrings } from "@/strings/client";
 
 export type TransferSheetProps = {
   transfer: SettlementTransfer;
@@ -44,7 +45,7 @@ export type TransferSheetProps = {
  */
 export function TransferSheet(props: TransferSheetProps) {
   const { transfer: x, today, closeHref } = props;
-  const t = getStrings().settlement;
+  const t = useStrings().settlement;
   const router = useRouter();
   useReturnFocus(props.openerId);
   const [open, setOpen] = useState(true);

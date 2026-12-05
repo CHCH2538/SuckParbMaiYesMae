@@ -6,10 +6,11 @@ import { Check, History, Pencil, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, List, ListRow, Pill, RowIcon, Section, TopBar } from "@/components/tp";
 import type { Satang } from "@/domain/money";
 import { formatThaiDate, formatThaiTime } from "@/domain/thai-date";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { LeftPill } from "../../../_components/left-pill";
 import { categoryIcon, memberLabel, perPersonText } from "./expense-format";
 import type { ExpenseCategory, ExpenseMember } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type ExpenseDetailProps = {
   expense: {
@@ -63,7 +64,7 @@ function DangerIcon() {
 
 /** S13: one Pool expense. What it was, how it was split and each Member's share; manage links for the creator or holder. */
 export function ExpenseDetail({ expense, manage, historyHref, backHref, receiptSlot }: ExpenseDetailProps) {
-  const t = getStrings().expenses.detail;
+  const t = useStrings().expenses.detail;
   const count = expense.shares.length;
   const perPerson = count > 0 ? perPersonText(expense.shares.map((s) => ({ memberId: s.member.memberId, satang: s.satang }))) : null;
   // "" never matches a day, so the time always carries its day: "4 เม.ย. 12:40 น.".

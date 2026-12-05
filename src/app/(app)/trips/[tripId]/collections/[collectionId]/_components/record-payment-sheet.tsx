@@ -6,10 +6,11 @@ import { TriangleAlert, Users } from "lucide-react";
 import { Amount, Avatar, Banner, Button, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { thaiDateLabel } from "@/domain/thai-date";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { formErrors } from "../../_components/issues";
 import { useReturnFocus } from "../../_components/return-focus";
 import type { FormAction } from "../../_components/types";
+import { useStrings } from "@/strings/client";
 
 export type RecordPaymentSheetProps = {
   member: { memberId: string; displayName: string };
@@ -42,7 +43,9 @@ const NOTE_MAX = 200;
 
 /** S08 record: the Trip creator or Money holder records a payment by hand (cash, a lost Slip, a part payment). */
 export function RecordPaymentSheet({ member, owedSatang, today, action, closeHref, openerId, holderName, requestKey }: RecordPaymentSheetProps) {
-  const t = getStrings().collections;
+  const strings = useStrings();
+  const t = strings.collections;
+  const tryLater = strings.limits.tryLater;
   const router = useRouter();
   useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
@@ -52,7 +55,7 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
   const [note, setNote] = useState("");
   const [key] = useState(requestKey);
 
-  const errors = formErrors(state, t.record.issues, t.failed);
+  const errors = formErrors(state, t.record.issues, t.failed, undefined, tryLater);
   const formRef = useRef<HTMLFormElement>(null);
   const touched = useRef(false);
   useEffect(() => {
