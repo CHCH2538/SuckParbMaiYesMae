@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Banner, buttonVariants, TopBar } from "@/components/tp";
+import { collectionName } from "@/domain/collection-name";
 import { formatBaht } from "@/domain/money";
 import { collectionStartedCard } from "@/domain/share-cards";
 import { bangkokToday } from "@/domain/trip-phase";
@@ -50,8 +51,9 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   const [view, trip] = await Promise.all([getCollectionFor(ctx, tripId, collectionId, today), getTripFor(ctx, tripId)]);
   if (!view || !trip) notFound();
 
-  const t = getRequestStrings().collections;
-  const name = view.name ?? format(t.defaultName, { number: view.number });
+  const strings = getRequestStrings();
+  const t = strings.collections;
+  const name = collectionName(view.name, view.number, strings);
   // While a new Money holder is asked, or once the Settlement has started (SUC-56 M5), nothing can be
   // recorded (the server refuses too).
   const isSettling = view.canManage && !(await acceptsSlips(ctx.db, tripId));

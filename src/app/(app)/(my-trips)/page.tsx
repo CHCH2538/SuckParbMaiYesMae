@@ -1,16 +1,18 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Archive, Lock, Plus } from "lucide-react";
-import { AddTripTile, Button, buttonVariants, Icon, Sticker, TopBar, TripTile, TripTiles, type TripTileProps } from "@/components/tp";
+import { AddTripTile, Button, buttonVariants, Icon, LanguageSwitch, Sticker, TopBar, TripTile, TripTiles, type TripTileProps } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { formatThaiDateRange } from "@/domain/thai-date";
+import { formatDateRange } from "@/domain/dates";
 import type { TripPhase } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { listTripsFor, type TripCard } from "@/server/data/trips";
 import { format } from "@/strings";
+import type { Locale } from "@/strings/locale";
 import { isInsideLine } from "@/lib/inside-line";
 import { themeKey } from "../trips/_components/look-draft";
+import { setLocaleAction } from "../../locale-action";
 import { signOut } from "../actions";
 import { SavedToast } from "../trips/[tripId]/collections/[collectionId]/_components/saved-toast";
 import { dealt } from "./_components/deal";
@@ -25,7 +27,7 @@ const sectionOf = (trip: TripCard): Section => (trip.archived ? "archived" : tri
 // settling, closed). A Trip in its Trip phase gets a wide tile; Create trip is the dashed tile among
 // the Pre-trip ones. The tiles deal in one after another when the screen opens (deal.ts).
 export default async function HomePage({ searchParams }: PageProps<"/">) {
-  await getLocale();
+  const locale = await getLocale();
   await requireActor("/");
   const deletedTrip = (await searchParams).deletedTrip === "1";
   const strings = getRequestStrings();
@@ -56,7 +58,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             </h2>
             <TripTiles>
               {inSection.map((trip, i) => (
-                <TripTile key={trip.id} {...tileProps(trip)} {...dealt(first + i)} />
+                <TripTile key={trip.id} {...tileProps(trip, locale)} {...dealt(first + i)} />
               ))}
               {section === "pre-trip" ? (
                 <AddTripTile href="/trips/new" label={strings.home.createTrip} {...dealt(first + inSection.length)} />
@@ -69,13 +71,17 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       {/* After a delete (SUC-46): the Trip is gone, so the toast shows here. */}
       {deletedTrip ? <SavedToast message={strings.tripLifecycle.toast.deleted} clearHref="/" /> : null}
 
-      {insideLine ? null : (
-        <form action={signOut} className="mt-auto self-center pt-8">
-          <Button type="submit" variant="ghost" size="sm">
-            {strings.home.signOut}
-          </Button>
-        </form>
-      )}
+      {/* SUC-30: the language switch shows inside LINE too; sign-out stays website-only. */}
+      <div className="mt-auto flex flex-col items-center gap-2 pt-8">
+        <LanguageSwitch current={locale} action={setLocaleAction} />
+        {insideLine ? null : (
+          <form action={signOut}>
+            <Button type="submit" variant="ghost" size="sm">
+              {strings.home.signOut}
+            </Button>
+          </form>
+        )}
+      </div>
     </main>
   );
 }
@@ -96,9 +102,9 @@ function dealSections(trips: TripCard[]) {
   });
 }
 
-function tileProps(trip: TripCard): TripTileProps {
+function tileProps(trip: TripCard, locale: Locale): TripTileProps {
   const strings = getRequestStrings();
-  const meta = `${formatThaiDateRange(trip.startDate, trip.endDate)} · ${format(strings.home.members, { count: trip.memberCount })}`;
+  const meta = `${formatDateRange(trip.startDate, trip.endDate, locale)} · ${format(strings.home.members, { count: trip.memberCount })}`;
   // The section heading names the phase; the pill is for what the viewer must do (A-5) and for closed,
   // which is a word plus the lock. Owed leaves out what waiting Slips cover; when they cover it all,
   // the viewer only waits for the Money holder.

@@ -1,4 +1,5 @@
 import "server-only";
+import { collectionName } from "@/domain/collection-name";
 import type { ShareMessage } from "@/domain/share-cards";
 import { appUrl } from "@/server/app-url";
 import { findCelebrationToShareFor } from "@/server/data/celebrations-sent";
@@ -32,7 +33,7 @@ export async function loadCelebrationShare(ctx: MutationContext, tripId: string,
     if (share.kind === "collection") {
       const row = (await listCollectionRows(ctx.db, tripId)).find((c) => c.$id === share.collectionId);
       if (!row) return null;
-      const collection = row.name ?? format(s.collections.defaultName, { number: row.number });
+      const collection = collectionName(row.name, row.number, s);
       title = format(s.share.celebration.titleCollection, { collection });
     }
     return { title, messages: [card as ShareMessage], fallbackUrl: `https://line.me/R/share?text=${encodeURIComponent(text)}` };
