@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ShieldX } from "lucide-react";
-import { Banner, buttonVariants, ResultState, Section, TopBar } from "@/components/tp";
+import { TopBar } from "@/components/tp";
 import { requireActor } from "@/server/auth/session";
 import { AUTHORIZATION_PARAMS, checkAuthorizationRequest, type RawParams } from "@/server/oauth/authorization-request";
 import { isLoopbackRedirect } from "@/server/oauth/client-metadata";
-import { format, getStrings } from "@/strings";
+import { getStrings } from "@/strings";
 import { allowAction, denyAction } from "./actions";
-import { ConsentForm } from "./_components/consent-form";
+import { ClaudeConsent } from "./_components/claude-consent";
+import { ClaudeConsentError } from "./_components/claude-consent-error";
 
 export const metadata: Metadata = { title: getStrings().claudeConnection.consent.pageTitle, robots: { index: false, follow: false } };
 
@@ -32,22 +31,9 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
   const checked = await checkAuthorizationRequest(query);
 
   if (!checked.ok) {
-    const text = checked.error === "client" ? t.notClaude : t.invalid;
     return (
       <main className="flex flex-1 flex-col pb-8">
-        <ResultState
-          as="h1"
-          tone="error"
-          icon={ShieldX}
-          title={text.title}
-          body={text.body}
-          className="flex-1"
-          action={
-            <Link href="/" className={buttonVariants({ block: true })}>
-              {getStrings().errors.toMyTrips}
-            </Link>
-          }
-        />
+        <ClaudeConsentError kind={checked.error === "client" ? "notClaude" : "invalid"} />
       </main>
     );
   }
@@ -60,26 +46,15 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
   return (
     <main className="flex flex-1 flex-col pb-8">
       <TopBar title={t.pageTitle} />
-      <h2 className="m-0 mt-space-4 text-heading [overflow-wrap:anywhere]">{format(t.title, { name: client.clientName ?? client.host })}</h2>
-      <p className="m-0 mt-1 text-body font-semibold">{format(t.from, { host: client.host })}</p>
-      <p className="m-0 mt-1 text-small text-ink-muted [overflow-wrap:anywhere]">{format(t.signedInAs, { name: actor.name })}</p>
-
-      {loopback ? <Banner variant="info" title={t.loopback} className="mt-space-4" /> : null}
-
-      <Section title={t.readTitle}>
-        <p className="m-0 mt-2 text-body">{t.readBody}</p>
-        <p className="m-0 mt-2 text-small text-ink-muted">{t.privacy}</p>
-      </Section>
-
-      <p className="m-0 mt-space-4 text-small text-ink-muted [overflow-wrap:anywhere]">{format(t.returnsTo, { host: new URL(redirectUri).host })}</p>
-
-      <ConsentForm allowAction={allowAction.bind(null, params)} denyAction={denyAction.bind(null, params)} asksWrite={scopes.includes("trips:write")} />
-
-      <p className="m-0 mt-space-4 text-center text-small text-ink-muted">
-        <Link href="/account/claude" className="underline underline-offset-4">
-          {t.manage}
-        </Link>
-      </p>
+      <ClaudeConsent
+        client={{ name: client.clientName, host: client.host }}
+        signedInAs={actor.name}
+        loopback={loopback}
+        returnsToHost={new URL(redirectUri).host}
+        asksWrite={scopes.includes("trips:write")}
+        allowAction={allowAction.bind(null, params)}
+        denyAction={denyAction.bind(null, params)}
+      />
     </main>
   );
 }

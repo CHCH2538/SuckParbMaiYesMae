@@ -78,6 +78,7 @@ function errorOf(state: ActionResult | null, t: ReturnType<typeof getStrings>["m
   if (!state || state.ok) return null;
   if (state.error === "invalid") {
     const issue = state.issues.find((i) => i.path === "promptPayId");
+    if (issue?.code === "unavailable") return { field: getStrings().receivingAccount.unavailable };
     return { field: issue?.code === "same" ? t.same : t.invalid };
   }
   // forbidden only if someone else's: never reachable from the UI, so it reads as a failure.

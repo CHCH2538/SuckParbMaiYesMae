@@ -36,7 +36,7 @@ import {
   finishTripDeletion,
   TRIP_TABLES as JOB_TABLES,
   unarchiveTrip,
-  wasTripDeleted,
+  wasTripDeletedFor,
 } from "./trip-lifecycle";
 
 // SUC-46: the Trip creator archives, brings back or deletes a Trip. Obviously fake IDs.
@@ -121,7 +121,7 @@ describe("only the Trip creator, checked on the server", () => {
     const before = rowsOf(tripId).length;
     await expect(deleteTrip().execute(prae(), { tripId, name: TRIP_NAME })).rejects.toBeInstanceOf(ForbiddenError);
     expect(rowsOf(tripId)).toHaveLength(before);
-    expect(await wasTripDeleted(fake.db, tripId)).toBe(false);
+    expect(await wasTripDeletedFor(ton(), tripId)).toBe(false);
   });
 });
 
@@ -233,8 +233,8 @@ describe("delete", () => {
     expect(rowsOf(other)).toHaveLength(othersRows);
     expect(await getTripFor(guy(), other)).not.toBeNull();
     // An old link says "deleted", not "not found".
-    expect(await wasTripDeleted(fake.db, tripId)).toBe(true);
-    expect(await wasTripDeleted(fake.db, other)).toBe(false);
+    expect(await wasTripDeletedFor(ton(), tripId)).toBe(true);
+    expect(await wasTripDeletedFor(ton(), other)).toBe(false);
     expect(await getTripFor(ton(), tripId)).toBeNull();
     // The log names IDs only.
     // Never the LINE user ID: a short hash of it (SUC-50).
@@ -267,7 +267,7 @@ describe("delete", () => {
     expect(await getTripFor(ton(), tripId)).toBeNull();
     expect((await listTripsFor(ton())).map((t) => t.id)).not.toContain(tripId);
     expect(fake.tables("group_links")).toHaveLength(0);
-    expect(await wasTripDeleted(fake.db, tripId)).toBe(true);
+    expect(await wasTripDeletedFor(ton(), tripId)).toBe(true);
     await expect(archiveTrip.execute(ton(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
 
     vi.mocked(fake.db.deleteRow).mockRestore();

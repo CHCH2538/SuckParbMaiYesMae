@@ -138,6 +138,18 @@ describe("ChangePromptPayForm", () => {
     expect(screen.getByText("เป็นบัญชีเดิม ใส่บัญชีใหม่ที่จะใช้แทน")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "เปลี่ยนเป็นบัญชีนี้?" })).toBeNull();
   });
+
+  it("says to try again later when the server can't save PromptPay right now (SUC-53)", async () => {
+    const action = vi.fn<FormAction>(async () => ({ ok: false, error: "invalid", issues: [{ path: "promptPayId", code: "unavailable" }] }));
+    render(<ChangePromptPayForm {...props} action={action} />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "0898765432" } });
+    fireEvent.click(screen.getByRole("button", { name: "เปลี่ยนบัญชี" }));
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "เปลี่ยนบัญชี" }).at(-1)!);
+    });
+    expect(screen.getByText("บันทึกพร้อมเพย์ไม่ได้ตอนนี้ ลองใหม่ภายหลัง")).toBeTruthy();
+    expect(screen.queryByText("ใช้เบอร์มือถือ 10 หลัก หรือเลขบัตรประชาชน 13 หลัก ที่ผูกพร้อมเพย์")).toBeNull();
+  });
 });
 
 describe("ReceivingAccountRow and AccountChangedNotice", () => {

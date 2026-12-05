@@ -103,6 +103,8 @@ export type ExpenseSheetFormProps = Omit<PoolExpenseFormProps, "poolSatang" | "m
 /** Field messages by path; `closed` (and, when given, `forbidden`) get their own line instead of the generic one. */
 function expenseErrors(state: ExpenseActionResult | null, t: Strings, tryLater: string, forbidden?: string): FormErrors {
   if (state && !state.ok && state.error === "closed") return { fields: new Map(), form: t.closed };
+  // SUC-57 L5: someone saved this Pool expense after the sheet opened (`version` / `changed`).
+  if (state && !state.ok && state.error === "invalid" && state.issues.some((i) => i.path === "version")) return { fields: new Map(), form: t.changed };
   if (forbidden && state && !state.ok && state.error === "forbidden") return { fields: new Map(), form: forbidden };
   return formErrors(state as ActionResult | null, t.form.issues, t.failed, undefined, tryLater);
 }

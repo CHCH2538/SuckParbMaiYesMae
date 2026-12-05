@@ -139,11 +139,15 @@ describe("the group rule for the total spent (SUC-55, M6): with 2 Members each c
 });
 
 describe("the head (C1, C2, C6, C7)", () => {
-  it("keeps the title clear of the corner disc: it sits in a box with 56px padding at the end, the kicker does not", () => {
-    for (const card of [settlementStartedCard(started), settlementProgressCard(progress), settlementClosedCard(closed)]) {
+  it("keeps the kicker and the title clear of the corner disc: each sits in a box with 56px padding at the end", () => {
+    const longTrip = { ...started, tripName: "ทริปเที่ยวญี่ปุ่นยาวมากๆ โตเกียว โอซาก้า เกียวโต ฮอกไกโด 15 วัน" };
+    for (const card of [settlementStartedCard(longTrip), settlementProgressCard(progress), settlementClosedCard(closed)]) {
       const header = (card.contents as { header: { contents: Array<Record<string, unknown>> } }).header;
-      const [, kicker, titleBox] = header.contents as [unknown, Record<string, unknown>, Record<string, unknown>];
-      expect(kicker.type).toBe("text");
+      const [, kickerBox, titleBox] = header.contents as [unknown, Record<string, unknown>, Record<string, unknown>];
+      expect(kickerBox).toMatchObject({ type: "box", paddingEnd: "56px" });
+      const [kicker] = kickerBox.contents as Array<Record<string, unknown>>;
+      expect(kicker).toMatchObject({ type: "text", wrap: false });
+      expect(readable(kickerBox)).toHaveLength(1);
       expect(titleBox).toMatchObject({ type: "box", paddingEnd: "56px", margin: "2px" });
       expect(readable(titleBox)).toHaveLength(1);
     }

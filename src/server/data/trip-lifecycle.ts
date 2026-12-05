@@ -150,11 +150,14 @@ async function writeTombstone(db: Db, tripId: string, deletedAt: string): Promis
   }
 }
 
-/** True when this Trip was deleted (its tombstone), so an old link says so instead of "not found". */
-export async function wasTripDeleted(db: Db, tripId: string): Promise<boolean> {
-  if (!rowId.safeParse(tripId).success) return false;
+/**
+ * True when this Trip was deleted (its tombstone), so an old link says so instead of "not found". Only
+ * to someone signed in (SUC-57 I2): no Membership outlives the delete (SUC-50), so none can be checked.
+ */
+export async function wasTripDeletedFor(ctx: Ctx, tripId: string): Promise<boolean> {
+  if (!ctx.actor || !rowId.safeParse(tripId).success) return false;
   try {
-    await db.getRow({ databaseId: DATABASE_ID, tableId: TABLES.deletedTrips, rowId: tripId });
+    await ctx.db.getRow({ databaseId: DATABASE_ID, tableId: TABLES.deletedTrips, rowId: tripId });
     return true;
   } catch (error) {
     if ((error as { code?: number }).code === 404) return false;
@@ -250,25 +253,41 @@ async function deleteRowIfThere(db: Db, tableId: string, rowId: string): Promise
   }
 }
 
+/** How long one cron run keeps starting Trip deletes: well inside the cron route's maxDuration (60 s). */
+export const TRIP_DELETE_BUDGET_MS = 40_000;
 /**
- * Daily cron: finishes any delete that was cut off (a timeout, a failed call). A few per run. A Trip it
- * can't finish is logged by its ID and the error's name only (SUC-50: never the error itself, which could
- * echo a row) and left for the next run; the others still go.
+ * Marked Trips listed at once. A Trip still settling, or one that failed, stays listed for the rest of
+ * the run; past this many of those at the head of the list, the ones after wait for the next run.
  */
-export async function finishPendingTripDeletions(db: Db, images: TripFiles): Promise<number> {
-  const { rows } = await db.listRows<Models.Row & { deletingAt?: string | null }>({
-    databaseId: DATABASE_ID,
-    tableId: TABLES.trips,
-    queries: [Query.isNotNull("deletingAt"), Query.select(["$id", "deletingAt"]), Query.limit(10)],
-    total: false,
-  });
-  const pending = rows.filter((row) => row.deletingAt);
-  for (const row of pending) {
-    try {
-      await finishTripDeletion(db, images, row.$id);
-    } catch (error) {
-      console.error(`Trip delete unfinished, left for the next run: trip=${row.$id}`, error instanceof Error ? error.name : "unknown error");
+const PENDING_PAGE = 100;
+
+/**
+ * Daily cron: finishes every delete that was cut off (a timeout, a failed call), until its time budget
+ * is spent (SUC-57). A Trip it can't finish is logged by its ID and the error's name only (SUC-50: never
+ * the error itself, which could echo a row) and left for the next run; the others still go. Each Trip is
+ * tried once per run. Returns how many were tried.
+ */
+export async function finishPendingTripDeletions(db: Db, images: TripFiles, budgetMs = TRIP_DELETE_BUDGET_MS): Promise<number> {
+  const until = Date.now() + budgetMs;
+  const tried = new Set<string>();
+  for (;;) {
+    // Finished Trips drop out of this list; those left in it were tried already and are skipped.
+    const { rows } = await db.listRows<Models.Row & { deletingAt?: string | null }>({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.trips,
+      queries: [Query.isNotNull("deletingAt"), Query.select(["$id", "deletingAt"]), Query.limit(PENDING_PAGE)],
+      total: false,
+    });
+    const fresh = rows.filter((row) => row.deletingAt && !tried.has(row.$id));
+    if (fresh.length === 0) return tried.size;
+    for (const row of fresh) {
+      if (Date.now() >= until) return tried.size;
+      tried.add(row.$id);
+      try {
+        await finishTripDeletion(db, images, row.$id);
+      } catch (error) {
+        console.error(`Trip delete unfinished, left for the next run: trip=${row.$id}`, error instanceof Error ? error.name : "unknown error");
+      }
     }
   }
-  return pending.length;
 }

@@ -2,6 +2,9 @@ import "server-only";
 import { z } from "zod";
 import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
 import { readPromptPayQr } from "@/domain/promptpay-qr-read";
+import { PromptPayKeyMissingError, sealPromptPayId } from "../crypto/promptpay-cipher";
+import type { PromptPayColumn } from "../crypto/promptpay-envelope";
+import { InvalidInputError } from "./mutation";
 
 /**
  * The Money holder's receiving account as a form sends it (SUC-48): typed (`promptPayId`) or the text
@@ -19,6 +22,20 @@ export const receivingAccountFields = {
 export function maskedAccountOf(stored: string): MaskedPromptPayId | null {
   const id = parseStoredPromptPayId(stored);
   return id ? maskPromptPayId(id) : null;
+}
+
+/**
+ * The value to write for a PromptPay ID (digits), through promptpay-cipher.ts. Call it before the
+ * first write. In Production with no PROMPTPAY_KEY, saving is refused (SUC-53): an issue on
+ * `promptPayId` with code `unavailable`, which every form shows as "try again later", never a crash.
+ */
+export function sealedReceivingAccount(mutation: string, column: PromptPayColumn, digits: string): string {
+  try {
+    return sealPromptPayId(column, digits);
+  } catch (error) {
+    if (error instanceof PromptPayKeyMissingError) throw new InvalidInputError(mutation, [{ path: "promptPayId", code: "unavailable" }]);
+    throw error;
+  }
 }
 
 type Sent = { promptPayId?: string | undefined; promptPayQr?: string | undefined };
