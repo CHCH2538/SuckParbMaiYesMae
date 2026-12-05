@@ -5,7 +5,6 @@ import { app } from "./app";
 import { approvals } from "./approvals";
 import { balance } from "./balance";
 import { bot } from "./bot";
-import { claudeConnection } from "./claude-connection";
 import { botCelebration } from "./bot-celebration";
 import { botMoney } from "./bot-money";
 import { botReminder } from "./bot-reminder";
@@ -41,6 +40,7 @@ import { moneyHolder } from "./money-holder";
 import { settlement } from "./settlement";
 import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
+import { claudeConnection } from "./claude-connection";
 import { voidPayment } from "./void-payment";
 
 export const en = {

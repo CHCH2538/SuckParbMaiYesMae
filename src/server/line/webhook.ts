@@ -10,7 +10,7 @@ import { getMoneyHolderName } from "../data/pool-wallets";
 import type { SlipDeps } from "../data/slips";
 import { isMember, listTripsFor, type TripRecord } from "../data/trips";
 import { claimUnlinkedNotice } from "../data/unlinked-notices";
-import { BOT_EVENTS_PER_MINUTE, checkLimit } from "../limits";
+import { BOT_EVENTS_PER_MINUTE, checkLimit, GROUP_IMAGES_WITHOUT_USER_PER_MINUTE } from "../limits";
 import { slipReply } from "./cards/slip-replies";
 import type { LineClient, LineMessage } from "./client";
 import type { AppLinks } from "./links";
@@ -129,9 +129,14 @@ function isGroupChatter(e: BotEvent): boolean {
 /**
  * SUC-52: a LINE user past BOT_EVENTS_PER_MINUTE is skipped with no reply, so a flood is never
  * amplified. Chatter the bot ignores anyway isn't counted, and an event with no user (a join) isn't either.
+ * SUC-60: an image in a group from a sender LINE doesn't name is counted per group instead, before
+ * anything is downloaded.
  */
 async function withinBotLimit(deps: BotDeps, e: BotEvent): Promise<boolean> {
   const userId = e.source.userId;
+  if (!userId && e.source.type === "group" && e.type === "message" && e.message.type === "image") {
+    return checkLimit(deps.db, "bot-group-image", e.source.groupId, { perMinute: GROUP_IMAGES_WITHOUT_USER_PER_MINUTE });
+  }
   if (!userId || isGroupChatter(e)) return true;
   return checkLimit(deps.db, "bot", userId, { perMinute: BOT_EVENTS_PER_MINUTE });
 }

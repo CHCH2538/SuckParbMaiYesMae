@@ -17,8 +17,9 @@ type Db = MutationContext["db"];
  * Step 1: where to send the browser, and the cookie that binds this attempt to this browser. The
  * request itself (nonce, PKCE verifier, returnTo) is kept server-side under a hash of the state: LINE's
  * in-app browser on iOS can hop to the LINE app and return in a browser without this cookie.
+ * `forceLogin`: a fresh sign-in (fresh-sign-in.ts), LINE shows its sign-in screen even if already signed in.
  */
-export async function beginWebLogin(origin: string, returnTo: unknown, db: Db = tablesDb()) {
+export async function beginWebLogin(origin: string, returnTo: unknown, db: Db = tablesDb(), options: { forceLogin?: boolean } = {}) {
   const { LINE_LOGIN_CHANNEL_ID } = readLineLoginEnv();
   const request = createLoginRequest(typeof returnTo === "string" ? returnTo : "/");
   await saveLoginRequest(db, request.state, { nonce: request.nonce, codeVerifier: request.codeVerifier, returnTo: request.returnTo });
@@ -28,6 +29,7 @@ export async function beginWebLogin(origin: string, returnTo: unknown, db: Db = 
     state: request.state,
     nonce: request.nonce,
     codeChallenge: codeChallengeFor(request.codeVerifier),
+    forceLogin: options.forceLogin,
   });
   return { authorizeUrl, cookieValue: request.state };
 }

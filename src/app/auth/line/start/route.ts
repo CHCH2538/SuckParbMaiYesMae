@@ -5,12 +5,13 @@ import { beginWebLogin } from "@/server/auth/web-login";
 
 export const dynamic = "force-dynamic";
 
-/** Sends the browser to LINE Login. */
+/** Sends the browser to LINE Login. `fresh=1`: a fresh sign-in (fresh-sign-in.ts), LINE's screen always shows. */
 export async function GET(request: NextRequest) {
   const returnTo = safeReturnTo(request.nextUrl.searchParams.get("returnTo"));
+  const forceLogin = request.nextUrl.searchParams.get("fresh") === "1";
   let login;
   try {
-    login = await beginWebLogin(request.nextUrl.origin, returnTo);
+    login = await beginWebLogin(request.nextUrl.origin, returnTo, undefined, { forceLogin });
   } catch (error) {
     console.error("Sign-in start failed:", error instanceof Error ? error.message : "unknown error");
     const signIn = new URL(`/sign-in?${new URLSearchParams({ error: "failed", returnTo })}`, request.nextUrl.origin);

@@ -6,6 +6,7 @@ import * as members from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { createTrip, getTripFor, MAX_OPEN_TRIPS } from "./trips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 const { addNameOnlyMember, getJoinPreview, joinTrip, listMembersFor, removeMember } = members;
 
@@ -41,7 +42,7 @@ const memberIdOf = (name: string) => fake.tables("members").find((m) => m.name =
 /** ต้น asks แพร to hold the money and แพร accepts with her own PromptPay ID. */
 async function makeHolder(tripId: string, name: "แพร") {
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf(name) });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0899991234" });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: "0899991234" });
 }
 
 beforeEach(() => {
