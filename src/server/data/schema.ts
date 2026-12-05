@@ -312,6 +312,8 @@ export const SCHEMA: TableSpec[] = [
       { key: "fields", type: "varchar", size: 4000, required: false },
       // Why, when the person gave a reason (up to 200 characters).
       { key: "reason", type: "varchar", size: 200, required: false },
+      // SUC-29: made through a Claude connection. Null: the app or the bot. Set only by withChangeSource.
+      { key: "via", type: "enum", required: false, elements: ["claude"] },
     ],
     indexes: [{ key: "trip", type: "key", columns: ["tripId"] }],
   },

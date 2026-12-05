@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "../data/mutation";
-import { checkLimit } from "../limits";
+import { checkLimit, type Limit } from "../limits";
 import type { Scope } from "../oauth/config";
 
 /**
@@ -13,8 +13,10 @@ import type { Scope } from "../oauth/config";
 
 /** Read calls per grant per minute: the 600 an hour security agreed for reads (SUC-52's limiter). */
 export const READS_PER_MINUTE = 10;
-/** Write calls per grant per minute: the 60 an hour agreed for writes (PR 3 brings the first). */
-export const WRITES_PER_MINUTE = 1;
+/** Write calls per grant per minute: room for Claude's usual run of 2–3 writes (add a Member, then an expense). */
+export const WRITES_PER_MINUTE = 10;
+/** Write calls per grant per Bangkok day: the cap on a token that keeps writing all day. */
+export const WRITES_PER_DAY = 300;
 
 type Hints =
   | { readOnlyHint: true }
@@ -57,9 +59,18 @@ export async function callTool(tools: ReadonlyMap<string, Tool>, name: string, r
   if (!tool) return { kind: "unknown_tool" };
   if (!caller.scopes.includes(tool.scope)) return { kind: "insufficient_scope" };
 
-  const [scope, perMinute] = tool.hints.readOnlyHint ? ["mcp-read", READS_PER_MINUTE] : ["mcp-write", WRITES_PER_MINUTE];
+  // By scope, not hints: anything but a trips:read tool gets the write limits.
+  const limits: Array<[string, Limit]> =
+    tool.scope === "trips:read"
+      ? [["mcp-read", { perMinute: READS_PER_MINUTE }]]
+    : [
+        ["mcp-write", { perMinute: WRITES_PER_MINUTE }],
+        ["mcp-write-day", { perDay: WRITES_PER_DAY }],
+      ];
   // Fail closed: a token used from outside the app stays limited even while the counter is down.
-  if (!(await checkLimit(caller.ctx.db, scope, caller.grantId, { perMinute, failClosed: true }))) return { kind: "tool_error", code: "rate_limited" };
+  for (const [scope, limit] of limits) {
+    if (!(await checkLimit(caller.ctx.db, scope, caller.grantId, { ...limit, failClosed: true }))) return { kind: "tool_error", code: "rate_limited" };
+  }
 
   const args = tool.args.safeParse(rawArgs ?? {});
   if (!args.success) return { kind: "tool_error", code: "invalid_input", issues: issuesOf(args.error) };

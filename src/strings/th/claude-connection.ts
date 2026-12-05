@@ -36,13 +36,15 @@ export const claudeConnection = {
     /** The write tick box, only when write is asked for. Off until the person ticks it. */
     writeLabel: "ให้แก้ไขแทนคุณได้ด้วย",
     writeSub:
-      "เพิ่ม แก้ และลบรอบเก็บเงิน รายจ่ายกองกลาง จ่ายแยก และสมาชิก เปิดหรือปิดลิงก์เชิญ เริ่มเคลียร์เงิน บอกว่าโอนแล้ว และยืนยันหรือปฏิเสธสลิป (ยืนยันได้เฉพาะสลิปที่ระบบตรวจผ่าน) ไม่ติ๊กไว้ Claude จะดูได้อย่างเดียว",
+      "เพิ่ม แก้ และลบรอบเก็บเงิน รายจ่ายกองกลาง และจ่ายแยก เพิ่มหรือลบสมาชิก บันทึกว่าใครออกจากทริป เปิดหรือปิดลิงก์เชิญ เริ่มเคลียร์เงิน บอกว่าโอนแล้ว และปฏิเสธสลิป ไม่ติ๊กไว้ Claude จะดูได้อย่างเดียว",
 
     /** What Claude can't do even with write, one row each. */
     cannotTitle: "ทำผ่าน Claude ไม่ได้",
     /** First row of the list when write isn't asked for: a read-only connection changes nothing. */
     cannotReadOnly: "เพิ่ม แก้ หรือลบอะไรในทริป",
     cannot: {
+      payments: "บันทึกการจ่าย หรือบอกว่าได้รับเงินแล้ว",
+      confirmSlip: "ยืนยันสลิปที่ระบบยังตรวจไม่ได้ว่าใครได้รับเงินและได้เท่าไหร่",
       money: "เปลี่ยนที่รับเงิน (PromptPay, คนถือเงิน)",
       endTrip: "ลบ ปิด หรือเก็บทริป",
       group: "ผูกกลุ่ม LINE",

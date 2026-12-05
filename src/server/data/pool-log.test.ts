@@ -289,6 +289,14 @@ describe("getChangeHistoryFor", () => {
     expect(change.actor).toEqual({ memberId: "removedHolder", displayName: "อดีตสมาชิก", isViewer: false });
   });
 
+  it("says a change came through Claude (SUC-29) only when its row says so", async () => {
+    const { tripId, c1, c2 } = await newTrip();
+    fake.tables("change_history").find((h) => h.targetId === c1)!.via = "claude";
+    const { changes } = (await getChangeHistoryFor(guy(), tripId))!;
+    expect(changes.find((c) => c.subject.recordId === c1)!.via).toBe("claude");
+    expect(changes.find((c) => c.subject.recordId === c2)).not.toHaveProperty("via");
+  });
+
   it("pages by `limit`", async () => {
     const { tripId } = await newTrip();
     const page = (await getChangeHistoryFor(ton(), tripId, { limit: 4 }))!;

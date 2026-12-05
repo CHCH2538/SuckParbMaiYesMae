@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowRight, Ban, Trash2 } from "lucide-react";
-import { Amount, Avatar, Icon, Pill, Reason } from "@/components/tp";
+import { Amount, Avatar, Icon, Pill, Reason, ViaClaudeLabel } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { bangkokDay } from "@/domain/thai-date";
 import { formatDate, formatTime } from "@/domain/dates";
@@ -201,7 +201,11 @@ export function ChangeRow({ change, day }: ChangeRowProps) {
             </Pill>
           ) : null}
         </div>
-        <p className="m-0 text-small text-ink-muted">{sub}</p>
+        {/* SUC-29: "ผ่าน Claude" after the time when the change came through a Claude connection. */}
+        <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-ink-muted">
+          <span>{sub}</span>
+          {change.via === "claude" ? <ViaClaudeLabel /> : null}
+        </p>
         {change.fields.length > 0 ? (
           <ul className="m-0 mt-2 grid list-none gap-1 p-0 text-[14px] leading-[1.45]">
             {change.fields.map((field, i) => (
