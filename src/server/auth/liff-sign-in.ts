@@ -102,7 +102,9 @@ export async function signInWithLiffToken(
   if (!isSameOriginRequest(headers)) return refuse("cross-origin");
 
   const ip = clientIpOf(headers);
-  if (ip && !(await checkLimit(deps.db, SIGN_IN_LIMIT_SCOPE, ip, { perMinute: SIGN_IN_STARTS_PER_MINUTE }))) return refuse("rate-limited");
+  // Fails closed: with the limiter down, a refusal only costs the redirect sign-in.
+  const withinLimit = !ip || (await checkLimit(deps.db, SIGN_IN_LIMIT_SCOPE, ip, { perMinute: SIGN_IN_STARTS_PER_MINUTE, failClosed: true }));
+  if (!withinLimit) return refuse("rate-limited");
 
   let verified: VerifiedLineLogin;
   try {

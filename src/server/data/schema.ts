@@ -508,7 +508,8 @@ export const SCHEMA: TableSpec[] = [
   },
   {
     // SUC-44 (ADR 0005): a LIFF ID token that already opened a session, so it can't open another. The
-    // row ID is the first 32 hex characters of sha256(token), never the token itself. Kept until the
+    // row ID is the first 32 hex characters of sha256(header.payload), never the token itself (the
+    // signature is left out: it can be re-encoded and still verify). Kept until the
     // token's own expiry (`expiresAt`, its `exp`); the daily cron deletes it after that.
     id: TABLES.usedLiffTokens,
     name: "Used LIFF tokens",

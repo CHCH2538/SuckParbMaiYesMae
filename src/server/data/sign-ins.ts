@@ -21,7 +21,7 @@ import { DATABASE_ID, TABLES } from "./schema";
  * - A fresh session (SUC-59) marks a web session that a forced LINE login opened, with a strong sign-in
  *   method (fresh-sign-in.ts). The row ID is a hash of the Appwrite session ID, with the person's user ID.
  *   Only the callback records one; getActor reads it. 10 minutes.
- * - A used LIFF ID token (SUC-44, ADR 0005) is kept by a hash of the token until the token expires, so
+ * - A used LIFF ID token (SUC-44, ADR 0005) is kept by a hash of its header and payload until it expires, so
  *   the same token can open a session only once. Only the LIFF sign-in claims one.
  */
 
@@ -141,8 +141,13 @@ export async function hasFreshSession(db: Db, sessionId: string, userId: string,
   }
 }
 
-/** 128 bits of sha256(ID token), hex: the used-token row, without the token itself. */
-const usedLiffTokenId = (idToken: string) => createHash("sha256").update(idToken).digest("hex").slice(0, 32);
+/**
+ * 128 bits of sha256(header.payload), hex: the used-token row, without the token itself. The signature
+ * segment is left out: one signed token can be re-encoded with another signature that still verifies
+ * (ES256: s flipped to n - s; base64url: the last character's unused bits), and that is the same token.
+ */
+const usedLiffTokenId = (idToken: string) =>
+  createHash("sha256").update(idToken.slice(0, idToken.lastIndexOf("."))).digest("hex").slice(0, 32);
 
 /**
  * Marks a verified LIFF ID token as used, until `expiresAt` (its `exp`). True the first time; false when

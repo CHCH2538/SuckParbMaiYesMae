@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import {
@@ -93,6 +94,30 @@ describe("a LIFF ID token is used once (SUC-44)", () => {
     expect(fake.tables("used_liff_tokens")).toEqual([expect.objectContaining({ expiresAt: EXP.toISOString() })]);
     expect(fake.tables("used_liff_tokens")[0]!.$id).toMatch(/^[0-9a-f]{32}$/);
     expect(JSON.stringify(fake.tables("used_liff_tokens"))).not.toContain(TOKEN);
+  });
+
+  it("a used token in another form (ES256 s flipped to n-s, or the signature's unused last bits) is the same token", async () => {
+    // A key made here, for this test only. LINE's LIFF ID tokens are ES256: a 64-byte r||s signature.
+    const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const signed = "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJVMDEyMyIsImF1ZCI6IjE2NTAwMDAwMDAifQ";
+    const signature = sign("sha256", Buffer.from(signed), { key: privateKey, dsaEncoding: "ieee-p1363" });
+    const original = `${signed}.${signature.toString("base64url")}`;
+
+    // ECDSA malleability: (r, n - s) verifies just as (r, s) does.
+    const n = BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+    const s = BigInt(`0x${signature.subarray(32).toString("hex")}`);
+    const flippedS = Buffer.from((n - s).toString(16).padStart(64, "0"), "hex");
+    const flipped = `${signed}.${Buffer.concat([signature.subarray(0, 32), flippedS]).toString("base64url")}`;
+
+    // 64 bytes are 86 base64url characters: the last one carries 2 bits of the signature and 4 unused ones.
+    const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const last = ALPHABET.indexOf(original.at(-1)!);
+    const sameBytes = Array.from({ length: 15 }, (_, i) => `${original.slice(0, -1)}${ALPHABET[(last & ~0b1111) | ((last + i + 1) & 0b1111)]}`);
+    for (const variant of sameBytes) expect(Buffer.from(variant.split(".")[2]!, "base64url")).toEqual(signature);
+
+    expect(await claimLiffIdToken(fake.db, original, EXP)).toBe(true);
+    for (const replay of [flipped, ...sameBytes]) expect(await claimLiffIdToken(fake.db, replay, EXP)).toBe(false);
+    expect(fake.tables("used_liff_tokens")).toHaveLength(1);
   });
 
   it("of two claims at once, exactly one wins", async () => {

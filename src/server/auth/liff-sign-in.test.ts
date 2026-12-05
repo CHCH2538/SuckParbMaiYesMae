@@ -103,8 +103,24 @@ describe("signInWithLiffToken: refusals, each logged by name only", () => {
     expect(refusals()).toEqual(["LIFF sign-in refused: cross-origin (in LINE app browser: yes)"]);
   });
 
+  it("checks Origin against the forwarded host when there is one, not the internal Host", async () => {
+    const behindProxy = { host: "internal.vercel.local", "x-forwarded-host": "trippuan.vercel.app" };
+    expect(await signIn({ headers: sameOrigin(behindProxy) })).toMatchObject({ ok: true });
+    const spoofedHost = { host: "trippuan.vercel.app", "x-forwarded-host": "evil.example" };
+    expect(await signIn({ idToken: "aaa.bbb.ccc", headers: sameOrigin(spoofedHost) })).toEqual({ ok: false });
+    expect(refusals()).toEqual(["LIFF sign-in refused: cross-origin (in LINE app browser: yes)"]);
+  });
+
+  it("rate-limited: the limiter can't be reached, so the sign-in is refused (the redirect sign-in takes over)", async () => {
+    fake = fakeTablesDb({ failOnCreate: (table) => table === "rate_limits" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await signIn()).toEqual({ ok: false });
+    expect(verify).not.toHaveBeenCalled();
+    expect(refusals()).toEqual(["LIFF sign-in refused: rate-limited (in LINE app browser: yes)"]);
+  });
+
   it("rate-limited: one address over the sign-in limit, before anything reaches LINE", async () => {
-    for (let i = 0; i < 60; i++) await signIn({ idToken: `aaa.bbb.c${i}` });
+    for (let i = 0; i < 60; i++) await signIn({ idToken: `aaa.b${i}.ccc` });
     verify.mockClear();
     expect(await signIn()).toEqual({ ok: false });
     expect(verify).not.toHaveBeenCalled();
@@ -130,9 +146,16 @@ describe("signInWithLiffToken: refusals, each logged by name only", () => {
 
   it("passes a token issued exactly 10 minutes ago, or up to 60 seconds ahead", async () => {
     verify.mockResolvedValueOnce(verified({ issuedAt: new Date(NOW.getTime() - 10 * 60_000) }));
-    expect(await signIn({ idToken: "aaa.bbb.c1" })).toMatchObject({ ok: true });
+    expect(await signIn({ idToken: "aaa.bb1.ccc" })).toMatchObject({ ok: true });
     verify.mockResolvedValueOnce(verified({ issuedAt: new Date(NOW.getTime() + 60_000) }));
-    expect(await signIn({ idToken: "aaa.bbb.c2" })).toMatchObject({ ok: true });
+    expect(await signIn({ idToken: "aaa.bb2.ccc" })).toMatchObject({ ok: true });
+  });
+
+  it("replayed: the same token with another signature segment is refused (only header and payload count)", async () => {
+    expect(await signIn()).toEqual({ ok: true, returnTo: "/join/k7q2" });
+    expect(await signIn({ idToken: `${TOKEN.slice(0, TOKEN.lastIndexOf("."))}.b3RoZXJzaWduYXR1cmU` })).toEqual({ ok: false });
+    expect(sessions).toHaveLength(1);
+    expect(refusals()).toEqual(["LIFF sign-in refused: replayed (in LINE app browser: yes)"]);
   });
 
   it("replayed: the same token a second time is refused (its row ID is taken: 409)", async () => {
