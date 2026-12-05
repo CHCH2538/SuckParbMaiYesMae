@@ -4,9 +4,11 @@ import { z } from "zod";
 import type { Satang } from "@/domain/money";
 import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
+import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
 import { actorMemberRow, listMemberRows } from "./collections";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
+import { ACCOUNT_CHANGED_NOTICE_MS } from "./pool-wallets";
 import { receivingAccountFields, receivingAccountOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { isTryAgain, readSettlement } from "./settlement";
@@ -15,13 +17,14 @@ import { getTripRecord, rowId } from "./trips";
 /**
  * A person's own PromptPay for Settlement transfers to them (SUC-38). It belongs to their account (their
  * LINE user ID), not to a Trip, so it is set once and reused in every Trip. Only the PromptPay ID is
- * kept: no QR image, bank or account name. Only Members who owe this person in a Trip's Settling phase
- * get it, inside a QR (getPayeePromptPayFor); the person sees their own masked; nobody else, nothing
+ * kept, and when it was last changed: no QR image, bank or account name. Only Members who owe this
+ * person in a Trip's Settling phase get it, inside a QR (getPayeePromptPayFor), and are told for 7 days
+ * that it changed (getPayeeAccountChangedFor); the person sees their own masked; nobody else, nothing
  * else (no other read, no log, no bot message) ever reads this table.
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
-type AccountPromptPayRow = Models.Row & { userId: string; promptPayId: string };
+type AccountPromptPayRow = Models.Row & { userId: string; promptPayId: string; changedAt?: string | null };
 
 async function rowOf(db: Ctx["db"], userId: string): Promise<AccountPromptPayRow | null> {
   const { rows } = await db.listRows<AccountPromptPayRow>({
@@ -39,7 +42,8 @@ const isConflict = (error: unknown) => (error as { code?: number }).code === 409
  * Sets or changes the actor's own PromptPay, typed or from their own bank QR, validated exactly as the
  * Money holder's (receiving-account.ts). The row is always the session's: nothing in the input names
  * whose it is. A Left member may set theirs: they may still be owed money. The number already on file is
- * refused as `same` (as the Money holder's change). Returns which toast fits: a first one, or a change.
+ * refused as `same` (as the Money holder's change). A change keeps when it changed (`changedAt`, for
+ * SUC-48's notice); a first save does not. Returns which toast fits: a first one, or a change.
  */
 export const setMyPromptPay = defineMutation({
   name: "setMyPromptPay",
@@ -49,7 +53,12 @@ export const setMyPromptPay = defineMutation({
     const userId = actor!.userId;
     const update = async (row: AccountPromptPayRow) => {
       if (row.promptPayId === input.promptPayId) throw new InvalidInputError("setMyPromptPay", [{ path: "promptPayId", code: "same" }]);
-      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: row.$id, data: { promptPayId: input.promptPayId } });
+      await db.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.accountPromptPay,
+        rowId: row.$id,
+        data: { promptPayId: input.promptPayId, changedAt: new Date().toISOString() },
+      });
       return "changed" as const;
     };
     const existing = await rowOf(db, userId);
@@ -123,6 +132,38 @@ export async function getPayeePromptPayFor(
   today: string = bangkokToday(),
   satang?: Satang,
 ): Promise<PayeePromptPayView | null> {
+  const gated = await payeeRowFor(ctx, tripId, payeeMemberId, today);
+  const id = gated && parseStoredPromptPayId(gated.row.promptPayId);
+  if (!gated || !id) return null;
+  const { payee } = gated;
+  return { payee: { memberId: payee.$id, displayName: payee.name, maskedPromptPayId: maskPromptPayId(id) }, payload: promptPayPayload(id, satang) };
+}
+
+/**
+ * SUC-48's notice for a Settlement transfer to a Member: the payee changed their PromptPay (not a first
+ * save) in the last 7 days. Who and the Bangkok day, never the number. Through the same gate as
+ * getPayeePromptPayFor: null unless the actor owes the payee, in the Settling phase, both Members.
+ */
+export async function getPayeeAccountChangedFor(
+  ctx: Ctx,
+  tripId: string,
+  payeeMemberId: string,
+  today: string = bangkokToday(),
+  now: number = Date.now(),
+): Promise<{ holderName: string; changedOn: string } | null> {
+  const gated = await payeeRowFor(ctx, tripId, payeeMemberId, today);
+  const changedAt = gated?.row.changedAt;
+  if (!gated || !changedAt || now - Date.parse(changedAt) >= ACCOUNT_CHANGED_NOTICE_MS) return null;
+  return { holderName: gated.payee.name, changedOn: bangkokDay(changedAt) };
+}
+
+/**
+ * The gate both reads above share. The payee's Member row and their account_promptpay row when all
+ * hold: the actor is a Member of the Trip (a Left member too: their Balance still counts); the Trip is
+ * in its Settling phase (not Closed, not archived); the payee is another Member of the same Trip, with
+ * an account; and the actor owes the payee (owesInSettlement). The row is read only after every check.
+ */
+async function payeeRowFor(ctx: Ctx, tripId: string, payeeMemberId: string, today: string) {
   if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(payeeMemberId).success) return null;
   const { db } = ctx;
   const me = await actorMemberRow(ctx, tripId);
@@ -134,7 +175,5 @@ export async function getPayeePromptPayFor(
   if (!(await owesInSettlement(db, tripId, me.$id, payee.$id))) return null;
 
   const row = await rowOf(db, payee.userId);
-  const id = row && parseStoredPromptPayId(row.promptPayId);
-  if (!id) return null;
-  return { payee: { memberId: payee.$id, displayName: payee.name, maskedPromptPayId: maskPromptPayId(id) }, payload: promptPayPayload(id, satang) };
+  return row ? { payee, row } : null;
 }

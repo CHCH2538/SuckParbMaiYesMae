@@ -4,6 +4,7 @@ import { bangkokToday } from "@/domain/trip-phase";
 import { requireActor } from "@/server/auth/session";
 import { appUrl } from "@/server/app-url";
 import { getDataContext } from "@/server/data";
+import { getPayeeAccountChangedFor } from "@/server/data/account-promptpay";
 import { isClosedTripFor } from "@/server/data/pool-expenses";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { getSettlementFor, isTryAgain } from "@/server/data/settlement";
@@ -59,8 +60,14 @@ export default async function SettlementPage({ params, searchParams }: PageProps
   if (open) {
     const transfer = uiTransferOf(tripId, open);
     const role = roleOf(transfer);
-    // Paying into the Pool wallet: say so when the Money holder changed its account lately (SUC-48).
-    const accountChanged = role === "payer" && transfer.to.kind === "pool" ? await getAccountChangedNotice(ctx.db, tripId) : null;
+    // The payer is told when the account they pay changed lately (SUC-48): the Pool wallet's receiving
+    // account, or the receiving Member's own PromptPay (read only through SUC-38's gate).
+    const accountChanged =
+      role !== "payer"
+        ? null
+        : transfer.to.kind === "pool"
+          ? await getAccountChangedNotice(ctx.db, tripId)
+          : await getPayeeAccountChangedFor(ctx, tripId, transfer.to.memberId, today);
     // SUC-28: a Closed (or archived) Trip takes no mark; its open transfers stay as they are, view-only.
     const takesMarks = !(await isClosedTripFor(ctx, tripId));
     sheet = (
@@ -84,7 +91,7 @@ export default async function SettlementPage({ params, searchParams }: PageProps
   return (
     <main className="flex flex-1 flex-col pb-8">
       {top}
-      <SettlementList transfers={transfers} shareSlot={shareSlot} />
+      <SettlementList transfers={transfers} recalculatedOn={view.recalculatedOn ?? undefined} shareSlot={shareSlot} />
       {sheet}
     </main>
   );

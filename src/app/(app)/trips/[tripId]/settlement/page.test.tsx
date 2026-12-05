@@ -3,8 +3,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Satang } from "@/domain/money";
 import type { MaskedPromptPayId } from "@/domain/promptpay-id";
+import { formatThaiDate } from "@/domain/thai-date";
 import type { SettlementTransferView, SettlementView, TryAgain } from "@/server/data/settlement";
-import { getStrings } from "@/strings";
+import { format, getStrings } from "@/strings";
 
 class NotFound extends Error {}
 class Redirect extends Error {}
@@ -26,6 +27,10 @@ const accountChanged = vi.fn(async (): Promise<{ holderName: string; changedOn: 
 vi.mock("@/server/data/pool-wallets", () => ({ getAccountChangedNotice: () => accountChanged() }));
 const isClosedTripFor = vi.fn(async () => false);
 vi.mock("@/server/data/pool-expenses", () => ({ isClosedTripFor: () => isClosedTripFor() }));
+const payeeAccountChanged = vi.fn<(tripId: string, payeeMemberId: string) => Promise<{ holderName: string; changedOn: string } | null>>(async () => null);
+vi.mock("@/server/data/account-promptpay", () => ({
+  getPayeeAccountChangedFor: (_ctx: unknown, tripId: string, payeeMemberId: string) => payeeAccountChanged(tripId, payeeMemberId),
+}));
 const qrSvg = vi.fn((payload: string) => `<svg data-payload="${payload}"/>`);
 vi.mock("@/server/qr-svg", () => ({ qrSvg: (payload: string) => qrSvg(payload) }));
 const getSettlementFor = vi.fn(async (): Promise<SettlementView | TryAgain | null> => null);
@@ -59,6 +64,7 @@ const view = (overrides: Partial<SettlementView> = {}): SettlementView => ({
   startedAt: "2027-01-13T03:00:00.000Z",
   settled: false,
   settledAt: null,
+  recalculatedOn: null,
   version: "0123456789abcdef",
   canStart: false,
   starterNames: ["ต้น"],
@@ -97,6 +103,16 @@ describe("Settlement page (S06c progress, S15)", () => {
     expect(qrSvg).not.toHaveBeenCalled();
   });
 
+  it("says when the transfers were worked out again, only when the data layer gives a day", async () => {
+    const title = (day: string) => format(t.recalculated.title, { date: formatThaiDate(day) });
+    render(await SettlementPage(props()));
+    expect(screen.queryByText(t.recalculated.body)).toBeNull();
+    cleanup();
+    getSettlementFor.mockResolvedValueOnce(view({ recalculatedOn: "2027-01-15" }));
+    render(await SettlementPage(props()));
+    expect(screen.getByText(title("2027-01-15"))).toBeTruthy();
+  });
+
   it("the share link carries counts only: no amount and no Member", async () => {
     render(await SettlementPage(props()));
     const share = screen.getAllByRole("link").find((a) => a.getAttribute("href")?.startsWith("https://line.me/R/share"))!;
@@ -119,6 +135,29 @@ describe("Settlement page (S06c progress, S15)", () => {
     isClosedTripFor.mockResolvedValue(true);
     render(await SettlementPage(props({ transfer: T1 })));
     expect(screen.queryByRole("button", { name: getStrings().settlement.pay.sent })).toBeNull();
+  });
+
+  it("the receiver's sheet offers ได้รับแล้ว, a Left member's too: the page goes by the data layer's isMe alone", async () => {
+    // getSettlementFor gives a Left member their own isMe like anyone else's.
+    const toMe = { ...transfers[1]!, to: party("m4", "มิ้นท์", true) };
+    getSettlementFor.mockResolvedValueOnce(view({ transfers: [transfers[0]!, toMe] }));
+    render(await SettlementPage(props({ transfer: T2 })));
+    expect(screen.getByRole("button", { name: t.receive.confirm })).toBeTruthy();
+  });
+
+  it("tells the payer of a transfer to a Member that the receiver changed their PromptPay lately (SUC-48)", async () => {
+    const notice = format(getStrings().receivingAccount.notice.title, { name: "กาย", date: formatThaiDate("2027-01-12") });
+    payeeAccountChanged.mockClear();
+    payeeAccountChanged.mockResolvedValueOnce({ holderName: "กาย", changedOn: "2027-01-12" });
+    render(await SettlementPage(props({ transfer: T1 })));
+    expect(payeeAccountChanged).toHaveBeenCalledExactlyOnceWith("t1", "m2");
+    expect(screen.getByText(notice)).toBeTruthy();
+    cleanup();
+    // Not the viewer's to pay: the gated read is not even asked.
+    payeeAccountChanged.mockClear();
+    render(await SettlementPage(props({ transfer: T2 })));
+    expect(payeeAccountChanged).not.toHaveBeenCalled();
+    expect(screen.queryByText(getStrings().receivingAccount.notice.body)).toBeNull();
   });
 
   it("plays the celebration only for the receiver straight after \"ได้รับแล้ว\" (celebrate=1); otherwise its still frame", async () => {

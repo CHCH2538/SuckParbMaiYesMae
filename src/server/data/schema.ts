@@ -655,6 +655,9 @@ export const SCHEMA: TableSpec[] = [
       // 15-digit e-Wallet ID read from the person's own QR. No QR image, bank or account name.
       // Never queried, never logged, masked in the UI. Not encrypted (free plan; accepted risk, SUC-31).
       { key: "promptPayId", type: "varchar", size: 15, required: true },
+      // SUC-48: when the person last changed the number (not a first save), so whoever owes them sees it
+      // for 7 days. Read only through getPayeeAccountChangedFor's gate.
+      { key: "changedAt", type: "datetime", required: false },
     ],
     indexes: [{ key: "user", type: "unique", columns: ["userId"] }],
   },
