@@ -48,12 +48,20 @@ function expectNoSecrets(row: object, secrets: readonly string[]) {
 }
 
 describe("the change_history action list", () => {
-  it("has SUC-61's six actions after every older one (additive only: 31 before)", () => {
+  it("has SUC-61's seven actions after every older one (additive only: 31 before)", () => {
     const column = SCHEMA.find((t) => t.id === "change_history")!.columns.find((c) => c.key === "action")!;
     const elements = column.type === "enum" ? column.elements : [];
-    expect(elements).toHaveLength(37);
+    expect(elements).toHaveLength(38);
     expect(elements.slice(0, 2)).toEqual(["collection_created", "collection_updated"]);
-    expect(elements.slice(31)).toEqual(["member_added", "member_removed", "invite_link_created", "invite_link_turned_off", "slip_rejected", "settlement_transfer_sent"]);
+    expect(elements.slice(31)).toEqual([
+      "member_added",
+      "member_removed",
+      "invite_link_created",
+      "invite_link_turned_off",
+      "slip_rejected",
+      "settlement_transfer_sent",
+      "member_joined",
+    ]);
   });
 });
 
@@ -189,10 +197,10 @@ describe("who sees a rejected Slip in the Change history (PM, option b)", () => 
     const exact = (await getChangeHistoryFor(mint(), tripId, { limit: all.changes.length }))!;
     expect(exact.hasMore).toBe(false);
     expect((await getChangeHistoryFor(prae(), tripId, { limit: all.changes.length }))!.hasMore).toBe(true);
-    // Narrowed to กาย (the reject row's subject): nothing of his, so the whole list, unnamed.
+    // Narrowed to กาย (the reject row's subject): only his join, never the reject.
     const narrowed = (await getChangeHistoryFor(mint(), tripId, { record: memberIdOf("กาย") }))!;
-    expect(narrowed.record).toBeUndefined();
-    expect(narrowed.changes.some((c) => c.subject.kind === "slip")).toBe(false);
+    expect(narrowed.record?.kind).toBe("memberJoined");
+    expect(narrowed.changes.map((c) => c.subject.kind)).toEqual(["memberJoined"]);
   });
 
   it("Claude's get_change_history read gets the same filter", async () => {
@@ -295,7 +303,7 @@ describe("S08 reads the new rows", () => {
       { actor: "ต้น", action: "create", subject: { kind: "member", recordId: puId, member: { memberId: puId, displayName: "ปู", isViewer: false } } },
     ]);
     // The set-up's own น้อง shows too, as a Member now.
-    expect(view.changes.at(-1)).toEqual(
+    expect(view.changes.filter((c) => c.subject.kind === "member").at(-1)).toEqual(
       expect.objectContaining({ action: "create", subject: expect.objectContaining({ kind: "member", member: expect.objectContaining({ displayName: "น้อง" }) }) }),
     );
     for (const change of view.changes.slice(0, 4)) expect(change.fields).toEqual([]);

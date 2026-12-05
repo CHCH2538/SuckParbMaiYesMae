@@ -109,6 +109,8 @@ export const poolLog = {
     member: {
       create: "{actor} เพิ่มสมาชิก {member}",
       delete: "{actor} ลบ{member}ออกจากทริป",
+      /** No actor: the person who joined is the subject. */
+      joined: "{member} เข้าร่วมทริปด้วยลิงก์เชิญ",
     },
     inviteLink: {
       create: "{actor} สร้างลิงก์เชิญใหม่",

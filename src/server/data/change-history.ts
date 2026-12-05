@@ -66,7 +66,12 @@ export type ChangeAction =
    */
   | "slip_rejected"
   /** SUC-61: the payer marked a Settlement transfer sent (targetId: the sent row). Field `amountSatang` after, memberId the receiver. */
-  | "settlement_transfer_sent";
+  | "settlement_transfer_sent"
+  /**
+   * SUC-61: someone joined by the Invite link, as a new Member or by claiming a Name-only Member (at once,
+   * or when the Trip creator approves). targetId and memberId: that Member. No fields, never the token.
+   */
+  | "member_joined";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.

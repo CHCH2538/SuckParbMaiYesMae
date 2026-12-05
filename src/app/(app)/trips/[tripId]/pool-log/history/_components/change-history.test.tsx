@@ -286,4 +286,25 @@ describe("ChangeHistory: Members, Invite links, rejected Slips and sent marks (S
       "Only: Transfer to กาย",
     ]);
   });
+
+  it("a join by the Invite link has no actor in its title: the person who joined is the subject", () => {
+    const joined = (member: typeof GUY | typeof TON): ChangeEntry => ({
+      ...base,
+      changeId: `j-${member.memberId}`,
+      actor: member,
+      action: "create",
+      subject: { kind: "memberJoined", recordId: member.memberId, member },
+    });
+    render(<ChangeHistory changes={[joined(GUY), joined(TON)]} />);
+    expect(titles()).toEqual(["กาย เข้าร่วมทริปด้วยลิงก์เชิญ", "ต้น (ฉัน) เข้าร่วมทริปด้วยลิงก์เชิญ"]);
+    expect(screen.queryByText("ลบแล้ว")).toBeNull();
+    cleanup();
+    render(
+      <StringsProvider locale="en" strings={en}>
+        <ChangeHistory changes={[joined(GUY), joined(TON)]} recordFilter={{ subject: joined(GUY).subject, clearHref: "/h" }} />
+      </StringsProvider>,
+    );
+    expect(titles()).toEqual(["กาย joined with the Invite link", "ต้น (you) joined with the Invite link"]);
+    expect(screen.getByText("Only: กาย")).toBeTruthy();
+  });
 });
