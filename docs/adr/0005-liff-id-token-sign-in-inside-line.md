@@ -22,13 +22,21 @@ What LIFF does not give us (checked against LINE's LIFF and LINE Login reference
 
 - `LIFF_SIGN_IN` is a server-only environment variable. Exactly `on` turns the LIFF path on; anything else, or unset, is off. Default off.
 - It also counts as off when `NEXT_PUBLIC_LIFF_ID` is blank or malformed, or when the LIFF ID's channel part (before the dash) isn't `LINE_LOGIN_CHANNEL_ID`. LIFF ID tokens carry the LIFF app's channel as `aud`, so a LIFF app on another channel could never pass the audience check.
-- When off, every part of this ADR is inert: no LIFF step on the sign-in page and the token endpoint refuses. The sign-in path is byte for byte today's.
+- When off, every part of this ADR is inert: no LIFF step on the sign-in page, the token endpoint refuses, and Invite links are built exactly as today. The sign-in path is byte for byte today's.
 - Turning it off needs no code change: set it on Vercel and redeploy the same commit (Vercel applies env changes on the next deployment).
 
 ### Links
 
-- The switch does not change links. The Invite link (`inviteLinkUrl`) and every bot link (`appLinks`) are built exactly as today, whether the switch is on or off (PM decision, 5 Dec 2026).
-- So the LIFF sign-in step only runs on pages opened through the LIFF URL, which today means bot links. Moving the Invite link onto the LIFF URL is a separate decision and ticket.
+PM decision, 5 Dec 2026. Part of this decision, reviewed with it.
+
+- **Bot links** (`appLinks`) don't change with the switch. They keep today's rule: the LIFF URL whenever a LIFF ID is set.
+- **Invite links** (`inviteLinkUrl`), switch off: exactly as today, `APP_ORIGIN/join/<token>`.
+- **Invite links, switch on:** `https://liff.line.me/<LIFF ID>/join/<token>`. The URL is built when the Invite page is shown, so every link created or shared from then on uses it. The token, the `invites` row and the `/join/<token>` route don't change.
+- **Links already sent** (`APP_ORIGIN/join/<token>`) keep working through today's path. Nothing is rewritten or redirected.
+- **How it opens:** inside LINE, the LIFF URL opens our endpoint with `liff.state=/join/<token>`; the proxy sends it to `/join/<token>` (ADR 0003, SUC-42). A signed-out friend goes to `/sign-in?returnTo=/join/<token>`, where the LIFF step below runs. Outside LINE, LINE sends the link to the same place and the friend gets today's web sign-in.
+- **Fallback:** if LIFF doesn't start or the token check fails, the sign-in page falls back to today's redirect sign-in (see "Never a dead screen"). The friend still reaches the join screen.
+- **One rule, one place:** the switch check (value, LIFF ID shape, channel match) lives in one server module. The sign-in page gate, the token endpoint and `inviteLinkUrl` all read it, so the link and the sign-in can't disagree.
+- The Invite token goes through `liff.line.me` as part of the URL. LINE already carries it today, because the link is shared in LINE chats.
 
 ### Who takes the LIFF path
 
@@ -78,14 +86,14 @@ This depends on ADR 0003's SUC-42 change (`liff.init` on the LIFF endpoint, then
 
 ## Consequences
 
-- Inside LINE, with the switch on, a person who reaches the sign-in page through the LIFF URL is signed in without leaving the page. The iOS cookie problem and the confirm screen go away on this path. They stay on the fallback path, which is unchanged.
-- Invite links keep today's URL, so a friend opening one takes the fallback path until a later ticket moves Invite links onto the LIFF URL.
+- Inside LINE, with the switch on, a friend opening a fresh Invite link (or any bot link) is signed in without leaving the page. The iOS cookie problem and the confirm screen go away on this path. They stay on the fallback path, which is unchanged, and for Invite links sent before the switch was turned on.
+- Invite links get longer when the switch is on (`liff.line.me/<id>/join/<token>`).
 - **Residual risk, stated plainly.** Without a nonce or `jti`, a LIFF ID token is a bearer credential for about 10 minutes (our `iat` window). Anyone who steals one before its owner uses it could sign in as that person. Single use means the person's own sign-in burns it, normally within seconds. The ways to steal one are XSS or a third-party script on our pages (we load none), or reading the LIFF SDK's browser storage on the device.
 - New additive schema, for dev-lead to apply: one table for used LIFF tokens (row ID = token hash, `expiresAt` datetime), plus a branch in `deleteExpiredSignIns`.
 - New env var `LIFF_SIGN_IN` (Production / Preview / Development), default unset = off.
 - The share picker (ADR 0003) is not affected by the switch: bot links keep the LIFF URL as today.
+- Built in two PRs, both behind this switch: (1) the LIFF sign-in; (2) Invite links on the LIFF URL.
 - LINE Developers console: the LIFF app must sit on the LINE Login channel `LINE_LOGIN_CHANNEL_ID`, with scopes `openid` and `profile`. Our authorize URL's `bot_prompt` doesn't apply on this path, so the LIFF app's own "Add friend option" should be set to match.
-- Link lengths and destinations are unchanged.
 
 ## Questions for security
 
