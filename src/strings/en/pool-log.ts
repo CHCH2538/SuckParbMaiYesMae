@@ -1,0 +1,139 @@
+// Pool log (SUC-14): every movement into and out of the Pool wallet (S12), and the change history.
+// Thai terms: บันทึกกองกลาง (Pool log), กองกลาง (Pool wallet), รอบเก็บเงิน (Collection), คนถือเงิน (Money holder),
+// รายจ่าย (Pool expense), ประวัติการแก้ไข (Change history). ยอด is the Balance only: a plain amount is จำนวนเงิน or เงิน.
+// Spacing: a name placeholder joins the Thai word next to it ("{name}ยืนยันสลิป"), except a name that can
+// carry the viewer's "(ฉัน)" ({name} in row.payment, every {actor}): a space keeps the bracket off the verb.
+import type { Strings } from "@/strings";
+
+export const poolLog = {
+  title: "Pool log",
+  viewer: "{name} (you)",
+
+  totals: {
+    in: "In",
+    out: "Out",
+    left: "Left",
+    shortfall: "Shortfall",
+  },
+  historyLink: "Change history",
+
+  search: {
+    label: "Search the Pool log",
+    placeholder: "Member, Collection or expense",
+    submit: "Search",
+    clear: "Clear search",
+  },
+
+  filters: {
+    label: "Filters",
+    /** The accessible name of a chip that is on: "Member: Noon, change filter". */
+    chosen: "{filter}: {value}, change filter",
+    member: { chip: "Member", title: "Filter by Member", all: "Everyone" },
+    collection: { chip: "Collection", title: "Filter by Collection", all: "All Collections" },
+    date: { chip: "Date", title: "Filter by date", all: "All dates" },
+    /** Stage 2: a row of three link chips; the one that is on is filled and ticked. */
+    dir: { label: "Money in or out", all: "All", in: "Money in", out: "Money out" },
+    category: { chip: "Category", title: "Filter by category", all: "All categories" },
+  },
+
+  match: {
+    count: "{count} {count|item|items}",
+    in: "In {amount}",
+    out: "Out {amount}",
+    none: "Nothing found",
+    clear: "Clear filters",
+  },
+
+  empty: {
+    title: "No money in or out yet",
+    body: "Money the Money holder confirms as received, and Pool expenses, show up here.",
+  },
+  noMatch: {
+    title: "Nothing matches",
+    titleSearch: "Nothing for “{q}”",
+    body: "Try clearing the filters or changing your search.",
+    /** When only a search is on (no filter chip): nothing to say about filters (C-12). */
+    bodySearch: "Try another word.",
+    clear: "Clear filters",
+  },
+  more: "Show more",
+
+  row: {
+    /** A no-break space keeps the number with "Collection" at 375px. */
+    payment: "{name} paid Collection {number}",
+    slip: "{name} confirmed the Slip",
+    manual: "{name} recorded it",
+    edited: "Edited",
+    /** A Pool expense's second line: "Food · split 6 ways". */
+    split: "split {count} {count|way|ways}",
+    /** SUC-22: an approved Advance paid back before the Settlement. A space: {name} may carry "(you)". */
+    advancePayback: "Advance paid back to {name}",
+    advancePaybackFor: "“{title}”",
+    in: "Money in",
+    out: "Money out",
+  },
+  method: {
+    transfer: "Transfer",
+    cash: "Cash",
+  },
+
+  history: {
+    title: "Change history",
+    note: "Every add, edit and delete of a money record in this Trip. Everyone sees the same list, and nobody can edit or delete it.",
+    only: "Only: {subject}",
+    showAll: "Show all",
+    empty: {
+      title: "No changes yet",
+      body: "When someone adds, edits or deletes a money record, it shows up here.",
+    },
+    more: "Show more",
+    deleted: "Deleted",
+    collection: "Collection {number}",
+    payment: {
+      createSlip: "{actor} confirmed {member}'s Slip",
+      createManual: "{actor} recorded {member}'s Payment",
+      edit: "{actor} edited {member}'s Payment",
+      delete: "{actor} deleted {member}'s Payment",
+      subject: "{member}'s Payment · {collection}",
+    },
+    expense: {
+      create: "{actor} added the expense “{title}”",
+      edit: "{actor} edited the expense “{title}”",
+      delete: "{actor} deleted the expense “{title}”",
+      subject: "Expense “{title}”",
+    },
+    collectionChange: {
+      create: "{actor} started {collection}",
+      edit: "{actor} edited {collection}",
+      delete: "{actor} deleted {collection}",
+    },
+    fields: {
+      amount: "Amount",
+      amountPerMember: "Amount per person",
+      memberAmount: "{name} to pay",
+      receivedDate: "Date received",
+      dueDate: "Due date",
+      method: "Paid by",
+      name: "Collection name",
+      note: "Note",
+      title: "Item",
+      spentOn: "Date paid",
+      category: "Category",
+      chargedTo: "Split with",
+    },
+    /** A chargedTo side that is every Member, and the separator between names: "Split with: Everyone → Noon, Bom, Guy". */
+    chargedAll: "Everyone",
+    nameSeparator: ", ",
+    blank: "Blank",
+    /** Screen reader sentences: the strike-through and the arrow are hidden from them. */
+    sr: {
+      edit: "{field} changed from {before} to {after}",
+      delete: "{field} before it was deleted: {value}",
+    },
+    reasonFrom: "Reason from {name}",
+    /** Who made a change, when that Member has since been removed from the Trip. */
+    removedMember: "{name} (left the Trip)",
+    /** The same, for a change recorded before names were kept. */
+    formerMember: "Former Member",
+  },
+} as const satisfies Strings["poolLog"];

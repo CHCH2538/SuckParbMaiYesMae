@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { LanguageSwitch } from "./language-switch";
+
+afterEach(cleanup);
+
+describe("LanguageSwitch (SUC-30)", () => {
+  it("names the group in both languages and each language in its own", () => {
+    render(<LanguageSwitch current="th" action={() => {}} />);
+    const group = screen.getByRole("group", { name: "ภาษา · Language" });
+    const thai = screen.getByRole("button", { name: "ไทย" });
+    const english = screen.getByRole("button", { name: "English" });
+    expect(group.contains(thai)).toBe(true);
+    expect(thai.getAttribute("lang")).toBe("th");
+    expect(english.getAttribute("lang")).toBe("en");
+  });
+
+  it("marks the current language and sends the chosen one as `locale`", () => {
+    render(<LanguageSwitch current="en" action={() => {}} />);
+    const english = screen.getByRole("button", { name: "English" });
+    expect(english.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "ไทย" }).getAttribute("aria-pressed")).toBe("false");
+    expect(english.getAttribute("type")).toBe("submit");
+    expect(english.getAttribute("name")).toBe("locale");
+    expect(english.getAttribute("value")).toBe("en");
+  });
+});
