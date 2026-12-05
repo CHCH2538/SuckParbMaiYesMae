@@ -169,7 +169,7 @@ export function ChangeRow({ change, day }: ChangeRowProps) {
         <div className="flex items-start justify-between gap-2">
           <p className="m-0 min-w-0 text-[16px] leading-[1.35] font-semibold">{changeTitle(change, t, strings.voidPayment)}</p>
           {change.action === "delete" ? (
-            <Pill variant="alert" icon={Trash2} className="shrink-0">
+            <Pill variant="line" icon={Trash2} className="shrink-0">
               {t.history.deleted}
             </Pill>
           ) : change.action === "void" ? (
