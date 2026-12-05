@@ -99,7 +99,7 @@ describe("verifyIdToken", () => {
 
   it("verifies with LINE and returns the profile", async () => {
     const fetch = vi.fn(async () => jsonResponse(claims));
-    const profile = await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now);
+    const { profile } = await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now);
     expect(profile).toEqual({ lineUserId: claims.sub, displayName: "แพร", pictureUrl: claims.picture });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.line.me/oauth2/v2.1/verify");
@@ -112,9 +112,19 @@ describe("verifyIdToken", () => {
 
   it("works without a nonce (LIFF tokens) and without a picture", async () => {
     const fetch = vi.fn(async () => jsonResponse({ ...claims, nonce: undefined, picture: undefined }));
-    const profile = await verifyIdToken({ idToken: "t", channelId: "1650000000" }, fetch, now);
+    const { profile } = await verifyIdToken({ idToken: "t", channelId: "1650000000" }, fetch, now);
     expect(profile.pictureUrl).toBeNull();
     expect(new URLSearchParams((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).has("nonce")).toBe(false);
+  });
+
+  it("returns how LINE says the person signed in (amr), from the verified token only (SUC-59)", async () => {
+    const amrOf = async (amr: unknown) =>
+      (await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, vi.fn(async () => jsonResponse({ ...claims, amr })), now)).amr;
+    expect(await amrOf(["pwd"])).toEqual(["pwd"]);
+    expect(await amrOf(["lineautologin"])).toEqual(["lineautologin"]);
+    expect(await amrOf(["linesso", "mfa"])).toEqual(["linesso", "mfa"]);
+    expect(await amrOf(undefined)).toEqual([]);
+    expect(await amrOf("pwd")).toEqual([]);
   });
 
   it.each([
@@ -135,7 +145,7 @@ describe("verifyIdToken", () => {
     "drops a picture URL that is not LINE's (%s)",
     async (picture) => {
       const fetch = vi.fn(async () => jsonResponse({ ...claims, picture }));
-      const profile = await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now);
+      const { profile } = await verifyIdToken({ idToken: "t", channelId: "1650000000", nonce: "n-123" }, fetch, now);
       expect(profile.pictureUrl).toBeNull();
     },
   );

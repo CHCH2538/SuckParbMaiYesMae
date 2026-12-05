@@ -23,10 +23,11 @@ export type AccountUsersApi = {
   updateLabels(params: { userId: string; labels: string[] }): Promise<unknown>;
   updateName(params: { userId: string; name: string }): Promise<unknown>;
   updatePrefs(params: { userId: string; prefs: Record<string, unknown> }): Promise<unknown>;
-  createSession(params: { userId: string }): Promise<{ secret: string; expire: string }>;
+  createSession(params: { userId: string }): Promise<{ $id: string; secret: string; expire: string }>;
 };
 
-export type NewSession = { secret: string; expiresAt: Date };
+/** `id`: the Appwrite session ID (not a secret; a fresh session is recorded under a hash of it). */
+export type NewSession = { id: string; secret: string; expiresAt: Date };
 
 /** Only the server can set labels, so this marks accounts our LINE sign-in created. */
 export const LINE_ACCOUNT_LABEL = "line";
@@ -123,5 +124,5 @@ export async function signInLineProfile(profile: LineProfile, users: AccountUser
   }
 
   const session = await users.createSession({ userId });
-  return { secret: session.secret, expiresAt: new Date(session.expire) };
+  return { id: session.$id, secret: session.secret, expiresAt: new Date(session.expire) };
 }
