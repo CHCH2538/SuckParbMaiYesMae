@@ -5,7 +5,8 @@ import type { LineProfile } from "./line";
 vi.mock("./session", () => ({ startSession: vi.fn() }));
 vi.mock("../env", () => ({ readLineLoginEnv: () => ({ LINE_LOGIN_CHANNEL_ID: "1234567890", LINE_LOGIN_CHANNEL_SECRET: "x".repeat(32) }) }));
 
-const { beginWebLogin, completeWebLogin, confirmPendingSignIn, declinePendingSignIn, readPendingSignIn } = await import("./web-login");
+const { beginWebLogin, completeWebLogin, confirmPendingSignIn, declinePendingSignIn, readPendingSignIn, SignInStartLimitedError } = await import("./web-login");
+const { SIGN_IN_STARTS_PER_MINUTE } = await import("../limits");
 const { loginRequestId } = await import("../data/sign-ins");
 
 // LINE's in-app browser on iOS can hop to the LINE app for auto-login and come back in a browser that
@@ -18,14 +19,21 @@ const FRIEND: LineProfile = { lineUserId: "U0123456789abcdef0123456789abcdef", d
 let fake: ReturnType<typeof fakeTablesDb>;
 let warnings: string[];
 const started: LineProfile[] = [];
+/** Whether each session opened was a fresh one (SUC-59), in order. */
+const freshness: boolean[] = [];
 const verified: Array<{ code: string; codeVerifier: string; nonce: string; redirectUri: string }> = [];
+/** How LINE says the person signed in, in the verified ID token. */
+let amr: string[] = ["lineautologin"];
 
 const deps = () => ({
   db: fake.db,
-  startSession: async (profile: LineProfile) => void started.push(profile),
+  startSession: async (profile: LineProfile, options: { fresh: boolean }) => {
+    started.push(profile);
+    freshness.push(options.fresh);
+  },
   verify: async (input: { code: string; redirectUri: string; codeVerifier: string; nonce: string }) => {
     verified.push(input);
-    return FRIEND;
+    return { profile: FRIEND, amr };
   },
 });
 
@@ -43,7 +51,9 @@ beforeEach(() => {
   fake = fakeTablesDb();
   warnings = [];
   started.length = 0;
+  freshness.length = 0;
   verified.length = 0;
+  amr = ["lineautologin"];
   vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => void warnings.push(args.join(" ")));
 });
 afterEach(() => {
@@ -93,6 +103,79 @@ describe("a fresh sign-in (SUC-48)", () => {
   it("an ordinary sign-in does not force the screen (auto login inside LINE keeps working)", async () => {
     const { authorizeUrl } = await beginWebLogin(ORIGIN, "/", fake.db);
     expect(new URL(authorizeUrl).searchParams.has("prompt")).toBe(false);
+  });
+});
+
+describe("starts per network address (SUC-60)", () => {
+  const NOW = new Date("2026-12-05T12:00:00.000Z");
+
+  it(`lets ${SIGN_IN_STARTS_PER_MINUTE} starts a minute through from one address, then refuses without saving a login request`, async () => {
+    for (let i = 0; i < SIGN_IN_STARTS_PER_MINUTE; i++) {
+      await beginWebLogin(ORIGIN, "/", fake.db, { clientIp: "203.0.113.7", now: NOW });
+    }
+    const saved = fake.tables("login_requests").length;
+    await expect(beginWebLogin(ORIGIN, "/", fake.db, { clientIp: "203.0.113.7", now: NOW })).rejects.toBeInstanceOf(SignInStartLimitedError);
+    expect(fake.tables("login_requests")).toHaveLength(saved);
+    // Another address, and the same one next minute, go on.
+    await beginWebLogin(ORIGIN, "/", fake.db, { clientIp: "198.51.100.2", now: NOW });
+    await beginWebLogin(ORIGIN, "/", fake.db, { clientIp: "203.0.113.7", now: new Date(NOW.getTime() + 60_000) });
+  });
+
+  it("never stores the address itself", async () => {
+    await beginWebLogin(ORIGIN, "/", fake.db, { clientIp: "203.0.113.7", now: NOW });
+    expect(JSON.stringify(fake.tables("rate_limits"))).not.toContain("203.0.113.7");
+  });
+});
+
+describe("which new sessions are fresh (SUC-59)", () => {
+  const forcedStart = async () => {
+    const { authorizeUrl, cookieValue } = await beginWebLogin(ORIGIN, "/trips/t1/promptpay", fake.db, { forceLogin: true });
+    return { state: new URL(authorizeUrl).searchParams.get("state")!, cookie: cookieValue };
+  };
+
+  it.each([["pwd"], ["lineqr"], ["mfa"]])("a forced login proven by %s opens a fresh session", async (method) => {
+    amr = [method];
+    const { state, cookie } = await forcedStart();
+    expect((await back({ state, code: "c" }, cookie)).outcome).toBe("signed-in");
+    expect(freshness).toEqual([true]);
+  });
+
+  it.each([["lineautologin"], ["linesso"], []])("a forced login LINE reports as %s is not fresh", async (...methods) => {
+    amr = methods;
+    const { state, cookie } = await forcedStart();
+    expect((await back({ state, code: "c" }, cookie)).outcome).toBe("signed-in");
+    expect(freshness).toEqual([false]);
+  });
+
+  it("an ordinary recent sign-in is not fresh, even with a password", async () => {
+    amr = ["pwd"];
+    const { state, cookie } = await start();
+    await back({ state, code: "c" }, cookie);
+    expect(freshness).toEqual([false]);
+  });
+
+  it("can't be made fresh from the callback's query: only the login request row says it was forced", async () => {
+    amr = ["pwd"];
+    const { state, cookie } = await start();
+    await back({ state, code: "c", fresh: "1", forceLogin: "true", prompt: "login" }, cookie);
+    expect(freshness).toEqual([false]);
+  });
+
+  it("carries freshness through the confirm screen (the LINE-app hop), and only when it was proven", async () => {
+    amr = ["pwd"];
+    const forced = (await back({ state: (await forcedStart()).state, code: "c" }, undefined)) as { pendingId: string };
+    amr = ["lineautologin"];
+    const auto = (await back({ state: (await forcedStart()).state, code: "c" }, undefined)) as { pendingId: string };
+    await confirmPendingSignIn(forced.pendingId, deps());
+    await confirmPendingSignIn(auto.pendingId, deps());
+    expect(freshness).toEqual([true, false]);
+  });
+
+  it("logs which sign-in method LINE reported when a forced login isn't proven, from a fixed list only", async () => {
+    amr = ["lineautologin", "something<script>"];
+    const { state, cookie } = await forcedStart();
+    await back({ state, code: "c" }, cookie);
+    expect(warnings).toContain("Fresh sign-in not proven: LINE amr lineautologin,other");
   });
 });
 
