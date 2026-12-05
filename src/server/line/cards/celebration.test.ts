@@ -115,6 +115,18 @@ describe("allCollectionsPaidCard (card C, every Collection paid)", () => {
   });
 });
 
+describe("both cards with no Pool total (M6: fewer than 3 payers)", () => {
+  it("leave out the Pool row and every amount, and keep the count", () => {
+    for (const card of [cardA({ poolTotalSatang: null }), cardC({ poolTotalSatang: null })]) {
+      const text = readable(card);
+      expect(amounts(text.join(" "))).toEqual([]);
+      expect(text).not.toContain("กองกลางตอนนี้");
+      expect(text).not.toContain("กองกลาง");
+      expect(text.join(" ")).toContain("ครบ 6 คน");
+    }
+  });
+});
+
 describe("both cards", () => {
   const cards = [cardA(), cardC()];
 

@@ -188,6 +188,13 @@ function balance(deps: Deps, home: TripHomeView, audience: Audience, isRejected:
   });
 }
 
+/**
+ * What the Collections asked for, as a group may see it (SUC-55 H1): a Collection only one Member owes
+ * is left out, since its total is that Member's own amount.
+ */
+const groupTargetOf = (home: TripHomeView): Satang =>
+  home.collections.filter((c) => groupMayShowPerPersonAmount(c.memberCount)).reduce((sum, c) => sum + c.totalSatang, 0);
+
 function collectBlock(home: TripHomeView, audience: Audience): PoolCollect {
   // The open Collection due first; once every one is paid, all of them added up.
   const open = home.collections.find(isOpen);
@@ -204,11 +211,12 @@ function collectBlock(home: TripHomeView, audience: Audience): PoolCollect {
   }
   const last = latestCollection(home);
   if (!last) return { kind: "none" };
+  // Everyone has paid, so the target is collected; a group isn't told about any overpayment on top.
+  const target = audience === "group" ? groupTargetOf(home) : home.pool.targetSatang;
   return {
     kind: "all",
-    // Everyone has paid, so the target is collected; a group isn't told about any overpayment on top.
-    collectedSatang: audience === "group" ? home.pool.targetSatang : home.pool.collectedSatang,
-    targetSatang: home.pool.targetSatang,
+    collectedSatang: audience === "group" ? target : home.pool.collectedSatang,
+    targetSatang: target,
     paidCount: last.paidCount,
     memberCount: last.memberCount,
   };
@@ -223,7 +231,10 @@ function pool(
   payerCount: number,
 ): LineMessage {
   const row = getStrings().poolLog.row;
-  const rows = entries.map((e) => ({
+  // SUC-55 (H1): a group sees no row for a Collection only one Member owes, which would name them.
+  const owing = new Map(home.collections.map((c) => [c.collectionId, c.memberCount]));
+  const shown = audience === "group" ? entries.filter((e) => groupMayShowPerPersonAmount(owing.get(e.collection.collectionId) ?? 0)) : entries;
+  const rows = shown.map((e) => ({
     direction: "in" as const,
     title: format(row.payment, { name: e.member.displayName, number: e.collection.collectionNumber }),
     date: bangkokDay(e.at),
@@ -233,9 +244,10 @@ function pool(
   const inPool = home.pool.walletSatang - home.pool.shortfallSatang;
   const base = {
     trip: tripOf(home),
-    // A group counts in only what the Collections asked for (M6): an overpayment or a payment with no
-    // Collection would move the figure, and the group could pin that amount on its payer.
-    poolSatang: audience === "group" ? inPool - Math.max(0, home.pool.collectedSatang - home.pool.targetSatang) : inPool,
+    // A group counts in only what the Collections it may see asked for (M6, SUC-55): an overpayment, a
+    // payment with no Collection or a Collection only one Member owes would move the figure, and the
+    // group could pin that amount on its payer.
+    poolSatang: audience === "group" ? inPool - Math.max(0, home.pool.collectedSatang - groupTargetOf(home)) : inPool,
     collect: collectBlock(home, audience),
     // SUC-25: top categories by amount; the card folds the rest.
     spending: home.spending.categories.map((c) => ({ label: c.name, satang: c.satang })),

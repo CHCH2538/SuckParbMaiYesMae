@@ -99,12 +99,16 @@ export type CollectionPaidInput = {
   memberCount: number;
   /**
    * What the Trip's fully paid Collections asked for (M6): never what came in, which would give away an
-   * overpayment, a part payment or a payment with no Collection by difference.
+   * overpayment, a part payment or a payment with no Collection by difference. Null leaves the row out
+   * (fewer than 3 payers make it up).
    */
-  poolTotalSatang: Satang;
+  poolTotalSatang: Satang | null;
   /** Opens the Collection in the app (a LIFF URL). */
   appUrl: string;
 };
+
+/** The Pool total's fact row, or none. */
+const poolRow = (label: string, satang: Satang | null): Array<[string, string]> => (satang === null ? [] : [[label, formatBaht(satang)]]);
 
 /** Card A, "รอบเก็บเงินนี้ครบแล้ว": one Collection fully paid. Flex shapes only, no image. */
 export function collectionPaidCard(input: CollectionPaidInput): LineMessage {
@@ -122,10 +126,7 @@ export function collectionPaidCard(input: CollectionPaidInput): LineMessage {
       type: "bubble",
       size: "mega",
       hero: shapesHero(resolveTripColors(input.themeKey)),
-      body: body(t.label, collection, t.body, [
-        [t.paidLabel, paid],
-        [t.poolLabel, formatBaht(input.poolTotalSatang)],
-      ]),
+      body: body(t.label, collection, t.body, [[t.paidLabel, paid], ...poolRow(t.poolLabel, input.poolTotalSatang)]),
       footer: footer(input.appUrl),
     },
   };
@@ -136,8 +137,8 @@ export type AllCollectionsPaidInput = {
   collectionCount: number;
   /** Members who owed more than ฿0 on at least one Collection, all now paid. The trigger sends nothing under 2. */
   memberCount: number;
-  /** What every Collection asked for, not what came in (M6). */
-  poolTotalSatang: Satang;
+  /** What every Collection asked for, not what came in (M6). Null leaves the row out. */
+  poolTotalSatang: Satang | null;
   /**
    * Absolute HTTPS URL of the stamped boarding-pass APNG (1:1, plays once, under 300 KB). Its default
    * image is the finished, stamped frame, so a phone that can't animate still shows "done".
@@ -168,10 +169,7 @@ export function allCollectionsPaidCard(input: AllCollectionsPaidInput): LineMess
         [{ type: "image", url: input.heroImageUrl, size: "full", aspectRatio: "1:1", aspectMode: "cover", animated: true }],
         { backgroundColor: HERO_FIELD, paddingAll: "0px" },
       ),
-      body: body(t.label, t.title, t.body, [
-        [t.roundsLabel, format(t.roundsValue, values)],
-        [t.poolLabel, formatBaht(input.poolTotalSatang)],
-      ]),
+      body: body(t.label, t.title, t.body, [[t.roundsLabel, format(t.roundsValue, values)], ...poolRow(t.poolLabel, input.poolTotalSatang)]),
       footer: footer(input.appUrl),
     },
   };

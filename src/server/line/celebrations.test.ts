@@ -310,4 +310,29 @@ describe("the Pool total on a celebration card (M6)", () => {
     expect(json()).toContain("฿55,000");
     expect(json()).not.toContain("฿55,950");
   });
+
+  it("leaves out a Collection only one Member owes: its total is their own amount (SUC-55 H1)", async () => {
+    // Collection 2 is a ฿1,000 top-up for กาย alone.
+    const { tripId, collectionId, secondId } = await twoCollections({ amounts: { ต้น: "0", แพร: "0", มิ้นท์: "0", น้อง: "0" } });
+    await payEveryone(tripId, collectionId, EVERYONE);
+    expect((await record(tripId, secondId, "กาย", "1,000")).outcome).toBe("sent");
+
+    expect(altText()).toContain("ครบทุกรอบ");
+    expect(json()).toContain("฿50,000");
+    expect(json()).not.toContain("฿51,000");
+  });
+
+  it("shows no total made up by fewer than 3 payers: with 2, each could take theirs off and learn the other's", async () => {
+    // Collection 2: only กาย and น้อง owe.
+    const { tripId, collectionId, secondId } = await twoCollections({ amounts: { ต้น: "0", แพร: "0", มิ้นท์: "0", น้อง: "1,500" } });
+    await record(tripId, secondId, "กาย", "1,000");
+    expect((await record(tripId, secondId, "น้อง", "1,500")).outcome).toBe("sent");
+    expect(altText()).toContain("ครบ 2 คน");
+    expect(json()).not.toMatch(/฿/);
+
+    // Once Collection 1 is paid too, 5 Members make up the total.
+    expect((await payEveryone(tripId, collectionId, EVERYONE)).outcome).toBe("sent");
+    expect(altText()).toContain("ครบทุกรอบ");
+    expect(json()).toContain("฿52,500");
+  });
 });
