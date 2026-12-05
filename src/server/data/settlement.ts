@@ -226,7 +226,9 @@ export const isTryAgain = (state: object | null): state is TryAgain => state !==
 
 /**
  * The Change history actions of the money records: each can move a Balance, so the transfers are worked
- * out again. Not the Settlement's own marks, PromptPay, Receipts, Members or the Trip: they move none.
+ * out again. Not a recorded or rejected Advance (only approved ones count), nor the Settlement's own
+ * marks, PromptPay, Receipts, Members or the Trip: they move none. An edit or delete of a still-waiting
+ * Advance counts too (its row doesn't say whether it was approved): a notice too many, never one missed.
  */
 const MONEY_RECORD_ACTIONS = [
   "collection_created",
@@ -240,11 +242,9 @@ const MONEY_RECORD_ACTIONS = [
   "side_expense_created",
   "side_expense_updated",
   "side_expense_deleted",
-  "advance_recorded",
   "advance_updated",
   "advance_deleted",
   "advance_approved",
-  "advance_rejected",
   "advance_repaid",
 ] as const satisfies readonly ChangeAction[];
 

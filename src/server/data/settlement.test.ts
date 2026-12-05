@@ -486,6 +486,26 @@ describe("recalculatedOn: the Bangkok day of the latest money-record change afte
     expect((await viewOf(guy(), tripId)).recalculatedOn).toBe("2027-01-16");
   });
 
+  it("ignores an Advance recorded or rejected after the start: a waiting or rejected one moves no Balance", async () => {
+    const { tripId } = await started();
+    at("2027-01-14T03:00:00Z");
+    const expenseId = await advanceBy(guy(), tripId, "ค่าเรือ", "300");
+    expect(actions(tripId)).toContain("advance_recorded");
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBeNull();
+    await rejectAdvance.execute(prae(), { tripId, expenseId, reason: "ซ้ำ", version: versionNow(expenseId) });
+    expect(actions(tripId).filter((a) => a === "advance_rejected")).toHaveLength(2);
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBeNull();
+  });
+
+  it("counts an Advance approved after the start", async () => {
+    const { tripId } = await started();
+    at("2027-01-14T03:00:00Z");
+    const expenseId = await advanceBy(guy(), tripId, "ค่าเรือ", "300");
+    at("2027-01-15T03:00:00Z");
+    await approveAdvance.execute(ton(), { tripId, expenseId, version: versionNow(expenseId) });
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBe("2027-01-15");
+  });
+
   it("ignores what moves no Balance: Settlement marks, PromptPay changes, Left members", async () => {
     const { tripId, version, idOf } = await started();
     at("2027-01-14T03:00:00Z");
