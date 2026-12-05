@@ -24,7 +24,8 @@ import { getTripRecord, rowId } from "./trips";
  */
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
-type AccountPromptPayRow = Models.Row & { userId: string; promptPayId: string; changedAt?: string | null };
+/** `promptPayId` null: the person removed theirs (the row stays, see removeMyPromptPay). Every read takes it as none set. */
+type AccountPromptPayRow = Models.Row & { userId: string; promptPayId: string | null; changedAt?: string | null };
 
 async function rowOf(db: Ctx["db"], userId: string): Promise<AccountPromptPayRow | null> {
   const { rows } = await db.listRows<AccountPromptPayRow>({
@@ -43,7 +44,8 @@ const isConflict = (error: unknown) => (error as { code?: number }).code === 409
  * Money holder's (receiving-account.ts). The row is always the session's: nothing in the input names
  * whose it is. A Left member may set theirs: they may still be owed money. The number already on file is
  * refused as `same` (as the Money holder's change). A change keeps when it changed (`changedAt`, for
- * SUC-48's notice); a first save does not. Returns which toast fits: a first one, or a change.
+ * SUC-48's notice); a first save does not. A number added after one was removed is a change too, even
+ * the same number: whoever owes this person may have seen the old one. Returns which toast fits.
  */
 export const setMyPromptPay = defineMutation({
   name: "setMyPromptPay",
@@ -75,16 +77,19 @@ export const setMyPromptPay = defineMutation({
   },
 });
 
-/** Removes the actor's own PromptPay: the row is deleted, not blanked. Nothing to remove is fine. */
+/**
+ * Removes the actor's own PromptPay: the number is blanked and the row kept, with only `userId` and
+ * `changedAt`, so a number added later counts as a change (setMyPromptPay). Nothing to remove is fine.
+ */
 export const removeMyPromptPay = defineMutation({
   name: "removeMyPromptPay",
   input: z.object({}),
   authorize: (ctx) => ctx.actor !== null,
   run: async ({ actor, db }) => {
     const row = await rowOf(db, actor!.userId);
-    if (!row) return;
+    if (!row?.promptPayId) return;
     try {
-      await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: row.$id });
+      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: row.$id, data: { promptPayId: null } });
     } catch (error) {
       if ((error as { code?: number }).code !== 404) throw error;
     }
@@ -95,7 +100,7 @@ export const removeMyPromptPay = defineMutation({
 export async function getMyPromptPayFor(ctx: Ctx): Promise<{ kind: PromptPayId["kind"]; masked: MaskedPromptPayId; last4: string } | null> {
   if (!ctx.actor) return null;
   const row = await rowOf(ctx.db, ctx.actor.userId);
-  const id = row && parseStoredPromptPayId(row.promptPayId);
+  const id = row?.promptPayId ? parseStoredPromptPayId(row.promptPayId) : null;
   return id ? { kind: id.kind, masked: maskPromptPayId(id), last4: id.value.slice(-4) } : null;
 }
 
@@ -133,7 +138,7 @@ export async function getPayeePromptPayFor(
   satang?: Satang,
 ): Promise<PayeePromptPayView | null> {
   const gated = await payeeRowFor(ctx, tripId, payeeMemberId, today);
-  const id = gated && parseStoredPromptPayId(gated.row.promptPayId);
+  const id = gated && parseStoredPromptPayId(gated.promptPayId);
   if (!gated || !id) return null;
   const { payee } = gated;
   return { payee: { memberId: payee.$id, displayName: payee.name, maskedPromptPayId: maskPromptPayId(id) }, payload: promptPayPayload(id, satang) };
@@ -152,16 +157,17 @@ export async function getPayeeAccountChangedFor(
   now: number = Date.now(),
 ): Promise<{ holderName: string; changedOn: string } | null> {
   const gated = await payeeRowFor(ctx, tripId, payeeMemberId, today);
-  const changedAt = gated?.row.changedAt;
+  const changedAt = gated?.changedAt;
   if (!gated || !changedAt || now - Date.parse(changedAt) >= ACCOUNT_CHANGED_NOTICE_MS) return null;
   return { holderName: gated.payee.name, changedOn: bangkokDay(changedAt) };
 }
 
 /**
- * The gate both reads above share. The payee's Member row and their account_promptpay row when all
- * hold: the actor is a Member of the Trip (a Left member too: their Balance still counts); the Trip is
- * in its Settling phase (not Closed, not archived); the payee is another Member of the same Trip, with
- * an account; and the actor owes the payee (owesInSettlement). The row is read only after every check.
+ * The gate both reads above share. The payee's Member row and their PromptPay with when it changed,
+ * when all hold: the actor is a Member of the Trip (a Left member too: their Balance still counts); the
+ * Trip is in its Settling phase (not Closed, not archived); the payee is another Member of the same Trip,
+ * with an account; the actor owes the payee (owesInSettlement); and the payee has a number set (a removed
+ * one is none). The row is read only after every check.
  */
 async function payeeRowFor(ctx: Ctx, tripId: string, payeeMemberId: string, today: string) {
   if (!ctx.actor || !rowId.safeParse(tripId).success || !rowId.safeParse(payeeMemberId).success) return null;
@@ -175,5 +181,5 @@ async function payeeRowFor(ctx: Ctx, tripId: string, payeeMemberId: string, toda
   if (!(await owesInSettlement(db, tripId, me.$id, payee.$id))) return null;
 
   const row = await rowOf(db, payee.userId);
-  return row ? { payee, row } : null;
+  return row?.promptPayId ? { payee, promptPayId: row.promptPayId, changedAt: row.changedAt ?? null } : null;
 }
