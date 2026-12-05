@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getStrings, locales } from ".";
+import { format, getStrings, locales } from ".";
 
 function leaves(node: unknown, path = ""): Array<[string, unknown]> {
   if (typeof node !== "object" || node === null) return [[path, node]];
@@ -28,5 +28,19 @@ describe("strings", () => {
     for (const [path, value] of leaves({ approvals: locales.th.approvals, slip: locales.th.slip })) {
       expect((value as string).replaceAll("ยอดของ", ""), path).not.toContain("ยอด");
     }
+  });
+
+  it("format fills placeholders and leaves unknown ones", () => {
+    expect(format("เหตุผลจาก{name}", { name: "แพร" })).toBe("เหตุผลจากแพร");
+    expect(format("{a} {b}", { a: 1 })).toBe("1 {b}");
+  });
+
+  it("format picks the singular or plural word by the number (SUC-30)", () => {
+    const t = "{count} {count|Member|Members}";
+    expect(format(t, { count: 1 })).toBe("1 Member");
+    expect(format(t, { count: 0 })).toBe("0 Members");
+    expect(format(t, { count: 6 })).toBe("6 Members");
+    expect(format(t, { count: "1,000" })).toBe("1,000 Members");
+    expect(format("{n|item|items}", {})).toBe("{n|item|items}");
   });
 });

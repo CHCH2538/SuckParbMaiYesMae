@@ -1,10 +1,9 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
 import { Plane } from "lucide-react";
-import { Banner } from "@/components/tp";
+import { Banner, LineSignInLink } from "@/components/tp";
 import { cn } from "@/lib/utils";
 import { getStrings } from "@/strings";
-import { LineSignInLink } from "../line-sign-in-link";
 import styles from "./sign-in-scene.module.css";
 
 export type SignInError = "cancelled" | "failed";

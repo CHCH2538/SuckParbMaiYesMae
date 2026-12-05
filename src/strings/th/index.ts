@@ -29,6 +29,7 @@ import { poolLog } from "./pool-log";
 import { share } from "./share";
 import { sideExpenses } from "./side-expenses";
 import { signIn } from "./sign-in";
+import { reauth } from "./reauth";
 import { slip } from "./slip";
 import { spending } from "./spending";
 import { stickers } from "./stickers";
@@ -37,6 +38,7 @@ import { trip } from "./trip";
 import { tripHome } from "./trip-home";
 import { tripLifecycle } from "./trip-lifecycle";
 import { receivingAccount } from "./receiving-account";
+import { moneyHolder } from "./money-holder";
 import { settlement } from "./settlement";
 import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
@@ -50,6 +52,7 @@ export const th = {
   leftMember,
   createTrip,
   signIn,
+  reauth,
   tp,
   tripThemes,
   stickers,
@@ -67,6 +70,7 @@ export const th = {
   tripLifecycle,
   closeTrip,
   receivingAccount,
+  moneyHolder,
   settlement,
   receipts,
   balance,

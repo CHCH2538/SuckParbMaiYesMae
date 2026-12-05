@@ -433,16 +433,26 @@ describe("poolCard", () => {
     expect(visibleText(poolCard({ ...poolGroup, collect: { ...poolBase.collect, paidCount: 0 } }))).toContain("จ่ายแล้ว 0 จาก 6 คน");
   });
 
-  it("group, every Collection paid by 2 or more: the Pool amount and a Shortfall show, as on the celebration cards", () => {
+  it("group, every Collection paid by 3 or more: the Pool amount and a Shortfall show, as on the celebration cards", () => {
     const paid = { kind: "all" as const, collectedSatang: baht(60_000), targetSatang: baht(60_000), paidCount: 6, memberCount: 6 };
     expect(visibleText(poolCard({ ...poolGroup, payerCount: 6, collect: paid }))).toContain("50,000");
     expect(visibleText(poolCard({ ...poolGroup, payerCount: 6, collect: paid, poolSatang: baht(-3_240) }))).toContain("3,240");
   });
 
-  it("group with under 2 payers: never an amount, even with every Collection paid", () => {
+  it("group with under 3 payers: never an amount, even with every Collection paid (SUC-56 M6)", () => {
     const one = poolCard({ ...poolGroup, payerCount: 1, poolSatang: baht(9_000), collect: { kind: "all", collectedSatang: baht(9_000), targetSatang: baht(9_000), paidCount: 1, memberCount: 1 } });
     expect(visibleText(one)).not.toContain("9,000");
     expect(one.altText).not.toContain("9,000");
+    // Two payers: each can work out the other's amount (pool + spent − own), so the group sees counts only.
+    const two = poolCard({ ...poolGroup, payerCount: 2, poolSatang: baht(9_000), collect: { kind: "all", collectedSatang: baht(9_000), targetSatang: baht(9_000), paidCount: 2, memberCount: 2 } });
+    expect(visibleText(two)).not.toContain("9,000");
+    expect(two.altText).not.toContain("9,000");
+    expect(visibleText(two)).toContain(getStrings().botMoney.pool.amountInApp);
+  });
+
+  it("group with exactly 3 payers and every Collection paid: the Pool amount shows", () => {
+    const paid = { kind: "all" as const, collectedSatang: baht(9_000), targetSatang: baht(9_000), paidCount: 3, memberCount: 3 };
+    expect(visibleText(poolCard({ ...poolGroup, payerCount: 3, poolSatang: baht(9_000), collect: paid }))).toContain("9,000");
   });
 
   it("1:1 keeps the amounts while a Collection is open", () => {
