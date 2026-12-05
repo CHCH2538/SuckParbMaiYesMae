@@ -7,6 +7,7 @@ import { Banner } from "./banner";
 import { Button } from "./button";
 import { RadioChoices } from "./choice";
 import { Field, TextAreaField } from "./field";
+import { StringsProvider } from "@/strings/client";
 import { Pill } from "./pill";
 import { PoolHero } from "./pool-hero";
 import { Section } from "./section";
@@ -57,6 +58,19 @@ describe("Button", () => {
 });
 
 describe("Field", () => {
+  it("asks a date picker for the app's language (SUC-63), and leaves text fields alone", () => {
+    const { container, rerender } = render(<Field label="วันที่" type="date" />);
+    expect(container.querySelector("input")!.getAttribute("lang")).toBe("th-TH");
+    rerender(
+      <StringsProvider locale="en">
+        <Field label="Date" type="date" />
+      </StringsProvider>,
+    );
+    expect(container.querySelector("input")!.getAttribute("lang")).toBe("en-GB");
+    rerender(<Field label="ชื่อทริป" />);
+    expect(container.querySelector("input")!.hasAttribute("lang")).toBe(false);
+  });
+
   it("wires the error to the input: aria-invalid, aria-describedby, text and icon", () => {
     render(<Field label="ชื่อทริป" error="ใส่ชื่อทริป" help="เช่น โตเกียว 5 วัน" />);
     const input = screen.getByLabelText("ชื่อทริป");
