@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Download, QrCode, Trash2 } from "lucide-react";
+import { Download, Plug, QrCode, Trash2 } from "lucide-react";
 import { Avatar, Icon, List, ListRow, RowIcon, Section, buttonVariants, type AvatarHead } from "@/components/tp";
 import { useStrings } from "@/strings/use-strings";
 
@@ -14,6 +14,8 @@ export type AccountOverviewProps = {
   language: ReactNode;
   /** My PromptPay (`/account/promptpay`). */
   promptPayHref: string;
+  /** Claude connections (`/account/claude`, SUC-29). */
+  claudeHref: string;
   /**
    * The export route: a GET that answers with one JSON file (profile, the Trips they're in, the records
    * they made) and `Content-Disposition: attachment`. A plain link with `download`, not a Next.js Link,
@@ -26,10 +28,10 @@ export type AccountOverviewProps = {
 
 /**
  * The body of /account (S18, SUC-54), under the TopBar dev places ("บัญชี"). Profile from LINE, the
- * language, My PromptPay, a download of the person's own data, and at the foot, set apart and quiet,
+ * language, My PromptPay, Claude connections, a download of the person's own data, and at the foot, set apart and quiet,
  * the way to delete the account: its danger style waits for the confirm sheet.
  */
-export function AccountOverview({ me, language, promptPayHref, exportHref, deleteHref }: AccountOverviewProps) {
+export function AccountOverview({ me, language, promptPayHref, claudeHref, exportHref, deleteHref }: AccountOverviewProps) {
   const strings = useStrings();
   const t = strings.account;
   return (
@@ -54,6 +56,19 @@ export function AccountOverview({ me, language, promptPayHref, exportHref, delet
             lead={<RowIcon icon={QrCode} direction="in" />}
             title={strings.myPromptPay.row.title}
             sub={t.promptPaySub}
+            chevron
+          />
+        </List>
+      </Section>
+
+      {/* SUC-63: designer to review (section, icon and its RowIcon style). Shown in LINE and on the website. */}
+      <Section title={t.claude.title}>
+        <List className="mt-1">
+          <ListRow
+            href={claudeHref}
+            lead={<RowIcon icon={Plug} />}
+            title={strings.claudeConnection.settings.title}
+            sub={t.claude.sub}
             chevron
           />
         </List>
