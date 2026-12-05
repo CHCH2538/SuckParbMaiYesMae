@@ -94,8 +94,9 @@ function groupCollected(c: { sharedAmountSatang: Satang | null; paidCount: numbe
 }
 
 /**
- * SUC-55 (H1): a group's status leaves out a Collection only one Member owes. Its amount would be
- * theirs, and so would their name as unpaid; the status card has no form that hides both.
+ * SUC-55 (H1): a group's status never lists who owes a Collection only one Member owes. Its amount would
+ * be theirs, and so would their name as unpaid. SUC-63: it still shows as open, by its paid count only,
+ * as the group Pool card shows it; leaving it out made the reply say no Collection was open.
  */
 const groupMayList = (c: HomeCollectionView) => groupMayShowPerPersonAmount(c.memberCount);
 
@@ -137,7 +138,18 @@ async function status(
     today,
     links: { trip: deps.links.trip(tripId) },
   };
-  if (audience === "group") return statusReply({ ...base, audience: "group" });
+  if (audience === "group") {
+    const countOnly = home.collections
+      .filter((c) => isOpen(c) && !groupMayList(c))
+      .map((c) => ({
+        label: c.name,
+        dueDate: c.dueDate,
+        paidCount: c.paidCount,
+        memberCount: c.memberCount,
+        url: deps.links.collection(tripId, c.collectionId),
+      }));
+    return statusReply({ ...base, audience: "group", countOnly });
+  }
   if (!home.viewer.isMoneyHolder) return statusReply({ ...base, audience: "user" });
 
   const pending = await countPendingApprovals(deps.db, tripId);
