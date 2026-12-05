@@ -251,7 +251,7 @@ function outcomeReply(
         // No Collection, so no S10 screen for it: the button goes to the Trip home.
         return where === "dm"
           ? slipReply({ kind: "noOpenCollection", where, trip, holderName, links: { slip: deps.links.trip(tripId) } })
-          : slipReply({ kind: "noOpenCollection", where, trip, senderName, holderName });
+          : slipReply({ kind: "noOpenCollection", where, trip, holderName });
       }
       return where === "dm"
         ? slipReply({
