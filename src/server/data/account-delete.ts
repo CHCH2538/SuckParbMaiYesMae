@@ -5,13 +5,13 @@ import { z } from "zod";
 import { matchesDeletePhrase } from "@/app/(app)/account/_components/delete-phrase";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
 import { REMOVED_PROMPTPAY_ID } from "@/server/crypto/promptpay-cipher";
-import { locales } from "@/strings";
 import { createAdminClient } from "../appwrite";
 import { requireFreshSignIn } from "../auth/fresh-sign-in";
 import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows";
 import { addChange } from "./change-history";
 import { deleteClaimsOn } from "./claims";
 import { deleteClaudeGrantsOf } from "./claude-grants";
+import { FORMER_MEMBER } from "./member-name";
 import { moneyRecords } from "./members";
 import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
 import { inTransaction } from "./pool-expenses";
@@ -21,7 +21,7 @@ import { getTripRecord, type TripRecord } from "./trips";
 
 /**
  * Delete my account (SUC-54, PDPA). Never changes anyone's money: in every Trip the person becomes a
- * Left member (SUC-26) under the neutral name `account.formerMember`, or is removed where removeMember
+ * Left member (SUC-26) named by the FORMER_MEMBER marker (shown as `account.formerMember`), or is removed where removeMember
  * would allow it (nothing recorded, not the Trip creator or Money holder). Their LINE user ID leaves every
  * row, their name leaves every record that names them, their PromptPay goes, and last their Appwrite
  * account (name, LINE picture, sessions) is deleted. Records the other Members rely on stay.
@@ -35,9 +35,6 @@ import { getTripRecord, type TripRecord } from "./trips";
 
 type Ctx = Pick<MutationContext, "actor" | "db">;
 type Db = Ctx["db"];
-
-/** Stored in place of the person's name. Thai, as every stored name is shown as is (Thai first). */
-export const FORMER_MEMBER_NAME = locales.th.account.formerMember;
 
 /** Kept on an object so tests can stand in for each outside step. */
 export const accountDeletion: {
@@ -102,11 +99,11 @@ export async function getDeleteBlockersFor(ctx: Ctx): Promise<DeleteBlockerRecor
 /** Change history rows about a receiving account carry its masked number: dropped with the name. */
 const PROMPTPAY_ACTIONS = new Set(["promptpay_set", "promptpay_changed"]);
 
-/** Puts the neutral name in `nameColumn` of every row of the Trip where `byColumn` is the Member. */
+/** Puts the FORMER_MEMBER marker in `nameColumn` of every row of the Trip where `byColumn` is the Member. */
 async function rename(db: Db, tableId: string, tripId: string, memberId: string, byColumn: string, nameColumn: string): Promise<void> {
   const rows = await listEvery<Models.Row & Record<string, unknown>>(db, tableId, [Query.equal("tripId", tripId), Query.equal(byColumn, memberId)]);
   for (const row of rows) {
-    const data: Record<string, unknown> = { [nameColumn]: FORMER_MEMBER_NAME };
+    const data: Record<string, unknown> = { [nameColumn]: FORMER_MEMBER };
     if (tableId === TABLES.changeHistory && PROMPTPAY_ACTIONS.has(String(row.action))) data.fields = null;
     if (Object.entries(data).every(([key, value]) => row[key] === value)) continue;
     await db.updateRow({ databaseId: DATABASE_ID, tableId, rowId: row.$id, data });
@@ -130,7 +127,7 @@ async function leaveTrip(db: Db, userId: string, member: MembershipRow, ghostId:
   await rename(db, TABLES.poolExpenses, tripId, memberId, "decidedByMemberId", "decidedByName");
   await rename(db, TABLES.poolExpenses, tripId, memberId, "receiptWaivedByMemberId", "receiptWaivedByName");
 
-  const unlinked = { userId: ghostId, name: FORMER_MEMBER_NAME };
+  const unlinked = { userId: ghostId, name: FORMER_MEMBER };
   if (!trip) {
     // Being deleted (SUC-46): its delete job removes the row; until then it carries no LINE user ID.
     await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: memberId, data: unlinked }).catch((error: unknown) => {
@@ -157,7 +154,7 @@ async function leaveTrip(db: Db, userId: string, member: MembershipRow, ghostId:
     if (isHolder) {
       await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.poolWallets, rowId: wallet.$id, data: { promptPayId: REMOVED_PROMPTPAY_ID }, transactionId });
     }
-    await addChange(db, { tripId, memberId, memberName: FORMER_MEMBER_NAME, action: "account_deleted", targetId: memberId }, transactionId);
+    await addChange(db, { tripId, memberId, memberName: FORMER_MEMBER, action: "account_deleted", targetId: memberId }, transactionId);
   });
 }
 

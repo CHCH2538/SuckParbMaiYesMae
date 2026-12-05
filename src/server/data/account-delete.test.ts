@@ -10,6 +10,7 @@ import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutat
 import { getPayFor, recordPayment } from "./payments";
 import { recordPoolExpense } from "./pool-expenses";
 import { getReceivingAccountFor, proposeMoneyHolder } from "./pool-wallets";
+import { FORMER_MEMBER } from "./member-name";
 import { maskedAccountOf, tripPromptPayIdOf } from "./receiving-account";
 import { TABLES } from "./schema";
 import { getSettlementFor, startSettlement, type SettlementView } from "./settlement";
@@ -18,7 +19,7 @@ import { createTrip } from "./trips";
 // SUC-54 delete my account. ต้น created the Trip, แพร holds the money, กาย and มิ้นท์ are Members, น้อง is
 // name-only; one ฿10,000 Collection (the shared Slip-trip set-up).
 
-const FORMER = "อดีตสมาชิก";
+const FORMER = FORMER_MEMBER;
 const CONFIRM = { confirm: "ลบบัญชี" };
 const REAUTH = [{ path: "signIn", code: "reauth" }];
 /** Deleting needs a LINE sign-in in the last 10 minutes (SUC-59). */
