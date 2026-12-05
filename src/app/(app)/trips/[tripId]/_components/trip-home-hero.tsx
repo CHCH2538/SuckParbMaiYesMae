@@ -73,6 +73,12 @@ type Figures = {
   progress?: { value: number; label: string };
 };
 
+/** Adds "ขาด ฿x" to the line under the Pool wallet while there is a Shortfall (pre-trip and Trip phase alike). */
+function withShortfall(sub: string, pool: HomePool, t: Strings): string {
+  if (pool.shortfallSatang <= 0) return sub;
+  return `${sub} · ${format(t.hero.shortfall, { amount: formatBaht(pool.shortfallSatang) })}`;
+}
+
 /** The Pool part of the hero: label, big number, progress and the line under it, by phase. */
 function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | null, t: Strings, heroUnsettled: string, locale: Locale, closedUnsettled = 0): Figures {
   const b = formatBaht;
@@ -91,8 +97,8 @@ function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | nul
     return { label: t.hero.myBalance, satang: balance.satang, plus: true, sub: word };
   }
   if (info.phase === "pre-trip") {
-    if (pool.targetSatang <= 0) return { label: t.hero.pool, satang: pool.walletSatang, sub: t.hero.noMoney };
-    const sub = format(t.hero.collected, { collected: b(pool.collectedSatang), target: b(pool.targetSatang) });
+    if (pool.targetSatang <= 0) return { label: t.hero.pool, satang: pool.walletSatang, sub: withShortfall(t.hero.noMoney, pool, t) };
+    const sub = withShortfall(format(t.hero.collected, { collected: b(pool.collectedSatang), target: b(pool.targetSatang) }), pool, t);
     return {
       label: t.hero.pool,
       satang: pool.walletSatang,
@@ -104,8 +110,7 @@ function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | nul
   if (pool.collectedSatang <= 0 && pool.spentSatang <= 0) {
     return { label: t.hero.poolLeft, satang: pool.walletSatang, sub: t.hero.noMoney };
   }
-  let sub = format(t.hero.spent, { spent: b(pool.spentSatang), collected: b(pool.collectedSatang) });
-  if (pool.shortfallSatang > 0) sub += ` · ${format(t.hero.shortfall, { amount: b(pool.shortfallSatang) })}`;
+  const sub = withShortfall(format(t.hero.spent, { spent: b(pool.spentSatang), collected: b(pool.collectedSatang) }), pool, t);
   return {
     label: t.hero.poolLeft,
     satang: pool.walletSatang,

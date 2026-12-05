@@ -51,6 +51,25 @@ describe("TripHomeHero", () => {
     expect(screen.getByText("ยังไม่มีเงินเข้า")).toBeTruthy();
   });
 
+  // SUC-63: a Pool expense before the Trip starts can already leave a Shortfall. The hero says so,
+  // the same way the Trip phase does, while the wallet stays at ฿0.
+  it("pre-trip with a Shortfall and no target: says no money yet and the Shortfall", () => {
+    renderHero({
+      pool: { walletSatang: 0, collectedSatang: 0, targetSatang: 0, spentSatang: 15_000, shortfallSatang: 15_000 },
+    });
+    expect(screen.getByText("ยังไม่มีเงินเข้า · ขาด ฿150")).toBeTruthy();
+    expect(bar()).toBeNull();
+  });
+
+  it("pre-trip with a Shortfall and a target: collected of target, the Shortfall, and the collected bar", () => {
+    renderHero({
+      pool: { walletSatang: 0, collectedSatang: 0, targetSatang: 6_000_000, spentSatang: 15_000, shortfallSatang: 15_000 },
+    });
+    expect(screen.getByText("เก็บแล้ว ฿0 จากเป้า ฿60,000 · ขาด ฿150")).toBeTruthy();
+    expect(bar()?.getAttribute("aria-valuenow")).toBe("0");
+    expect(bar()?.getAttribute("aria-label")).toBe("เก็บเงินเข้ากองกลาง");
+  });
+
   it("clamps an overpaid target to a full bar", () => {
     renderHero({ pool: { ...POOL_PRE, collectedSatang: 6_500_000, walletSatang: 6_500_000 } });
     expect(bar()?.getAttribute("aria-valuenow")).toBe("100");
