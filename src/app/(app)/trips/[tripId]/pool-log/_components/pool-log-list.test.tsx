@@ -33,6 +33,13 @@ describe("PoolLogList", () => {
     expect(row.textContent).toContain("เงินเข้า");
   });
 
+  it("strikes a voided payment's amount through and says so (SUC-56 M5)", () => {
+    render(<PoolLogList entries={[payment("e1", "กาย", "2027-01-16T03:00:00Z", { via: "manual", method: "cash", isVoided: true })]} />);
+    const row = screen.getByRole("listitem");
+    expect(row.textContent).toContain("แพรบันทึกเอง · เงินสด · ยกเลิกแล้ว");
+    expect(row.querySelector("del")?.textContent).toContain("฿10,000");
+  });
+
   it("names a manual record with its method, a custom Collection name, the viewer and an edit", () => {
     render(
       <PoolLogList

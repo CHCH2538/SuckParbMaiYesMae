@@ -1,40 +1,51 @@
 // LIFF, browser only, for one job: sending share cards with shareTargetPicker (SUC-42). Sign-in stays
 // our server's LINE Login (ADR 0002), so this never calls liff.login() and never reads or sends a
-// LIFF token, and never lets liff.init() log in by itself (see hasLiffTokens). The SDK is imported on
-// first use, so it stays out of the server bundle and first load. Any LIFF failure means
-// "unavailable": the caller falls back to LINE's share URL.
+// LIFF token, and never lets liff.init() log in by itself (see mayInit). The SDK is imported on first
+// use, so it stays out of the server bundle and first load; it starts on the LIFF endpoint (see
+// startLiffOnEndpoint) and on pages that share. Any LIFF failure means "unavailable": the caller falls
+// back to LINE's share URL.
 import type { Liff } from "@line/liff";
 import type { ShareMessage } from "@/domain/share-cards";
-
-/** A LIFF ID as the LINE console issues it: the channel ID, a dash, 8 characters. */
-const LIFF_ID = /^\d{10}-[A-Za-z0-9]{8}$/;
+import { isLiffId } from "./liff-id";
+import { liffStateTarget } from "./liff-state";
 
 export type ShareResult = "sent" | "cancelled" | "unavailable";
 
 /**
  * Set in this tab while liff.init() runs; cleared when it returns. Still set on a later page load means
- * an init left the page (a LIFF login hop) instead of finishing, so LIFF is never started again in
- * this tab: a page must never reload itself because of LIFF.
+ * an init left the page instead of finishing, so LIFF is never started again in this tab: a page must
+ * never reload itself because of LIFF. One exception (SUC-42): on the endpoint the value is the SHA-256
+ * of the target we checked (never the target: an Invite link carries its token there), and landing on
+ * exactly that page means the SDK's own redirect, made once its session was saved. Anywhere else, or
+ * after a login hop (which comes back to the endpoint, not the target), it is "1", which no hash equals.
  */
 const INIT_PENDING_KEY = "tp:liff-init-pending";
+const LEFT_THE_PAGE = "1";
+
+/** Set in this tab once the SDK has its session here: later pages may init without LINE's tokens. */
+const SESSION_KEY = "tp:liff-session";
 
 let ready: Promise<Liff | null> | undefined;
 
-/** The initialised SDK, once per page load; null without a well-formed LIFF ID or when init fails. */
-function loadLiff(): Promise<Liff | null> {
+/**
+ * The initialised SDK, once per page load; null without a well-formed LIFF ID or when init fails.
+ * `endpointTarget`: on the LIFF endpoint, the checked target the SDK will go on to by itself.
+ */
+function loadLiff(endpointTarget?: string): Promise<Liff | null> {
   ready ??= (async () => {
     // Read here, not at module load, so it is inlined at build time and tests can set it.
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
-    if (typeof window === "undefined" || !liffId || !LIFF_ID.test(liffId)) return null;
+    if (typeof window === "undefined" || !isLiffId(liffId)) return null;
     try {
       const { default: liff } = await import("@line/liff");
-      if (initLeftThePageBefore() || (liff.isInClient() && !hasLiffTokens())) return null;
-      setInitPending(true);
+      if (!(await mayInit(liff))) return null;
+      writeFlag(INIT_PENDING_KEY, endpointTarget ? await sha256(endpointTarget) : LEFT_THE_PAGE);
       await liff.init({ liffId });
-      setInitPending(false);
+      writeFlag(INIT_PENDING_KEY, null);
+      writeFlag(SESSION_KEY, "1");
       return liff;
     } catch {
-      setInitPending(false);
+      writeFlag(INIT_PENDING_KEY, null);
       return null;
     }
   })();
@@ -43,30 +54,84 @@ function loadLiff(): Promise<Liff | null> {
 
 /**
  * In LINE's LIFF browser, liff.init() calls liff.login() (a full-page hop to LINE's "Logging in" and
- * back) unless the page was opened by LINE's own LIFF transition, which puts the tokens in the URL
- * fragment. Our pages lose that fragment (the proxy's liff.state redirect, in-app navigation), and the
- * hop comes back the same way, so it reloads in a loop. Without the tokens, the share link is used.
+ * back) unless it has a LIFF session: LINE's tokens in the URL fragment (LINE's own LIFF transition),
+ * or the one it saved on an earlier page in this tab. In-app navigation and reloads lose the fragment,
+ * and the hop comes back the same way, so it could reload in a loop. Without either, the share link
+ * is used. Outside LINE's client, init never logs in by itself.
  */
+async function mayInit(liff: Liff): Promise<boolean> {
+  const pending = readFlag(INIT_PENDING_KEY);
+  if (pending !== null) {
+    if (pending === LEFT_THE_PAGE || pending !== (await sha256(currentPage()))) return false;
+    // The SDK's own redirect from the endpoint to the target: it saved its session first.
+    writeFlag(SESSION_KEY, "1");
+    writeFlag(INIT_PENDING_KEY, null);
+  }
+  return !liff.isInClient() || hasLiffTokens() || readFlag(SESSION_KEY) !== null;
+}
+
 function hasLiffTokens(): boolean {
   const fragment = new URLSearchParams(window.location.hash.slice(1));
   return fragment.has("access_token") && fragment.has("feature_token");
 }
 
-function initLeftThePageBefore(): boolean {
+function currentPage(): string {
+  const { pathname, search, hash } = window.location;
+  return `${pathname}${search}${hash}`;
+}
+
+/** Hex SHA-256. Without Web Crypto it throws, and loadLiff counts that as "no LIFF". */
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function readFlag(key: string): string | null {
   try {
-    return window.sessionStorage.getItem(INIT_PENDING_KEY) !== null;
+    return window.sessionStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
 
-function setInitPending(isPending: boolean): void {
+function writeFlag(key: string, value: string | null): void {
   try {
-    if (isPending) window.sessionStorage.setItem(INIT_PENDING_KEY, "1");
-    else window.sessionStorage.removeItem(INIT_PENDING_KEY);
+    if (value === null) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, value);
   } catch {
-    // No storage (private mode): the token check alone keeps the LIFF browser from logging in.
+    // No storage (private mode): no session flag either, so the token check alone keeps the LIFF
+    // browser from logging in.
   }
+}
+
+/**
+ * The LIFF endpoint's client entry (SUC-42, ADR 0003): `/?liff.state=<path>` inside LINE. Starts LIFF
+ * here, where LINE's tokens are, so the SDK saves its session and the pages after it can share.
+ * `go` leaves the page for a path on this site (location.replace; passed in for tests). Once per page
+ * load: a second start would find its own pending flag and take it for a login hop.
+ */
+export function startLiffOnEndpoint(go: (path: string) => void = (path) => window.location.replace(path)): Promise<void> {
+  endpointStarted ??= startOnEndpoint(go);
+  return endpointStarted;
+}
+
+let endpointStarted: Promise<void> | undefined;
+
+async function startOnEndpoint(go: (path: string) => void): Promise<void> {
+  const target = liffStateTarget(new URLSearchParams(window.location.search));
+  // A target we won't follow: the SDK must never see it, so it never loads.
+  if (!target) return go("/");
+  // An init left this tab before (a login hop came back here): one hop is the most, ever.
+  if (readFlag(INIT_PENDING_KEY) !== null) {
+    writeFlag(INIT_PENDING_KEY, LEFT_THE_PAGE);
+    return go(target);
+  }
+  // The SDK reads liff.state itself: leave it only the target we checked, so its reading can't differ
+  // from ours. The fragment (LINE's tokens) stays.
+  window.history.replaceState(window.history.state, "", `/?liff.state=${encodeURIComponent(target)}${window.location.hash}`);
+  await loadLiff(target);
+  // Still here: the SDK didn't go on by itself (no LIFF, init failed, or it finished in place).
+  go(target);
 }
 
 function canShare(liff: Liff): boolean {

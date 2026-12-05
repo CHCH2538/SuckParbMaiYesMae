@@ -176,6 +176,8 @@ export type TripHomeProps = {
    * when it closed. Fewer than total: the hero says what was left open instead of "ทุกคนเหลือ ฿0".
    */
   closedSettlement?: { href: string; received: number; total: number };
+  /** SUC-42, Closed phase: "แชร์ในกลุ่ม" for the C7 card (ShareToGroupButton), rendered by the page. */
+  closedShareSlot?: ReactNode;
   /**
    * SUC-23: the "จ่ายแยก" section (SideExpensesSection), with its own heading. Every phase, right
    * after the Pool log: Side expenses are never part of it. Closed: read-only (no add link).
