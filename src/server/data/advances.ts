@@ -6,9 +6,10 @@ import type { Satang } from "@/domain/money";
 import { splitEqually } from "@/domain/split";
 import { bangkokToday } from "@/domain/trip-phase";
 import { getStrings } from "@/strings";
-import { advanceApproversOf, type ApproverRoles } from "./advance-approvers";
+import { advanceApproversOf, membersWhenRecorded, type AdvanceApprovers, type ApproverRoles } from "./advance-approvers";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
 import { addChange, type FieldChange } from "./change-history";
+import { listClaimedAt } from "./claims";
 import { actorMemberRow, isLeftMember, listMemberRows, poolWalletRoles, writerMemberRow } from "./collections";
 import { bahtAmount, choice, requiredText, spentOn } from "./fields";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
@@ -49,7 +50,7 @@ import { acceptsChanges, getTripRecord, rowId } from "./trips";
  * - Any Member of an open Trip records one; it waits (`pending`) and counts nowhere until approved.
  * - The Trip creator or Money holder approves it, or rejects it with a reason. Never the payer:
  *   nobody approves money owed to themselves. When the payer is both, any other Member does
- *   (advance-approvers.ts, the one rule).
+ *   (advance-approvers.ts, the one rule). Only a Member who had joined when it was recorded (SUC-60).
  * - Until approved, only the payer edits or deletes it (editing a rejected one sends it back to wait).
  *   Once approved, only the Trip creator or Money holder does, again never the payer.
  * - An approved Advance is not money out of the Pool wallet (the Member's own money paid). It is cleared
@@ -118,17 +119,26 @@ async function standingIn(ctx: Ctx, tripId: string): Promise<Standing | null> {
   return { me, isHolder, isManager: isHolder || me.userId === trip.creatorUserId, roles: { creatorUserId: trip.creatorUserId, holderId } };
 }
 
+/** Who decides this Advance: advanceApproversOf, among the Members who had joined when it was recorded (SUC-60). */
+const approversOfAdvance = (advance: AdvanceRow, members: readonly MemberRow[], claimedAt: ReadonlyMap<string, string>, roles: ApproverRoles): AdvanceApprovers =>
+  advanceApproversOf(advance.paidByMemberId, membersWhenRecorded(advance.$createdAt, members, claimedAt), roles);
+
 type StandingOn = Standing & {
   advance: AdvanceRow;
   /** The actor approves or rejects this Advance (advanceApproversOf), whatever its status. */
   isApprover: boolean;
 };
 
-/** The actor and the Advance, as they are now. */
+/** The actor and the Advance, as they are now. Read in `authorize` and again in `run`. */
 async function standingOn(ctx: Ctx, tripId: string, expenseId: string): Promise<StandingOn | null> {
-  const [standing, advance, members] = await Promise.all([standingIn(ctx, tripId), getAdvanceRow(ctx.db, tripId, expenseId), listMemberRows(ctx.db, tripId)]);
+  const [standing, advance, members, claimedAt] = await Promise.all([
+    standingIn(ctx, tripId),
+    getAdvanceRow(ctx.db, tripId, expenseId),
+    listMemberRows(ctx.db, tripId),
+    listClaimedAt(ctx.db, tripId),
+  ]);
   if (!standing || !advance) return null;
-  const isApprover = advanceApproversOf(advance.paidByMemberId, members, standing.roles).memberIds.includes(standing.me.$id);
+  const isApprover = approversOfAdvance(advance, members, claimedAt, standing.roles).memberIds.includes(standing.me.$id);
   return { ...standing, advance, isApprover };
 }
 
@@ -607,12 +617,19 @@ export async function listPendingAdvancesFor(ctx: Ctx, tripId: string): Promise<
   const now = await standingIn(ctx, tripId);
   if (!now) return null;
   const { db } = ctx;
-  const [rows, memberRows, categories] = await Promise.all([listAllExpenseRows(db, tripId), listMemberRows(db, tripId), listCategories(db, tripId)]);
-  const decides = (payerId: string) => advanceApproversOf(payerId, memberRows, now.roles).memberIds.includes(now.me.$id);
-  if (!now.isManager && !memberRows.some((m) => decides(m.$id))) return null;
+  const [rows, memberRows, categories, claimedAt] = await Promise.all([
+    listAllExpenseRows(db, tripId),
+    listMemberRows(db, tripId),
+    listCategories(db, tripId),
+    listClaimedAt(db, tripId),
+  ]);
+  // S14 opens for whoever decides someone's Advances; each Advance then counts only who had joined when it was recorded.
+  const decidesFor = (payerId: string) => advanceApproversOf(payerId, memberRows, now.roles).memberIds.includes(now.me.$id);
+  if (!now.isManager && !memberRows.some((m) => decidesFor(m.$id))) return null;
+  const decides = (a: AdvanceRow) => approversOfAdvance(a, memberRows, claimedAt, now.roles).memberIds.includes(now.me.$id);
   const pending = rows
     .map(asAdvance)
-    .filter((a): a is AdvanceRow => a?.advanceStatus === "pending" && (now.isManager || decides(a.paidByMemberId)))
+    .filter((a): a is AdvanceRow => a?.advanceStatus === "pending" && (now.isManager || decides(a)))
     .toSorted((a, b) => a.$createdAt.localeCompare(b.$createdAt));
   const members = inTripOrder(memberRows);
   const [shares, repayments] = await Promise.all([Promise.all(pending.map((a) => listShareRows(db, a.$id))), listRepaymentRows(db, tripId)]);
@@ -627,7 +644,7 @@ export async function listPendingAdvancesFor(ctx: Ctx, tripId: string): Promise<
     recordedAt: a.$createdAt,
     shareCount: shares[i]!.length,
     chargedToAll: isChargedToAll(shares[i]!, members),
-    canDecide: decides(a.paidByMemberId),
+    canDecide: decides(a),
     hasReceiptOrWaiver: hasReceiptOrWaiver(a),
     shares: splitMemberIds(shares[i]!, members).map((memberId) => ({ memberId, satang: shares[i]!.find((s) => s.memberId === memberId)!.amountSatang })),
     receipt: receiptViewOf(a, members).receipt,
@@ -762,7 +779,7 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
   const [me, advance] = await Promise.all([actorMemberRow(ctx, tripId), getAdvanceRow(db, tripId, expenseId)]);
   if (!me || !advance) return null;
   // Closed Trip: read-only, so `standing` (open Trips only) is null and nothing can be done.
-  const [standing, trip, { holderId }, memberRows, stored, repayments, categories, isEdited, canAttachReceipt] = await Promise.all([
+  const [standing, trip, { holderId }, memberRows, stored, repayments, categories, isEdited, canAttachReceipt, claimedAt] = await Promise.all([
     standingOn(ctx, tripId, expenseId),
     getTripRecord(db, tripId),
     poolWalletRoles(db, tripId),
@@ -772,9 +789,10 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
     listCategories(db, tripId),
     isEditedAdvance(db, tripId, expenseId),
     canAttachReceiptFor(ctx, tripId, expenseId),
+    listClaimedAt(db, tripId),
   ]);
   const roles: ApproverRoles = { creatorUserId: trip?.creatorUserId, holderId };
-  const isApprover = advanceApproversOf(advance.paidByMemberId, memberRows, roles).memberIds.includes(me.$id);
+  const isApprover = approversOfAdvance(advance, memberRows, claimedAt, roles).memberIds.includes(me.$id);
   if (advance.advanceStatus !== "approved" && advance.paidByMemberId !== me.$id && !isApprover) return null;
 
   const members = inTripOrder(memberRows);
@@ -841,7 +859,7 @@ export async function getAdvanceFor(ctx: Ctx, tripId: string, expenseId: string)
       ...receipt,
     },
     viewer: memberRef(me.$id, members, me.$id),
-    approvers: approversViewOf(advance.paidByMemberId, members, roles),
+    approvers: approversViewOf(advance.paidByMemberId, inTripOrder(membersWhenRecorded(advance.$createdAt, memberRows, claimedAt)), roles),
     form,
     canAttachReceipt,
     canWaiveReceipt,

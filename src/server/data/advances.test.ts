@@ -28,6 +28,7 @@ import { getPoolLogFor } from "./pool-log";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { getTripHomeFor } from "./trip-home";
 import { attachReceipt, getReceiptImageFor, waiveReceipt } from "./receipts";
+import { approveClaim } from "./claims";
 import { createTrip } from "./trips";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
@@ -35,6 +36,7 @@ const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
 const GUY = "U11111111111111111111111111111111"; // a plain Member
 const MINT = "U33333333333333333333333333333333"; // another plain Member
 const STRANGER = "U22222222222222222222222222222222";
+const TON_AGAIN = "U44444444444444444444444444444444"; // a second LINE account of ต้น's
 
 let fake = fakeTablesDb();
 const as = (actor: MutationContext["actor"]): MutationContext => ({ actor, db: fake.db });
@@ -1017,6 +1019,64 @@ describe("when the Trip creator is also the Money holder", () => {
     expect(await listPendingAdvancesFor(guy(), tripId)).toBeNull();
     expect(await getAdvanceFor(guy(), tripId, expenseId)).toBeNull();
     expect(await getReceiptImageFor(guy(), bucket.images, tripId, expenseId)).toBeNull();
+  });
+
+  /**
+   * PM decision (SUC-60): only Members who joined before the Advance was recorded decide it, so ต้น can't
+   * approve their own Advance from a second LINE account that joins afterwards.
+   */
+  describe("who joined after it was recorded (SUC-60)", () => {
+    const tonAgain = () => as({ userId: TON_AGAIN, name: "ต้น (2)" });
+    const joinLater = async (claimMemberId?: string) => {
+      at("2027-01-02T04:00:00Z");
+      const token = fake.tables("invites")[0]!.token as string;
+      await joinTrip.execute(tonAgain(), { token, ...(claimMemberId && { claimMemberId }) });
+    };
+
+    it("never lets a Member who joined afterwards approve or reject it, nor shows it to them to decide", async () => {
+      const { tripId, expenseId } = await tonHoldsTheMoney();
+      await joinLater();
+      await expect(approveAdvance.execute(tonAgain(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(rejectAdvance.execute(tonAgain(), { tripId, expenseId, reason: "x" })).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await listPendingAdvancesFor(tonAgain(), tripId)).toEqual([]);
+      expect(await getAdvanceFor(tonAgain(), tripId, expenseId)).toBeNull();
+      expect(advanceRow(expenseId).advanceStatus).toBe("pending");
+      // A Member from before it was recorded still decides it.
+      await approveAdvance.execute(guy(), { tripId, expenseId });
+      expect(advanceRow(expenseId).advanceStatus).toBe("approved");
+    });
+
+    it("counts claiming a Name-only Member as joining: a claim after it was recorded doesn't decide it", async () => {
+      const { tripId, expenseId } = await tonHoldsTheMoney();
+      await joinLater(memberIdOf("น้อง"));
+      const claim = fake.tables("claims")[0]!;
+      if (claim.status === "pending") await approveClaim.execute(ton(), { tripId, claimId: claim.$id });
+      expect(fake.tables("members").find((m) => m.name === "น้อง")!.userId).toBe(TON_AGAIN);
+      await expect(approveAdvance.execute(tonAgain(), { tripId, expenseId })).rejects.toBeInstanceOf(ForbiddenError);
+      expect(advanceRow(expenseId).advanceStatus).toBe("pending");
+    });
+
+    it("checks it again in run: a claim that shows up after authorize stops the approval", async () => {
+      const { tripId, expenseId } = await tonHoldsTheMoney();
+      await joinLater(memberIdOf("น้อง"));
+      const claim = fake.tables("claims")[0]!;
+      if (claim.status === "pending") await approveClaim.execute(ton(), { tripId, claimId: claim.$id });
+      // authorize reads no claims (as if the claim landed just after it); run reads them.
+      let claimReads = 0;
+      const db = new Proxy(fake.db, {
+        get(target, key, receiver) {
+          if (key !== "listRows") return Reflect.get(target, key, receiver);
+          return async (args: { tableId: string }) => {
+            const result = await target.listRows(args as never);
+            return args.tableId === "claims" && ++claimReads === 1 ? { ...result, rows: [] } : result;
+          };
+        },
+      });
+      const run = approveAdvance.execute({ actor: { userId: TON_AGAIN, name: "ต้น (2)" }, db }, { tripId, expenseId });
+      await expect(run).rejects.toBeInstanceOf(ForbiddenError);
+      expect(claimReads).toBeGreaterThan(1);
+      expect(advanceRow(expenseId).advanceStatus).toBe("pending");
+    });
   });
 
   it("still opens S14 for a Member who decided the last one, so the toast has somewhere to land", async () => {

@@ -22,7 +22,7 @@ import {
   ton,
 } from "@/test/slip-trip";
 import { fakeSlipJpeg, slipQrText } from "@/test/fake-slip";
-import { SLIP_IMAGES_PER_TRIP_PER_DAY } from "../limits";
+import { checkLimit, SLIP_IMAGES_PER_TRIP_PER_DAY } from "../limits";
 import { ForbiddenError } from "./mutation";
 import { countPendingApprovals, getPayFor, recordPayment } from "./payments";
 import { proposeMoneyHolder } from "./pool-wallets";
@@ -186,12 +186,13 @@ describe("receiveSlip: a daily cap on stored Slip images per Trip (SUC-60)", () 
   it("stores up to SLIP_IMAGES_PER_TRIP_PER_DAY images a Bangkok day, then refuses with a plain reason and stores nothing", async () => {
     const { tripId, collectionId } = await setup();
     const memberId = memberIdOf("กาย");
-    const unreadable = await slipImage(null);
     const today = new Date("2026-12-03T05:00:00.000Z");
-    for (let i = 0; i < SLIP_IMAGES_PER_TRIP_PER_DAY; i++) {
-      expect((await receiveSlip(fake.db, { tripId, collectionId, memberId, bytes: unreadable, now: today }, slipDeps())).outcome).toBe("unreadable");
-    }
+    // Earlier today, from the app or the bot: all but one of the day's images.
+    for (let i = 0; i < SLIP_IMAGES_PER_TRIP_PER_DAY - 1; i++) await checkLimit(fake.db, "slip-images", tripId, { perDay: SLIP_IMAGES_PER_TRIP_PER_DAY }, today);
+    // The last one is stored (an unreadable draft counts too).
+    expect((await receiveSlip(fake.db, { tripId, collectionId, memberId, bytes: await slipImage(null), now: today }, slipDeps())).outcome).toBe("unreadable");
     const stored = bucket.files.size;
+    expect(stored).toBe(1);
     expect(await issuesOf(receiveSlip(fake.db, { tripId, collectionId, memberId, bytes: await slipImage("REF0700"), now: today }, slipDeps()))).toEqual([
       { path: "slip", code: "too_many_today" },
     ]);
