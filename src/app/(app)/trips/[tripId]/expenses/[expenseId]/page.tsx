@@ -74,7 +74,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           addCategory={form.canAddCategory ? addExpenseCategoryAction.bind(null, tripId) : undefined}
           poolSatang={form.poolSatang}
           moneyHolderName={form.moneyHolderName}
-          action={updatePoolExpenseAction.bind(null, tripId, expenseId)}
+          action={updatePoolExpenseAction.bind(null, tripId, expenseId, view.version)}
           closeHref={withFrom()}
           receiptSlot={
             view.canAttachReceipt ? (

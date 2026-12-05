@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getDataContext } from "@/server/data";
 import { getLeftViewerFor } from "@/server/data/balance";
-import { wasTripDeleted } from "@/server/data/trip-lifecycle";
+import { wasTripDeletedFor } from "@/server/data/trip-lifecycle";
 import { getTripFor, tripNameFor } from "@/server/data/trips";
 import { ArchivedBanner } from "../_components/archived-banner";
 import { HiddenOnPath } from "../_components/hidden-on-path";
@@ -19,7 +19,8 @@ export async function generateMetadata({ params }: LayoutProps<"/trips/[tripId]"
 
 // SUC-46, for every Trip screen: an Archived Trip shows its read-only banner on top (with "เอาทริป
 // กลับมา" for the Trip creator); a deleted Trip's old link shows "this Trip was deleted" instead of
-// "not found". Neither says anything to someone who isn't a Member of a live Trip.
+// "not found", to a signed-in person only (SUC-57). Neither says anything to someone who isn't a Member
+// of a live Trip.
 //
 // SUC-26: a Left member sees, on every Trip screen, that the Trip is view-only for them, with their own
 // Balance one tap away. Not on their own Balance screen, which shows the banner itself, and not on an
@@ -28,7 +29,7 @@ export default async function TripLayout({ children, params }: LayoutProps<"/tri
   const { tripId } = await params;
   const ctx = await getDataContext();
   const [trip, left] = await Promise.all([getTripFor(ctx, tripId), getLeftViewerFor(ctx, tripId)]);
-  if (!trip) return (await wasTripDeleted(ctx.db, tripId)) ? <TripDeletedScreen /> : children;
+  if (!trip) return (await wasTripDeletedFor(ctx, tripId)) ? <TripDeletedScreen /> : children;
   if (!trip.archived && !left) return children;
   const balancePath = left ? `/trips/${encodeURIComponent(trip.id)}/balance/${encodeURIComponent(left.memberId)}` : "";
   return (
