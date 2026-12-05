@@ -47,7 +47,9 @@ export function ChangePromptPayForm({ tripId, current, currentLast4, action, rea
   const forbidden = state?.ok === false && state.error === "forbidden";
   const serverInvalid = state?.ok === false && state.error === "invalid";
   const failed = state?.ok === false && state.error === "failed";
-  const error = localError ?? (serverInvalid ? c.invalid : undefined);
+  // SUC-53: the server can't save a PromptPay right now: try later, not "wrong number".
+  const unavailable = state?.ok === false && state.error === "invalid" && state.issues.some((i) => i.code === "unavailable");
+  const error = localError ?? (unavailable ? t.unavailable : serverInvalid ? c.invalid : undefined);
 
   const review = () => {
     if (!next) return setLocalError(c.invalid);

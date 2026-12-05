@@ -8,6 +8,7 @@ import type { Satang } from "@/domain/money";
 import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
 import { bangkokToday } from "@/domain/trip-phase";
+import { openPromptPayId } from "../crypto/promptpay-cipher";
 import { addChange } from "./change-history";
 import {
   actorMemberRow,
@@ -178,7 +179,7 @@ export async function getPayFor(ctx: Ctx, tripId: string, collectionId: string, 
   ]);
   const wallet = wallets[0];
   if (wallet?.pendingHolderMemberId) return { state: "holder_changing" };
-  const promptPayId = wallet ? parseStoredPromptPayId(wallet.promptPayId) : null;
+  const promptPayId = wallet ? parseStoredPromptPayId(openPromptPayId("pool_wallets.promptPayId", wallet.promptPayId)) : null;
   const holder = wallet ? members.find((m) => m.$id === wallet.moneyHolderMemberId) : undefined;
   if (!promptPayId || !holder) throw new Error("Pool wallet has no usable PromptPay ID");
 

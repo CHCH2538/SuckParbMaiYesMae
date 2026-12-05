@@ -9,6 +9,7 @@ import { promptPayPayload } from "@/domain/promptpay-qr";
 import { settlementTransfers, type SettlementTransfer } from "@/domain/settlement";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
+import { openPromptPayId } from "../crypto/promptpay-cipher";
 import { getPayeePromptPayFor } from "./account-promptpay";
 import { balancesOf, listBalanceRows, poolWalletOf } from "./balance";
 import { addChange, type ChangeAction } from "./change-history";
@@ -318,7 +319,7 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
   // Pool money goes where Pool money goes: the Pool wallet's receiving account (as Collection payments),
   // except while a new Money holder is asked, when nobody knows yet whose account to pay (S09).
   const wallet = holderIsPool ? await getPoolWalletRow(db, tripId) : null;
-  const poolId = wallet && !wallet.pendingHolderMemberId ? parseStoredPromptPayId(wallet.promptPayId) : null;
+  const poolId = wallet && !wallet.pendingHolderMemberId ? parseStoredPromptPayId(openPromptPayId("pool_wallets.promptPayId", wallet.promptPayId)) : null;
   /**
    * The QR for a transfer the viewer pays, once started and while Settling. Into the Pool wallet: its
    * receiving account. To a Member: their own PromptPay, only through SUC-38's gate (getPayeePromptPayFor).

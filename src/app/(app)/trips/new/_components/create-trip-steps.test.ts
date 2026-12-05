@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { getStrings } from "@/strings";
 import { checkStep, errorsFromIssues, type CreateTripDraft } from "./create-trip-steps";
+import { fieldErrorText } from "./field-error-text";
 
 const draft: CreateTripDraft = {
   details: { name: "โตเกียว 5 วัน", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
@@ -68,6 +70,12 @@ describe("errorsFromIssues", () => {
     expect(errorsFromIssues([{ path: "promptPayId", code: "qr-not-promptpay" }]).errors).toEqual({ promptPayId: "qr" });
     expect(errorsFromIssues([{ path: "promptPayId", code: "required" }]).errors).toEqual({ promptPayId: "required" });
     expect(errorsFromIssues([{ path: "promptPayId", code: "both" }]).errors).toEqual({ promptPayId: "invalid" });
+  });
+
+  it("PromptPay can't be saved right now (SUC-53): says to try again later, on the money step", () => {
+    const found = errorsFromIssues([{ path: "promptPayId", code: "unavailable" }]);
+    expect(found).toEqual({ step: "money", errors: { promptPayId: "unavailable" }, tripRefusal: null });
+    expect(fieldErrorText(getStrings().createTrip.errors, found.errors, "promptPayId")).toBe("บันทึกพร้อมเพย์ไม่ได้ตอนนี้ ลองใหม่ภายหลัง");
   });
 
   it("opens the earliest step with a problem and puts each issue under its field", () => {
