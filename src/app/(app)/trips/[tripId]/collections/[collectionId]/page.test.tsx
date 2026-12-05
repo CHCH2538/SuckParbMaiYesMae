@@ -23,8 +23,14 @@ const getCollectionFor = vi.fn(async (): Promise<CollectionView | null> => null)
 vi.mock("@/server/data/collections", () => ({ getCollectionFor: () => getCollectionFor() }));
 const accountChanged = vi.fn(async (): Promise<{ holderName: string; changedOn: string } | null> => null);
 vi.mock("@/server/data/pool-wallets", () => ({ getAccountChangedNotice: () => accountChanged() }));
+const tripState = { closed: false, archived: false };
 vi.mock("@/server/data/trips", () => ({
-  getTripFor: async () => ({ id: "t1", name: "ญี่ปุ่น", look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" } }),
+  getTripFor: async () => ({
+    id: "t1",
+    name: "ญี่ปุ่น",
+    look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+    ...tripState,
+  }),
 }));
 
 // Radix radio groups (the method choice) measure themselves; jsdom has no ResizeObserver.
@@ -73,7 +79,11 @@ const props = (query: Record<string, string> = {}) =>
     searchParams: Promise.resolve(query),
   }) as PageProps<"/trips/[tripId]/collections/[collectionId]">;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  tripState.closed = false;
+  tripState.archived = false;
+});
 
 describe("Collection page (S08)", () => {
   it("is not found for anyone who isn't a Member", async () => {
@@ -124,6 +134,26 @@ describe("Collection page (S08)", () => {
     getCollectionFor.mockResolvedValueOnce(view({ isOverdue: true, dueDate: "2000-01-01" }));
     render(await CollectionPage(props()));
     expect(screen.getByText(/^เลยกำหนดแล้ว \d+ วัน$/)).toBeTruthy();
+  });
+
+  it.each(["closed", "archived"] as const)("hides the pay button on a %s Trip and says why (SUC-56)", async (ended) => {
+    tripState[ended] = true;
+    getCollectionFor.mockResolvedValueOnce(
+      view({ canManage: false, members: [row({ memberId: "m2", displayName: "กาย", isViewer: true, remainingSatang: 400000, status: "partial" })] }),
+    );
+    render(await CollectionPage(props()));
+    expect(screen.queryByRole("link", { name: "จ่าย ฿4,000" })).toBeNull();
+    expect(document.querySelector('a[href$="/pay"]')).toBeNull();
+    expect(screen.getByText(t.detail.tripEndedNoPay)).toBeTruthy();
+  });
+
+  it("says nothing about paying on a Closed Trip when the Member owes nothing", async () => {
+    tripState.closed = true;
+    getCollectionFor.mockResolvedValueOnce(
+      view({ canManage: false, members: [row({ memberId: "m2", displayName: "กาย", isViewer: true, remainingSatang: 0, status: "paid" })] }),
+    );
+    render(await CollectionPage(props()));
+    expect(screen.queryByText(t.detail.tripEndedNoPay)).toBeNull();
   });
 
   it.each(["partial", "waiting"] as const)("gives a Left member (SUC-26) who is %s no pay or Slip action", async (status) => {

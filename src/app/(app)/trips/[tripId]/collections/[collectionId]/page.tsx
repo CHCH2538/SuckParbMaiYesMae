@@ -90,7 +90,8 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   // The viewer's one action, pinned to the bottom: pay what is left, or see the Slip that waits. None
   // for a Left member (SUC-26): they send no Slip, and the Money holder records what they pay.
   let payAction;
-  if (!me || me.isLeft) {
+  const tripEnded = trip.closed || trip.archived;
+  if (!me || me.isLeft || tripEnded) {
     payAction = undefined;
   } else if (me.remainingSatang > 0 && me.status !== "waiting") {
     payAction = (
@@ -108,7 +109,10 @@ export default async function CollectionPage({ params, searchParams }: PageProps
 
   // A Left member who still owes is told, in the same place, to pay the Money holder directly.
   const payNote = me?.isLeft && me.remainingSatang > 0 && me.status !== "waiting" ? leftPayNote(view.holderName ?? "") : null;
-  const footer = payAction ?? (payNote ? <p className="m-0 text-[14px] leading-[1.4] font-medium text-pretty text-ink-muted">{payNote}</p> : null);
+  // A Closed or archived Trip takes no payment (SUC-56): say so where the Pay button would be.
+  const owesNothingMore = !me || me.isLeft || me.remainingSatang === 0 || me.status === "waiting";
+  const footerNote = tripEnded && !owesNothingMore ? t.detail.tripEndedNoPay : payNote;
+  const footer = payAction ?? (footerNote ? <p className="m-0 text-[14px] leading-[1.4] font-medium text-pretty text-ink-muted">{footerNote}</p> : null);
 
   // SUC-48: someone who still has to pay learns the Money holder changed the account lately (Members
   // only: getCollectionFor checked). Not a Left member: they get no QR to pay to.

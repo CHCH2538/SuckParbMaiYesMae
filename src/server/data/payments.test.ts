@@ -375,6 +375,21 @@ describe("getPayFor", () => {
     expect(await getPayFor(prae(), tripId, collectionId)).toEqual({ state: "holder_changing" });
   });
 
+  it.each([
+    ["Closed", { closedAt: "2027-05-01T00:00:00.000Z" }],
+    ["archived", { archivedAt: "2027-05-01T00:00:00.000Z" }],
+  ])("shows no QR on a %s Trip: a payment there can never be recorded", async (_name, ended) => {
+    const { tripId, collectionId } = await setup();
+    Object.assign(fake.tables("trips")[0]!, ended);
+    for (const who of [guy(), prae(), ton()]) {
+      const view = await getPayFor(who, tripId, collectionId);
+      expect(view).toEqual({ state: "trip_ended" });
+      expect(JSON.stringify(view)).not.toContain("payload");
+    }
+    // Still hidden from a non-member.
+    expect(await getPayFor(stranger(), tripId, collectionId)).toBeNull();
+  });
+
   it("works for the Money holder paying their own share", async () => {
     const { tripId, collectionId } = await setup();
     expect(await getPayFor(prae(), tripId, collectionId)).toMatchObject({ state: "owes", satang: 1000000 });
