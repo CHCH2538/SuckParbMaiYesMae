@@ -196,7 +196,7 @@ export async function getBalanceFor(ctx: Ctx, tripId: string, memberId: string, 
   const expenseOf = new Map(expenses.map((e) => [e.$id, e]));
   const categoryName = new Map(categories.map((c) => [c.categoryId, c.name]));
   const categoryOf = (categoryId: string) => categoryName.get(categoryId) ?? getStrings().expenses.categories.other;
-  const nameOf = (id: string) => members.find((m) => m.$id === id)?.name ?? getStrings().poolLog.history.formerMember;
+  const nameOf = (id: string) => members.find((m) => m.$id === id)?.name ?? getStrings().account.formerMember;
 
   const maySeeSlips = member.$id === me.$id || me.$id === holderId || me.userId === trip.creatorUserId;
   const paid = mine.flatMap((p): BalanceItemView[] => {
