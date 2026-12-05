@@ -129,8 +129,9 @@ export function withChangeSource(db: MutationContext["db"], via: ChangeSource): 
   return new Proxy(db, {
     get(target, key) {
       if (key === "createRow") {
-        return (params: Parameters<MutationContext["db"]["createRow"]>[0]) =>
-          target.createRow(params.tableId === TABLES.changeHistory ? { ...params, data: { ...params.data, via } } : params);
+        // The object form, the only one the data layer uses (the positional form is deprecated).
+        type Params = { databaseId: string; tableId: string; rowId: string; data: Record<string, unknown>; permissions?: string[]; transactionId?: string };
+        return (params: Params) => target.createRow(params.tableId === TABLES.changeHistory ? { ...params, data: { ...params.data, via } } : params);
       }
       const value: unknown = Reflect.get(target, key, target);
       return typeof value === "function" ? value.bind(target) : value;

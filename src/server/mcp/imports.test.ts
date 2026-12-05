@@ -26,6 +26,37 @@ const BANNED_NAMES = [
   "getSlipImageFor",
 ];
 const DATA_VALUES = /^((get|list)[A-Za-z]+For|ForbiddenError|InvalidInputError)$/;
+/**
+ * PR 3: the write tools' mutations, by name, each the one its Server Action calls. Anything else
+ * (recordPayment, markTransferReceived, createTrip, the PromptPay and Money holder changes, …) stays out.
+ * Plus: the Change history marker /api/mcp wraps the database in, the Invite link's URL, and removing a
+ * deleted Pool expense's Receipt photo (the screen's own follow-up).
+ */
+const WRITE_VALUES = [
+  "addNameOnlyMember",
+  "removeMember",
+  "markMemberLeft",
+  "bringBackMember",
+  "createInviteLink",
+  "turnOffInviteLink",
+  "createCollection",
+  "updateCollection",
+  "deleteCollection",
+  "confirmSlip",
+  "rejectSlip",
+  "recordPoolExpense",
+  "updatePoolExpense",
+  "deletePoolExpense",
+  "recordSideExpense",
+  "updateSideExpense",
+  "deleteSideExpense",
+  "startSettlement",
+  "markTransferSent",
+  "withChangeSource",
+  "inviteLinkUrl",
+  "appwriteReceiptImages",
+];
+const allowedFromData = (name: string) => DATA_VALUES.test(name) || WRITE_VALUES.includes(name);
 const isData = (from: string) => /(^|\/)data\//.test(from);
 
 type Import = { file: string; from: string; names: string[]; typeOnly: boolean; dynamic: boolean };
@@ -53,7 +84,7 @@ function breaches(imports: Import[]): string[] {
     ...i.names.filter((n) => BANNED_NAMES.includes(n)).map((n) => `${i.file}: ${n}`),
     // A dynamic import's names can't be read, so the data layer only comes in statically.
     ...(i.dynamic && isData(i.from) ? [`${i.file}: import(${i.from})`] : []),
-    ...(isData(i.from) && !i.typeOnly ? i.names.filter((n) => !DATA_VALUES.test(n)).map((n) => `${i.file}: ${n} from ${i.from}`) : []),
+    ...(isData(i.from) && !i.typeOnly ? i.names.filter((n) => !allowedFromData(n)).map((n) => `${i.file}: ${n} from ${i.from}`) : []),
   ]);
 }
 
@@ -74,6 +105,7 @@ describe("src/server/mcp imports", () => {
       'const slips = await import("../data/slips");',
       'import { getSlipImageFor, getTripHomeFor } from "../data/slips";',
       'import type { TablesDB } from "node-appwrite";',
+      'import { markTransferReceived, recordPayment, startSettlement } from "../data/settlement";',
     ].join("\n");
     expect(breaches(importsOf("sample.ts", sample))).toEqual([
       "sample.ts: getWalletRow",
@@ -82,6 +114,8 @@ describe("src/server/mcp imports", () => {
       "sample.ts: ../data/db",
       "sample.ts: getSlipImageFor",
       "sample.ts: node-appwrite",
+      "sample.ts: markTransferReceived from ../data/settlement",
+      "sample.ts: recordPayment from ../data/settlement",
       "sample.ts: import(../data/slips)",
     ]);
   });

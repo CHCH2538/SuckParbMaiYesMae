@@ -164,8 +164,11 @@ describe("each write tool reaches its mutation", () => {
     expect(shares.reduce((sum, s) => sum + (s.amountSatang as number), 0)).toBe(100_001);
 
     const some = [memberIdOf("กาย"), memberIdOf("มิ้นท์")];
-    const update = { tripId, expenseId, title: "ราเมน", amountSatang: 60_000, spentOn: "2026-12-03", categoryId: "food", note: "ร้านเปิดดึก", chargedTo: "some", memberIds: some };
+    const { version } = dataOf(await run(prae(), "get_pool_expense", { tripId, expenseId }));
+    const update = { tripId, expenseId, version, title: "ราเมน", amountSatang: 60_000, spentOn: "2026-12-03", categoryId: "food", note: "ร้านเปิดดึก", chargedTo: "some", memberIds: some };
     dataOf(await run(prae(), "update_pool_expense", update));
+    // Seen before that edit: refused, not mixed in.
+    expect(await run(prae(), "update_pool_expense", { ...update, amountSatang: 1 })).toMatchObject({ code: "invalid_input", issues: [{ path: "version", code: "changed" }] });
     expect(row("pool_expenses", expenseId)).toMatchObject({ amountSatang: 60_000, note: "ร้านเปิดดึก" });
     expect(fake.tables("pool_expense_shares").filter((s) => s.expenseId === expenseId).map((s) => [s.memberId, s.amountSatang])).toEqual(
       expect.arrayContaining([
@@ -280,7 +283,8 @@ describe("Change history marked as made through Claude (security 19)", () => {
     await ok(prae(), "delete_collection", { tripId, collectionId: c2 });
     const expense = { title: "ราเมน", amountSatang: 10_000, spentOn: "2026-12-03", categoryId: "food", chargedTo: "all" };
     const { expenseId } = (await ok(prae(), "record_pool_expense", { tripId, ...expense })) as { expenseId: string };
-    await ok(prae(), "update_pool_expense", { tripId, expenseId, ...expense, amountSatang: 20_000, note: null });
+    const { version } = await ok(prae(), "get_pool_expense", { tripId, expenseId });
+    await ok(prae(), "update_pool_expense", { tripId, expenseId, version, ...expense, amountSatang: 20_000, note: null });
     await ok(prae(), "delete_pool_expense", { tripId, expenseId });
     const { sideExpenseId } = (await ok(guy(), "record_side_expense", { tripId, ...expense })) as { sideExpenseId: string };
     await ok(guy(), "update_side_expense", { tripId, sideExpenseId, ...expense, amountSatang: 20_000, note: null });

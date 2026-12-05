@@ -110,7 +110,7 @@ describe("ChangeHistory", () => {
 
   it("says a change came through Claude (SUC-29) after its time, and nothing on the others", () => {
     render(<ChangeHistory changes={[{ ...manual, via: "claude" }, slipConfirmed]} />);
-    expect(items()[0]?.textContent).toContain("น. · ผ่าน Claude");
+    expect(items()[0]?.textContent).toContain("น.ผ่าน Claude");
     expect(items()[1]?.textContent).not.toContain("Claude");
   });
 

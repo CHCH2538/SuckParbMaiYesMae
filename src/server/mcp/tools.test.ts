@@ -54,11 +54,10 @@ const tripCalls = ({ tripId, collectionId, expenseId }: { tripId: string; collec
 beforeEach(resetSlipTrip);
 
 describe("the registry", () => {
-  it("has one scope and one set of hints per tool: every PR 2 tool reads, with trips:read", () => {
-    for (const [, tool] of TOOLS) {
-      expect(tool.scope).toBe("trips:read");
-      expect(tool.hints).toEqual({ readOnlyHint: true });
-    }
+  it("has one scope and one set of hints per tool: every read tool needs trips:read (writes: write-tools.test.ts)", () => {
+    const reads = [...TOOLS].filter(([, tool]) => tool.hints.readOnlyHint);
+    expect(reads).toHaveLength(12);
+    for (const [, tool] of reads) expect(tool.scope).toBe("trips:read");
   });
 
   it("scope gate: a tool needing trips:write is refused for a read-only grant before anything runs", async () => {
@@ -103,7 +102,8 @@ describe("read tools", () => {
 
   it("a Trip being deleted: every Trip tool is not_found for every Member, and list_trips leaves it out", async () => {
     const ids = await busyTrip();
-    expect(tripCalls(ids).map(([name]) => name)).toEqual(expect.arrayContaining([...TOOLS.keys()].filter((name) => name !== "list_trips")));
+    const reads = [...TOOLS].filter(([name, tool]) => tool.hints.readOnlyHint && name !== "list_trips").map(([name]) => name);
+    expect(tripCalls(ids).map(([name]) => name)).toEqual(expect.arrayContaining(reads));
     fake.tables("trips").find((t) => t.$id === ids.tripId)!.deletingAt = "2026-12-03T04:00:00.000Z";
     for (const ctx of [ton(), prae(), guy()]) {
       for (const [name, args] of tripCalls(ids)) expect([name, await run(ctx, name, args)]).toEqual([name, { kind: "tool_error", code: "not_found" }]);

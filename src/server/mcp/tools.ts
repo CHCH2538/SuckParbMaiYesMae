@@ -254,14 +254,17 @@ export const TOOLS: ReadonlyMap<string, Tool> = new Map<string, Tool>([
     defineTool({
       ...read,
       title: "One Pool expense",
-      description: describe("One Pool expense: amount, day, category, who recorded it, how it is split, and whether it has a Receipt.", MONEY_NOTE),
+      description: describe(
+        "One Pool expense: amount, day, category, who recorded it, how it is split, and whether it has a Receipt. version: pass it to update_pool_expense.",
+        MONEY_NOTE,
+      ),
       args: z.object({ tripId: id, expenseId: id.describe("From get_pool_log.") }).strict(),
       handler: async (ctx, { tripId, expenseId }) => {
         const view = await getPoolExpenseFor(ctx, tripId, expenseId);
         if (!view) return null;
         // No Receipt image or link, and not the edit form: only whether there is one.
         const { receipt, ...expense } = view.expense;
-        return { expense: { ...expense, hasReceipt: receipt !== null }, canManage: view.canManage };
+        return { expense: { ...expense, hasReceipt: receipt !== null }, canManage: view.canManage, version: view.version };
       },
     }),
   ],
@@ -466,11 +469,18 @@ export const TOOLS: ReadonlyMap<string, Tool> = new Map<string, Tool>([
       ...write(true, true),
       title: "Change a Pool expense",
       description: describeWrite(
-        "For the Trip creator or Money holder. Send every field as it should be after the change (get_pool_expense shows them now): note null clears it. The split is worked out again.",
+        "For the Trip creator or Money holder. Send every field as it should be after the change (get_pool_expense shows them now): note null clears it. The split is worked out again. Refused as changed when someone edited it since get_pool_expense: read it again.",
         MONEY_NOTE,
       ),
-      args: z.object({ ...expenseUpdateArgs, expenseId: id.describe("From get_pool_log.") }).strict(),
-      handler: async (ctx, { tripId, expenseId, ...expense }) => (await updatePoolExpense.execute(ctx, { tripId, expenseId, ...expenseInput(expense) }), done),
+      args: z
+        .object({
+          ...expenseUpdateArgs,
+          expenseId: id.describe("From get_pool_log."),
+          version: z.string().regex(/^[0-9a-f]{16}$/).describe("get_pool_expense's version."),
+        })
+        .strict(),
+      handler: async (ctx, { tripId, expenseId, version, ...expense }) =>
+        (await updatePoolExpense.execute(ctx, { tripId, expenseId, version, ...expenseInput(expense) }), done),
     }),
   ],
   [
