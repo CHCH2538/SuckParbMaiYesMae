@@ -2,8 +2,8 @@ import { TriangleAlert } from "lucide-react";
 import { Amount, Icon } from "@/components/tp";
 import { formatBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
 import type { PoolLogTotals as Totals } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type PoolLogTotalsProps = { totals: Totals; className?: string };
 
@@ -34,7 +34,7 @@ function Cell({ label, satang, tone }: { label: string; satang: Satang; tone?: "
  * says "ขาด" with the amount, an alert icon and tomato fill, never colour alone. Straight boxes.
  */
 export function PoolLogTotals({ totals, className }: PoolLogTotalsProps) {
-  const t = getStrings().poolLog.totals;
+  const t = useStrings().poolLog.totals;
   const short = totals.shortfallSatang > 0;
   return (
     <dl className={cn("m-0 grid grid-cols-3 gap-2", className)}>

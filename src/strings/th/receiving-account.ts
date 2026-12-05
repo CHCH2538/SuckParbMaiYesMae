@@ -4,6 +4,11 @@
 export const receivingAccount = {
   /** Kind of PromptPay ID, before the masked value. */
   kind: { phone: "เบอร์มือถือ", "national-id": "เลขบัตรประชาชน", ewallet: "เลข e-Wallet" },
+  /**
+   * SUC-53: the server can't save a PromptPay right now (no key in Production). Shown on every screen
+   * that saves one: making a Trip, accepting Money holder, changing the account, My PromptPay.
+   */
+  unavailable: "บันทึกพร้อมเพย์ไม่ได้ตอนนี้ ลองใหม่ภายหลัง",
   upload: {
     or: "หรือ",
     button: "อัปโหลด QR ของฉัน",

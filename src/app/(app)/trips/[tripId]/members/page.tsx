@@ -9,7 +9,7 @@ import { getMyPromptPayFor } from "@/server/data/account-promptpay";
 import { listBalancesFor } from "@/server/data/balance";
 import { listMembersFor } from "@/server/data/members";
 import { getMoneyHolderRequestFor, getReceivingAccountFor } from "@/server/data/pool-wallets";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { toastOf } from "../../../account/promptpay/hrefs";
 import { MyPromptPayRow } from "../../_components/my-promptpay";
 import { ReceivingAccountRow } from "../../_components/receiving-account";
@@ -20,12 +20,14 @@ import { BalanceSummary, type BalanceSummaryRow } from "./_components/balance-su
 import { HolderRequest } from "./_components/holder-request";
 import { MemberSheet, type SheetStep } from "./_components/member-sheet";
 import { PendingClaims } from "./_components/pending-claims";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 // S16 Members. Everyone sees every Member's Balance and opens its breakdown; the Trip creator also adds
 // name-only Members, manages the invite link, approves waiting claims, and opens each Member's sheet
 // (?member=<id>, with &step=remove, &step=holder or &step=leave). A Member the Trip creator asked to be Money holder
 // answers here. The current Money holder changes the receiving account from here (SUC-48).
 export default async function MembersPage({ params, searchParams }: PageProps<"/trips/[tripId]/members">) {
+  await getLocale();
   const { tripId } = await params;
   const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -43,7 +45,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
   ]);
   if (!page || !balances) notFound();
 
-  const t = getStrings().members;
+  const t = getRequestStrings().members;
   const canManage = page.isViewerCreator && !page.closed;
   const selected = canManage ? page.members.find((m) => m.id === query.member) : undefined;
   const step: SheetStep = query.step === "remove" || query.step === "holder" || query.step === "leave" ? query.step : "actions";
@@ -102,8 +104,8 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
           bringBackAction={bringBackMemberAction}
         />
       ) : null}
-      {query.accountChanged === "1" ? <SavedToast message={getStrings().receivingAccount.change.toast} clearHref={base} /> : null}
-      {promptPayToast ? <SavedToast message={getStrings().myPromptPay.toast[promptPayToast]} clearHref={base} /> : null}
+      {query.accountChanged === "1" ? <SavedToast message={getRequestStrings().receivingAccount.change.toast} clearHref={base} /> : null}
+      {promptPayToast ? <SavedToast message={getRequestStrings().myPromptPay.toast[promptPayToast]} clearHref={base} /> : null}
     </main>
   );
 }

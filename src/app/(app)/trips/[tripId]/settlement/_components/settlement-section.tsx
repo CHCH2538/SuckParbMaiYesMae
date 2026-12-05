@@ -4,11 +4,12 @@ import { ArrowUpRight, Handshake } from "lucide-react";
 import { Amount, Icon, List, ListRow, ProgressBar, Section, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { StartSettlement } from "./start-settlement";
 import { PartyFace, RecalculatedNotice, TransferStatus, actorName, partyName } from "./settlement-parts";
 import { isMine, type SettlementTransfer } from "./types";
 import type { FormAction } from "../../collections/_components/types";
+import { useStrings } from "@/strings/use-strings";
 
 export type SettlementSectionProps =
   | {
@@ -42,7 +43,7 @@ export type SettlementSectionProps =
  * The hero above already shows my Balance, so this never repeats it.
  */
 export function SettlementSection(props: SettlementSectionProps) {
-  const t = getStrings().settlement;
+  const t = useStrings().settlement;
 
   if (!props.started) {
     return (

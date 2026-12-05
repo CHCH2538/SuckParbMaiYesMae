@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Download, QrCode, Trash2 } from "lucide-react";
 import { Avatar, Icon, List, ListRow, RowIcon, Section, buttonVariants, type AvatarHead } from "@/components/tp";
-import { getStrings } from "@/strings";
+import { useStrings } from "@/strings/use-strings";
 
 /** IDs of the links that open a sheet, so focus goes back to them when it closes (useReturnFocus). */
 export const accountOpenerIds = { delete: "account-delete-opener" } as const;
@@ -30,7 +30,7 @@ export type AccountOverviewProps = {
  * the way to delete the account: its danger style waits for the confirm sheet.
  */
 export function AccountOverview({ me, language, promptPayHref, exportHref, deleteHref }: AccountOverviewProps) {
-  const strings = getStrings();
+  const strings = useStrings();
   const t = strings.account;
   return (
     <div className="flex flex-1 flex-col pb-8">

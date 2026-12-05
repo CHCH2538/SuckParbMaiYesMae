@@ -272,7 +272,7 @@ export function ReceiptsDemos() {
         <FieldStill status="failed" src={RECEIPT} />
       </State>
       <State label="ReceiptField, server refused the photo (receipt / not_image)">
-        <FieldStill status="idle" error={receiptIssue("not_image")} />
+        <FieldStill status="idle" error={receiptIssue("not_image", getStrings().receipts.field.issues)} />
       </State>
 
       <State label="ReceiptViewer: the thumbnail opens it; Escape or the round X closes, focus comes back">

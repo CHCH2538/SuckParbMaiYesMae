@@ -55,6 +55,13 @@ describe("checkLimit", () => {
     expect(log).toHaveBeenCalledOnce();
     expect(JSON.stringify(log.mock.calls)).not.toContain(ANN);
   });
+
+  it("failClosed: refuses instead when the counter can't be reached (SUC-29: Claude's calls)", async () => {
+    const { db } = fakeTablesDb({ failOnCreate: (tableId) => tableId === "rate_limits" });
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await checkLimit(db, "mcp-read", ANN, { perMinute: 1, failClosed: true }, AT)).toBe(false);
+    expect(log).toHaveBeenCalledOnce();
+  });
 });
 
 describe("checkLimit per day (SUC-60)", () => {

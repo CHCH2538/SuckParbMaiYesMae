@@ -9,6 +9,7 @@ import type { TripLook } from "@/server/data/trips";
 import { format, getStrings } from "@/strings";
 import { arrowTo } from "./arrow-keys";
 import { themeKey } from "./look-draft";
+import { useStrings } from "@/strings/client";
 
 type Theme = TripLook["theme"];
 type Mix = Extract<Theme, { kind: "mix" }>;
@@ -65,7 +66,7 @@ function Swatch({ theme, chosen }: { theme: TripThemeProp; chosen: boolean }) {
 }
 
 export function ColourPicker({ theme, onChange, onShuffle }: { theme: Theme; onChange: (theme: Theme) => void; onShuffle: () => void }) {
-  const t = getStrings();
+  const t = useStrings();
   const labelId = useId();
   // The mixer keeps its last colour while a preset is chosen, so switching back finds it again.
   const [mix, setMix] = useState<Mix>(theme.kind === "mix" ? theme : { kind: "mix", hue: 200, tone: "sod" });

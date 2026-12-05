@@ -88,15 +88,22 @@ export type Limit = { perMinute: number } | { perDay: number };
  * A fixed window, in the `rate_limits` table so it holds across Vercel instances. The count only goes up
  * by Appwrite's atomic increment, so a burst at one moment is counted exactly. The key is hashed into
  * the row ID and never stored. If the counter can't be reached the hit is let through (and logged by
- * name): a limiter outage must not stop every write in the app.
+ * name): a limiter outage must not stop every write in the app. With `failClosed` it is refused instead,
+ * for callers that must stay limited even then (SUC-29: Claude's calls).
  */
-export async function checkLimit(db: TablesDB, scope: string, key: string, limit: Limit, now: Date = new Date()): Promise<boolean> {
+export async function checkLimit(
+  db: TablesDB,
+  scope: string,
+  key: string,
+  limit: Limit & { failClosed?: boolean },
+  now: Date = new Date(),
+): Promise<boolean> {
   const [window, max] = "perDay" in limit ? [`day-${bangkokToday(now)}`, limit.perDay] : [Math.floor(now.getTime() / MINUTE_MS), limit.perMinute];
   try {
     return (await countRateLimitHit(db, scope, hashedRowId("rl", [scope, key, window]))) <= max;
   } catch (error) {
     console.error(`Rate limit ${scope} unavailable:`, error instanceof Error ? error.name : "unknown error");
-    return true;
+    return !limit.failClosed;
   }
 }
 
