@@ -20,7 +20,7 @@ import {
   TopBar,
 } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { formatThaiDate, thaiDateLabel } from "@/domain/thai-date";
+import { dateLabel, formatDate } from "@/domain/dates";
 import { cn } from "@/lib/utils";
 import { format, getStrings } from "@/strings";
 import {
@@ -37,7 +37,7 @@ import {
   type BalanceItem,
   type HomePhase,
 } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 export type { BalanceBreakdownProps, BalanceItem } from "./types";
 export { BALANCE_EFFECT } from "./types";
@@ -180,6 +180,7 @@ function BalanceHero({
 
 /** One record: the round ink tile for money paid in, the square sun tile for a share; sign and word at the end. */
 function BalanceItemRow({ item, t }: { item: BalanceItem; t: Strings }) {
+  const locale = useLocale();
   const effect = BALANCE_EFFECT[item.kind];
   const plus = effect === "plus";
   let title: string;
@@ -195,7 +196,7 @@ function BalanceItemRow({ item, t }: { item: BalanceItem; t: Strings }) {
       break;
     case "poolPayment": {
       title = t.row.poolPayment;
-      const day = thaiDateLabel(item.receivedDate) ?? "";
+      const day = dateLabel(item.receivedDate, locale) ?? "";
       sub = item.via === "slip" ? format(t.row.poolPaymentSub, { date: day }) : day;
       break;
     }
@@ -274,9 +275,10 @@ function BalanceItemRow({ item, t }: { item: BalanceItem; t: Strings }) {
 
 /** A day inside the list's section: h3 under the section's h2, same look as the Pool log's days. */
 function DayHeading({ day }: { day: string }) {
+  const locale = useLocale();
   return (
     <h3 className="m-0 mt-[22px] mb-1 flex items-center gap-2.5 text-[14px] leading-[1.4] font-bold after:h-0.5 after:flex-1 after:bg-ink after:content-['']">
-      {formatThaiDate(day)}
+      {formatDate(day, locale)}
     </h3>
   );
 }

@@ -11,10 +11,10 @@ import { formatBaht, type Satang } from "@/domain/money";
 import type { MaskedPromptPayId } from "@/domain/promptpay-id";
 import { cn } from "@/lib/utils";
 import { format } from "@/strings";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import { saveQrImage } from "./save-qr";
 import { AccountChangedNotice, type AccountChangedNoticeProps } from "../../../../../_components/receiving-account";
-import { useStrings } from "@/strings/client";
+import { useLocale, useStrings } from "@/strings/client";
 
 export type PaySheetProps = {
   qrSvg: string;                     // made by the server (EMVCo payload with the exact amount); shown by <PromptPayQR>
@@ -44,6 +44,7 @@ export function PaySheet({
   closeHref,
   accountChanged,
 }: PaySheetProps) {
+  const locale = useLocale();
   const t = useStrings().pay;
   const router = useRouter();
   const [open, setOpen] = useState(true);
@@ -70,7 +71,7 @@ export function PaySheet({
   };
 
   const name = collectionName?.trim() || format(t.collection, { number: collectionNumber });
-  const collection = `${name} · ${format(t.due, { date: formatThaiDate(dueDate) })}`;
+  const collection = `${name} · ${format(t.due, { date: formatDate(dueDate, locale) })}`;
   const steps = [t.stepScan, t.stepTransfer, t.stepSlip];
 
   const footer = (
