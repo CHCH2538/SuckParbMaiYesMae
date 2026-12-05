@@ -8,7 +8,7 @@ import { isPoolExpenseComplete } from "@/domain/receipts";
 import { bangkokDay } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
-import type { ChangeAction as StoredAction } from "./change-history";
+import type { ChangeSource, ChangeAction as StoredAction } from "./change-history";
 import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows } from "./collections";
 import type { MutationContext } from "./mutation";
 import {
@@ -64,6 +64,8 @@ type ChangeRow = Models.Row & {
   targetId: string;
   fields: string | null;
   reason: string | null;
+  /** SUC-29: "claude" when made through a Claude connection; null or missing otherwise. */
+  via?: ChangeSource | null;
 };
 
 /** Enough for any Trip in v1. */
@@ -445,6 +447,8 @@ export type ChangeEntry = {
   subject: ChangeSubject;
   fields: ChangeField[];
   reason?: string;
+  /** SUC-29: made through a Claude connection ("ผ่าน Claude"). Absent: the app or the bot. */
+  via?: ChangeSource;
 };
 
 export type ChangeHistoryView = {
@@ -623,6 +627,7 @@ export async function getChangeHistoryFor(
         subject,
         fields: toChangeFields(row.fields, subject, refs, names),
         ...(row.reason ? { reason: row.reason } : {}),
+        ...(row.via === "claude" && { via: row.via }),
       },
     ];
   });

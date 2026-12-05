@@ -116,3 +116,24 @@ async function memberNameOf(db: MutationContext["db"], memberId: string): Promis
     throw error;
   }
 }
+
+/** Where a change came from, when not the app or the bot (null on the row). SUC-29: a Claude connection. */
+export type ChangeSource = "claude";
+
+/**
+ * The database as the Claude connection's tools get it (SUC-29): every Change history row it writes
+ * carries `via`, inside a transaction too, whatever the data said. Every other table and call passes
+ * through untouched, so no mutation needs a `via` argument and none can be given one.
+ */
+export function withChangeSource(db: MutationContext["db"], via: ChangeSource): MutationContext["db"] {
+  return new Proxy(db, {
+    get(target, key) {
+      if (key === "createRow") {
+        return (params: Parameters<MutationContext["db"]["createRow"]>[0]) =>
+          target.createRow(params.tableId === TABLES.changeHistory ? { ...params, data: { ...params.data, via } } : params);
+      }
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}

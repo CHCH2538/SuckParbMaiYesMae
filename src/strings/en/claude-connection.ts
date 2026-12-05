@@ -50,4 +50,7 @@ export const claudeConnection = {
       body: "Add Trip Puan as a connector in Claude, then come back here to see or disconnect it.",
     },
   },
+
+  /** On a Change history row made through Claude. A fact, not a warning. */
+  viaClaude: "Via Claude",
 } as const satisfies Strings["claudeConnection"];

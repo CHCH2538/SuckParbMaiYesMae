@@ -157,7 +157,9 @@ export type ChangeRowProps = {
 export function ChangeRow({ change, day }: ChangeRowProps) {
   const t = getStrings().poolLog;
   const custom = "collection" in change.subject ? customCollectionName(change.subject.collection) : null;
-  const sub = [custom, formatThaiTime(change.at, day ?? bangkokDay(change.at))].filter(Boolean).join(" · ");
+  // SUC-29: a minimal text "ผ่าน Claude" until the designer's ViaClaudeLabel reaches main.
+  const via = change.via === "claude" ? getStrings().claudeConnection.viaClaude : null;
+  const sub = [custom, formatThaiTime(change.at, day ?? bangkokDay(change.at)), via].filter(Boolean).join(" · ");
 
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-line py-3">

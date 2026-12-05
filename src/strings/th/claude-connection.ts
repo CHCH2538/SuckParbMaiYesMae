@@ -54,4 +54,7 @@ export const claudeConnection = {
       body: "เพิ่มทริปป่วนเป็น connector ใน Claude แล้วกลับมาดูหรือยกเลิกได้ที่นี่",
     },
   },
+
+  /** On a Change history row made through Claude. A fact, not a warning. */
+  viaClaude: "ผ่าน Claude",
 };
