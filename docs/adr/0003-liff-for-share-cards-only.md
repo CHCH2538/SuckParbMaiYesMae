@@ -41,7 +41,7 @@ On the endpoint, `liff.init` may let the SDK keep its own LIFF session (its toke
 - The LIFF app needs `shareTargetPicker` turned on in the LINE Developers console, and its endpoint must cover the pages that share.
 - Outside LINE, people share a text message with the link instead of the card.
 - The picker needs `liff.isLoggedIn()` as well as `isApiAvailable("shareTargetPicker")`. LIFF logs people in by itself only when the page is opened through the `https://liff.line.me/<LIFF ID>/…` URL, not when the endpoint URL is opened directly in LINE's in-app browser. So pages that share must be reached through the LIFF URL (bot links, the C1 card). Reached any other way, they quietly fall back to the share URL.
-- Under ADR 0005, bot links use the LIFF URL only while `LIFF_SIGN_IN` is on. With it off (the default), bot-opened pages share text only.
+- `LIFF_SIGN_IN` (ADR 0005) doesn't change bot links: they use the LIFF URL whenever a LIFF ID is set, so bot-opened pages keep the share picker with the switch on or off.
 - SUC-42 risks:
   - The SDK reusing its saved session across page loads isn't documented. Do a one-hour spike on a phone first (iOS and Android: open from a bot link, navigate, reload, share).
   - When LIFF's session expires, a tab takes its one login hop. After that it falls back to the share URL.
