@@ -19,8 +19,9 @@ import {
   standingOf,
 } from "./collections";
 import { bahtAmount, choice, receivedDate } from "./fields";
-import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
+import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
+import { acceptsSlips } from "./settlement";
 import { acceptsChanges, getTripRecord, rowId } from "./trips";
 
 /**
@@ -201,6 +202,13 @@ const paymentIdOf = (tripId: string, requestKey: string) =>
 const isConflict = (error: unknown) => (error as { code?: number }).code === 409;
 
 /**
+ * SUC-56 M5 (PM, 5 Dec 2026): no payment recorded by hand once the Settlement has started. Its
+ * transfers are paid and marked received instead, and nothing links a hand-recorded payment to one,
+ * so the same bank transfer could count twice. The same rule as Slips (acceptsSlips, SUC-56 M4).
+ */
+const settling = () => new InvalidInputError("recordPayment", [{ path: "amount", code: "settling" }]);
+
+/**
  * S08 record: the Trip creator or Money holder records a payment they received (cash, a transfer
  * whose Slip never came, a name-only Member). Confirmed at once, as money into the Pool wallet, with
  * who recorded it. Less than owed leaves the Member part paid; more stays in their Balance.
@@ -233,7 +241,10 @@ export const recordPayment = defineMutation({
     if ((await poolWalletRoles(ctx.db, input.tripId)).pendingHolderId !== null) return false;
     if (!(await getCollectionRow(ctx.db, input.tripId, input.collectionId))) return false;
     const members = await listMemberRows(ctx.db, input.tripId);
-    return members.some((m) => m.$id === input.memberId);
+    if (!members.some((m) => m.$id === input.memberId)) return false;
+    // Only someone who may record learns why: the Settlement has started.
+    if (!(await acceptsSlips(ctx.db, input.tripId))) throw settling();
+    return true;
   },
   run: async (ctx, input): Promise<{ paymentId: string }> => {
     const { db } = ctx;
@@ -245,6 +256,7 @@ export const recordPayment = defineMutation({
       poolWalletRoles(db, input.tripId),
     ]);
     if (!me || managerId === null || pendingHolderId !== null) throw new ForbiddenError("recordPayment");
+    if (!(await acceptsSlips(db, input.tripId))) throw settling();
     const paymentId = input.requestKey ? paymentIdOf(input.tripId, input.requestKey) : ID.unique();
     const { $id: transactionId } = await db.createTransaction();
     try {

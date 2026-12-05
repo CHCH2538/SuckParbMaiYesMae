@@ -239,6 +239,39 @@ describe("recordPayment: amounts", () => {
   });
 });
 
+describe("recordPayment once the Settlement has started (SUC-56 M5)", () => {
+  /** The Settlement's row, as startSettlement writes it: one per Trip, its ID the Trip's. */
+  const startSettlement = (tripId: string) =>
+    fake.tables("settlements").push({ $id: tripId, tripId, startedAt: "2027-04-10T03:00:00.000Z", startedByMemberId: memberIdOf("แพร"), settledAt: null });
+
+  it("refuses: its transfers are paid instead, so one bank transfer can't count twice", async () => {
+    const { tripId, collectionId } = await setup();
+    startSettlement(tripId);
+    const error = (await recordPayment.execute(prae(), payment(tripId, collectionId)).catch((e: unknown) => e)) as InvalidInputError;
+    expect(error).toBeInstanceOf(InvalidInputError);
+    expect(error.issues).toEqual([{ path: "amount", code: "settling" }]);
+    expect(fake.tables("payments")).toEqual([]);
+  });
+
+  it("refuses when the Settlement starts between authorize and the write", async () => {
+    const { tripId, collectionId } = await setup();
+    const getRow = fake.db.getRow.bind(fake.db);
+    let settlementReads = 0;
+    vi.spyOn(fake.db, "getRow").mockImplementation(async (params) => {
+      const read = getRow(params as never);
+      // authorize finds none; it starts before run reads again.
+      if ((params as unknown as { tableId: string }).tableId === "settlements" && ++settlementReads === 1) {
+        await read.catch(() => undefined);
+        startSettlement(tripId);
+      }
+      return read as never;
+    });
+    await expect(recordPayment.execute(prae(), payment(tripId, collectionId))).rejects.toBeInstanceOf(InvalidInputError);
+    expect(settlementReads).toBeGreaterThanOrEqual(2);
+    expect(fake.tables("payments")).toEqual([]);
+  });
+});
+
 describe("recordPayment: the form's one-time key (SUC-56 M5)", () => {
   const KEY = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b";
   const recorded = () => fake.tables("change_history").filter((c) => c.action === "payment_recorded");
