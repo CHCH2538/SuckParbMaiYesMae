@@ -59,7 +59,7 @@ const examples: Record<string, SlipReplyInput> = {
     links: { pick: PICK_URL },
   },
   noOpenDm: { kind: "noOpenCollection", where: "dm", trip: TRIP, holderName: "แพร", links: { slip: SLIP_URL } },
-  noOpenGroup: { kind: "noOpenCollection", where: "group", trip: TRIP, senderName: "นุ่น", holderName: "แพร" },
+  noOpenGroup: { kind: "noOpenCollection", where: "group", trip: TRIP, holderName: "แพร" },
   unreadable: { kind: "unreadable", where: "dm", slipId: "slip1", holderName: "แพร" },
   usedDm: { kind: "used", where: "dm", usedIn: { trip: "same", on: "2027-01-03", collectionName: "เก็บเงินรอบที่ 1" } },
   usedDmElsewhere: { kind: "used", where: "dm", usedIn: { trip: "other" } },
@@ -256,9 +256,11 @@ describe("slipReply: no open Collection", () => {
     expect(texts(m)).toContain("ตอนนี้ไม่มีรอบที่ต้องจ่าย ส่งให้แพรดูแล้ว");
     expect(actions(m).filter((a) => a.type === "uri").map((a) => a.uri)).toEqual([SLIP_URL]);
   });
-  it("in the group names the sender and has no button", () => {
-    const m = slipReply(examples.noOpenGroup!);
-    expect(texts(m).join(" ")).toContain("นุ่น");
+  it("in the group names only the Money holder, never the sender, and has no button (M6)", () => {
+    // A payment with no Collection adds to the Pool total, so naming its sender would pin that amount on them.
+    const m = slipReply({ ...examples.noOpenGroup!, senderName: "นุ่น" } as SlipReplyInput);
+    expect(texts(m)).toContain("ส่งสลิปให้แพรแล้ว");
+    expect(`${texts(m).join(" ")} ${m.altText}`).not.toContain("นุ่น");
     expect(actions(m).filter((a) => a.type === "uri")).toEqual([]);
   });
 });

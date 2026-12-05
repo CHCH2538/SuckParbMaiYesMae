@@ -67,6 +67,23 @@ describe("collectionStartedCard (C2)", () => {
     expect(text).toContain("฿60,000 จาก 6 คน");
   });
 
+  it("with one Member owing, shows no amount at all: no big amount, no total, none in altText (SUC-55)", () => {
+    // A top-up for one Member: even a caller that passes the amount gets a card without it.
+    const card = collectionStartedCard({ ...c2, perMemberSatang: 180_000, totalSatang: 180_000, memberCount: 1 });
+    expect(card.altText).toBe("โตเกียว 5 วัน: เริ่มเก็บเงินรอบที่ 1 · ภายใน 15 ม.ค.");
+    const all = readable(card).join("\n");
+    expect(all).not.toMatch(/฿|1,800|ต่อคน|รวม|จาก 1 คน/);
+    expect(all).toContain("แต่ละคนจ่ายไม่เท่ากัน กดจ่ายเลยเพื่อดูว่าคุณจ่ายเท่าไร");
+    expect(all).toContain("15 ม.ค.");
+    expect(uris(card)).toEqual([c2.payUrl]);
+  });
+
+  it("with 2 Members owing the same, still shows the amount and the total", () => {
+    const text = readable(collectionStartedCard({ ...c2, totalSatang: 2_000_000, memberCount: 2 }));
+    expect(text).toContain("10,000");
+    expect(text).toContain("฿20,000 จาก 2 คน");
+  });
+
   it("shows a custom Collection name under the news, and not the default one", () => {
     const named = readable(collectionStartedCard({ ...c2, collectionName: "ค่าที่พัก" }).contents);
     expect(named).toContain("ค่าที่พัก");

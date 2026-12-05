@@ -129,7 +129,7 @@ describe("PaidBySwitch", () => {
 
 describe("AdvanceDetail", () => {
   const renderDetail = (props: Partial<Parameters<typeof AdvanceDetail>[0]> = {}) =>
-    render(<AdvanceDetail tripId="t1" advance={ICE} approverNames={["ต้น", "แพร"]} historyHref="/h" backHref="/b" {...props} />);
+    render(<AdvanceDetail tripId="t1" advance={ICE} approvers={{ kind: "named", names: ["ต้น", "แพร"] }} historyHref="/h" backHref="/b" {...props} />);
 
   it("pending: not counted yet, who approves, and the approver's approve and reject", () => {
     renderDetail({ decide: { approveAction: ok, rejectHref: "?reject=a1", hasReceiptOrWaiver: true } });
@@ -178,9 +178,24 @@ describe("AdvanceDetail", () => {
     expect(screen.getByRole("button", { name: "อนุมัติ" })).toBeTruthy();
   });
 
-  it("the payer who is both Trip creator and Money holder is told nobody can approve it yet", () => {
-    renderDetail({ advance: { ...ICE, paidBy: { ...TON, isViewer: true } }, approverNames: [] });
-    expect(screen.getByText("ยังไม่นับ ต้องให้คนอื่นอนุมัติ แต่ทริปนี้ยังไม่มีใครอนุมัติให้คุณได้")).toBeTruthy();
+  it("the payer who is both Trip creator and Money holder waits for any other Member", () => {
+    renderDetail({ advance: { ...ICE, paidBy: { ...TON, isViewer: true } }, approvers: { kind: "anyOtherMember" } });
+    expect(screen.getByText("ยังไม่นับ รอคนอื่นในทริปคนไหนก็ได้อนุมัติ แก้หรือลบได้จนกว่าจะอนุมัติ")).toBeTruthy();
+  });
+
+  it("tells another Member why they may approve the Trip creator's own Advance, and offers approve", () => {
+    renderDetail({
+      advance: { ...ICE, paidBy: TON },
+      approvers: { kind: "anyOtherMember" },
+      decide: { approveAction: ok, rejectHref: "?reject=a1", hasReceiptOrWaiver: true },
+    });
+    expect(screen.getByText("ยังไม่นับในยอดของใคร ต้นเป็นทั้งคนสร้างทริปและคนถือเงิน เลยให้คนอื่นในทริปอนุมัติแทน")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "อนุมัติ" })).toBeTruthy();
+  });
+
+  it("in a Trip of one Member, tells the payer nobody can approve it yet", () => {
+    renderDetail({ advance: { ...ICE, paidBy: { ...TON, isViewer: true } }, approvers: { kind: "nobody" } });
+    expect(screen.getByText("ยังไม่นับ ทริปนี้ยังไม่มีคนอื่นที่อนุมัติให้ได้ ชวนเพื่อนเข้าทริปก่อนแล้วให้เพื่อนอนุมัติ")).toBeTruthy();
   });
 
   it("approved: the Pool wallet owes the payer, and the Money holder can pay back now", () => {
@@ -212,7 +227,7 @@ describe("AdvanceForm", () => {
     categories: CATEGORIES,
     defaultCategoryId: "drinks",
     today: "2027-04-05",
-    approverNames: ["ต้น", "แพร"],
+    approvers: { kind: "named" as const, names: ["ต้น", "แพร"] },
     closeHref: "/close",
   };
 
@@ -226,14 +241,19 @@ describe("AdvanceForm", () => {
   });
 
   it("waits for approval whoever records it: the Trip creator names the Money holder", () => {
-    render(<AdvanceForm {...base} payer={{ ...TON, isViewer: true }} approverNames={["แพร"]} action={ok} />);
+    render(<AdvanceForm {...base} payer={{ ...TON, isViewer: true }} approvers={{ kind: "named", names: ["แพร"] }} action={ok} />);
     expect(screen.getByText("นับเมื่อแพรอนุมัติ แล้วกองกลางจะติดเงินคุณเท่านี้ คืนให้ตอนเคลียร์เงิน")).toBeTruthy();
     expect(screen.getByRole("button", { name: "ส่งให้อนุมัติ" })).toBeTruthy();
   });
 
-  it("says plainly when nobody else can approve it", () => {
-    render(<AdvanceForm {...base} payer={{ ...TON, isViewer: true }} approverNames={[]} action={ok} />);
-    expect(screen.getByText("ต้องให้คนอื่นอนุมัติ แต่ทริปนี้ยังไม่มีใครอนุมัติให้คุณได้ จึงยังไม่นับในยอดของใคร")).toBeTruthy();
+  it("tells the Trip creator who holds the money that any other Member approves it", () => {
+    render(<AdvanceForm {...base} payer={{ ...TON, isViewer: true }} approvers={{ kind: "anyOtherMember" }} action={ok} />);
+    expect(screen.getByText("นับเมื่อคนอื่นในทริปคนไหนก็ได้อนุมัติ แล้วกองกลางจะติดเงินคุณเท่านี้ คืนให้ตอนเคลียร์เงิน")).toBeTruthy();
+  });
+
+  it("says plainly when nobody else can approve it: a Trip of one Member", () => {
+    render(<AdvanceForm {...base} payer={{ ...TON, isViewer: true }} approvers={{ kind: "nobody" }} action={ok} />);
+    expect(screen.getByText("ทริปนี้ยังไม่มีคนอื่นที่อนุมัติให้ได้ สำรองจ่ายจึงยังไม่นับ ชวนเพื่อนเข้าทริปก่อนแล้วให้เพื่อนอนุมัติ")).toBeTruthy();
   });
 
   it("has no Pool wallet note, however large the amount", () => {

@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
+import { advanceVersionOf, approveAdvance, recordAdvance, recordAdvanceRepayment, type AdvanceRow } from "./advances";
+import { joinTrip, listMembersFor } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
+import { recordPoolExpense } from "./pool-expenses";
 import * as poolWallets from "./pool-wallets";
+import { recordSideExpense } from "./side-expenses";
 import { createTrip } from "./trips";
 import { parsePromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
@@ -40,7 +44,7 @@ async function trip() {
 }
 
 const wallet = () => fake.tables("pool_wallets")[0]!;
-const lock = () => vi.spyOn(poolWallets.moneyHolderLock, "hasConfirmedPayment").mockResolvedValue(true);
+const lock = () => vi.spyOn(poolWallets.moneyHolderLock, "hasMoneyMoved").mockResolvedValue(true);
 
 beforeEach(() => {
   fake = fakeTablesDb();
@@ -63,6 +67,13 @@ describe("proposeMoneyHolder", () => {
     await expect(proposeMoneyHolder.execute(ton(), { tripId, memberId: "m-prae" })).rejects.toBeInstanceOf(ForbiddenError);
     vi.restoreAllMocks();
     fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
+    await expect(proposeMoneyHolder.execute(ton(), { tripId, memberId: "m-prae" })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(wallet().pendingHolderMemberId ?? null).toBeNull();
+  });
+
+  it("re-checks the lock just before writing: money that moved since authorize stops it", async () => {
+    const { tripId } = await trip();
+    vi.spyOn(poolWallets.moneyHolderLock, "hasMoneyMoved").mockResolvedValueOnce(false).mockResolvedValue(true);
     await expect(proposeMoneyHolder.execute(ton(), { tripId, memberId: "m-prae" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(wallet().pendingHolderMemberId ?? null).toBeNull();
   });
@@ -105,7 +116,7 @@ describe("acceptMoneyHolder", () => {
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: "m-prae" });
     vi.setSystemTime(new Date("2026-12-02T05:00:00.000Z"));
     // Unlocked for authorize and the first re-check, locked once the change is written.
-    vi.spyOn(poolWallets.moneyHolderLock, "hasConfirmedPayment").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
+    vi.spyOn(poolWallets.moneyHolderLock, "hasMoneyMoved").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
     await expect(acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0899991234" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(wallet()).toMatchObject({ moneyHolderMemberId: tonMemberId, holderSince: "2026-12-01T03:00:00.000Z" });
     vi.useRealTimers();
@@ -183,13 +194,103 @@ describe("getMoneyHolderRequestFor", () => {
   });
 });
 
-describe("hasConfirmedPayment", () => {
-  it("reads confirmed payments into the Trip's Pool wallet (SUC-10; more in payments.test.ts)", async () => {
-    const { tripId } = await trip();
-    fake.tables("payments").push({ $id: "p1", tripId, memberId: "m-guy", status: "waiting" });
-    expect(await poolWallets.moneyHolderLock.hasConfirmedPayment(fake.db, tripId)).toBe(false);
-    fake.tables("payments").push({ $id: "p2", tripId, memberId: "m-guy", status: "confirmed" });
-    expect(await poolWallets.moneyHolderLock.hasConfirmedPayment(fake.db, tripId)).toBe(true);
+describe("the Money holder lock: any money through the Pool wallet (SUC-56 M2)", () => {
+  const { hasMoneyMoved } = poolWallets.moneyHolderLock;
+
+  /** ต้น's Trip (Trip creator and Money holder), joined by แพร and กาย through the Invite link. */
+  async function joinedTrip() {
+    const { tripId } = await createTrip.execute(ton(), {
+      details: { name: "ญี่ปุ่น", destination: "Tokyo", startDate: "2026-12-01", endDate: "2026-12-03" },
+      look: { code: "HND", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+      promptPayId: "0812345678",
+    });
+    const token = fake.tables("invites")[0]!.token as string;
+    for (const ctx of [prae(), guy()]) await joinTrip.execute(ctx, { token });
+    const idOf = (userId: string) => fake.tables("members").find((m) => m.userId === userId)!.$id;
+    return { tripId, tonMemberId: idOf(TON), praeMemberId: idOf(PRAE), guyMemberId: idOf(GUY) };
+  }
+  /** ต้น pays ฿2,000 for everyone from the Pool wallet. */
+  const poolExpense = (tripId: string) =>
+    recordPoolExpense.execute(ton(), { tripId, title: "ที่พัก", amount: "2,000", spentOn: "2026-12-01", categoryId: "food", note: "", chargedTo: "all" });
+  /** แพร's ฿400 Advance for everyone, approved by ต้น: owed by the Pool wallet, but no money moved yet. */
+  async function approvedAdvance(tripId: string) {
+    const { expenseId } = await recordAdvance.execute(prae(), { tripId, title: "แท็กซี่", amount: "400", spentOn: "2026-12-01", categoryId: "transport", note: "", chargedTo: "all" });
+    const row = fake.tables("pool_expenses").find((e) => e.$id === expenseId)!;
+    row.receiptFileId = "receipt-1";
+    const versionNow = () =>
+      advanceVersionOf(
+        row as unknown as AdvanceRow,
+        fake.tables("pool_expense_shares").filter((s) => s.expenseId === expenseId) as never,
+        fake.tables("advance_repayments").filter((r) => r.expenseId === expenseId) as never,
+      );
+    await approveAdvance.execute(ton(), { tripId, expenseId, version: versionNow() });
+    return { expenseId, versionNow };
+  }
+
+  it("refuses the change once the Money holder paid a Pool expense from their own money, before anyone paid in", async () => {
+    const { tripId, tonMemberId, praeMemberId } = await joinedTrip();
+    await poolExpense(tripId);
+    // The Shortfall is ต้น's own ฿2,000: making แพร the holder would move it to her.
+    await expect(proposeMoneyHolder.execute(ton(), { tripId, memberId: praeMemberId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(wallet()).toMatchObject({ moneyHolderMemberId: tonMemberId, promptPayId: "0812345678" });
+    expect(wallet().pendingHolderMemberId ?? null).toBeNull();
+  });
+
+  it("refuses the nominee's accept when a Pool expense was recorded after the request", async () => {
+    const { tripId, tonMemberId, praeMemberId } = await joinedTrip();
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: praeMemberId });
+    await poolExpense(tripId);
+    await expect(acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0899991234" })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(wallet()).toMatchObject({ moneyHolderMemberId: tonMemberId, promptPayId: "0812345678" });
+  });
+
+  it("locks once an Advance is paid back from the Pool wallet", async () => {
+    const { tripId, guyMemberId } = await joinedTrip();
+    const { expenseId, versionNow } = await approvedAdvance(tripId);
+    expect(await hasMoneyMoved(fake.db, tripId)).toBe(false);
+    await recordAdvanceRepayment.execute(ton(), { tripId, expenseId, amount: "100", paidOn: "2026-12-01", method: "transfer", version: versionNow() });
+    expect(await hasMoneyMoved(fake.db, tripId)).toBe(true);
+    await expect(proposeMoneyHolder.execute(ton(), { tripId, memberId: guyMemberId })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("locks once a payment into the Pool wallet is confirmed, not while it waits (SUC-10; more in payments.test.ts)", async () => {
+    const { tripId, guyMemberId } = await joinedTrip();
+    fake.tables("payments").push({ $id: "p1", tripId, memberId: guyMemberId, status: "waiting" });
+    expect(await hasMoneyMoved(fake.db, tripId)).toBe(false);
+    fake.tables("payments").push({ $id: "p2", tripId, memberId: guyMemberId, status: "confirmed" });
+    expect(await hasMoneyMoved(fake.db, tripId)).toBe(true);
+  });
+
+  it("still allows the change while no money moved through the Pool wallet", async () => {
+    const { tripId, praeMemberId, guyMemberId } = await joinedTrip();
+    // None of these is money in or out of the Pool wallet.
+    fake.tables("payments").push({ $id: "p1", tripId, memberId: guyMemberId, status: "waiting" });
+    await approvedAdvance(tripId);
+    await recordSideExpense.execute(prae(), {
+      tripId,
+      title: "กาแฟ",
+      amount: "200",
+      spentOn: "2026-12-01",
+      categoryId: "food",
+      note: "",
+      chargedTo: "some",
+      member: [praeMemberId, guyMemberId],
+    });
+    // Another Trip's money never locks this one.
+    fake.tables("pool_expenses").push({ $id: "x1", tripId: "other", amountSatang: 100_000, paidByMemberId: null });
+    fake.tables("advance_repayments").push({ $id: "x2", tripId: "other", expenseId: "x", memberId: "m", amountSatang: 100 });
+
+    expect(await hasMoneyMoved(fake.db, tripId)).toBe(false);
+    expect((await listMembersFor(ton(), tripId))?.isMoneyHolderLocked).toBe(false);
+    await proposeMoneyHolder.execute(ton(), { tripId, memberId: praeMemberId });
+    await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0899991234" });
+    expect(wallet()).toMatchObject({ moneyHolderMemberId: praeMemberId, promptPayId: "0899991234" });
+  });
+
+  it("is what S16 reads to stop offering the change", async () => {
+    const { tripId } = await joinedTrip();
+    await poolExpense(tripId);
+    expect((await listMembersFor(ton(), tripId))?.isMoneyHolderLocked).toBe(true);
   });
 });
 

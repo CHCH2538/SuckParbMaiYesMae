@@ -405,39 +405,50 @@ describe("poolCard", () => {
     expect(text).not.toMatch(/\+฿/);
   });
 
-  it("group with 0 or 1 payer: not even that there is a Shortfall (it would tell on the one payer)", () => {
+  it("group, open Collection: progress by count and a bar, no Pool amount and no Shortfall, whoever paid (SUC-51)", () => {
     const strings = getStrings().botMoney.pool;
     const shortTitle = strings.shortfallTitle.split("{")[0]!;
-    for (const payerCount of [0, 1]) {
-      const message = poolCard({ ...poolGroup, payerCount, poolSatang: baht(-3_240) });
-      expect(visibleText(message)).not.toContain(shortTitle);
-      expect(visibleText(message)).not.toContain(strings.shortfallBody);
-      expect(message.altText).not.toContain(shortTitle);
-    }
-    expect(visibleText(poolCard({ ...poolGroup, payerCount: 2, poolSatang: baht(-3_240) }))).toContain("3,240");
-  });
-
-  it("group with 0 or 1 payer: the count instead of any Pool amount, even in a Shortfall (the group rule)", () => {
-    for (const [payerCount, words] of [
-      [0, "ยังไม่มีใครจ่าย"],
-      [1, "จ่ายแล้ว 1 คน"],
-    ] as const) {
+    for (const payerCount of [0, 1, 2, 5]) {
       for (const poolSatang of [baht(10_123), baht(-3_240)]) {
         const collect = { ...poolBase.collect, collectedSatang: baht(10_123) };
         const message = poolCard({ ...poolGroup, payerCount, poolSatang, collect, spending: [{ label: "ที่พัก", satang: baht(500) }] });
         const text = visibleText(message);
-        expect(text).toContain(words);
-        expect(text).not.toMatch(/10,123|3,240|จาก ฿/);
-        expect(message.altText).not.toMatch(/10,123|3,240/);
+        expect(text).toContain("เก็บเงินรอบที่ 1");
+        expect(text).toContain("จ่ายแล้ว 5 จาก 6 คน");
+        expect(text).toContain(strings.amountInApp);
+        expect(text).not.toMatch(/10,123|3,240|50,000|จาก ฿/);
+        expect(text).not.toContain(shortTitle);
+        expect(message.altText).not.toMatch(/10,123|3,240|50,000/);
+        expect(message.altText).not.toContain(shortTitle);
         expect(all(message, (n) => n.type === "span" && n.size === "44px")).toHaveLength(0);
       }
     }
-    const all_ = poolCard({ ...poolGroup, payerCount: 1, collect: { kind: "all", collectedSatang: baht(9_000), targetSatang: baht(9_000), paidCount: 1, memberCount: 1 } });
-    expect(visibleText(all_)).not.toContain("9,000");
   });
 
-  it("group with 2 or more payers shows the Pool amount", () => {
-    expect(visibleText(poolCard({ ...poolGroup, payerCount: 2 }))).toContain("50,000");
+  it("group, open Collection: the head's bar fills by Members paid, in the Trip's colours", () => {
+    const message = poolCard(poolGroup);
+    const fills = all(message, (n) => n.height === "12px" && typeof n.width === "string");
+    expect(fills.map((n) => n.width)).toEqual(["83%"]);
+    // Paid counts Members paid in full: 0 says so, never "nobody paid", which part payments would contradict.
+    expect(visibleText(poolCard({ ...poolGroup, collect: { ...poolBase.collect, paidCount: 0 } }))).toContain("จ่ายแล้ว 0 จาก 6 คน");
+  });
+
+  it("group, every Collection paid by 2 or more: the Pool amount and a Shortfall show, as on the celebration cards", () => {
+    const paid = { kind: "all" as const, collectedSatang: baht(60_000), targetSatang: baht(60_000), paidCount: 6, memberCount: 6 };
+    expect(visibleText(poolCard({ ...poolGroup, payerCount: 6, collect: paid }))).toContain("50,000");
+    expect(visibleText(poolCard({ ...poolGroup, payerCount: 6, collect: paid, poolSatang: baht(-3_240) }))).toContain("3,240");
+  });
+
+  it("group with under 2 payers: never an amount, even with every Collection paid", () => {
+    const one = poolCard({ ...poolGroup, payerCount: 1, poolSatang: baht(9_000), collect: { kind: "all", collectedSatang: baht(9_000), targetSatang: baht(9_000), paidCount: 1, memberCount: 1 } });
+    expect(visibleText(one)).not.toContain("9,000");
+    expect(one.altText).not.toContain("9,000");
+  });
+
+  it("1:1 keeps the amounts while a Collection is open", () => {
+    const text = visibleText(poolCard(poolUser));
+    expect(text).toContain("50,000");
+    expect(text).toContain("จาก ฿60,000");
   });
 
   it("group: amounts passed in by mistake are still dropped", () => {

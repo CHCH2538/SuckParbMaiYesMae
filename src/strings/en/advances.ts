@@ -52,8 +52,10 @@ export const advances = {
     titlePlaceholder: "e.g. Ice",
     /** {approvers}: "Ton or Prae". */
     help: "Counts once {approvers} approves it. Then the Pool wallet owes you this amount, paid back at the Settlement.",
-    /** Nobody but the payer may approve, and the payer never can: one person is Trip creator and Money holder. */
-    helpNoApprover: "Someone else has to approve it, but nobody in this Trip can yet, so it doesn't count in anyone's Balance.",
+    /** The payer is both Trip creator and Money holder: any other Member approves it. */
+    helpAnyMember: "Counts once any other Member approves it. Then the Pool wallet owes you this amount, paid back at the Settlement.",
+    /** The payer is both, and nobody else in the Trip can approve (a Trip of one Member). */
+    helpNoApprover: "Nobody else in this Trip can approve it yet, so the Advance doesn't count. Invite friends first, then have one of them approve it.",
     /** Editing a rejected Advance sends it back to be approved. */
     editRejected: "Fix it based on the reason, then save. It goes back for approval.",
     /** The Trip creator or Money holder edits an approved Advance. */
@@ -79,8 +81,11 @@ export const advances = {
       /** {approvers}: "Ton or Prae". */
       pending: "Not counted in anyone's Balance yet. Waiting for {approvers} to approve.",
       pendingMine: "Not counted yet. Waiting for {approvers} to approve. You can edit or delete it until then.",
-      /** The payer's own, when nobody else can approve it (they are Trip creator and Money holder). */
-      pendingNoApprover: "Not counted yet. Someone else has to approve it, but nobody in this Trip can yet.",
+      /** {name}, the payer, is Trip creator and Money holder: the viewer, another Member, may approve it. */
+      pendingAnyMember: "Not counted in anyone's Balance yet. {name} is both Trip creator and Money holder, so another Member approves it.",
+      pendingMineAnyMember: "Not counted yet. Waiting for any other Member to approve. You can edit or delete it until then.",
+      /** The payer's own, when nobody else in the Trip can approve it (a Trip of one Member). */
+      pendingNoApprover: "Not counted yet. Nobody else in this Trip can approve it. Invite friends first, then have one of them approve it.",
       approved: "The Pool wallet owes {name} {amount}, paid back at the Settlement.",
       partlyPaidBack: "{paid} paid back. The Pool wallet still owes {name} {left}, paid back at the Settlement.",
       paidBack: "{name} is paid back in full. Nothing left for the Settlement.",

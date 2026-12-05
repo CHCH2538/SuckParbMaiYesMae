@@ -23,3 +23,4 @@ Inside LINE, the sign-in page goes straight to LINE Login, which signs in withou
 - The server API key needs `users.read`, `users.write` and `sessions.write`.
 - Each environment's callback URL must be registered on the LINE Login channel. Preview URLs that change per branch can't sign in.
 - The Appwrite user ID is the LINE user ID. That only works while the bot's Messaging API channel sits under the same LINE provider as the Login channel, because LINE user IDs differ per provider.
+- With `LIFF_SIGN_IN` on, ADR 0005 adds a LIFF ID-token sign-in inside LINE for pages opened through the LIFF URL. This flow stays its fallback and the only flow everywhere else.

@@ -4,7 +4,7 @@
 
 /**
  * The largest photo the browser takes before shrinking it (a Slip, or a Receipt in SUC-21): too_big
- * above this. What reaches the server is the shrunk JPEG, capped at SLIP_MAX_BYTES there.
+ * above this. What reaches the server is the shrunk JPEG, capped at IMAGE_UPLOAD_MAX_BYTES there (src/server/limits).
  */
 export const PICKED_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 

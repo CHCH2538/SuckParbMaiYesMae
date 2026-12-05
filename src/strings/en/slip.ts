@@ -80,6 +80,7 @@ export const slip = {
       not_image: "Can't open this file as an image. Choose the Slip image again.",
       too_big: "The image is too big. Try a screenshot of the Slip.",
       already_waiting: "A Slip is already waiting for the Money holder to check",
+      settling: "Settling up has started. Send the transfers listed on the Settlement page.",
     },
     slipId: {
       invalid: "This image timed out. Choose the Slip image again.",
