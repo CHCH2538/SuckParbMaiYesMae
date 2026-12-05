@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Check, X } from "lucide-react";
-import { Banner, Button, Field, Section, Toast } from "@/components/tp";
+import { Banner, Button, Field, LineSignInLink, Section, Toast } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
 import { format, getStrings } from "@/strings";
 import { acceptMoneyHolderAction, declineMoneyHolderRequestAction } from "../actions";
@@ -11,6 +11,8 @@ type Props = {
   tripId: string;
   /** Who asked (the Trip creator) and who holds the money now, names only; null when nobody asked. */
   request: { requestedBy: string; currentHolder: string } | null;
+  /** A fresh LINE sign-in that comes back to this screen (fresh-sign-in.ts, built on the server). */
+  reauthHref: string;
 };
 
 /**
@@ -19,7 +21,7 @@ type Props = {
  * accept; nothing changes until they do. The ID goes to the server only, never into a URL. Stays
  * mounted with no request so its toast outlives the refresh that removes the prompt.
  */
-export function HolderRequest({ tripId, request }: Props) {
+export function HolderRequest({ tripId, request, reauthHref }: Props) {
   const t = getStrings();
   const r = t.members.request;
   const money = t.createTrip.money;
@@ -28,6 +30,8 @@ export function HolderRequest({ tripId, request }: Props) {
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState("");
+  /** Accepting sets where Pool money goes: refused (`reauth`) on a LINE sign-in too old (SUC-48). */
+  const [needsLine, setNeedsLine] = useState(false);
   const [pending, startTransition] = useTransition();
   /** Which answer is being sent: only that button spins, the other waits. */
   const [running, setRunning] = useState<"accept" | "decline" | null>(null);
@@ -50,7 +54,8 @@ export function HolderRequest({ tripId, request }: Props) {
         setToast(r.accepted);
         return;
       }
-      if (result.error === "invalid") setFieldError(r.promptPayError);
+      if (result.error === "invalid" && result.issues.some((issue) => issue.code === "reauth")) setNeedsLine(true);
+      else if (result.error === "invalid") setFieldError(r.promptPayError);
       else setError(result.error === "forbidden" ? t.members.errors.forbidden : t.members.errors.failed);
     });
   };
@@ -70,6 +75,12 @@ export function HolderRequest({ tripId, request }: Props) {
         <Section id="holder-request" title={format(r.title, { name: request.requestedBy })} className="mb-4">
           <p className="m-0 mt-2">{format(r.body, { holder: request.currentHolder })}</p>
           {error ? <Banner live="alert" title={error} className="mt-3" /> : null}
+          {needsLine ? (
+            <div className="mt-3 flex flex-col gap-3">
+              <Banner variant="info" title={t.reauth.title} body={r.reauth} />
+              <LineSignInLink href={reauthHref} label={t.reauth.button} busyLabel={t.reauth.busy} />
+            </div>
+          ) : null}
           <Field
             label={r.promptPay}
             value={shown}

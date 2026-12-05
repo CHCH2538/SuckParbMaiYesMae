@@ -67,6 +67,8 @@ export const members = {
     declined: "Request declined",
     /** The Trip home Banner under `title`: the whole Banner links to the request on the Members screen. */
     tripHomeBody: "See the request, then accept or decline.",
+    /** SUC-48: accepting sets where Pool money goes, so it needs a LINE sign-in in the last 10 minutes. */
+    reauth: "Every Member will pay into your account, so sign in with LINE again before you accept, then tap accept again.",
   },
   // Claims on Name-only Members that already have money recorded, for the Trip creator.
   claims: {

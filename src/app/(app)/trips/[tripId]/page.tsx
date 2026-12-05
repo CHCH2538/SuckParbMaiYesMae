@@ -133,6 +133,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         tripName: home.trip.name,
         colors: resolveTripColors(themeKey(home.trip.look.theme)),
         totalSpentSatang: home.pool.spentSatang,
+        memberCount: home.trip.memberCount,
         statuses: settlement.transfers.map((x) => x.status),
         urls: { settlement: appUrl(settlementPath(tripId)), trip: appUrl(tripPath) },
       });

@@ -1,19 +1,22 @@
 import { notFound } from "next/navigation";
-import { TopBar } from "@/components/tp";
+import { FreshSignIn, TopBar } from "@/components/tp";
+import { freshSignInHref, isFreshSignIn } from "@/server/auth/fresh-sign-in";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getReceivingAccountFor } from "@/server/data/pool-wallets";
 import { getStrings } from "@/strings";
 import { ChangePromptPay } from "./_components/change-promptpay";
 import { changeReceivingAccountAction } from "./actions";
-import { backHrefOf } from "./back-href";
+import { backHrefOf, changeHrefOf } from "./back-href";
 
 // SUC-48: the current Money holder changes the receiving account, typed or from their own bank QR.
-// Anyone else, or a Closed Trip, gets "not found", the same as a Trip they can't see.
+// Anyone else, or a Closed Trip, gets "not found", the same as a Trip they can't see. A change needs a
+// LINE sign-in in the last 10 minutes (changeReceivingAccount refuses otherwise): with an older one, the
+// screen sends them through LINE first and back here.
 export default async function ChangePromptPayPage({ params, searchParams }: PageProps<"/trips/[tripId]/promptpay">) {
   const { tripId } = await params;
   const { from } = await searchParams;
-  await requireActor(`/trips/${encodeURIComponent(tripId)}/promptpay`);
+  const actor = await requireActor(changeHrefOf(tripId, from));
   const account = await getReceivingAccountFor(await getDataContext(), tripId);
   if (!account) notFound();
 
@@ -22,13 +25,17 @@ export default async function ChangePromptPayPage({ params, searchParams }: Page
   return (
     <main className="flex flex-1 flex-col">
       <TopBar title={getStrings().receivingAccount.change.title} backHref={back} />
-      <ChangePromptPay
-        tripId={tripId}
-        current={account.masked}
-        currentLast4={account.last4}
-        action={changeReceivingAccountAction.bind(null, tripId, source)}
-        cancelHref={back}
-      />
+      {isFreshSignIn(actor) ? (
+        <ChangePromptPay
+          tripId={tripId}
+          current={account.masked}
+          currentLast4={account.last4}
+          action={changeReceivingAccountAction.bind(null, tripId, source)}
+          cancelHref={back}
+        />
+      ) : (
+        <FreshSignIn reason="promptpay" startUrl={freshSignInHref(changeHrefOf(tripId, from))} cancelHref={back} />
+      )}
     </main>
   );
 }

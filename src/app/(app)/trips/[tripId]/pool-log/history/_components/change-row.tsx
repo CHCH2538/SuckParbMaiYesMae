@@ -170,7 +170,7 @@ export function ChangeRow({ change, day }: ChangeRowProps) {
               {t.history.deleted}
             </Pill>
           ) : change.action === "void" ? (
-            <Pill variant="alert" icon={Ban} className="shrink-0">
+            <Pill variant="line" icon={Ban} className="shrink-0">
               {getStrings().voidPayment.voided}
             </Pill>
           ) : null}

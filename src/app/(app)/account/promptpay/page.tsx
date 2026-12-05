@@ -1,4 +1,5 @@
-import { TopBar } from "@/components/tp";
+import { FreshSignIn, TopBar } from "@/components/tp";
+import { freshSignInHref, isFreshSignIn } from "@/server/auth/fresh-sign-in";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getMyPromptPayFor } from "@/server/data/account-promptpay";
@@ -6,29 +7,37 @@ import { getStrings } from "@/strings";
 import { SavedToast } from "../../trips/[tripId]/collections/[collectionId]/_components/saved-toast";
 import { MyPromptPay } from "./_components/my-promptpay";
 import { removeMyPromptPayAction, setMyPromptPayAction } from "./actions";
-import { backHrefOf, fromTripOf, toastOf } from "./hrefs";
+import { backHrefOf, fromTripOf, screenHrefOf, toastOf } from "./hrefs";
 
 // SUC-38: the signed-in person's own PromptPay for the Settlement, on their account (used in every Trip).
 // They see only their own, masked; the full ID never reaches the browser. Opened from a Trip's Members
 // screen (?from=<tripId>) or directly. Remove is offered only when one is on file.
+// SUC-48: changing a number on file needs a LINE sign-in in the last 10 minutes (setMyPromptPay refuses
+// otherwise); with an older one the screen sends them through LINE first and back here. A first number
+// doesn't. `?reauth=1`: a save was refused as a change (a number added after removing one).
 export default async function MyPromptPayPage({ searchParams }: PageProps<"/account/promptpay">) {
   const query = await searchParams;
-  await requireActor("/account/promptpay");
+  const actor = await requireActor("/account/promptpay");
   const current = await getMyPromptPayFor(await getDataContext());
 
   const from = fromTripOf(query.from);
   const back = backHrefOf(from);
   const t = getStrings().myPromptPay;
   const toast = toastOf(query.promptPay);
+  const needsFresh = (current !== null || query.reauth === "1") && !isFreshSignIn(actor);
   return (
     <main className="flex flex-1 flex-col">
       <TopBar title={t.title} backHref={back} />
-      <MyPromptPay
-        current={current}
-        saveAction={setMyPromptPayAction.bind(null, from)}
-        removeAction={current ? removeMyPromptPayAction.bind(null, from) : undefined}
-        cancelHref={back}
-      />
+      {needsFresh ? (
+        <FreshSignIn reason="myPromptPay" startUrl={freshSignInHref(screenHrefOf(from))} cancelHref={back} />
+      ) : (
+        <MyPromptPay
+          current={current}
+          saveAction={setMyPromptPayAction.bind(null, from)}
+          removeAction={current ? removeMyPromptPayAction.bind(null, from) : undefined}
+          cancelHref={back}
+        />
+      )}
       {toast ? <SavedToast message={t.toast[toast]} clearHref="/account/promptpay" /> : null}
     </main>
   );
