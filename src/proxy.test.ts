@@ -36,6 +36,16 @@ describe("proxy: the LIFF endpoint, / with liff.state (SUC-42, ADR 0003)", () =>
     expect(response.headers.get("x-middleware-request-content-security-policy")).toMatch(/'nonce-[^']+'/);
   });
 
+  it.each([
+    ["inside LINE (the entry)", IN_LINE],
+    ["outside LINE (the redirect)", BROWSER],
+  ])("%s: the response carries the Content-Security-Policy, with the nonce the page gets", (_case, userAgent) => {
+    const response = proxy(request(endpoint("/trips/t1/invite"), userAgent));
+    const policy = response.headers.get("content-security-policy-report-only");
+    expect(policy).toMatch(/script-src [^;]*'nonce-[^']+'/);
+    if (userAgent === IN_LINE) expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(policy);
+  });
+
   it("inside LINE, even with a target it won't follow: the entry sends that one to / itself", () => {
     const response = proxy(request(endpoint("//evil.example"), IN_LINE));
     expect(isRewrite(response)).toBe(true);

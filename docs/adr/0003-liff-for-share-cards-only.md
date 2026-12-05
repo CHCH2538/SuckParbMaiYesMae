@@ -24,7 +24,7 @@ Since #103, `liff.init` runs only when the URL fragment holds LINE's tokens. The
    - Outside LINE, or with no LIFF ID, the proxy redirects as today.
 2. **`liff.ts`.**
    - On the endpoint, `liff.init` never returns. The SDK (2.32.0) saves its session, then does `location.replace` to the `liff.state` path and waits forever.
-   - So on the endpoint, `tp:liff-init-pending` holds the checked target instead of `"1"`. A page load at exactly that path is the SDK's own redirect, which comes only after it saved its session: that load sets `tp:liff-session`.
+   - So on the endpoint, `tp:liff-init-pending` holds the SHA-256 of the checked target instead of `"1"`. Never the target itself: an Invite link carries its token there. A page load at exactly that path is the SDK's own redirect, which comes only after it saved its session: that load sets `tp:liff-session`.
    - Anywhere else, a successful init sets `tp:liff-session`.
    - On later loads in that tab, init is allowed when the fragment has LINE's tokens or that flag is set. The SDK reuses its saved session and doesn't log in.
 3. **No change** to `canShare`, the fallback, or `shareToLine`.

@@ -14,10 +14,10 @@ export type ShareResult = "sent" | "cancelled" | "unavailable";
 /**
  * Set in this tab while liff.init() runs; cleared when it returns. Still set on a later page load means
  * an init left the page instead of finishing, so LIFF is never started again in this tab: a page must
- * never reload itself because of LIFF. One exception (SUC-42): on the endpoint the value is the target
- * we checked, and landing on exactly that page means the SDK's own redirect, made once its session was
- * saved. Anywhere else, or after a login hop (which comes back to the endpoint, not the target), it is
- * "1", which no path equals.
+ * never reload itself because of LIFF. One exception (SUC-42): on the endpoint the value is the SHA-256
+ * of the target we checked (never the target: an Invite link carries its token there), and landing on
+ * exactly that page means the SDK's own redirect, made once its session was saved. Anywhere else, or
+ * after a login hop (which comes back to the endpoint, not the target), it is "1", which no hash equals.
  */
 const INIT_PENDING_KEY = "tp:liff-init-pending";
 const LEFT_THE_PAGE = "1";
@@ -38,8 +38,8 @@ function loadLiff(endpointTarget?: string): Promise<Liff | null> {
     if (typeof window === "undefined" || !isLiffId(liffId)) return null;
     try {
       const { default: liff } = await import("@line/liff");
-      if (!mayInit(liff)) return null;
-      writeFlag(INIT_PENDING_KEY, endpointTarget ?? LEFT_THE_PAGE);
+      if (!(await mayInit(liff))) return null;
+      writeFlag(INIT_PENDING_KEY, endpointTarget ? await sha256(endpointTarget) : LEFT_THE_PAGE);
       await liff.init({ liffId });
       writeFlag(INIT_PENDING_KEY, null);
       writeFlag(SESSION_KEY, "1");
@@ -59,10 +59,10 @@ function loadLiff(endpointTarget?: string): Promise<Liff | null> {
  * and the hop comes back the same way, so it could reload in a loop. Without either, the share link
  * is used. Outside LINE's client, init never logs in by itself.
  */
-function mayInit(liff: Liff): boolean {
+async function mayInit(liff: Liff): Promise<boolean> {
   const pending = readFlag(INIT_PENDING_KEY);
   if (pending !== null) {
-    if (pending !== currentPage()) return false;
+    if (pending === LEFT_THE_PAGE || pending !== (await sha256(currentPage()))) return false;
     // The SDK's own redirect from the endpoint to the target: it saved its session first.
     writeFlag(SESSION_KEY, "1");
     writeFlag(INIT_PENDING_KEY, null);
@@ -78,6 +78,12 @@ function hasLiffTokens(): boolean {
 function currentPage(): string {
   const { pathname, search, hash } = window.location;
   return `${pathname}${search}${hash}`;
+}
+
+/** Hex SHA-256. Without Web Crypto it throws, and loadLiff counts that as "no LIFF". */
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function readFlag(key: string): string | null {

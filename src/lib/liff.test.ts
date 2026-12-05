@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 const LIFF_ID = "1234567890-AbCdEfGh";
 const messages = [{ type: "text" as const, text: "hi" }];
@@ -360,8 +363,27 @@ describe("LIFF share", () => {
       expect(await (await openPage(TARGET)).canShareToLine()).toBe(false);
     });
 
+    it("the pending flag never holds the target (an Invite link carries its token there): only its SHA-256", async () => {
+      const invite = "/join/K7Q2secret";
+      const flagAtInit: (string | null)[] = [];
+      sdk.init.mockImplementation(() => {
+        sawAtInit.push(window.location.href);
+        flagAtInit.push(window.sessionStorage.getItem("tp:liff-init-pending"));
+        return new Promise(() => {});
+      });
+      await openEndpoint(`liff.state=${enc(invite)}`);
+      await vi.waitFor(() => expect(flagAtInit).toHaveLength(1));
+      expect(flagAtInit).toEqual([sha256(invite)]);
+      expect(flagAtInit[0]).not.toContain("K7Q2secret");
+
+      // The SDK's own redirect still counts as its landing (there, init finishes with its saved session).
+      sdk.init.mockResolvedValue(undefined);
+      expect(await (await openPage(invite)).canShareToLine()).toBe(true);
+      expect(window.sessionStorage.getItem("tp:liff-init-pending")).toBeNull();
+    });
+
     it("a pending flag naming the target from an earlier endpoint init is not trusted on a second endpoint visit", async () => {
-      window.sessionStorage.setItem("tp:liff-init-pending", TARGET);
+      window.sessionStorage.setItem("tp:liff-init-pending", sha256(TARGET));
       const go = await openEndpoint(`liff.state=${enc(TARGET)}`);
       expect(go).toHaveBeenCalledWith(TARGET);
       expect(await (await openPage(TARGET)).canShareToLine()).toBe(false);
