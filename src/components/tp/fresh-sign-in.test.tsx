@@ -18,6 +18,12 @@ describe("FreshSignIn", () => {
     expect(screen.queryByText(t.reason.deleteAccount)).toBeNull();
   });
 
+  it("says why for my own PromptPay", () => {
+    render(<FreshSignIn reason="myPromptPay" startUrl={START} cancelHref="/account" />);
+    expect(screen.getByText(t.reason.myPromptPay)).toBeTruthy();
+    expect(screen.queryByText(t.reason.promptpay)).toBeNull();
+  });
+
   it("says why for deleting the account", () => {
     render(<FreshSignIn reason="deleteAccount" startUrl={START} cancelHref="/account" />);
     expect(screen.getByText(t.reason.deleteAccount)).toBeTruthy();

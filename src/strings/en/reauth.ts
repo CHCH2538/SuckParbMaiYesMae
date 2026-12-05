@@ -7,6 +7,8 @@ export const reauth = {
   /** Why, per step. One short line each. */
   reason: {
     promptpay: "Every Member pays into this account, so sign in with LINE again before you change it.",
+    /** /account/promptpay: the person's own PromptPay, paid into at the Settlement. */
+    myPromptPay: "Friends pay you on this PromptPay at the Settlement, so sign in with LINE again before you change it.",
     deleteAccount: "Deleting your account can't be undone, so sign in with LINE again first.",
   },
   button: "Sign in with LINE again",
@@ -19,6 +21,7 @@ export const reauth = {
   /** Back from LINE, signed in: the banner over the form. */
   done: {
     promptpay: "Confirmed. You can change it in the next 10 minutes.",
+    myPromptPay: "Confirmed. You can change it in the next 10 minutes.",
     deleteAccount: "Confirmed. You can delete your account in the next 10 minutes.",
   },
 } as const satisfies Strings["reauth"];

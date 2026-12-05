@@ -5,6 +5,8 @@ export const reauth = {
   /** Why, per step. One short line each. */
   reason: {
     promptpay: "สมาชิกทุกคนโอนเงินเข้าบัญชีนี้ เลยต้องเข้าสู่ระบบด้วย LINE อีกครั้งก่อนเปลี่ยน",
+    /** /account/promptpay: the person's own PromptPay, paid into at the Settlement. */
+    myPromptPay: "เพื่อนโอนเงินเข้าพร้อมเพย์นี้ตอนเคลียร์เงิน เลยต้องเข้าสู่ระบบด้วย LINE อีกครั้งก่อนเปลี่ยน",
     deleteAccount: "ลบบัญชีแล้วย้อนกลับไม่ได้ เลยต้องเข้าสู่ระบบด้วย LINE อีกครั้งก่อน",
   },
   button: "เข้าสู่ระบบด้วย LINE อีกครั้ง",
@@ -17,6 +19,7 @@ export const reauth = {
   /** Back from LINE, signed in: the banner over the form. */
   done: {
     promptpay: "ยืนยันแล้ว เปลี่ยนได้ภายใน 10 นาที",
+    myPromptPay: "ยืนยันแล้ว เปลี่ยนได้ภายใน 10 นาที",
     deleteAccount: "ยืนยันแล้ว ลบบัญชีได้ภายใน 10 นาที",
   },
 } as const;

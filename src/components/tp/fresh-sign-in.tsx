@@ -8,8 +8,11 @@ import { buttonVariants } from "./button-variants";
 import { Icon } from "./icon";
 import { LineSignInLink } from "./line-sign-in-link";
 
-/** The risky step behind the gate: changing the receiving account (SUC-48) or deleting my account (SUC-54). */
-export type FreshSignInReason = "promptpay" | "deleteAccount";
+/**
+ * The risky step behind the gate: changing a Trip's receiving account or my own PromptPay (SUC-48), or
+ * deleting my account (SUC-54).
+ */
+export type FreshSignInReason = "promptpay" | "myPromptPay" | "deleteAccount";
 
 export type FreshSignInProps = {
   reason: FreshSignInReason;
