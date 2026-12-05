@@ -27,6 +27,7 @@ import { startSettlement } from "../data/settlement";
 import { deleteExpiredSlipPicks } from "../data/slip-picks";
 import { rejectSlip } from "../data/slip-review";
 import { createTrip } from "../data/trips";
+import { checkLimit, GROUP_IMAGES_WITHOUT_USER_PER_MINUTE, SLIP_IMAGES_PER_TRIP_PER_DAY } from "../limits";
 import type { LineMessage } from "./client";
 import { appLinks } from "./links";
 import { handleLineEvents, type BotDeps } from "./webhook";
@@ -66,7 +67,8 @@ const deps = (): BotDeps => ({
   slips: slipDeps(),
 });
 
-type Source = { userId: string; groupId?: string };
+/** No `userId`: LINE left the sender out (a group image from someone LINE doesn't name). */
+type Source = { userId?: string; groupId?: string };
 const sourceOf = (s: Source) => (s.groupId ? { type: "group", ...s } : { type: "user", ...s });
 let nextMessage = 1;
 
@@ -475,6 +477,29 @@ describe("in a group with no linked Trip", () => {
     expect(replies).toHaveLength(0);
     expect(downloaded).toHaveLength(0);
     expect(slips()).toHaveLength(0);
+    expect(bucket.files.size).toBe(0);
+  });
+});
+
+describe("abuse limits on images (SUC-60)", () => {
+  it("counts images in a group from no named sender per group, before any download: past the limit nothing is fetched", async () => {
+    const { tripId } = await setup();
+    await linkTo(tripId);
+    const image = await slipImage("REF9101");
+    for (let i = 0; i < GROUP_IMAGES_WITHOUT_USER_PER_MINUTE + 3; i++) await sendImage(image, { groupId: GROUP });
+    expect(downloaded).toHaveLength(GROUP_IMAGES_WITHOUT_USER_PER_MINUTE);
+    // A named Member in the same group is counted on their own, and still heard.
+    await sendImage(await slipImage("REF9102"), { userId: GUY, groupId: GROUP });
+    expect(downloaded).toHaveLength(GROUP_IMAGES_WITHOUT_USER_PER_MINUTE + 1);
+    expect(slips()).toEqual([expect.objectContaining({ memberId: memberIdOf("กาย") })]);
+  });
+
+  it("says so in plain words once the Trip has stored its Slip images for the day, and keeps nothing", async () => {
+    const { tripId } = await setup();
+    for (let i = 0; i < SLIP_IMAGES_PER_TRIP_PER_DAY; i++) await checkLimit(fake.db, "slip-images", tripId, { perDay: SLIP_IMAGES_PER_TRIP_PER_DAY });
+    await sendImage(await slipImage("REF9103"), { userId: GUY });
+    expect(last().messages).toEqual([{ type: "text", text: "วันนี้ทริปนี้ส่งสลิปครบจำนวนแล้ว ส่งอีกทีพรุ่งนี้ ไม่ต้องโอนซ้ำ" }]);
+    expect(slips()).toEqual([]);
     expect(bucket.files.size).toBe(0);
   });
 });
