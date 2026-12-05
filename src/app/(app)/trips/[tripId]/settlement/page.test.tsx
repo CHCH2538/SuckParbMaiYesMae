@@ -109,6 +109,35 @@ describe("Settlement page (S06c progress, S15)", () => {
     expect(screen.getByRole("img", { name: /฿200/ })).toBeTruthy();
   });
 
+  it("plays the celebration only for the receiver straight after \"ได้รับแล้ว\" (celebrate=1); otherwise its still frame", async () => {
+    const R = "cccccccccccccccccccccccc-0";
+    const received: SettlementTransferView = {
+      transferId: R,
+      from: party("m2", "กาย"),
+      to: party("m1", "ต้น", true),
+      satang: 5_000 as Satang,
+      status: "received",
+      receivedAt: "2027-01-13T05:00:00.000Z",
+      receiverHasPromptPay: true,
+    };
+    const asPayer: SettlementTransferView = { ...received, from: party("m1", "ต้น", true), to: party("m2", "กาย") };
+    const played = () => document.querySelector(".tp-play") !== null;
+    // The celebration skips its confetti under reduced motion; jsdom has no matchMedia of its own.
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+
+    getSettlementFor.mockResolvedValue(view({ transfers: [received] }));
+    render(await SettlementPage(props({ transfer: R, celebrate: "1" })));
+    expect(played()).toBe(true);
+    cleanup();
+    render(await SettlementPage(props({ transfer: R })));
+    expect(played()).toBe(false);
+    cleanup();
+    getSettlementFor.mockResolvedValue(view({ transfers: [asPayer] }));
+    render(await SettlementPage(props({ transfer: R, celebrate: "1" })));
+    expect(played()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
   it("a sheet the data layer gave no QR shows none: nothing is made for a viewer who doesn't pay", async () => {
     render(await SettlementPage(props({ transfer: T2 })));
     expect(qrSvg).not.toHaveBeenCalled();

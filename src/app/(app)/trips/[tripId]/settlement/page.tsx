@@ -71,6 +71,8 @@ export default async function SettlementPage({ params, searchParams }: PageProps
         markSentAction={role === "payer" && transfer.status === "todo" ? markTransferSentAction.bind(null, tripId) : undefined}
         receiveAction={role === "receiver" && transfer.status !== "received" ? receiveTransferAction.bind(null, tripId) : undefined}
         shareSlot={transfer.status === "received" ? shareSlot : undefined}
+        // Only straight after "ได้รับแล้ว" (receiveTransferAction): once, for the receiver who tapped.
+        celebrate={query.celebrate === "1" && role === "receiver" && transfer.status === "received"}
         closeHref={listPath}
       />
     );
