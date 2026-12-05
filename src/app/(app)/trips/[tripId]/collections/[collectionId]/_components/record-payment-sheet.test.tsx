@@ -38,6 +38,7 @@ function renderSheet(action = vi.fn(ok), holderName?: string) {
       today="2027-01-16"
       action={action}
       closeHref="/trips/t1/collections/c1"
+      requestKey="3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b"
     />,
   );
   return action;
@@ -94,6 +95,8 @@ describe("RecordPaymentSheet", () => {
     expect(data.get("amount")).toBe("10,000");
     expect(data.get("receivedDate")).toBe("2027-01-16");
     expect(data.get("note")).toBe("ให้เงินสดที่ออฟฟิศ");
+    // SUC-56 M5: the one-time key, so a second send saves nothing twice.
+    expect(data.get("requestKey")).toBe("3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b");
 
     expect(screen.getByRole("alert").textContent).toContain("แก้ 3 ช่องก่อนบันทึก");
     expect(screen.getByText("เลือกว่าจ่ายยังไง")).toBeTruthy();
@@ -149,6 +152,7 @@ describe("RecordPaymentSheet", () => {
         today="2027-01-16"
         action={vi.fn(ok)}
         closeHref="/c1"
+        requestKey="3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b"
       />,
     );
     expect(amountInput().value).toBe("5,000");
