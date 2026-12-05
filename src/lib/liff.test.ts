@@ -49,6 +49,34 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe("getLiffIdToken: the one place a LIFF token leaves the SDK (SUC-44, ADR 0005)", () => {
+  const TOKEN = "aaa.bbb.ccc";
+  beforeEach(() => {
+    sdk.getIDToken.mockReturnValue(TOKEN);
+  });
+
+  it("hands over the ID token inside LINE's client when LIFF is logged in, never logging in or reading the access token", async () => {
+    const liff = await load();
+    expect(await liff.getLiffIdToken()).toBe(TOKEN);
+    expect(sdk.login).not.toHaveBeenCalled();
+    expect(sdk.getAccessToken).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["outside LINE's client", () => sdk.isInClient.mockReturnValue(false)],
+    ["not logged in to LIFF", () => sdk.isLoggedIn.mockReturnValue(false)],
+    ["with no ID token", () => sdk.getIDToken.mockReturnValue(null)],
+    ["when the SDK throws", () => sdk.getIDToken.mockImplementation(() => { throw new Error("x"); })],
+    ["when init fails", () => sdk.init.mockRejectedValue(new Error("x"))],
+    ["when LIFF may not start in this tab (no LINE tokens, no saved session)", () => window.history.replaceState(null, "", "/sign-in")],
+  ])("null %s", async (_case, arrange) => {
+    arrange();
+    const liff = await load();
+    expect(await liff.getLiffIdToken()).toBeNull();
+    expect(sdk.login).not.toHaveBeenCalled();
+  });
+});
+
 /** No path signs in or reads a LINE token (ADR 0002: our server owns sign-in). */
 const neverTouchesTokens = () => {
   expect(sdk.login).not.toHaveBeenCalled();

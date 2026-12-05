@@ -185,7 +185,8 @@ describe("delete", () => {
     // Rate-limit counters (SUC-52) are a hashed ID and a count, swept by the daily cron.
     // Claude connections and their hashed tokens (SUC-29) belong to the account too: Disconnect and the
     // account delete (deleteClaudeGrantsOf) remove them. Fresh-session markers (SUC-59) are a hashed
-    // session ID and a user ID, swept by the daily cron after 10 minutes.
+    // session ID and a user ID, swept by the daily cron after 10 minutes. Used LIFF tokens (SUC-44) are a
+    // hashed token and its expiry, nothing else, swept by the daily cron once the token has expired.
     const rest = SCHEMA.map((t) => t.id).filter((id) => !TRIP_TABLES.includes(id));
     expect(rest.sort()).toEqual(
       [
@@ -199,6 +200,7 @@ describe("delete", () => {
         TABLES.pushLog,
         TABLES.rateLimits,
         TABLES.unlinkedNotices,
+        TABLES.usedLiffTokens,
       ].sort(),
     );
     expect(SCHEMA.find((t) => t.id === TABLES.deletedTrips)!.columns.map((c) => c.key)).toEqual(["deletedAt"]);
