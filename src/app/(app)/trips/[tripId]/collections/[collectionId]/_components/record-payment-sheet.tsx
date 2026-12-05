@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TriangleAlert, Users } from "lucide-react";
-import { Amount, Avatar, Banner, Button, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
+import { Amount, AmountField, Avatar, Banner, Button, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { dateLabel } from "@/domain/dates";
 import { format } from "@/strings/format";
@@ -132,14 +132,11 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
           </div>
         </div>
 
-        <Field
+        <AmountField
           label={t.record.amountLabel}
           name="amount"
-          prefix="฿"
-          inputMode="decimal"
-          autoComplete="off"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onValueChange={setAmount}
           error={errors.fields.get("amount")}
           help={status}
         />
