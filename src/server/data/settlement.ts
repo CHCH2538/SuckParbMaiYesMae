@@ -309,7 +309,7 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
   // A heads-up counts only for the amount it was given for: a record that changes the transfer voids it.
   const sentAtOf = (rowId: string, satang: Satang) => sent.find((s) => s.$id === rowId && s.amountSatang === satang)?.sentAt;
 
-  const nameOf = (memberId: string) => members.find((m) => m.$id === memberId)?.name ?? getStrings().poolLog.history.formerMember;
+  const nameOf = (memberId: string) => members.find((m) => m.$id === memberId)?.name ?? getStrings().account.formerMember;
   const partyOf = (memberId: string): SettlementParty =>
     memberId === holderId && holderIsPool
       ? { kind: "pool", holderName: nameOf(holderId), holderIsMe: holderId === me.$id }

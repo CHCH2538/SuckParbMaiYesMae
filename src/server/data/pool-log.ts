@@ -303,7 +303,7 @@ export function toAdvanceRepaymentEntries(
   advances: readonly Pick<ExpenseRow, "$id" | "title">[],
   refs: Refs,
 ): AdvanceRepaymentEntry[] {
-  const { formerMember } = getStrings().poolLog.history;
+  const { formerMember } = getStrings().account;
   return repayments
     .map(
       (r): AdvanceRepaymentEntry => ({
@@ -499,7 +499,7 @@ type ExpenseNames = { memberIds: readonly string[]; categoryName: ReadonlyMap<st
 
 /** The stored per-field JSON as the screen shows it. A Collection's `number` is named by the subject. */
 function toChangeFields(json: string | null, subject: ChangeSubject, refs: Refs, names: ExpenseNames): ChangeField[] {
-  const formerMember = getStrings().poolLog.history.formerMember;
+  const formerMember = getStrings().account.formerMember;
   // "all" while the stored list is exactly the Members now (the S13 rule); otherwise names.
   const charged = (ids: string[]): string[] | "all" =>
     isChargedToAll(ids.map((memberId) => ({ memberId })), names.memberIds.map(($id) => ({ $id })))
@@ -587,7 +587,7 @@ export async function getChangeHistoryFor(
     const name = before("name");
     if (typeof number === "number") collections.set(row.targetId, collectionRef({ $id: row.targetId, number, name: isText(name) ? name : null }));
   }
-  const { formerMember } = getStrings().poolLog.history;
+  const { formerMember } = getStrings().account;
 
   const changes = rows.flatMap((row): ChangeEntry[] => {
     const action = ACTIONS[row.action];

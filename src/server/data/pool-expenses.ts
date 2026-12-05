@@ -297,7 +297,7 @@ export function isChargedToAll(
 /** A Member as the expense screens name them: a Left member (still a row, or removed) is flagged `isLeft`. */
 export function memberRef(memberId: string, members: readonly MemberRow[], viewerId: string): ExpenseMember {
   const row = members.find((m) => m.$id === memberId);
-  if (!row) return { memberId, displayName: getStrings().poolLog.history.formerMember, isLeft: true };
+  if (!row) return { memberId, displayName: getStrings().account.formerMember, isLeft: true };
   return { memberId, displayName: row.name, ...(memberId === viewerId && { isViewer: true }), ...(isLeftMember(row) && { isLeft: true }) };
 }
 
