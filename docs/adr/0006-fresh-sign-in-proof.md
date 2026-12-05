@@ -79,7 +79,7 @@ A stolen session cookie still can't make itself fresh, for three reasons:
 
 ## Per-platform `amr` (what we expect)
 
-**D** = documented by LINE. **I** = inferred. **O** = observed. **C** = device-confirmed, through the temporary `[suc62-fresh]` log.
+**D** = documented by LINE. **I** = inferred. **O** = observed. **C** = device-confirmed, through the temporary SUC-62 device log.
 
 No row is device-confirmed yet. The owner's phone test fills in the last column.
 
@@ -112,10 +112,6 @@ The notes are in `suc-62-line-login-research.md`.
 
 `forceLogin` stays `true` on every fresh row, so code from before this change still reads it during the deploy. A row saved before this change has no `freshUserId`, so it can never prove fresh: the person taps again.
 
-**Temporary device log.**
-- One line per fresh callback, prefixed `[suc62-fresh]`.
-- It holds only the try, the `amr` names (from LINE's fixed list, with `other` for anything else and `none` when there are none), a coarse client kind and the result.
-- It never logs `sub`, any user ID, the state, nonce, code, token, IP, `returnTo` or a Trip ID.
-- It is removed after the SUC-62 device check.
+**Temporary device log (removed).** A one-line log per fresh callback confirmed the per-platform table on real devices. It held only the try, the `amr` names, a coarse client kind and the result. It was removed after the SUC-62 device check.
 
 **Removed.** The SUC-59 "open in the phone's browser" link inside LINE is gone. The designer's fallback panel replaces it.
