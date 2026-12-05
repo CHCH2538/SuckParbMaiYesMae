@@ -1,10 +1,11 @@
 import "server-only";
 import { groupMayShowAmounts } from "@/domain/group-disclosure";
 import { bahtParts, formatBaht, splitSatang, type Satang } from "@/domain/money";
-import { formatThaiDate, formatThaiTime } from "@/domain/thai-date";
+import { formatDate, formatTime } from "@/domain/dates";
 import { resolveTripColors, type TripColors } from "@/domain/trip-theme";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import type { LineMessage } from "../client";
+import { botLocale, botStrings } from "../reply-language";
 
 /**
  * The bot's money replies (SUC-18) as Flex Messages, built like docs/design/bot-replies-v1.html builds
@@ -37,7 +38,7 @@ const C = {
   sun: "#FFD84D",
 };
 
-const t = () => getStrings().botMoney;
+const t = () => botStrings().botMoney;
 
 // ---------------------------------------------------------------- parts (as in the design file)
 
@@ -178,7 +179,7 @@ const kvList = (rows: Array<[string, string]>, firstMargin: string): Flex[] =>
 
 const paidWords = (paid: number, count: number) => format(paid === count && count > 0 ? t().paidAll : t().paidCount, { paid, count });
 /** "ภายใน 15 ม.ค." while open, "ครบกำหนด 15 ม.ค." once the day has passed. No "overdue" in a group. */
-const dueWords = (dueDate: string, today: string) => format(dueDate < today ? t().duePassed : t().dueOpen, { date: formatThaiDate(dueDate) });
+const dueWords = (dueDate: string, today: string) => format(dueDate < today ? t().duePassed : t().dueOpen, { date: formatDate(dueDate, botLocale()) });
 
 // ---------------------------------------------------------------- A: pool card
 
@@ -307,7 +308,7 @@ function logRow(row: PoolLogRowGroup, satang: Satang | null): Flex {
         borderWidth: "1px",
         borderColor: isIn ? C.sun : C.navy,
       }),
-      vbox([text(row.title, { wrap: false }), text(formatThaiDate(row.date), { size: "13px", color: C.muted, wrap: false })], {
+      vbox([text(row.title, { wrap: false }), text(formatDate(row.date, botLocale()), { size: "13px", color: C.muted, wrap: false })], {
         flex: 1,
         paddingStart: "10px",
       }),
@@ -608,7 +609,7 @@ function statusBubble(
               format(s.latest, {
                 by: c.latestConfirmation.by,
                 name: c.latestConfirmation.name,
-                time: formatThaiTime(c.latestConfirmation.at, input.today),
+                time: formatTime(c.latestConfirmation.at, input.today, botLocale()),
               }),
               { size: "13px", color: C.muted, margin: "2px" },
             ),
@@ -638,7 +639,7 @@ function statusAlt(c: StatusCollection, input: StatusReplyInput, ownQueue: boole
       format(s.altLatest, {
         by: c.latestConfirmation.by,
         name: c.latestConfirmation.name,
-        time: formatThaiTime(c.latestConfirmation.at, input.today),
+        time: formatTime(c.latestConfirmation.at, input.today, botLocale()),
       }),
     );
   }
@@ -797,7 +798,7 @@ function balancePre(input: BalanceUserInput): LineMessage {
     ...(i ? [sep("8px")] : []),
     hbox(
       [
-        vbox([text(c.label), ...(showDue(c) ? [text(format(t().dueOpen, { date: formatThaiDate(c.dueDate) }), { size: "13px", color: C.muted })] : [])], {
+        vbox([text(c.label), ...(showDue(c) ? [text(format(t().dueOpen, { date: formatDate(c.dueDate, botLocale()) }), { size: "13px", color: C.muted })] : [])], {
           flex: 1,
         }),
         // The reason never shows here: it lives in the app (S10), behind the footer button.
@@ -810,7 +811,7 @@ function balancePre(input: BalanceUserInput): LineMessage {
     format(s.altPre, { name: input.memberName, trip: input.trip.name, amount: formatBaht(input.paidInSatang) }),
     ...rejected.map((c) => format(s.altPreRejected, { label: c.label })),
     ...waiting.map((c) => format(s.altPreWaiting, { label: c.label })),
-    ...unpaid.map((c) => format(s.altPreOwes, { label: c.label, amount: formatBaht(c.satang), date: formatThaiDate(c.dueDate) })),
+    ...unpaid.map((c) => format(s.altPreOwes, { label: c.label, amount: formatBaht(c.satang), date: formatDate(c.dueDate, botLocale()) })),
   ].join(" · ");
   // One primary: the rejected Slip first (S10, where they can see why and send again), else Pay, else the app.
   // With a rejected Slip on top, Pay for another unpaid Collection steps down to a link.
@@ -845,7 +846,7 @@ function balanceUser(input: BalanceUserInput, b: BalanceFigures): LineMessage {
     [format(s.share, { name: input.memberName }), plus(-b.shareSatang)],
     ...(b.settlementSatang ? [[s.settlement, plus(b.settlementSatang)] as [string, string]] : []),
   ];
-  const sub = b.settledOn ? format(s.settledOn, { date: formatThaiDate(b.settledOn) }) : format(s.asOf, { date: formatThaiDate(b.asOf) });
+  const sub = b.settledOn ? format(s.settledOn, { date: formatDate(b.settledOn, botLocale()) }) : format(s.asOf, { date: formatDate(b.asOf, botLocale()) });
   const alt =
     b.satang === 0
       ? `${format(s.altClear, { name: input.memberName, trip: input.trip.name })} (${sub})`

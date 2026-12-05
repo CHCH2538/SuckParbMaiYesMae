@@ -4,7 +4,7 @@ import { groupMayShowPerPersonAmount } from "@/domain/group-disclosure";
 import type { Satang } from "@/domain/money";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import type { Actor } from "../data/mutation";
 import { countPendingApprovals } from "../data/payments";
 import { getPoolLogFor, listPaymentRowsOfTrip, type PoolPaymentEntry } from "../data/pool-log";
@@ -22,6 +22,7 @@ import {
   type StatusMemberState,
 } from "./cards/money";
 import { tripThemeKey } from "./messages";
+import { botStrings } from "./reply-language";
 
 /**
  * The bot's money replies (SUC-18): "status", "balance" and "pool", built from the Trip home's read so
@@ -230,7 +231,7 @@ function pool(
   today: string,
   payerCount: number,
 ): LineMessage {
-  const row = getStrings().poolLog.row;
+  const row = botStrings().poolLog.row;
   // SUC-55 (H1): a group sees no row for a Collection only one Member owes, which would name them.
   const owing = new Map(home.collections.map((c) => [c.collectionId, c.memberCount]));
   const shown = audience === "group" ? entries.filter((e) => groupMayShowPerPersonAmount(owing.get(e.collection.collectionId) ?? 0)) : entries;
@@ -273,5 +274,5 @@ export function nearestOpenTrip(trips: readonly TripView[], today: string = bang
 
 /** The line before a 1:1 money reply when the person is in several open Trips: which Trip this is. */
 export function forTripMessage(tripName: string, openTrips: number): LineMessage {
-  return { type: "text", text: format(getStrings().bot.forTrip, { name: tripName, count: openTrips }) };
+  return { type: "text", text: format(botStrings().bot.forTrip, { name: tripName, count: openTrips }) };
 }

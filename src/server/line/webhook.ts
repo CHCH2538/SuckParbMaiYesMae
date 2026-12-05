@@ -1,8 +1,9 @@
 import "server-only";
 import type { TablesDB } from "node-appwrite";
 import { z } from "zod";
-import { formatThaiDateRange } from "@/domain/thai-date";
+import { formatDateRange } from "@/domain/dates";
 import { getStrings } from "@/strings";
+import type { Locale } from "@/strings/locale";
 import { findLinkedTrip, findTripByLinkCode, lineGroupId, linkGroup } from "../data/group-links";
 import { countMembers } from "../data/members";
 import { ForbiddenError, type Actor } from "../data/mutation";
@@ -27,6 +28,7 @@ import {
   unknownMessage,
 } from "./messages";
 import { forTripMessage, moneyReply, nearestOpenTrip, type MoneyCommand } from "./money-replies";
+import { botLocale, botStrings, inLanguage } from "./reply-language";
 import { slipImageReply, slipPostbackReply } from "./slips";
 
 /**
@@ -47,6 +49,8 @@ export type BotDeps = {
   line: Pick<LineClient, "reply" | "content">;
   /** The account behind a LINE user ID, or null for someone who never signed in. */
   findActor(lineUserId: string): Promise<Actor | null>;
+  /** The language a LINE user chose in the app (SUC-30); Thai when none. Never rejects. */
+  localeOf(lineUserId: string): Promise<Locale>;
   links: AppLinks;
   /** Where Slip images are kept and how a Slip is checked (SUC-17), as the app's send uses. */
   slips: SlipDeps;
@@ -92,12 +96,14 @@ const folded = (text: string) => text.trim().normalize("NFC").toLowerCase();
 const HELP_WORDS = new Set(["ทริปป่วน", "ช่วยด้วย", "ทริปป่วนช่วยด้วย", "เมนู", "คำสั่ง", "วิธีใช้", "help", "menu"].map(folded));
 const isHelp = (text: string) => HELP_WORDS.has(folded(text));
 
-/** The command a message is, compared as a whole (trimmed, NFC, lowercase), never a part of it. */
+/**
+ * The command a message is, compared as a whole (trimmed, NFC, lowercase), never a part of it. The Thai
+ * keywords always count; in a reply in another language (1:1 only, SUC-30) that language's keywords count too.
+ */
 function commandOf(text: string): Command | null {
   const word = folded(text);
-  const keywords = getStrings().bot.keywords;
-  const keyword = (Object.keys(keywords) as Command[]).find((key) => folded(keywords[key]) === word);
-  return keyword ?? OTHER_SPELLINGS.get(word) ?? null;
+  const match = (keywords: Record<Command, string>) => (Object.keys(keywords) as Command[]).find((key) => folded(keywords[key]) === word);
+  return match(getStrings().bot.keywords) ?? match(botStrings().bot.keywords) ?? OTHER_SPELLINGS.get(word) ?? null;
 }
 
 /** Handles each event on its own: one that fails is logged and the rest still run. */
@@ -141,8 +147,17 @@ async function withinBotLimit(deps: BotDeps, e: BotEvent): Promise<boolean> {
   return checkLimit(deps.db, "bot", userId, { perMinute: BOT_EVENTS_PER_MINUTE });
 }
 
+/**
+ * SUC-30: a 1:1 message or button press is answered in the sender's language; anything in a group stays
+ * Thai, because a group mixes people. Looked up only after the limit check, so a flood costs no reads.
+ */
 async function answer(deps: BotDeps, e: BotEvent): Promise<LineMessage[]> {
   if (!(await withinBotLimit(deps, e))) return [];
+  if (e.source.type !== "user") return respond(deps, e);
+  return inLanguage(await deps.localeOf(e.source.userId), () => respond(deps, e));
+}
+
+async function respond(deps: BotDeps, e: BotEvent): Promise<LineMessage[]> {
   if (e.type === "join") return one(e.source.type === "group" ? joinedMessage({ newTrip: deps.links.newTrip(), linkTrip: deps.links.linkTrip() }) : null);
   if (e.type === "postback") return slipPostbackReply(deps, e.source, e.postback.data);
   if (e.message.type === "image") return slipImageReply(deps, e.source, e.message.id);
@@ -199,7 +214,7 @@ async function groupCommand(deps: BotDeps, s: Extract<Source, { type: "group" }>
   }
   if (trip.archivedAt) {
     // Archived (SUC-46): one line for its Members, naming no Trip and no money; nobody else hears it.
-    return actor && (await isMember(deps.db, trip.id, actor.userId)) ? { type: "text", text: getStrings().tripLifecycle.bot.archived } : null;
+    return actor && (await isMember(deps.db, trip.id, actor.userId)) ? { type: "text", text: botStrings().tripLifecycle.bot.archived } : null;
   }
   if (!actor) return signInMessage(deps.links.signIn(command === "app" ? `/trips/${trip.id}` : "/"));
   if (command !== "app") return moneyReply(deps, { actor, tripId: trip.id, command, audience: "group" });
@@ -218,7 +233,7 @@ async function groupHelp(deps: BotDeps, s: Extract<Source, { type: "group" }>): 
   if (trip.archivedAt) {
     // Archived (SUC-46): the same one line as any keyword, for its Members only; nothing to offer anyone else.
     const actor = await senderOf(deps, s);
-    return actor && (await isMember(deps.db, trip.id, actor.userId)) ? { type: "text", text: getStrings().tripLifecycle.bot.archived } : null;
+    return actor && (await isMember(deps.db, trip.id, actor.userId)) ? { type: "text", text: botStrings().tripLifecycle.bot.archived } : null;
   }
   return helpMessage({ audience: "group", links: { trip: deps.links.trip(trip.id) } });
 }
@@ -247,7 +262,7 @@ async function myMoney(deps: BotDeps, actor: Actor, command: MoneyCommand): Prom
 async function tripApp(deps: BotDeps, trip: Pick<TripRecord, "id" | "name" | "look" | "startDate" | "endDate">) {
   const [memberCount, moneyHolderName] = await Promise.all([countMembers(deps.db, trip.id), getMoneyHolderName(deps.db, trip.id)]);
   return appMessage(
-    { ...trip, dates: formatThaiDateRange(trip.startDate, trip.endDate), memberCount, moneyHolderName },
+    { ...trip, dates: formatDateRange(trip.startDate, trip.endDate, botLocale()), memberCount, moneyHolderName },
     { trip: deps.links.trip(trip.id) },
   );
 }
@@ -255,12 +270,12 @@ async function tripApp(deps: BotDeps, trip: Pick<TripRecord, "id" | "name" | "lo
 async function myTrips(deps: BotDeps, actor: Actor): Promise<LineMessage> {
   const trips = await listTripsFor({ actor, db: deps.db });
   if (trips.length === 1) return tripApp(deps, trips[0]!);
-  const phase = getStrings().trip.phase;
+  const phase = botStrings().trip.phase;
   return tripsMessage(
     trips.slice(0, 10).map((trip) => ({
       name: trip.name,
       look: trip.look,
-      sub: `${formatThaiDateRange(trip.startDate, trip.endDate)} · ${phase[trip.closed ? "closed" : trip.phase]}`,
+      sub: `${formatDateRange(trip.startDate, trip.endDate, botLocale())} · ${phase[trip.closed ? "closed" : trip.phase]}`,
       url: deps.links.trip(trip.id),
     })),
     { trips: deps.links.trips() },

@@ -1,9 +1,10 @@
 import "server-only";
 import { formatBaht, type Satang } from "@/domain/money";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import { resolveTripColors, type TripColors } from "@/domain/trip-theme";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import type { LineMessage } from "../client";
+import { botLocale, botStrings } from "../reply-language";
 
 /**
  * C3 payment reminder (SUC-37, docs/design/ui-v1.html cardDef('C3')): the bot pushes it into the Trip's
@@ -91,7 +92,7 @@ function head(tripName: string, title: string, colors: TripColors): Flex {
   return vbox(
     [
       disc(84, -24, colors.ac),
-      text(format(getStrings().bot.kicker, { name: tripName }), { size: "13px", color: colors.fg, wrap: false }),
+      text(format(botStrings().bot.kicker, { name: tripName }), { size: "13px", color: colors.fg, wrap: false }),
       text(title, { size: "17px", weight: "bold", color: colors.fg, margin: "2px" }),
     ],
     { backgroundColor: colors.bg, paddingAll: "16px" },
@@ -121,7 +122,7 @@ export type CollectionReminderInput = {
 };
 
 function title(daysLeft: number): string {
-  const t = getStrings().botReminder;
+  const t = botStrings().botReminder;
   if (!Number.isInteger(daysLeft) || daysLeft < 0) throw new RangeError(`daysLeft is a whole number of days, 0 or more; got ${daysLeft}`);
   if (daysLeft === 0) return t.titleToday;
   if (daysLeft === 1) return t.titleTomorrow;
@@ -130,10 +131,10 @@ function title(daysLeft: number): string {
 
 /** C3 "Payment reminder": days left, the paid count with a bar, who is still unpaid, the amount; one Pay button. */
 export function collectionReminderCard(input: CollectionReminderInput): LineMessage {
-  const t = getStrings().botReminder;
+  const t = botStrings().botReminder;
   const heading = title(input.daysLeft);
-  const date = formatThaiDate(input.dueDate);
-  const collection = format(getStrings().collections.defaultName, { number: input.collectionNumber });
+  const date = formatDate(input.dueDate, botLocale());
+  const collection = format(botStrings().collections.defaultName, { number: input.collectionNumber });
   const customName = input.collectionName?.trim();
   const isCustomName = customName !== undefined && customName !== "" && customName !== collection;
   const paid = format(t.paidCount, { paid: input.paidCount, count: input.memberCount });
