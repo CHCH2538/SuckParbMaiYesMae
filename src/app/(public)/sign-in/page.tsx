@@ -5,13 +5,16 @@ import { isInsideLine } from "@/lib/inside-line";
 import { isLiffSignInOn } from "@/server/auth/liff-sign-in";
 import { getActor } from "@/server/auth/session";
 import { safeReturnTo } from "@/server/auth/return-to";
-import { getStrings } from "@/strings";
+import { getLocale, stringsFor } from "@/server/locale";
 import { LiffSignInStep } from "./_components/liff-sign-in-step";
 import { SignInScene } from "./_components/sign-in-scene";
 
-export const metadata: Metadata = { title: getStrings().signIn.heading };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: stringsFor(await getLocale()).signIn.heading };
+}
 
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
+  await getLocale(); // SUC-30: the scene reads this request's language (tp_locale), Thai by default.
   const params = await searchParams;
   const returnTo = safeReturnTo(params.returnTo);
   const error = params.error === "cancelled" || params.error === "failed" ? params.error : null;

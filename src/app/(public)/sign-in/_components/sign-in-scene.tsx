@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Plane } from "lucide-react";
 import { Banner, LineSignInLink } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
+import { useStrings } from "@/strings/use-strings";
 import styles from "./sign-in-scene.module.css";
 
 export type SignInError = "cancelled" | "failed";
@@ -78,7 +78,7 @@ const SEATS: (Paint | "empty")[][] = [
 const BARCODE = [3, 1, 4, 1, 2, 4, 1, 3, 2];
 
 function BoardingPass() {
-  const s = getStrings().signIn;
+  const s = useStrings().signIn;
   return (
     <div
       className={cn(
@@ -160,7 +160,7 @@ function BoardingPass() {
  * Everything but the heading, banners, button and privacy line is decorative (aria-hidden).
  */
 export function SignInScene({ error, startUrl }: Props) {
-  const strings = getStrings();
+  const strings = useStrings();
   const s = strings.signIn;
   return (
     <main className="relative -mx-4 -mt-[env(safe-area-inset-top)] -mb-[env(safe-area-inset-bottom)] flex flex-1 flex-col overflow-clip bg-cobalt pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-cream">
