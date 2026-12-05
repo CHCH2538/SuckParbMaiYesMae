@@ -1,5 +1,5 @@
 import "server-only";
-import { findActiveActor, getGrant, getLiveToken, issueTokens, revokeGrant, spend, type GrantRow, type OAuthDeps, type TokenResponse } from "../data/oauth-tokens";
+import { findActiveActor, getGrant, getLiveToken, issueTokens, revokeGrant, spend, tokenScopes, type GrantRow, type OAuthDeps, type TokenResponse } from "../data/oauth-tokens";
 import { checkLimit } from "../limits";
 import { mcpResource } from "./config";
 import { pkceMatches } from "./tokens";
@@ -69,7 +69,7 @@ async function exchangeCode({ db, users, now = new Date() }: OAuthDeps, form: UR
   if (!(await findActiveActor(users, grant.userId))) return fail("invalid_grant");
   // The one atomic step: a second exchange of this code collides here and revokes the grant.
   if (!(await spend(db, code, row))) return fail("invalid_grant");
-  const body = await issueTokens(db, grant, now);
+  const body = await issueTokens(db, grant, tokenScopes(row, grant), now);
   return body ? { ok: true, body } : fail("invalid_grant");
 }
 
@@ -85,15 +85,17 @@ async function refresh({ db, users, now = new Date() }: OAuthDeps, form: URLSear
   if (!row || !grant) return fail("invalid_grant");
   if (await overLimit(db, grant, now)) return SLOW_DOWN;
   if (grant.clientId !== clientId || grant.resource !== mcpResource()) return fail("invalid_grant");
-  // A refresh may ask for less than was granted, never more. The tokens carry the grant's scope.
-  const scope = field(form, "scope");
-  const granted = grant.scope.split(" ");
-  if (scope !== undefined && scope.split(" ").some((s) => !granted.includes(s))) return fail("invalid_scope");
+  // RFC 6749 §6: a refresh may ask for less than this refresh token has, never more, and the new
+  // tokens carry only what it asked for (SUC-60). No scope asked for: the refresh token's own.
+  const current = tokenScopes(row, grant);
+  const asked = field(form, "scope")?.split(" ");
+  if (asked?.some((s) => !(current as string[]).includes(s))) return fail("invalid_scope");
+  const scopes = asked ? current.filter((s) => asked.includes(s)) : current;
   if (!(await findActiveActor(users, grant.userId))) return fail("invalid_grant");
   // Rotation: the old refresh token is spent here. Its row stays until it expires, so a reuse finds
   // the marker and revokes the grant.
   if (!(await spend(db, refreshToken, row))) return fail("invalid_grant");
-  const body = await issueTokens(db, grant, now);
+  const body = await issueTokens(db, grant, scopes, now);
   return body ? { ok: true, body } : fail("invalid_grant");
 }
 

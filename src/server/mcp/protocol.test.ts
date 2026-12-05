@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import { newSecret, tokenRowId } from "../oauth/tokens";
-import type { OAuthDeps } from "../oauth/token-endpoint";
+import { token as tokenEndpoint, type OAuthDeps } from "../oauth/token-endpoint";
 import { createTrip } from "../data/trips";
 import { handleMcp, MAX_BODY_BYTES } from "./protocol";
 import { READS_PER_MINUTE, WRITES_PER_DAY, WRITES_PER_MINUTE } from "./registry";
@@ -241,6 +241,24 @@ describe("tools", () => {
     expect(body.error).toMatchObject({ message: "insufficient_scope" });
     expect(headers.get("www-authenticate")).toContain('error="insufficient_scope", scope="trips:read trips:write"');
     expect(fake.tables("members")).toEqual([]);
+  });
+
+  it("tools/call: a token narrowed to trips:read by a refresh (SUC-60) is 403 insufficient_scope on a read-and-write grant", async () => {
+    connect("trips:read trips:write");
+    const grantId = fake.tables("claude_grants").at(-1)!.$id;
+    const refreshToken = newSecret();
+    fake.tables("oauth_tokens").push({ $id: tokenRowId(refreshToken), grantId, kind: "refresh", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
+    const refreshed = await tokenEndpoint(
+      deps(),
+      new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: "https://claude.ai/x", scope: "trips:read" }),
+    );
+    if (!refreshed.ok) throw new Error(refreshed.error);
+    ({ access_token: token } = refreshed.body);
+    const { status, body } = await call(modern("tools/call", { name: "add_member", arguments: { tripId: "t1", name: "x" } }));
+    expect(status).toBe(403);
+    expect(body.error).toMatchObject({ message: "insufficient_scope" });
+    expect(fake.tables("members")).toEqual([]);
+    expect((await call(modern("tools/call", { name: "list_trips", arguments: {} }))).body.result.isError).toBe(false);
   });
 
   it("rate limit: 10 writes a minute per grant, the 11th is rate_limited; reads keep their own count", async () => {

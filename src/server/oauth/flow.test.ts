@@ -309,6 +309,61 @@ describe("refresh", () => {
   });
 });
 
+describe("refresh that asks for less (SUC-60, RFC 6749 §6)", () => {
+  const scopesOf = async (accessToken: string) =>
+    (await resolveBearerGrant(new Request(RESOURCE, { headers: { authorization: `Bearer ${accessToken}` } }), deps()))?.scopes;
+
+  /** A read-and-write connection's tokens. */
+  async function connectWrite() {
+    const result = await exchange(await codeFor(me, { scope: "trips:read trips:write" }, true));
+    if (!result.ok) throw new Error(result.error);
+    return result.body;
+  }
+
+  async function narrowed() {
+    const result = await refresh((await connectWrite()).refresh_token, { scope: "trips:read" });
+    if (!result.ok) throw new Error(result.error);
+    return result.body;
+  }
+
+  it("gives a read-only access token, and the response's scope says so", async () => {
+    const body = await narrowed();
+    expect(body.scope).toBe("trips:read");
+    expect(await scopesOf(body.access_token)).toEqual(["trips:read"]);
+  });
+
+  it("the narrowed refresh token caps later refreshes: asking for write again is invalid_scope, asking for nothing stays read-only", async () => {
+    const body = await narrowed();
+    await expect(refresh(body.refresh_token, { scope: "trips:read trips:write" })).resolves.toEqual({ ok: false, error: "invalid_scope" });
+    const again = await refresh(body.refresh_token);
+    if (!again.ok) throw new Error(again.error);
+    expect(again.body.scope).toBe("trips:read");
+    expect(await scopesOf(again.body.access_token)).toEqual(["trips:read"]);
+  });
+
+  it("a refresh with no scope keeps the refresh token's scope: the whole grant's when never narrowed", async () => {
+    const result = await refresh((await connectWrite()).refresh_token);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.body.scope).toBe("trips:read trips:write");
+    expect(await scopesOf(result.body.access_token)).toEqual(["trips:read", "trips:write"]);
+  });
+
+  it("a token with its own scope uses it; one issued before SUC-60 (no scope stored) uses its grant's", async () => {
+    const { access_token } = await connectWrite();
+    const row = fake.tables("oauth_tokens").find((r) => r.kind === "access")!;
+    delete row.scope;
+    expect(await scopesOf(access_token)).toEqual(["trips:read", "trips:write"]);
+    row.scope = "trips:read";
+    expect(await scopesOf(access_token)).toEqual(["trips:read"]);
+  });
+
+  it("never wider than the grant: a read-only connection asking for write is still invalid_scope", async () => {
+    const first = await connect();
+    await expect(refresh(first.refresh_token, { scope: "trips:read trips:write" })).resolves.toEqual({ ok: false, error: "invalid_scope" });
+    await expect(refresh(first.refresh_token, { scope: "trips:write" })).resolves.toEqual({ ok: false, error: "invalid_scope" });
+  });
+});
+
 describe("resolveBearer", () => {
   it("is the person behind a live access token", async () => {
     expect(await bearer((await connect()).access_token)).toEqual(me);

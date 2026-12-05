@@ -2,7 +2,7 @@ import "server-only";
 import { Query, Users, type Models, type TablesDB } from "node-appwrite";
 import { createAdminClient } from "../appwrite";
 import { findLineActor, type AppwriteAccount } from "../auth/account";
-import { ACCESS_TTL_MS, issuer, REFRESH_TTL_MS } from "../oauth/config";
+import { ACCESS_TTL_MS, issuer, REFRESH_TTL_MS, SCOPES, type Scope } from "../oauth/config";
 import { newSecret, tokenRowId, usedMarkerId } from "../oauth/tokens";
 import { tablesDb } from "./db";
 import type { Actor } from "./mutation";
@@ -32,7 +32,21 @@ export type TokenRow = Models.Row & {
   expiresAt: string;
   redirectUri?: string | null;
   codeChallenge?: string | null;
+  /** Access and refresh tokens from a refresh that asked for less (SUC-60). Null: the grant's. */
+  scope?: string | null;
 };
+
+const listed = (scope: string): Scope[] => SCOPES.filter((s) => scope.split(" ").includes(s));
+
+/**
+ * The scopes a token may use: the one rule for every check (the bearer check, a refresh). Its own
+ * scope, never more than its grant's. A token with no scope stored (never narrowed, or issued before
+ * SUC-60) has its grant's.
+ */
+export function tokenScopes(token: Pick<TokenRow, "scope">, grant: Pick<Grant, "scope">): Scope[] {
+  const granted = listed(grant.scope);
+  return token.scope ? listed(token.scope).filter((s) => granted.includes(s)) : granted;
+}
 
 /** The slice of Appwrite's Users service the connection needs: is this person still allowed in? */
 export type UsersApi = { get(params: { userId: string }): Promise<AppwriteAccount & { status: boolean }> };
@@ -131,10 +145,12 @@ export type TokenResponse = {
 };
 
 /**
- * A new access token (1 hour) and refresh token (30 days) for a grant, and its "last used" time.
+ * A new access token (1 hour) and refresh token (30 days) for a grant, for `scopes` (from
+ * tokenScopes), and the grant's "last used" time. Both rows store `scope` only when it is narrower
+ * than the grant's, so a narrowed refresh token caps every later refresh too.
  * Null when the grant was revoked meanwhile (its row is gone): the new tokens could never be used.
  */
-export async function issueTokens(db: Db, grant: GrantRow, now: Date): Promise<TokenResponse | null> {
+export async function issueTokens(db: Db, grant: GrantRow, scopes: Scope[], now: Date): Promise<TokenResponse | null> {
   try {
     await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.claudeGrants, rowId: grant.$id, data: { lastUsedAt: now.toISOString() } });
   } catch (error) {
@@ -144,13 +160,15 @@ export async function issueTokens(db: Db, grant: GrantRow, now: Date): Promise<T
   const access = newSecret();
   const refresh = newSecret();
   const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
+  const scope = scopes.join(" ");
+  const narrowed = scope !== tokenScopes({}, grant).join(" ") && { scope };
   for (const [secret, kind, expiresAt] of [
     [access, "access", at(ACCESS_TTL_MS)],
     [refresh, "refresh", at(REFRESH_TTL_MS)],
   ] as const) {
-    await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.oauthTokens, rowId: tokenRowId(secret), data: { grantId: grant.$id, kind, expiresAt } });
+    await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.oauthTokens, rowId: tokenRowId(secret), data: { grantId: grant.$id, kind, expiresAt, ...narrowed } });
   }
-  return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TTL_MS / 1000, refresh_token: refresh, scope: grant.scope };
+  return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TTL_MS / 1000, refresh_token: refresh, scope };
 }
 
 /** Where Allow or Deny sends the browser: the validated redirect URI with the response and `iss`. */
