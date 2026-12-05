@@ -3,7 +3,8 @@ import { formatBaht, type Satang } from "@/domain/money";
 import { resolveTripColors, type TripColors } from "@/domain/trip-theme";
 import { format } from "@/strings";
 import type { LineMessage } from "../client";
-import { botStrings } from "../reply-language";
+import type { Locale } from "@/strings/locale";
+import { botStrings, inLanguage } from "../reply-language";
 
 /**
  * Celebration cards (SUC-45, owner pick 5 Dec 2026). The bot pushes one into the Trip's linked LINE
@@ -112,7 +113,12 @@ export type CollectionPaidInput = {
 const poolRow = (label: string, satang: Satang | null): Array<[string, string]> => (satang === null ? [] : [[label, formatBaht(satang)]]);
 
 /** Card A, "รอบเก็บเงินนี้ครบแล้ว": one Collection fully paid. Flex shapes only, no image. */
-export function collectionPaidCard(input: CollectionPaidInput): LineMessage {
+// SUC-30: groups are Thai; a per-Trip group language would pass its own `locale`.
+export function collectionPaidCard(input: CollectionPaidInput, locale: Locale = "th"): LineMessage {
+  return inLanguage(locale, () => collectionPaid(input));
+}
+
+function collectionPaid(input: CollectionPaidInput): LineMessage {
   wholeCount(input.collectionNumber, 1, "collectionNumber");
   wholeCount(input.memberCount, 2, "memberCount");
   const t = botStrings().botCelebration.collection;
@@ -153,7 +159,12 @@ export type AllCollectionsPaidInput = {
 const HERO_FIELD = C.cobalt;
 
 /** Card C, "ครบทุกรอบแล้ว": every Collection fully paid. Animated APNG hero; the Flex text reads whole without it. */
-export function allCollectionsPaidCard(input: AllCollectionsPaidInput): LineMessage {
+// SUC-30: groups are Thai; a per-Trip group language would pass its own `locale`.
+export function allCollectionsPaidCard(input: AllCollectionsPaidInput, locale: Locale = "th"): LineMessage {
+  return inLanguage(locale, () => allCollectionsPaid(input));
+}
+
+function allCollectionsPaid(input: AllCollectionsPaidInput): LineMessage {
   wholeCount(input.collectionCount, 1, "collectionCount");
   wholeCount(input.memberCount, 2, "memberCount");
   if (!/^https:\/\/[^\s]+$/.test(input.heroImageUrl)) throw new TypeError("heroImageUrl must be an absolute https:// URL");

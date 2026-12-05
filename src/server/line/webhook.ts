@@ -153,8 +153,13 @@ async function withinBotLimit(deps: BotDeps, e: BotEvent): Promise<boolean> {
  */
 async function answer(deps: BotDeps, e: BotEvent): Promise<LineMessage[]> {
   if (!(await withinBotLimit(deps, e))) return [];
-  if (e.source.type !== "user") return respond(deps, e);
+  if (e.source.type !== "user") return replyInGroup(deps, e);
   return inLanguage(await deps.localeOf(e.source.userId), () => respond(deps, e));
+}
+
+// SUC-30: groups are Thai; a per-Trip group language would pass its own `locale`.
+function replyInGroup(deps: BotDeps, e: BotEvent, locale: Locale = "th"): Promise<LineMessage[]> {
+  return inLanguage(locale, () => respond(deps, e));
 }
 
 async function respond(deps: BotDeps, e: BotEvent): Promise<LineMessage[]> {

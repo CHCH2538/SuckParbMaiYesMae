@@ -4,7 +4,8 @@ import { formatDate } from "@/domain/dates";
 import { resolveTripColors, type TripColors } from "@/domain/trip-theme";
 import { format } from "@/strings";
 import type { LineMessage } from "../client";
-import { botLocale, botStrings } from "../reply-language";
+import type { Locale } from "@/strings/locale";
+import { botLocale, botStrings, inLanguage } from "../reply-language";
 
 /**
  * C3 payment reminder (SUC-37, docs/design/ui-v1.html cardDef('C3')): the bot pushes it into the Trip's
@@ -130,7 +131,12 @@ function title(daysLeft: number): string {
 }
 
 /** C3 "Payment reminder": days left, the paid count with a bar, who is still unpaid, the amount; one Pay button. */
-export function collectionReminderCard(input: CollectionReminderInput): LineMessage {
+// SUC-30: groups are Thai; a per-Trip group language would pass its own `locale`.
+export function collectionReminderCard(input: CollectionReminderInput, locale: Locale = "th"): LineMessage {
+  return inLanguage(locale, () => reminderCard(input));
+}
+
+function reminderCard(input: CollectionReminderInput): LineMessage {
   const t = botStrings().botReminder;
   const heading = title(input.daysLeft);
   const date = formatDate(input.dueDate, botLocale());
