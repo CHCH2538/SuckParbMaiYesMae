@@ -11,7 +11,7 @@ import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows"
 import { addChange } from "./change-history";
 import { deleteClaimsOn } from "./claims";
 import { deleteClaudeGrantsOf } from "./claude-grants";
-import { FORMER_MEMBER } from "./member-name";
+import { DELETED_ACCOUNT_ID_PREFIX, FORMER_MEMBER } from "./member-name";
 import { moneyRecords } from "./members";
 import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
 import { inTransaction } from "./pool-expenses";
@@ -159,7 +159,7 @@ async function leaveTrip(db: Db, userId: string, member: MembershipRow, ghostId:
 }
 
 /** Not a LINE user ID nor any account's ID: nobody can sign in as it, and it is never empty (claimable). */
-const newGhostId = () => `deleted-${randomBytes(14).toString("hex")}`;
+const newGhostId = () => `${DELETED_ACCOUNT_ID_PREFIX}${randomBytes(14).toString("hex")}`;
 
 /**
  * Signed in, through LINE in the last 10 minutes (SUC-59; refused with `reauth` otherwise), and no Trip
