@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callTool } from "@/server/mcp/registry";
 import { TOOLS } from "@/server/mcp/tools";
-import { fakePrefs } from "@/test/account-prefs";
+import { signInLineProfile, type AccountUsersApi, type AppwriteAccount } from "@/server/auth/account";
+import { fakeLabels, labelsOf } from "@/test/account-labels";
 import { signedInJustNow } from "@/test/fresh-sign-in";
 import { as, at, fake, GUY, guy, MINT, memberIdOf, mint, prae, resetSlipTrip, send, setup, slipImage, slipRow, ton } from "@/test/slip-trip";
 import { accountDeletion, deleteAccount } from "./account-delete";
-import { accountPrefs, accountRefOf } from "./account-ref";
+import { accountLabels, accountRefOf, savedAccountRefsOf } from "./account-ref";
+import { saveLocalePref } from "./locale-pref";
 import { withChangeSource } from "./change-history";
 import { addNameOnlyMember, joinTrip, removeMember } from "./members";
 import type { MutationContext } from "./mutation";
@@ -17,7 +19,7 @@ import { rejectSlip } from "./slip-review";
 
 // SUC-54 follow-up to SUC-61: once a person deletes their account, no Change history row names them,
 // whichever kind of row it is and whether or not they were removed from the Trip first. Removing a
-// Member with an account stamps their rows with a random reference kept in their prefs; deleting the
+// Member with an account stamps their rows with a random reference kept as an account label; deleting the
 // account finds the rows by it. ต้น created the Trip, แพร holds the money, กาย and มิ้นท์ joined, น้อง is
 // name-only (the shared Slip-trip set-up).
 
@@ -36,6 +38,12 @@ const historyText = () => JSON.stringify(history());
 const read = async (ctx: MutationContext, tripId: string) => (await getChangeHistoryFor(ctx, tripId))!;
 const deleteMyAccount = (ctx: MutationContext) => deleteAccount.execute(signedInJustNow(ctx), CONFIRM);
 const tokenOf = () => fake.tables("invites")[0]!.token as string;
+/** The account's one reference, from its labels. */
+const refOf = (userId: string) => {
+  const refs = labelsOf(userId).flatMap((l) => /^hr([0-9a-f]{32})$/.exec(l)?.[1] ?? []);
+  expect(refs).toHaveLength(1);
+  return refs[0]!;
+};
 
 /** The entries whose subject is this Member, as [kind, action, subject's name, actor's name]. */
 function about(view: { changes: ChangeEntry[] }, memberId: string) {
@@ -100,7 +108,7 @@ describe("a Member removed from the Trip, then deleting their account", () => {
     const ctx = { ...ton(), db: withChangeSource(fake.db, "claude") };
     const outcome = await callTool(TOOLS, "remove_member", { tripId, memberId: mintId }, { ctx, grantId: randomUUID(), scopes: ["trips:read", "trips:write"] });
     expect(outcome.kind).toBe("ok");
-    const ref = fakePrefs.get(MINT)!.historyRef as string;
+    const ref = refOf(MINT);
     expect(history().find((r) => r.action === "member_removed")).toEqual(expect.objectContaining({ via: "claude", accountRef: ref }));
     expect(history().find((r) => r.action === "member_joined" && r.memberId === mintId)).toEqual(expect.objectContaining({ accountRef: ref }));
 
@@ -147,7 +155,19 @@ describe("a Member removed from the Trip, then deleting their account", () => {
   it("with the account deleted before it ever had a reference: nothing to find, and the delete still finishes", async () => {
     await setup();
     await deleteMyAccount(guy());
-    expect(fakePrefs.get(GUY)).toBeUndefined();
+    expect(fakeLabels.get(GUY)).toBeUndefined();
+  });
+
+  it("a second reference, from two first removals at the same moment, is scrubbed too", async () => {
+    const { tripId } = await mintRemoved();
+    const stray = "0".repeat(32);
+    history().find((r) => r.action === "member_joined" && r.memberName === "มิ้นท์")!.accountRef = stray;
+    fakeLabels.set(MINT, [...labelsOf(MINT), `hr${stray}`]);
+
+    await deleteMyAccount(mint());
+
+    expect(historyText()).not.toContain("มิ้นท์");
+    expect(tripId).toBeTruthy();
   });
 });
 
@@ -180,13 +200,13 @@ describe("a Member still in the Trip, deleting their account", () => {
 });
 
 describe("a Name-only Member (no account)", () => {
-  it("keeps their typed name in member_added and member_removed, with no reference and no prefs read", async () => {
+  it("keeps their typed name in member_added and member_removed, with no reference and no account read", async () => {
     const { tripId } = await setup();
     await addNameOnlyMember.execute(ton(), { tripId, name: "ปู" });
     const puId = memberIdOf("ปู");
-    const prefsRead = vi.spyOn(accountPrefs, "get");
+    const labelsRead = vi.spyOn(accountLabels, "get");
     await removeMember.execute(ton(), { tripId, memberId: puId });
-    expect(prefsRead).not.toHaveBeenCalled();
+    expect(labelsRead).not.toHaveBeenCalled();
     expect(history().filter((r) => r.targetId === puId).every((r) => !r.accountRef)).toBe(true);
     await removeMember.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
 
@@ -199,30 +219,81 @@ describe("a Name-only Member (no account)", () => {
   });
 });
 
-describe("the account reference", () => {
-  it("is random, made on first need and kept in the account's prefs with every other pref; never the user ID", async () => {
-    fakePrefs.set(MINT, { locale: "en" });
+describe("the account reference (an account label only the server can set)", () => {
+  it("is random, made on first need as `hr` and 32 hex characters, beside every other label; never the user ID", async () => {
+    fakeLabels.set(MINT, ["line", "beta"]);
     const ref = await accountRefOf(MINT);
     expect(ref).toMatch(/^[0-9a-f]{32}$/);
-    expect(fakePrefs.get(MINT)).toEqual({ locale: "en", historyRef: ref });
+    expect(labelsOf(MINT)).toEqual(["line", "beta", `hr${ref}`]);
+    expect(`hr${ref}`.length).toBeLessThanOrEqual(36); // Appwrite's longest label
     expect(await accountRefOf(MINT)).toBe(ref);
+    expect(labelsOf(MINT)).toHaveLength(3);
     expect(await accountRefOf(GUY)).not.toBe(ref);
     expect(ref).not.toContain(MINT.slice(1).toLowerCase());
   });
 
-  it("takes nothing but its own shape from prefs, which a person can edit", async () => {
-    fakePrefs.set(MINT, { historyRef: "x".repeat(32) });
-    expect(await accountRefOf(MINT)).toMatch(/^[0-9a-f]{32}$/);
+  it("checks the shape on every read: anything else in the labels is not a reference", async () => {
+    fakeLabels.set(MINT, ["line", "hr", `hr${"a".repeat(31)}`, `hr${"A".repeat(32)}`, `hr${"g".repeat(32)}`, `xhr${"a".repeat(32)}`]);
+    expect(await savedAccountRefsOf(MINT)).toEqual([]);
+    const ref = await accountRefOf(MINT);
+    expect(await savedAccountRefsOf(MINT)).toEqual([ref]);
   });
 
   it("is none for an account that no longer exists", async () => {
-    vi.spyOn(accountPrefs, "get").mockRejectedValueOnce(Object.assign(new Error("gone"), { code: 404 }));
+    vi.spyOn(accountLabels, "get").mockRejectedValue(Object.assign(new Error("gone"), { code: 404 }));
     expect(await accountRefOf(MINT)).toBeNull();
+    expect(await savedAccountRefsOf(MINT)).toEqual([]);
+  });
+
+  it("survives a sign-in and a language save racing the removal: those rewrite prefs, never labels", async () => {
+    const prefs = new Map<string, Record<string, unknown>>([[MINT, { linePictureUrl: "https://example.test/old.jpg", locale: "th" }]]);
+    let ref: string | null = null;
+    // A sign-in reads the account, the removal makes the reference, then the sign-in writes the prefs it read.
+    const users: AccountUsersApi = {
+      get: async ({ userId }) => {
+        const read: AppwriteAccount = { $id: userId, name: "มิ้นท์", prefs: { ...prefs.get(userId) }, labels: [...labelsOf(userId)], email: "", phone: "", passwordUpdate: "" };
+        ref ??= await accountRefOf(userId);
+        return read;
+      },
+      create: async () => {
+        throw new Error("exists");
+      },
+      updateLabels: async () => {
+        throw new Error("sign-in must not set labels on an account that exists");
+      },
+      updateName: async () => ({}),
+      updatePrefs: async ({ userId, prefs: next }) => void prefs.set(userId, next),
+      createSession: async () => ({ $id: "s", secret: "secret", expire: "2027-01-01T00:00:00.000+00:00" }),
+    };
+    await signInLineProfile({ lineUserId: MINT, displayName: "มิ้นท์", pictureUrl: "https://example.test/new.jpg" }, users);
+    expect(prefs.get(MINT)!.linePictureUrl).toBe("https://example.test/new.jpg");
+    expect(await savedAccountRefsOf(MINT)).toEqual([ref]);
+
+    // The language save, the same way: it read the prefs before the reference was made.
+    const stale = { ...prefs.get(MINT) };
+    await accountRefOf(MINT);
+    await saveLocalePref({ getPrefs: async () => stale, updatePrefs: async ({ prefs: next }) => void prefs.set(MINT, next) }, "en");
+    expect(await savedAccountRefsOf(MINT)).toEqual([ref]);
+  });
+
+  it("refuses the removal when the label can't be read or written, so no row is left nothing can find", async () => {
+    const { tripId } = await setup();
+    const mintId = memberIdOf("มิ้นท์");
+    const failure = Object.assign(new Error("boom"), { code: 500 });
+    vi.spyOn(accountLabels, "get").mockRejectedValueOnce(failure);
+    await expect(removeMember.execute(ton(), { tripId, memberId: mintId })).rejects.toThrow("boom");
+    vi.spyOn(accountLabels, "set").mockRejectedValueOnce(failure);
+    await expect(removeMember.execute(ton(), { tripId, memberId: mintId })).rejects.toThrow("boom");
+    // Written but not there when read back.
+    vi.spyOn(accountLabels, "set").mockResolvedValueOnce();
+    await expect(removeMember.execute(ton(), { tripId, memberId: mintId })).rejects.toThrow("not saved");
+    expect(fake.tables("members").some((m) => m.$id === mintId)).toBe(true);
+    expect(history().some((r) => r.action === "member_removed")).toBe(false);
   });
 
   it("is on the removed Member's rows, never their user ID, and never read out: not by S08, not by Claude", async () => {
     const { tripId } = await mintRemoved();
-    const ref = fakePrefs.get(MINT)!.historyRef as string;
+    const ref = refOf(MINT);
     expect(history().filter((r) => r.accountRef === ref).map((r) => r.action).toSorted()).toEqual(["member_joined", "member_removed"]);
     expect(historyText()).not.toContain(MINT);
 
@@ -239,3 +310,4 @@ describe("the account reference", () => {
     }
   });
 });
+
