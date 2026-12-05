@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { isPayingEarly } from "@/domain/collections";
@@ -169,9 +170,24 @@ export async function getPayFor(ctx: Ctx, tripId: string, collectionId: string, 
 // ---------------------------------------------------------------- mutations
 
 /**
+ * SUC-56 M5: the payment's row ID, from the record form's one-time key. The same form sent twice
+ * (a double tap, a retry) names the same row, so the second write is a 409. 36 hex characters: the
+ * longest row ID Appwrite takes. The Trip is in the hash, so a key can never reach another Trip's row.
+ */
+const paymentIdOf = (tripId: string, requestKey: string) =>
+  createHash("sha256").update(`${tripId}|${requestKey}`).digest("hex").slice(0, 36);
+
+const isConflict = (error: unknown) => (error as { code?: number }).code === 409;
+
+/**
  * S08 record: the Trip creator or Money holder records a payment they received (cash, a transfer
  * whose Slip never came, a name-only Member). Confirmed at once, as money into the Pool wallet, with
  * who recorded it. Less than owed leaves the Member part paid; more stays in their Balance.
+ *
+ * `requestKey` (SUC-56 M5): the form's one-time key. Sent again, the payment it saved comes back and
+ * nothing is written twice; with another Member, Collection or amount, it is refused; while the first
+ * send is still writing, the second fails (nothing is written twice) and a retry gets the answer. Without a key
+ * (a form opened before it had one) each send is a new payment, as before.
  */
 export const recordPayment = defineMutation({
   name: "recordPayment",
@@ -188,6 +204,7 @@ export const recordPayment = defineMutation({
       .max(200)
       .optional()
       .transform((note) => note || null),
+    requestKey: z.uuid().optional(),
   }),
   authorize: async (ctx, input) => {
     if (!(await creatorOrMoneyHolderOfOpenTrip(ctx, input.tripId))) return false;
@@ -207,7 +224,7 @@ export const recordPayment = defineMutation({
       poolWalletRoles(db, input.tripId),
     ]);
     if (!me || managerId === null || pendingHolderId !== null) throw new ForbiddenError("recordPayment");
-    const paymentId = ID.unique();
+    const paymentId = input.requestKey ? paymentIdOf(input.tripId, input.requestKey) : ID.unique();
     const { $id: transactionId } = await db.createTransaction();
     try {
       await db.createRow({
@@ -248,8 +265,24 @@ export const recordPayment = defineMutation({
       await db.updateTransaction({ transactionId, commit: true });
     } catch (error) {
       await db.updateTransaction({ transactionId, rollback: true }).catch(() => undefined);
-      throw error;
+      if (!input.requestKey || !isConflict(error)) throw error;
+      // The same form, sent again: the same answer, if it is the same payment.
+      const saved = await getPaymentRow(db, paymentId);
+      // Still being written by the first send: an error now, and a retry (same key) gets the answer.
+      if (!saved) throw error;
+      const isSame =
+        saved.tripId === input.tripId && saved.collectionId === input.collectionId && saved.memberId === input.memberId && saved.amountSatang === input.amount;
+      if (!isSame) throw new ForbiddenError("recordPayment");
     }
     return { paymentId };
   },
 });
+
+async function getPaymentRow(db: Ctx["db"], paymentId: string): Promise<PaymentRow | null> {
+  try {
+    return await db.getRow<PaymentRow>({ databaseId: DATABASE_ID, tableId: TABLES.payments, rowId: paymentId });
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+}

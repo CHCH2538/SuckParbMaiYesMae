@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Banner, buttonVariants, TopBar } from "@/components/tp";
@@ -156,6 +157,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
           closeHref={path}
           openerId={openerId.record(recording.memberId)}
           holderName={view.holderName ?? undefined}
+          requestKey={randomUUID()}
         />
       ) : null}
       {isEditing ? (

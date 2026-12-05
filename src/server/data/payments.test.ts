@@ -239,6 +239,65 @@ describe("recordPayment: amounts", () => {
   });
 });
 
+describe("recordPayment: the form's one-time key (SUC-56 M5)", () => {
+  const KEY = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b";
+  const recorded = () => fake.tables("change_history").filter((c) => c.action === "payment_recorded");
+
+  it("saves a double submit once and answers both with the same payment", async () => {
+    const { tripId, collectionId } = await setup();
+    const first = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    const second = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    expect(second).toEqual(first);
+    expect(fake.tables("payments")).toHaveLength(1);
+    expect(recorded()).toHaveLength(1);
+    expect(await standingOf(tripId, collectionId, "กาย")).toMatchObject({ paidSatang: 1000000 });
+    expect(fake.openTransactions()).toBe(0);
+  });
+
+  it("saves two sends at the same moment once: the second fails, and sent again gets the first's answer", async () => {
+    const { tripId, collectionId } = await setup();
+    const [first, second] = await Promise.allSettled([
+      recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY })),
+      recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY })),
+    ]);
+    expect(first.status).toBe("fulfilled");
+    expect(second).toMatchObject({ status: "rejected", reason: { code: 409 } });
+    expect(fake.tables("payments")).toHaveLength(1);
+    expect(recorded()).toHaveLength(1);
+    expect(fake.openTransactions()).toBe(0);
+    const retry = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    expect(retry).toEqual((first as PromiseFulfilledResult<unknown>).value);
+  });
+
+  it("derives a row ID Appwrite takes from the Trip and the key, so another Trip's key never collides", async () => {
+    const { tripId, collectionId } = await setup();
+    const { paymentId } = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    expect(paymentId).toMatch(/^[0-9a-f]{36}$/);
+    // Another form (another key) is another payment.
+    await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: "0e1d2c3b-4a59-4687-9a6b-5c4d3e2f1a0b", amount: "1" }));
+    expect(fake.tables("payments")).toHaveLength(2);
+  });
+
+  it("refuses the same key sent with another payment, and changes nothing", async () => {
+    const { tripId, collectionId } = await setup();
+    await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    await expect(
+      recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY, memberId: memberIdOf("น้อง") })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY, amount: "1" }))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect(fake.tables("payments")).toEqual([expect.objectContaining({ memberId: memberIdOf("กาย"), amountSatang: 1000000 })]);
+  });
+
+  it("takes only a UUID as the key", async () => {
+    const { tripId, collectionId } = await setup();
+    const error = (await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: "../x" })).catch((e: unknown) => e)) as InvalidInputError;
+    expect(error.issues).toEqual([{ path: "requestKey", code: "invalid_format" }]);
+    expect(fake.tables("payments")).toEqual([]);
+  });
+});
+
 describe("hasMoneyRecorded and hasConfirmedPayment", () => {
   it("hasMoneyRecorded is true for a Member with any payment, and only for them", async () => {
     const { tripId, collectionId } = await setup();
