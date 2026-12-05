@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeSlipImages } from "@/test/fake-slip-images";
 import { fakeTablesDb } from "@/test/fake-tables-db";
-import { SLIP_MAX_BYTES } from "../slip-image";
+import { IMAGE_UPLOAD_MAX_BYTES } from "../limits";
 import { createCollection } from "./collections";
 import { addNameOnlyMember, joinTrip } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
@@ -146,7 +146,7 @@ describe("attachReceipt", () => {
     const { tripId, expenseId } = await newTrip();
     const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
     expect(await issuesOf(attach(ton(), { tripId, expenseId, image: svg }))).toEqual([{ path: "receipt", code: "not_image" }]);
-    const big = new Uint8Array(SLIP_MAX_BYTES + 1);
+    const big = new Uint8Array(IMAGE_UPLOAD_MAX_BYTES + 1);
     big.set([0xff, 0xd8, 0xff]);
     expect(await issuesOf(attach(ton(), { tripId, expenseId, image: big }))).toEqual([{ path: "receipt", code: "too_big" }]);
     expect(bucket.files.size).toBe(0);

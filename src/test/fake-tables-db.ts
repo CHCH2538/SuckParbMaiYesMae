@@ -27,7 +27,7 @@ const UNIQUE: Record<string, string[][]> = {
  * An in-memory stand-in for the TablesDB calls the data layer uses. It understands the Query
  * strings node-appwrite builds (equal, lessThan, greaterThan, isNull and isNotNull filter; orderAsc and
  * orderDesc sort, by one column, as text; limit and cursorAfter page, by default in the order rows were
- * created; select is ignored),
+ * created; select is ignored), increments a column atomically, deletes rows by queries,
  * stages rows in transactions, stamps `$createdAt` from the clock, and refuses a row that breaks a
  * unique index (on create and on update) like the real database.
  */
@@ -107,6 +107,19 @@ export function fakeTablesDb(options: { failOnCreate?: (tableId: string) => bool
       assertUnique(tableId, { ...row, ...data });
       Object.assign(row, data);
       return row;
+    },
+    // Like Appwrite's atomic increment: no gap between read and write, the row back, 404 for a missing row.
+    async incrementRowColumn({ tableId, rowId, column, value = 1 }: { tableId: string; rowId: string; column: string; value?: number }) {
+      const row = table(tableId).find((r) => r.$id === rowId);
+      if (!row) throw Object.assign(new Error("not found"), { code: 404 });
+      row[column] = ((row[column] as number | undefined) ?? 0) + value;
+      return structuredClone(row);
+    },
+    /** Bulk delete, like Appwrite: every row the queries match. */
+    async deleteRows({ tableId, queries = [] }: { tableId: string; queries?: string[] }) {
+      const deleted = table(tableId).filter((r) => matches(r, queries));
+      tables.set(tableId, table(tableId).filter((r) => !deleted.includes(r)));
+      return { total: deleted.length, rows: deleted };
     },
     async deleteRow({ tableId, rowId }: { tableId: string; rowId: string }) {
       const rows = table(tableId);

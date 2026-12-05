@@ -152,7 +152,7 @@ describe("acceptMoneyHolder against a payment confirmed at the same time", () =>
     const { tripId } = await setup();
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
     // Not locked at authorize or at the pre-write check; locked by the time the write lands.
-    vi.spyOn(moneyHolderLock, "hasConfirmedPayment").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
+    vi.spyOn(moneyHolderLock, "hasMoneyMoved").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
     await expect(acceptMoneyHolder.execute(guy(), { tripId, promptPayId: "0811112222" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(await getMoneyHolderMemberId(fake.db, tripId)).toBe(memberIdOf("แพร"));
     expect(fake.tables("pool_wallets")[0]).toMatchObject({ promptPayId: PRAE_PROMPTPAY, pendingHolderMemberId: null });
@@ -239,6 +239,98 @@ describe("recordPayment: amounts", () => {
   });
 });
 
+describe("recordPayment once the Settlement has started (SUC-56 M5)", () => {
+  /** The Settlement's row, as startSettlement writes it: one per Trip, its ID the Trip's. */
+  const startSettlement = (tripId: string) =>
+    fake.tables("settlements").push({ $id: tripId, tripId, startedAt: "2027-04-10T03:00:00.000Z", startedByMemberId: memberIdOf("แพร"), settledAt: null });
+
+  it("refuses: its transfers are paid instead, so one bank transfer can't count twice", async () => {
+    const { tripId, collectionId } = await setup();
+    startSettlement(tripId);
+    const error = (await recordPayment.execute(prae(), payment(tripId, collectionId)).catch((e: unknown) => e)) as InvalidInputError;
+    expect(error).toBeInstanceOf(InvalidInputError);
+    expect(error.issues).toEqual([{ path: "amount", code: "settling" }]);
+    expect(fake.tables("payments")).toEqual([]);
+  });
+
+  it("refuses when the Settlement starts between authorize and the write", async () => {
+    const { tripId, collectionId } = await setup();
+    const getRow = fake.db.getRow.bind(fake.db);
+    let settlementReads = 0;
+    vi.spyOn(fake.db, "getRow").mockImplementation(async (params) => {
+      const read = getRow(params as never);
+      // authorize finds none; it starts before run reads again.
+      if ((params as unknown as { tableId: string }).tableId === "settlements" && ++settlementReads === 1) {
+        await read.catch(() => undefined);
+        startSettlement(tripId);
+      }
+      return read as never;
+    });
+    await expect(recordPayment.execute(prae(), payment(tripId, collectionId))).rejects.toBeInstanceOf(InvalidInputError);
+    expect(settlementReads).toBeGreaterThanOrEqual(2);
+    expect(fake.tables("payments")).toEqual([]);
+  });
+});
+
+describe("recordPayment: the form's one-time key (SUC-56 M5)", () => {
+  const KEY = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b";
+  const recorded = () => fake.tables("change_history").filter((c) => c.action === "payment_recorded");
+
+  it("saves a double submit once and answers both with the same payment", async () => {
+    const { tripId, collectionId } = await setup();
+    const first = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    const second = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    expect(second).toEqual(first);
+    expect(fake.tables("payments")).toHaveLength(1);
+    expect(recorded()).toHaveLength(1);
+    expect(await standingOf(tripId, collectionId, "กาย")).toMatchObject({ paidSatang: 1000000 });
+    expect(fake.openTransactions()).toBe(0);
+  });
+
+  it("saves two sends at the same moment once: the second fails, and sent again gets the first's answer", async () => {
+    const { tripId, collectionId } = await setup();
+    const [first, second] = await Promise.allSettled([
+      recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY })),
+      recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY })),
+    ]);
+    expect(first.status).toBe("fulfilled");
+    expect(second).toMatchObject({ status: "rejected", reason: { code: 409 } });
+    expect(fake.tables("payments")).toHaveLength(1);
+    expect(recorded()).toHaveLength(1);
+    expect(fake.openTransactions()).toBe(0);
+    const retry = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    expect(retry).toEqual((first as PromiseFulfilledResult<unknown>).value);
+  });
+
+  it("derives a row ID Appwrite takes from the Trip and the key, so another Trip's key never collides", async () => {
+    const { tripId, collectionId } = await setup();
+    const { paymentId } = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    expect(paymentId).toMatch(/^[0-9a-f]{36}$/);
+    // Another form (another key) is another payment.
+    await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: "0e1d2c3b-4a59-4687-9a6b-5c4d3e2f1a0b", amount: "1" }));
+    expect(fake.tables("payments")).toHaveLength(2);
+  });
+
+  it("refuses the same key sent with another payment, and changes nothing", async () => {
+    const { tripId, collectionId } = await setup();
+    await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    await expect(
+      recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY, memberId: memberIdOf("น้อง") })),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY, amount: "1" }))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect(fake.tables("payments")).toEqual([expect.objectContaining({ memberId: memberIdOf("กาย"), amountSatang: 1000000 })]);
+  });
+
+  it("takes only a UUID as the key", async () => {
+    const { tripId, collectionId } = await setup();
+    const error = (await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: "../x" })).catch((e: unknown) => e)) as InvalidInputError;
+    expect(error.issues).toEqual([{ path: "requestKey", code: "invalid_format" }]);
+    expect(fake.tables("payments")).toEqual([]);
+  });
+});
+
 describe("hasMoneyRecorded and hasConfirmedPayment", () => {
   it("hasMoneyRecorded is true for a Member with any payment, and only for them", async () => {
     const { tripId, collectionId } = await setup();
@@ -261,7 +353,7 @@ describe("hasMoneyRecorded and hasConfirmedPayment", () => {
     expect(await hasConfirmedPayment(fake.db, tripId)).toBe(false);
     await recordPayment.execute(prae(), payment(tripId, collectionId));
     expect(await hasConfirmedPayment(fake.db, tripId)).toBe(true);
-    expect(await moneyHolderLock.hasConfirmedPayment(fake.db, tripId)).toBe(true);
+    expect(await moneyHolderLock.hasMoneyMoved(fake.db, tripId)).toBe(true);
     expect(await hasConfirmedPayment(fake.db, "another-trip")).toBe(false);
   });
 });

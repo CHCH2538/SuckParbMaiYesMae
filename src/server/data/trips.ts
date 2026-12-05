@@ -1,5 +1,4 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import { standingOf } from "@/domain/collections";
@@ -10,6 +9,7 @@ import { isTripCode } from "@/domain/trip-code";
 import { bangkokToday, isCalendarDate, tripGroup, tripPhase, type TripGroup, type TripPhase } from "@/domain/trip-phase";
 import { TONES, TRIP_THEMES, type Tone } from "@/domain/trip-theme";
 import { sealPromptPayId } from "../crypto/promptpay-cipher";
+import { hashedRowId, MAX_OPEN_TRIPS, MAX_TRIPS_CREATED_PER_HOUR } from "../limits";
 import { addChange } from "./change-history";
 import { bahtAmount, dueDate } from "./fields";
 import { newInviteToken } from "./invite-token";
@@ -200,13 +200,8 @@ export async function creatorOfTrip(ctx: Ctx, tripId: string): Promise<TripRecor
 /** Appwrite takes at most 100 values in one equal query. */
 const QUERY_VALUES = 100;
 
-/**
- * A person creates at most this many Trips in any hour (SUC-40), counted from the Trips they created,
- * Closed, archived or being deleted too: closing or deleting one does not free a create. One organiser
- * rarely makes more than one or two at a sitting; 5 leaves room for mistakes and redoing one, and caps a
- * script at 120 Trips a day, where the open-Trip cap alone would let it close and refill 20 again and again.
- */
-export const MAX_TRIPS_CREATED_PER_HOUR = 5;
+// The numbers live with every other abuse limit (SUC-52); pages and tests still read them from here.
+export { MAX_OPEN_TRIPS, MAX_TRIPS_CREATED_PER_HOUR };
 
 const HOUR_MS = 60 * 60_000;
 
@@ -225,9 +220,6 @@ async function countTripsCreatedSince(db: Ctx["db"], userId: string, since: stri
   });
   return rows.length;
 }
-
-/** A person can be a Member of at most this many Trips that are not Closed or archived. */
-export const MAX_OPEN_TRIPS = 20;
 
 export async function countOpenTrips(db: Ctx["db"], userId: string): Promise<number> {
   return (await readOpenTrips(db, userId)).openCount;
@@ -285,8 +277,7 @@ async function readOpenTrips(db: Ctx["db"], userId: string): Promise<{ tripIds: 
  * removed from their own Trip.
  */
 function createSlotId(userId: string, tripIds: string[]): string {
-  const digest = createHash("sha256").update(JSON.stringify([userId, tripIds.toSorted()])).digest("hex");
-  return `trip-${digest.slice(0, 31)}`;
+  return hashedRowId("trip", [userId, tripIds.toSorted()]);
 }
 
 // ---------------------------------------------------------------- reads

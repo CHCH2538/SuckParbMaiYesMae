@@ -22,9 +22,14 @@ export type RecordPaymentSheetProps = {
   today: string;
   /**
    * The Server Action. FormData: `memberId`, `amount` (baht text, more than 0), `receivedDate`,
-   * `method` ("transfer" | "cash") and `note` (optional, up to 200 characters).
+   * `method` ("transfer" | "cash"), `note` (optional, up to 200 characters) and `requestKey`.
    */
   action: FormAction;
+  /**
+   * SUC-56 M5: a one-time key the page makes when it opens the sheet. Sent with every submit, so a
+   * double tap or a retry saves the payment once. Kept for the sheet's life, even if the page renders again.
+   */
+  requestKey: string;
   /** Where closing the sheet goes (the Collection). */
   closeHref: string;
   /** The ID of the link that opens this sheet: focus goes back to it after closing. */
@@ -36,7 +41,7 @@ export type RecordPaymentSheetProps = {
 const NOTE_MAX = 200;
 
 /** S08 record: the Trip creator or Money holder records a payment by hand (cash, a lost Slip, a part payment). */
-export function RecordPaymentSheet({ member, owedSatang, today, action, closeHref, openerId, holderName }: RecordPaymentSheetProps) {
+export function RecordPaymentSheet({ member, owedSatang, today, action, closeHref, openerId, holderName, requestKey }: RecordPaymentSheetProps) {
   const t = getStrings().collections;
   const router = useRouter();
   useReturnFocus(openerId);
@@ -45,6 +50,7 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
   const [receivedDate, setReceivedDate] = useState(today);
   const [method, setMethod] = useState("");
   const [note, setNote] = useState("");
+  const [key] = useState(requestKey);
 
   const errors = formErrors(state, t.record.issues, t.failed);
   const formRef = useRef<HTMLFormElement>(null);
@@ -103,6 +109,7 @@ export function RecordPaymentSheet({ member, owedSatang, today, action, closeHre
         onKeyDown={() => (touched.current = true)}
       >
         <input type="hidden" name="memberId" value={member.memberId} />
+        <input type="hidden" name="requestKey" value={key} />
 
         {errors.fields.size > 0 ? (
           <Banner live="alert" title={format(t.record.errorSummary, { count: errors.fields.size })} className="mt-2" />

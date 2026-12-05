@@ -141,7 +141,7 @@ exports[`slipReply: every reply > matches the snapshots 1`] = `
     "type": "flex",
   },
   "noOpenGroup": {
-    "altText": "ส่งสลิปของนุ่นให้แพรแล้ว · ตอนนี้ไม่มีรอบที่ต้องจ่าย แพรจะดูเอง",
+    "altText": "ส่งสลิปให้แพรแล้ว · ตอนนี้ไม่มีรอบที่ต้องจ่าย แพรจะดูเอง",
     "contents": {
       "body": {
         "contents": [
@@ -221,7 +221,7 @@ exports[`slipReply: every reply > matches the snapshots 1`] = `
             "color": "#FFFFFF",
             "margin": "2px",
             "size": "17px",
-            "text": "ส่งสลิปของนุ่นให้แพรแล้ว",
+            "text": "ส่งสลิปให้แพรแล้ว",
             "type": "text",
             "weight": "bold",
             "wrap": true,

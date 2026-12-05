@@ -147,6 +147,16 @@ export async function getSettlementRow(db: Db, tripId: string): Promise<Settleme
   }
 }
 
+/**
+ * Whether a Slip may be sent or confirmed now (SUC-56 M4): not once the Settlement has started, with a
+ * Collection or without. Its transfers are paid by their own QR and marked received here, and nothing
+ * links a Slip to one, so the same bank transfer could count twice: as a received transfer and as the
+ * Slip's Payment. Before it starts, a confirmed Slip only moves a Balance the transfers are worked out from.
+ */
+export async function acceptsSlips(db: Db, tripId: string): Promise<boolean> {
+  return (await getSettlementRow(db, tripId)) === null;
+}
+
 async function listTransferRows(db: Db, tripId: string): Promise<TransferRow[]> {
   const { rows } = await db.listRows<TransferRow>({
     databaseId: DATABASE_ID,
