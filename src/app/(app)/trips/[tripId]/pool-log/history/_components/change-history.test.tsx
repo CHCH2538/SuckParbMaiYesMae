@@ -145,6 +145,11 @@ describe("ChangeHistory", () => {
     render(<ChangeHistory changes={[voided]} />);
     expect(items()[0]?.querySelector("p")?.textContent).toBe("แพร ยกเลิกการจ่ายของกาย");
     expect(screen.getByText("ยกเลิกแล้ว")).toBeTruthy();
+    // A cancelled payment reads as a finished fact: the neutral outline pill, never tomato.
+    const pill = screen.getByText("ยกเลิกแล้ว").closest("span")!;
+    expect(pill.className).not.toContain("tomato");
+    expect(pill.className).not.toContain("bg-");
+    expect(pill.querySelector("svg")).toBeTruthy();
     expect(screen.queryByText("ลบแล้ว")).toBeNull();
     expect(screen.getByText("จำนวนเงิน ที่ยกเลิก ฿5,000").classList.contains("sr-only")).toBe(true);
     expect(items()[0]!.querySelectorAll("del")).toHaveLength(1);
