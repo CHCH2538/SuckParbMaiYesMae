@@ -24,6 +24,8 @@ vi.mock("@/lib/liff", () => ({ canShareToLine: async () => false, shareToLine: v
 vi.mock("./actions", () => ({ markTransferSentAction: vi.fn(), receiveTransferAction: vi.fn(), startSettlementAction: vi.fn() }));
 const accountChanged = vi.fn(async (): Promise<{ holderName: string; changedOn: string } | null> => null);
 vi.mock("@/server/data/pool-wallets", () => ({ getAccountChangedNotice: () => accountChanged() }));
+const isClosedTripFor = vi.fn(async () => false);
+vi.mock("@/server/data/pool-expenses", () => ({ isClosedTripFor: () => isClosedTripFor() }));
 const qrSvg = vi.fn((payload: string) => `<svg data-payload="${payload}"/>`);
 vi.mock("@/server/qr-svg", () => ({ qrSvg: (payload: string) => qrSvg(payload) }));
 const getSettlementFor = vi.fn(async (): Promise<SettlementView | TryAgain | null> => null);
@@ -68,6 +70,7 @@ const props = (query: Record<string, string> = {}) =>
 
 beforeEach(() => {
   qrSvg.mockClear();
+  isClosedTripFor.mockResolvedValue(false);
   getSettlementFor.mockResolvedValue(view());
 });
 afterEach(cleanup);
@@ -107,6 +110,15 @@ describe("Settlement page (S06c progress, S15)", () => {
     render(await SettlementPage(props({ transfer: T1 })));
     expect(qrSvg).toHaveBeenCalledExactlyOnceWith("PAYLOAD-T1");
     expect(screen.getByRole("img", { name: /฿200/ })).toBeTruthy();
+  });
+
+  it("on a Closed Trip (SUC-28) the payer's sheet has no \"โอนแล้ว\": open transfers stay view-only", async () => {
+    render(await SettlementPage(props({ transfer: T1 })));
+    expect(screen.getByRole("button", { name: getStrings().settlement.pay.sent })).toBeTruthy();
+    cleanup();
+    isClosedTripFor.mockResolvedValue(true);
+    render(await SettlementPage(props({ transfer: T1 })));
+    expect(screen.queryByRole("button", { name: getStrings().settlement.pay.sent })).toBeNull();
   });
 
   it("plays the celebration only for the receiver straight after \"ได้รับแล้ว\" (celebrate=1); otherwise its still frame", async () => {

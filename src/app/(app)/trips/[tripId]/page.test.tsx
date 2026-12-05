@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { TOAST_ANNOUNCE_DELAY } from "@/components/tp/toast";
 import type { TripHomeView } from "@/server/data/trip-home";
 import { getStrings } from "@/strings";
@@ -54,6 +54,7 @@ type MyPromptPay = Awaited<ReturnType<typeof import("@/server/data/account-promp
 const getMyPromptPayFor = vi.fn(async (): Promise<MyPromptPay> => null);
 vi.mock("@/server/data/account-promptpay", () => ({ getMyPromptPayFor: () => getMyPromptPayFor() }));
 vi.mock("./settlement/actions", () => ({ startSettlementAction: vi.fn() }));
+vi.mock("./settlement/close-actions", () => ({ closeTripAction: vi.fn() }));
 
 const { default: TripPage } = await import("./page");
 const strings = getStrings();
@@ -149,6 +150,24 @@ const slipWaiting: NonNullable<Queue>["slips"][number] = {
 };
 
 afterEach(cleanup);
+// The close sheet (SUC-28) is a Sheet: jsdom has neither of these.
+beforeAll(() => {
+  window.matchMedia ??= ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
 
 describe("Trip home page (S06)", () => {
   it("asks for sign-in back to the Trip, and is not found for anyone who isn't a Member", async () => {
@@ -530,5 +549,45 @@ describe("the Settlement (SUC-27, Settling phase)", () => {
     getSettlementFor.mockResolvedValueOnce({ tryAgain: true });
     render(await TripPage(props()));
     expect(screen.getByText(strings.settlement.tryAgain)).toBeTruthy();
+  });
+
+  it("SUC-28: the Trip creator gets \"ปิดทริป\" under it; anyone else no link", async () => {
+    settling();
+    getSettlementFor.mockResolvedValueOnce(settlementView());
+    render(await TripPage(props()));
+    expect(screen.getByRole("link", { name: strings.closeTrip.section.button }).getAttribute("href")).toBe("/trips/t1?close=1");
+    cleanup();
+    getTripHomeFor.mockResolvedValueOnce(
+      home({ phaseInfo: { phase: "settling" }, viewer: { memberId: "m3", displayName: "กาย", isCreator: false, isMoneyHolder: false, canCreateCollection: false } }),
+    );
+    getSettlementFor.mockResolvedValueOnce(settlementView());
+    render(await TripPage(props()));
+    expect(screen.queryByRole("link", { name: strings.closeTrip.section.button })).toBeNull();
+  });
+
+  it("SUC-28: `?close=1` opens the close sheet for the Trip creator only, listing the open transfers and binding the version", async () => {
+    settling();
+    getSettlementFor.mockResolvedValueOnce(settlementView());
+    const { container } = render(await TripPage(props({ close: "1" })));
+    expect(screen.getByText(strings.closeTrip.unsettled.title)).toBeTruthy();
+    expect(document.querySelector<HTMLInputElement>('input[name="version"]')?.value).toBe("0123456789abcdef");
+    expect(container.ownerDocument.body.textContent).toContain("แพร → ต้น (ฉัน)");
+    cleanup();
+    getTripHomeFor.mockResolvedValueOnce(
+      home({ phaseInfo: { phase: "settling" }, viewer: { memberId: "m3", displayName: "กาย", isCreator: false, isMoneyHolder: false, canCreateCollection: false } }),
+    );
+    getSettlementFor.mockResolvedValueOnce(settlementView());
+    render(await TripPage(props({ close: "1" })));
+    expect(screen.queryByText(strings.closeTrip.unsettled.title)).toBeNull();
+  });
+
+  it("SUC-28: a Closed Trip's home has the row into its Settlement, with how many were received, and the one-time toast", async () => {
+    getTripHomeFor.mockResolvedValueOnce(home({ phaseInfo: { phase: "closed", closedOn: "2027-04-10" } }));
+    getSettlementFor.mockResolvedValueOnce(settlementView());
+    render(await TripPage(props({ closed: "1" })));
+    expect(screen.getByRole("link", { name: new RegExp(strings.closeTrip.closed.settlement) }).getAttribute("href")).toBe("/trips/t1/settlement");
+    expect(screen.getByText("ปิดตอนได้รับ 0 จาก 1 รายการ")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: strings.closeTrip.section.button })).toBeNull();
+    expect(await screen.findByText(strings.closeTrip.toast)).toBeTruthy();
   });
 });
