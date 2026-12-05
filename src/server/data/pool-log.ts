@@ -196,15 +196,24 @@ export async function listPaymentRowsOfTrip(
   return withVoided ? rows : rows.filter((p) => !isVoidedPayment(p));
 }
 
-/** The Trip's change history rows, newest first. */
+/**
+ * The Trip's change history rows, newest first. Without `accountRef` (SUC-54): it only lets deleting an
+ * account find its rows, and never reaches a page, Claude or an export.
+ */
 async function listChangeRows(db: Db, tripId: string): Promise<ChangeRow[]> {
-  const { rows } = await db.listRows<ChangeRow>({
+  const { rows } = await db.listRows<ChangeRow & { accountRef?: string | null }>({
     databaseId: DATABASE_ID,
     tableId: TABLES.changeHistory,
     queries: [Query.equal("tripId", tripId), Query.orderDesc("$createdAt"), Query.limit(ROW_LIMIT)],
     total: false,
   });
-  return rows.toSorted((a, b) => b.$createdAt.localeCompare(a.$createdAt) || Number(b.$sequence) - Number(a.$sequence));
+  return rows
+    .map((stored) => {
+      const row = { ...stored };
+      delete row.accountRef;
+      return row as ChangeRow;
+    })
+    .toSorted((a, b) => b.$createdAt.localeCompare(a.$createdAt) || Number(b.$sequence) - Number(a.$sequence));
 }
 
 /** The records with an edit in the change history (Stage 2 adds payment edits; none in Stage 1). */

@@ -7,8 +7,9 @@ import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
 import { REMOVED_PROMPTPAY_ID } from "@/server/crypto/promptpay-cipher";
 import { createAdminClient } from "../appwrite";
 import { requireFreshSignIn } from "../auth/fresh-sign-in";
+import { savedAccountRefOf } from "./account-ref";
 import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows";
-import { addChange } from "./change-history";
+import { addChange, forgetAccountRef } from "./change-history";
 import { deleteClaimsOn } from "./claims";
 import { deleteClaudeGrantsOf } from "./claude-grants";
 import { DELETED_ACCOUNT_ID_PREFIX, FORMER_MEMBER } from "./member-name";
@@ -190,6 +191,10 @@ export const deleteAccount = defineMutation({
     const { db } = ctx;
     const userId = ctx.actor!.userId;
     for (const member of await membershipRowsOf(db, userId)) await leaveTrip(db, userId, member, newGhostId());
+    // Trips they were removed from: no Member row is left, so their rows are found by their account
+    // reference (removeMember stamped it). Before the account and its prefs go, so a retry finds it again.
+    const accountRef = await savedAccountRefOf(userId);
+    if (accountRef) await forgetAccountRef(db, accountRef, (row) => (PROMPTPAY_ACTIONS.has(row.action) ? { fields: null } : {}));
     // A Trip they created without a Member row of their own (none are made that way, but never keep the ID).
     for (const trip of await listEvery<Models.Row>(db, TABLES.trips, [Query.equal("creatorUserId", userId), Query.select(["$id"])])) {
       await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: trip.$id, data: { creatorUserId: newGhostId() } });
