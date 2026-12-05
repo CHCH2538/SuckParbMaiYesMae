@@ -5,12 +5,12 @@ import { Plus, X } from "lucide-react";
 import { Amount, Avatar, Button, Field, IconButton, List, ListRow } from "@/components/tp";
 import { parseBaht } from "@/domain/money";
 import { parsePromptPayId } from "@/domain/promptpay-id";
-import { thaiDateLabel } from "@/domain/thai-date";
+import { dateLabel } from "@/domain/dates";
 import { format } from "@/strings";
 import type { PromptPayEntry, ReadQr } from "../../_components/promptpay-entry";
 import { PromptPayField } from "../../_components/promptpay-field";
 import type { CollectionDraft } from "./create-trip-steps";
-import { useStrings } from "@/strings/client";
+import { useLocale, useStrings } from "@/strings/client";
 
 /** Where focus goes once the Collections list has re-rendered after an add or a remove. */
 type FocusAfter = { kind: "amount" | "remove"; key: number } | { kind: "add" };
@@ -52,6 +52,7 @@ function perPersonTotal(collections: CollectionDraft[]) {
  * and a due date) are optional; each becomes "เก็บเงินรอบที่ N" (SUC-10).
  */
 export function MoneyStep({ creatorName, promptPay, onPromptPayChange, readQr, error, collections, onCollectionsChange, collectionError }: Props) {
+  const locale = useLocale();
   const t = useStrings().createTrip.money;
   const typedId = promptPay.kind === "typed" ? parsePromptPayId(promptPay.text) : null;
   const total = collections.length > 0 ? perPersonTotal(collections) : null;
@@ -142,7 +143,7 @@ export function MoneyStep({ creatorName, promptPay, onPromptPayChange, readQr, e
                   type="date"
                   value={collection.dueDate}
                   onChange={(e) => change(collection.key, { dueDate: e.target.value })}
-                  help={thaiDateLabel(collection.dueDate)}
+                  help={dateLabel(collection.dueDate, locale)}
                   error={collectionError(index, "dueDate")}
                 />
               </div>

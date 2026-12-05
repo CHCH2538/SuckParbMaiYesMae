@@ -133,6 +133,11 @@ describe("ChangeHistory", () => {
   it("marks a delete in words, keeps what was removed, and shows the reason", () => {
     render(<ChangeHistory changes={[deleted]} />);
     expect(screen.getByText("ลบแล้ว")).toBeTruthy();
+    // A past delete is a finished fact, not something to act on: the neutral outline pill, never tomato.
+    const pill = screen.getByText("ลบแล้ว").closest("span")!;
+    expect(pill.className).not.toContain("tomato");
+    expect(pill.className).not.toContain("bg-");
+    expect(pill.querySelector("svg")).toBeTruthy();
     expect(screen.getByText("เงินต่อคน ก่อนลบ ฿3,000")).toBeTruthy();
     expect(screen.getByText("เหตุผลจากต้น")).toBeTruthy();
     expect(screen.getByText("“เปิดซ้ำกับรอบที่ 2”")).toBeTruthy();
