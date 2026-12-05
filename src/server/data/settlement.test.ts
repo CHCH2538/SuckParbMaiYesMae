@@ -8,8 +8,8 @@ import { promptPayPayload } from "@/domain/promptpay-qr";
 import { bringBackMember, joinTrip, markMemberLeft } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { recordPayment } from "./payments";
-import { recordPoolExpense } from "./pool-expenses";
-import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
+import { recordPoolExpense, updatePoolExpense } from "./pool-expenses";
+import { acceptMoneyHolder, changeReceivingAccount, proposeMoneyHolder } from "./pool-wallets";
 import { getSettlementFor, markTransferReceived, markTransferSent, startSettlement, type SettlementView } from "./settlement";
 import { recordSideExpense } from "./side-expenses";
 import { archiveTrip } from "./trip-lifecycle";
@@ -159,6 +159,7 @@ describe("getSettlementFor", () => {
       startedAt: null,
       settled: false,
       settledAt: null,
+      recalculatedOn: null,
       version: expect.stringMatching(/^[0-9a-f]{16}$/),
       canStart: false,
       starterNames: ["ต้น", "แพร"],
@@ -443,6 +444,59 @@ async function started() {
   return { tripId, version: view.version, idOf };
 }
 
+describe("recalculatedOn: the Bangkok day of the latest money-record change after the Settlement started", () => {
+  /** The ฿1,200 ราเมน, edited to ฿1,500 for all four. */
+  const editRamen = (tripId: string) => {
+    const expenseId = fake.tables("pool_expenses").find((e) => e.title === "ราเมน")!.$id;
+    return updatePoolExpense.execute(prae(), { tripId, expenseId, title: "ราเมน", amount: "1,500", spentOn: "2027-01-11", categoryId: "food", note: "", chargedTo: "all" });
+  };
+
+  it("is null before it starts, and with no money record changed since", async () => {
+    const { tripId } = await everyRecordTrip();
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBeNull();
+    // Every record in the Trip was made before the start.
+    settling();
+    await startSettlement.execute(ton(), { tripId });
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBeNull();
+  });
+
+  it("is null for an edit made before the start", async () => {
+    const { tripId } = await everyRecordTrip();
+    settling();
+    await editRamen(tripId);
+    at("2027-01-13T04:00:00Z");
+    await startSettlement.execute(ton(), { tripId });
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBeNull();
+  });
+
+  it("is the Bangkok day of a Pool expense edited after the start", async () => {
+    const { tripId } = await started();
+    // 18:30 UTC on the 14th is 01:30 on the 15th in Bangkok.
+    at("2027-01-14T18:30:00Z");
+    await editRamen(tripId);
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBe("2027-01-15");
+  });
+
+  it("takes the latest money-record change", async () => {
+    const { tripId } = await started();
+    at("2027-01-14T03:00:00Z");
+    await editRamen(tripId);
+    at("2027-01-16T03:00:00Z");
+    await recordSideExpense.execute(guy(), { tripId, title: "กาแฟ", amount: "100", spentOn: "2027-01-12", categoryId: "food", note: "", chargedTo: "some", member: [memberIdOf("ต้น")] });
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBe("2027-01-16");
+  });
+
+  it("ignores what moves no Balance: Settlement marks, PromptPay changes, Left members", async () => {
+    const { tripId, version, idOf } = await started();
+    at("2027-01-14T03:00:00Z");
+    await markTransferReceived.execute(guy(), { tripId, transferId: idOf("แพร", "Guy"), version });
+    await bringBackMember.execute(ton(), { tripId, memberId: memberIdOf("มิ้นท์") });
+    await changeReceivingAccount.execute(prae(), { tripId, promptPayId: "0811111111" });
+    expect(actions(tripId)).toEqual(expect.arrayContaining(["settlement_transfer_received", "member_brought_back", "promptpay_changed"]));
+    expect((await viewOf(guy(), tripId)).recalculatedOn).toBeNull();
+  });
+});
+
 describe("markTransferSent: the payer's heads-up", () => {
   it("only the payer may send it, and it shows to everyone as sent, with when; it closes nothing", async () => {
     const { tripId, version, idOf } = await started();
@@ -489,6 +543,17 @@ describe("markTransferSent: the payer's heads-up", () => {
     }
     expect(rowsOf("settlement_sent", tripId)).toEqual([]);
     expect(rowsOf("settlement_transfers", tripId)).toEqual([]);
+  });
+
+  it("is refused to a payer who is a Left member", async () => {
+    // Guy records a ฿300 coffee he paid for มิ้นท์ alone: now มิ้นท์ (Left) owes Guy.
+    const { tripId } = await started();
+    await recordSideExpense.execute(guy(), { tripId, title: "กาแฟ", amount: "300", spentOn: "2027-01-12", categoryId: "food", note: "", chargedTo: "some", member: [memberIdOf("มิ้นท์")] });
+    const view = await viewOf(mint(), tripId);
+    const mine = view.transfers.find((t) => t.from.kind === "member" && t.from.isMe)!;
+    expect(mine).toBeDefined();
+    await expect(markTransferSent.execute(mint(), { tripId, transferId: mine.transferId, version: view.version })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(rowsOf("settlement_sent", tripId)).toEqual([]);
   });
 
   it("a double tap stores one heads-up and keeps its first time", async () => {
@@ -541,9 +606,30 @@ describe("markTransferReceived", () => {
     expect(rowsOf("settlement_transfers", tripId)).toEqual([]);
   });
 
-  it("is refused to a receiver who is a Left member", async () => {
+  it("a receiver who is a Left member may mark it: it only lowers what they are owed", async () => {
     const { tripId, version, idOf } = await started();
-    await expect(markTransferReceived.execute(mint(), { tripId, transferId: idOf("ต้น", "มิ้นท์"), version })).rejects.toBeInstanceOf(ForbiddenError);
+    const transferId = idOf("ต้น", "มิ้นท์");
+    // Their screen shows it as theirs to receive (the sheet's role comes from isMe).
+    expect((await viewOf(mint(), tripId)).transfers.find((t) => t.transferId === transferId)!.to).toEqual(member("มิ้นท์", "มิ้นท์"));
+    await markTransferReceived.execute(mint(), { tripId, transferId, version });
+    expect(rowsOf("settlement_transfers", tripId)).toEqual([
+      expect.objectContaining({ fromMemberId: memberIdOf("ต้น"), toMemberId: memberIdOf("มิ้นท์"), amountSatang: 10_000, receivedByMemberId: memberIdOf("มิ้นท์") }),
+    ]);
+  });
+
+  it("a Left member may not mark a transfer they don't receive", async () => {
+    const { tripId, version, idOf } = await started();
+    await expect(markTransferReceived.execute(mint(), { tripId, transferId: idOf("ต้น", "Guy"), version })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(rowsOf("settlement_transfers", tripId)).toEqual([]);
+  });
+
+  it("settles with a Left member's transfer received by them", async () => {
+    const { tripId, idOf } = await started();
+    const receive = async (ctx: MutationContext, from: string, to: string) =>
+      markTransferReceived.execute(ctx, { tripId, transferId: idOf(from, to), version: (await viewOf(ctx, tripId)).version });
+    await receive(guy(), "แพร", "Guy");
+    await receive(guy(), "ต้น", "Guy");
+    expect((await receive(mint(), "ต้น", "มิ้นท์")).settled).toBe(true);
   });
 
   it("is refused before the Settlement starts", async () => {

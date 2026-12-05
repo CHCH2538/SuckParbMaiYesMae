@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parsePromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
 import { readPromptPayQr } from "@/domain/promptpay-qr-read";
 import { fakeTablesDb } from "@/test/fake-tables-db";
-import { getMyPromptPayFor, getPayeePromptPayFor, removeMyPromptPay, setMyPromptPay } from "./account-promptpay";
+import { getMyPromptPayFor, getPayeeAccountChangedFor, getPayeePromptPayFor, removeMyPromptPay, setMyPromptPay } from "./account-promptpay";
 import { getBalanceFor, listBalancesFor } from "./balance";
 import { listMembersFor } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
@@ -89,7 +89,8 @@ describe("setMyPromptPay (SUC-38)", () => {
     await setMyPromptPay.execute(prae(), { promptPayQr: qrOf(PRAE_NATIONAL_ID) });
     expect(stored()).toHaveLength(1);
     expect(stored()[0]).toMatchObject({ userId: PRAE, promptPayId: PRAE_NATIONAL_ID });
-    expect(Object.keys(stored()[0]!).filter((k) => !k.startsWith("$")).sort()).toEqual(["promptPayId", "userId"]);
+    // A change keeps when it changed (SUC-48's notice), nothing more.
+    expect(Object.keys(stored()[0]!).filter((k) => !k.startsWith("$")).sort()).toEqual(["changedAt", "promptPayId", "userId"]);
 
     await setMyPromptPay.execute(guy(), { promptPayId: "0811111111" });
     await removeMyPromptPay.execute(prae(), {});
@@ -222,6 +223,61 @@ describe("getPayeePromptPayFor: the visibility gate", () => {
     expect(await getPayeePromptPayFor(guy(), tripId, "m-prae", SETTLING)).not.toBeNull();
     sideExpense(tripId, "m-guy", "m-prae", 50_000);
     expect(await getPayeePromptPayFor(guy(), tripId, "m-prae", SETTLING)).toBeNull();
+  });
+});
+
+describe("getPayeeAccountChangedFor: SUC-48's notice, for a transfer to a Member", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
+  afterEach(() => vi.useRealTimers());
+  const DAY = 24 * 60 * 60_000;
+
+  /** แพร paid ฿500 for กาย: กาย owes แพร. แพร set her number on 1 Apr; `changedOn`, she changed it. */
+  async function owed(changedOn?: string) {
+    vi.setSystemTime(new Date("2027-04-01T03:00:00Z"));
+    const { tripId } = await trip();
+    sideExpense(tripId, "m-prae", "m-guy", 50_000);
+    await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE });
+    if (changedOn) {
+      vi.setSystemTime(new Date(changedOn));
+      await setMyPromptPay.execute(prae(), { promptPayId: PRAE_NATIONAL_ID });
+    }
+    return { tripId };
+  }
+
+  it("a first save keeps no change time", async () => {
+    await owed();
+    expect(stored()[0]!.changedAt ?? null).toBeNull();
+  });
+
+  it("tells the payer the payee changed their number 3 days ago: who and the Bangkok day, never the number", async () => {
+    // 17:30 UTC on 7 Apr is 00:30 on 8 Apr in Bangkok.
+    const { tripId } = await owed("2027-04-07T17:30:00Z");
+    const now = Date.parse("2027-04-07T17:30:00Z") + 3 * DAY;
+    expect(await getPayeeAccountChangedFor(guy(), tripId, "m-prae", SETTLING, now)).toEqual({ holderName: "แพร", changedOn: "2027-04-08" });
+  });
+
+  it("says nothing after 7 days", async () => {
+    const { tripId } = await owed("2027-04-02T03:00:00Z");
+    const now = Date.parse("2027-04-02T03:00:00Z") + 8 * DAY;
+    expect(await getPayeeAccountChangedFor(guy(), tripId, "m-prae", SETTLING, now)).toBeNull();
+  });
+
+  it("says nothing for a first save", async () => {
+    const { tripId } = await owed();
+    expect(await getPayeeAccountChangedFor(guy(), tripId, "m-prae", SETTLING, Date.parse("2027-04-02T03:00:00Z"))).toBeNull();
+  });
+
+  it("passes the same gate as the QR: nothing for a non-payer, outside the Settling phase, or for anyone else", async () => {
+    const { tripId } = await owed("2027-04-08T03:00:00Z");
+    const now = Date.parse("2027-04-09T03:00:00Z");
+    expect(await getPayeeAccountChangedFor(guy(), tripId, "m-prae", SETTLING, now)).not.toBeNull();
+    // ต้น owes แพร nothing.
+    expect(await getPayeeAccountChangedFor(ton(), tripId, "m-prae", SETTLING, now)).toBeNull();
+    expect(await getPayeeAccountChangedFor(prae(), tripId, "m-prae", SETTLING, now)).toBeNull();
+    expect(await getPayeeAccountChangedFor(guy(), tripId, "m-prae", DURING, now)).toBeNull();
+    expect(await getPayeeAccountChangedFor(outsider(), tripId, "m-prae", SETTLING, now)).toBeNull();
+    expect(await getPayeeAccountChangedFor(as(null), tripId, "m-prae", SETTLING, now)).toBeNull();
+    expect(await getPayeeAccountChangedFor(guy(), tripId, "bad id!", SETTLING, now)).toBeNull();
   });
 });
 

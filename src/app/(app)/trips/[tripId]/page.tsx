@@ -121,6 +121,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         started
         transfers={transfers}
         listHref={settlementPath(tripId)}
+        recalculatedOn={settlement.recalculatedOn ?? undefined}
         myPromptPaySlot={
           receives && !myPromptPay ? <MyPromptPayRow current={null} href={`/account/promptpay?from=${encodeURIComponent(tripId)}`} /> : undefined
         }

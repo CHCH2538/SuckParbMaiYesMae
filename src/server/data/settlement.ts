@@ -7,10 +7,11 @@ import type { Satang } from "@/domain/money";
 import { maskPromptPayId, parseStoredPromptPayId, type MaskedPromptPayId } from "@/domain/promptpay-id";
 import { promptPayPayload } from "@/domain/promptpay-qr";
 import { settlementTransfers, type SettlementTransfer } from "@/domain/settlement";
+import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
 import { getPayeePromptPayFor } from "./account-promptpay";
 import { balancesOf, listBalanceRows, poolWalletOf } from "./balance";
-import { addChange } from "./change-history";
+import { addChange, type ChangeAction } from "./change-history";
 import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, listMemberRows, poolWalletRoles, writerMemberRow } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { inTransaction, listExpenseRows } from "./pool-expenses";
@@ -89,6 +90,11 @@ export type SettlementView = {
   settled: boolean;
   /** When the last transfer was marked received (kept even if a later record change opened new ones). */
   settledAt: string | null;
+  /**
+   * The Bangkok day (YYYY-MM-DD) of the latest money-record change after the Settlement started, so the
+   * transfers were worked out again. Null before it starts and when none changed since.
+   */
+  recalculatedOn: string | null;
   /** Bind into markTransferReceived: refused (`version` / `changed`) when the Settlement moved on since. */
   version: string;
   /** Not started, and the viewer may start it now. */
@@ -219,6 +225,47 @@ export async function readSettlement(db: Db, tripId: string): Promise<Settlement
 export const isTryAgain = (state: object | null): state is TryAgain => state !== null && "tryAgain" in state;
 
 /**
+ * The Change history actions of the money records: each can move a Balance, so the transfers are worked
+ * out again. Not the Settlement's own marks, PromptPay, Receipts, Members or the Trip: they move none.
+ */
+const MONEY_RECORD_ACTIONS = [
+  "collection_created",
+  "collection_updated",
+  "collection_deleted",
+  "payment_recorded",
+  "payment_confirmed",
+  "pool_expense_created",
+  "pool_expense_updated",
+  "pool_expense_deleted",
+  "side_expense_created",
+  "side_expense_updated",
+  "side_expense_deleted",
+  "advance_recorded",
+  "advance_updated",
+  "advance_deleted",
+  "advance_approved",
+  "advance_rejected",
+  "advance_repaid",
+] as const satisfies readonly ChangeAction[];
+
+/** The Bangkok day of the latest money-record change after `startedAt`; null when there is none. */
+async function recalculatedOnOf(db: Db, tripId: string, startedAt: string): Promise<string | null> {
+  const { rows } = await db.listRows<Models.Row>({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.changeHistory,
+    queries: [
+      Query.equal("tripId", tripId),
+      Query.equal("action", [...MONEY_RECORD_ACTIONS]),
+      Query.greaterThan("$createdAt", startedAt),
+      Query.orderDesc("$createdAt"),
+      Query.limit(1),
+    ],
+    total: false,
+  });
+  return rows[0] ? bangkokDay(rows[0].$createdAt) : null;
+}
+
+/**
  * The actor's Member row when they may start the Settlement: the Trip creator or the Money holder, not
  * a Left member, of a Trip that accepts changes and is in its Settling phase. Null otherwise.
  */
@@ -308,6 +355,7 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
     startedAt: settlement?.startedAt ?? null,
     settled: settlement !== null && remaining.length === 0,
     settledAt: settlement?.settledAt ?? null,
+    recalculatedOn: settlement ? await recalculatedOnOf(db, tripId, settlement.startedAt) : null,
     version,
     canStart: settlement === null && (await starterOf(ctx, tripId)) !== null,
     starterNames: starterNamesOf(trip, members, holderId),
@@ -377,12 +425,14 @@ type Side = "fromMemberId" | "toMemberId";
 
 /**
  * Where the actor stands on a transfer still to make. Only its payer (side `fromMemberId`) or receiver
- * (`toMemberId`: the Money holder for the Pool wallet), not a Left member, may mark it, once the
- * Settlement started. `changed` when the transfer or the version is no longer the current one; `closed`
- * on a Trip that accepts no changes.
+ * (`toMemberId`: the Money holder for the Pool wallet) may mark it, once the Settlement started. A Left
+ * member may receive (marking received only lowers what they are owed, and the Settlement can't settle
+ * without them) but not mark sent. `changed` when the transfer or the version is no longer the current
+ * one; `closed` on a Trip that accepts no changes.
  */
 async function standingOn(ctx: Ctx, input: z.output<typeof receiveInput>, side: Side): Promise<"forbidden" | "closed" | "changed" | "tryAgain" | Standing> {
-  const [me, trip] = await Promise.all([writerMemberRow(ctx, input.tripId), getTripRecord(ctx.db, input.tripId)]);
+  const memberRowOf = side === "toMemberId" ? actorMemberRow : writerMemberRow;
+  const [me, trip] = await Promise.all([memberRowOf(ctx, input.tripId), getTripRecord(ctx.db, input.tripId)]);
   if (!me || !trip) return "forbidden";
   if (!acceptsChanges(trip)) return "closed";
   const state = await readSettlement(ctx.db, input.tripId);
