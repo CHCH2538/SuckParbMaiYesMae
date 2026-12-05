@@ -43,7 +43,7 @@ const WRITE_TOOLS = {
   record_side_expense: { destructiveHint: false, idempotentHint: false },
   update_side_expense: { destructiveHint: true, idempotentHint: true },
   delete_side_expense: { destructiveHint: true, idempotentHint: true },
-  start_settlement: { destructiveHint: false, idempotentHint: true },
+  start_settlement: { destructiveHint: true, idempotentHint: true },
   mark_transfer_sent: { destructiveHint: false, idempotentHint: true },
 };
 
@@ -103,6 +103,62 @@ describe("the write tools in the registry", () => {
       kind: "tool_error",
       code: "invalid_input",
       issues: [{ path: "", code: "unrecognized_keys" }],
+    });
+  });
+
+  describe("fail closed (security, MEDIUM 2): a write counter that can't be reached refuses the write, and nothing is written", () => {
+    /** The ctx's database, with the limiter's counter rows for `down` scopes unreachable (the rest works). */
+    const limiterDown = (ctx: MutationContext, down: (scope: string) => boolean): MutationContext => ({
+      ...ctx,
+      db: new Proxy(ctx.db, {
+        get(target, key) {
+          if (key === "createRow") {
+            return async (params: { tableId: string; data: Record<string, unknown> }) => {
+              if (params.tableId === "rate_limits" && down(String(params.data.scope))) throw Object.assign(new Error("unreachable"), { code: 503 });
+              return target.createRow(params as never);
+            };
+          }
+          const value: unknown = Reflect.get(target, key, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      }),
+    });
+
+    /** The counters a write is checked against, as seen on a working limiter. */
+    async function writeCounters(tripId: string): Promise<string[]> {
+      const seen = new Set<string>();
+      dataOf(await run(limiterDown(ton(), (scope) => (seen.add(scope), false)), "add_member", { tripId, name: "ป๋อง" }));
+      return [...seen];
+    }
+
+    it("is checked against two counters (a minute and a day), and each one alone fails closed", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { tripId } = await setup();
+      const counters = await writeCounters(tripId);
+      expect(counters).toHaveLength(2);
+      for (const counter of [...counters.map((c) => [c]), counters]) {
+        const before = JSON.stringify([fake.tables("members"), fake.tables("change_history")]);
+        const outcome = await run(limiterDown(ton(), (scope) => counter.includes(scope)), "add_member", { tripId, name: "ปิ่น" });
+        expect([counter, outcome]).toEqual([counter, { kind: "tool_error", code: "rate_limited" }]);
+        expect(JSON.stringify([fake.tables("members"), fake.tables("change_history")])).toBe(before);
+      }
+    });
+
+    it("refuses a money write too: no Pool expense and no Change history row", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { tripId } = await setup();
+      const history = fake.tables("change_history").length;
+      const outcome = await run(limiterDown(prae(), () => true), "record_pool_expense", {
+        tripId,
+        title: "ราเมน",
+        amountSatang: 10_000,
+        spentOn: "2026-12-03",
+        categoryId: "food",
+        chargedTo: "all",
+      });
+      expect(outcome).toEqual({ kind: "tool_error", code: "rate_limited" });
+      expect(fake.tables("pool_expenses")).toEqual([]);
+      expect(fake.tables("change_history")).toHaveLength(history);
     });
   });
 

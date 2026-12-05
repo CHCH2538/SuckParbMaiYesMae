@@ -48,8 +48,8 @@ const WRITE_NOTE =
 const describeWrite = (...parts: string[]) => describe(...parts, WRITE_NOTE);
 
 /**
- * destructiveHint: true when the call overwrites or removes something that exists (or confirms money);
- * false when it only adds. idempotentHint: true when the same call again changes nothing more.
+ * destructiveHint: true when the call overwrites or removes something that exists, confirms money, or
+ * can't be undone (starting the Settlement); false when it only adds. idempotentHint: true when the same call again changes nothing more.
  */
 const write = (destructiveHint: boolean, idempotentHint: boolean) =>
   ({ scope: "trips:write", hints: { readOnlyHint: false, destructiveHint, idempotentHint } }) as const;
@@ -539,7 +539,7 @@ export const TOOLS: ReadonlyMap<string, Tool> = new Map<string, Tool>([
   [
     "start_settlement",
     defineTool({
-      ...write(false, true),
+      ...write(true, true),
       title: "Start the Settlement",
       description: describeWrite(
         "For the Trip creator or Money holder, once the Trip is Settling: works out who pays whom. After this, Slips can only be rejected. Starting again does nothing.",

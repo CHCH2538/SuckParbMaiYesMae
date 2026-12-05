@@ -59,8 +59,10 @@ export async function callTool(tools: ReadonlyMap<string, Tool>, name: string, r
   if (!tool) return { kind: "unknown_tool" };
   if (!caller.scopes.includes(tool.scope)) return { kind: "insufficient_scope" };
 
-  const limits: Array<[string, Limit]> = tool.hints.readOnlyHint
-    ? [["mcp-read", { perMinute: READS_PER_MINUTE }]]
+  // By scope, not hints: anything but a trips:read tool gets the write limits.
+  const limits: Array<[string, Limit]> =
+    tool.scope === "trips:read"
+      ? [["mcp-read", { perMinute: READS_PER_MINUTE }]]
     : [
         ["mcp-write", { perMinute: WRITES_PER_MINUTE }],
         ["mcp-write-day", { perDay: WRITES_PER_DAY }],
