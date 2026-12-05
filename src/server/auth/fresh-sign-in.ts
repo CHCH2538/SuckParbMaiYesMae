@@ -4,14 +4,18 @@ import { InvalidInputError, type Actor } from "../data/mutation";
 import { safeReturnTo } from "./return-to";
 
 /**
- * A fresh sign-in (SUC-48): some changes need the person to have signed in with LINE in the last
- * 10 minutes, so someone holding an unlocked phone or a stolen session can't make them. First used for
- * changing where money is paid (the Money holder's receiving account, your own PromptPay); also meant for
- * deleting your account (SUC-54).
+ * A fresh sign-in (SUC-48): some changes need a web session opened through LINE in the last 10 minutes.
+ * First used for changing where money is paid (the Money holder's receiving account, accepting the Money
+ * holder role, your own PromptPay); also meant for deleting your account (SUC-54).
+ *
+ * What it protects against: a STOLEN SESSION COOKIE only. Whoever holds an old cookie can't open a new
+ * session without the person's LINE. It does NOT protect against someone holding the person's unlocked
+ * phone: any new session counts, and LINE's auto login opens one without asking for anything. Proving
+ * a forced LINE login is SUC-59.
  *
  * Fresh means the web session itself opened in the window (`Actor.signedInAt`, from Appwrite). Going
  * through `freshSignInHref` asks LINE to show its sign-in screen even when the person is already signed
- * in to LINE (`prompt=login`), then opens a new session, which is fresh by time.
+ * in to LINE (`prompt=login`), then opens a new session.
  */
 export const FRESH_SIGN_IN_MINUTES = 10;
 
