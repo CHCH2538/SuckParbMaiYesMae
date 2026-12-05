@@ -4,7 +4,7 @@ import { newSecret, tokenRowId } from "../oauth/tokens";
 import type { OAuthDeps } from "../oauth/token-endpoint";
 import { createTrip } from "../data/trips";
 import { handleMcp, MAX_BODY_BYTES } from "./protocol";
-import { READS_PER_MINUTE } from "./registry";
+import { READS_PER_MINUTE, WRITES_PER_DAY, WRITES_PER_MINUTE } from "./registry";
 
 /** Conformance (MCP 2026-07-28, Streamable HTTP, plus the legacy initialize era), with real tokens in a fake DB. */
 
@@ -243,7 +243,37 @@ describe("tools", () => {
     expect(fake.tables("members")).toEqual([]);
   });
 
-  it("tools/call: a write through /api/mcp marks its Change history row via claude; one write a minute per grant", async () => {
+  it("rate limit: 10 writes a minute per grant, the 11th is rate_limited; reads keep their own count", async () => {
+    token = connect("trips:read trips:write");
+    // The hit is counted before the arguments are checked, so a refused write still counts.
+    const write = async () => JSON.parse((await call(modern("tools/call", { name: "add_member", arguments: {} }))).body.result.content[0].text);
+    for (let i = 0; i < WRITES_PER_MINUTE; i++) expect((await write()).error).toBe("invalid_input");
+    expect(await write()).toEqual({ error: "rate_limited" });
+    expect((await call(modern("tools/call", { name: "list_trips", arguments: {} }))).body.result.isError).toBe(false);
+  });
+
+  it("rate limit: at most 300 writes a Bangkok day per grant, even spread over many minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      token = connect("trips:read trips:write");
+      // One access token for the whole fake day (a real one lasts an hour).
+      fake.tables("oauth_tokens").at(-1)!.expiresAt = "2027-01-01T00:00:00.000Z";
+      const write = async () => JSON.parse((await call(modern("tools/call", { name: "add_member", arguments: {} }))).body.result.content[0].text);
+      for (let minute = 0; minute < WRITES_PER_DAY / WRITES_PER_MINUTE; minute++) {
+        vi.setSystemTime(new Date(Date.UTC(2026, 11, 5, 1, minute)));
+        for (let i = 0; i < WRITES_PER_MINUTE; i++) expect((await write()).error).toBe("invalid_input");
+      }
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 5, 2, 0)));
+      expect(await write()).toEqual({ error: "rate_limited" });
+      // The next Bangkok day (midnight there is 17:00 UTC) starts again.
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 5, 17, 1)));
+      expect((await write()).error).toBe("invalid_input");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tools/call: a write through /api/mcp marks its Change history row via claude", async () => {
     const owner = { actor: { userId: ME, name: "Guy" }, db: fake.db };
     const { tripId } = await createTrip.execute(owner, {
       details: { name: "ญี่ปุ่น", destination: "Tokyo", startDate: "2027-04-03", endDate: "2027-04-07" },
@@ -257,9 +287,6 @@ describe("tools", () => {
     expect(ok.body.result.isError).toBe(false);
     const rows = fake.tables("change_history").slice(before);
     expect(rows.map((r) => [r.action, r.via])).toEqual([["pool_expense_created", "claude"]]);
-
-    const over = await call(modern("tools/call", { name: "add_member", arguments: { tripId, name: "ป๋อง" } }));
-    expect(JSON.parse(over.body.result.content[0].text)).toEqual({ error: "rate_limited" });
   });
 
   it("tools/call: list_trips returns the person's Trips as structured data and the same JSON as text", async () => {
