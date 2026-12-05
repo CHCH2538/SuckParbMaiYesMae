@@ -51,7 +51,7 @@ describe("createGroupLinkCode", () => {
 
     expect(code).toMatch(/^\d{6}$/);
     expect(new Date(expiresAt).getTime()).toBe(NOW.getTime() + minutes(10));
-    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: false, code: { code, expiresAt } });
+    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: false, code: { code, expiresAt }, closed: false });
     expect((await findTripByLinkCode(fake.db, code))?.trip.id).toBe(tripId);
   });
 
@@ -91,7 +91,7 @@ describe("findTripByLinkCode", () => {
     expect(await findTripByLinkCode(fake.db, "12345")).toBeNull();
     vi.setSystemTime(NOW.getTime() + minutes(10));
     expect(await findTripByLinkCode(fake.db, code)).toBeNull();
-    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: false, code: null });
+    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: false, code: null, closed: false });
 
     vi.setSystemTime(NOW);
     fake.tables("trips")[0]!.closedAt = "2027-05-01T00:00:00.000Z";
@@ -107,7 +107,7 @@ describe("linkGroup", () => {
     const result = await linkGroup.execute(creator(), { code, groupId: GROUP_A });
     expect(result).toMatchObject({ status: "linked", trip: { id: tripId } });
     expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(tripId);
-    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: true, code: null });
+    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: true, code: null, closed: false });
     expect(await findTripByLinkCode(fake.db, code)).toBeNull();
   });
 
@@ -166,6 +166,117 @@ describe("unlinkGroup", () => {
 
     await unlinkGroup.execute(creator(), { tripId });
     expect(await findLinkedTrip(fake.db, GROUP_A)).toBeNull();
-    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: false, code: null });
+    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: false, code: null, closed: false });
+  });
+});
+
+describe("a Closed Trip lets go of its group chat (SUC-28)", () => {
+  const CLOSED_AT = "2027-04-10T03:00:00.000Z";
+  const tripRow = (tripId: string) => fake.tables("trips").find((t) => t.$id === tripId)!;
+
+  /** The creator's Trip, linked to GROUP_A, then Closed. */
+  async function closedLinkedTrip(name = "โตเกียว 5 วัน") {
+    const tripId = await newTrip(name);
+    await linkGroup.execute(creator(), { code: (await createGroupLinkCode.execute(creator(), { tripId })).code, groupId: GROUP_A });
+    tripRow(tripId).closedAt = CLOSED_AT;
+    return tripId;
+  }
+
+  /** แพร's own open Trip. */
+  async function othersTrip() {
+    const { tripId } = await createTrip.execute(other(), {
+      details: { name: "เขาใหญ่ 2 วัน", destination: "Khao Yai", startDate: "2027-06-01", endDate: "2027-06-02" },
+      look: { code: "KYI", theme: { kind: "preset", id: "tomato" }, sticker: "luggage" },
+      promptPayId: "0898765432",
+    });
+    return tripId;
+  }
+
+  it("the Trip creator unlinks it, and nobody else", async () => {
+    const tripId = await closedLinkedTrip();
+    for (const ctx of [other(), as(null)]) await expect(unlinkGroup.execute(ctx, { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(tripId);
+
+    await unlinkGroup.execute(creator(), { tripId });
+    expect(await findLinkedTrip(fake.db, GROUP_A)).toBeNull();
+    expect(tripRow(tripId).closedAt).toBe(CLOSED_AT);
+  });
+
+  it("an archived or being-deleted Trip still refuses, Closed or not", async () => {
+    const tripId = await closedLinkedTrip();
+    tripRow(tripId).archivedAt = CLOSED_AT;
+    await expect(unlinkGroup.execute(creator(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    tripRow(tripId).closedAt = null;
+    await expect(unlinkGroup.execute(creator(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    tripRow(tripId).archivedAt = null;
+    tripRow(tripId).closedAt = CLOSED_AT;
+    tripRow(tripId).deletingAt = CLOSED_AT;
+    await expect(unlinkGroup.execute(creator(), { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(fake.tables("group_links")[0]!.groupId).toBe(GROUP_A);
+  });
+
+  it("checks the Trip again in run: archived after authorize read it, the group stays linked", async () => {
+    const tripId = await closedLinkedTrip();
+    let reads = 0;
+    const db = new Proxy(fake.db, {
+      get(target, prop, receiver) {
+        if (prop !== "getRow") return Reflect.get(target, prop, receiver);
+        return async (args: { tableId: string }) => {
+          // A copy of the row as authorize read it; the stored row is archived just after.
+          const result = structuredClone(await (target.getRow as (a: unknown) => Promise<unknown>)(args));
+          if (args.tableId === "trips" && ++reads === 1) tripRow(tripId).archivedAt = CLOSED_AT;
+          return result;
+        };
+      },
+    });
+    await expect(unlinkGroup.execute({ actor: creator().actor, db }, { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(tripId);
+  });
+
+  it("the panel shows the Trip creator the link, with no code to get; never an archived Trip", async () => {
+    const tripId = await closedLinkedTrip();
+    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: true, code: null, closed: true });
+    expect(await getGroupLinkFor(other(), tripId)).toBeNull();
+    await unlinkGroup.execute(creator(), { tripId });
+    expect(await getGroupLinkFor(creator(), tripId)).toEqual({ isLinked: false, code: null, closed: true });
+    tripRow(tripId).archivedAt = CLOSED_AT;
+    expect(await getGroupLinkFor(creator(), tripId)).toBeNull();
+  });
+
+  it("after the unlink the group links to an open Trip, whoever created it", async () => {
+    const closed = await closedLinkedTrip();
+    await unlinkGroup.execute(creator(), { tripId: closed });
+    const next = await othersTrip();
+    const { code } = await createGroupLinkCode.execute(other(), { tripId: next });
+
+    expect(await linkGroup.execute(other(), { code, groupId: GROUP_A })).toMatchObject({ status: "linked", trip: { id: next } });
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(next);
+  });
+
+  it("its Trip creator's code for their next Trip moves the group there in one step", async () => {
+    const closed = await closedLinkedTrip();
+    const next = await newTrip("เขาใหญ่ 2 วัน");
+    const { code } = await createGroupLinkCode.execute(creator(), { tripId: next });
+
+    expect(await linkGroup.execute(creator(), { code, groupId: GROUP_A })).toMatchObject({ status: "linked", trip: { id: next } });
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(next);
+    expect(fake.tables("group_links").find((r) => r.tripId === closed)!.groupId).toBeNull();
+  });
+
+  it("anyone else's code is refused as taken, until the Closed Trip's creator unlinks", async () => {
+    const closed = await closedLinkedTrip();
+    const { code } = await createGroupLinkCode.execute(other(), { tripId: await othersTrip() });
+
+    expect(await linkGroup.execute(other(), { code, groupId: GROUP_A })).toEqual({ status: "taken", tripName: "โตเกียว 5 วัน" });
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(closed);
+  });
+
+  it("a group on an archived Trip stays taken, even for its own Trip creator", async () => {
+    const archived = await closedLinkedTrip();
+    tripRow(archived).archivedAt = CLOSED_AT;
+    const { code } = await createGroupLinkCode.execute(creator(), { tripId: await newTrip("เขาใหญ่ 2 วัน") });
+
+    expect(await linkGroup.execute(creator(), { code, groupId: GROUP_A })).toEqual({ status: "taken", tripName: "โตเกียว 5 วัน" });
+    expect((await findLinkedTrip(fake.db, GROUP_A))?.id).toBe(archived);
   });
 });

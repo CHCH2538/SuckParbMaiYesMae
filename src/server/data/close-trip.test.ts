@@ -229,7 +229,6 @@ describe("a Closed Trip refuses every change (the write paths SUC-28's audit fou
     () => updatePoolExpense.execute(prae(), { tripId, expenseId, title: "ราเมน", amount: "350", spentOn: "2027-01-11", categoryId: "food", note: "", chargedTo: "all" }),
     () => addExpenseCategory.execute(prae(), { tripId, name: "ของฝาก" }),
     () => turnOffInviteLink.execute(ton(), { tripId }),
-    () => unlinkGroup.execute(ton(), { tripId }),
     () => cancelMoneyHolderRequest.execute(ton(), { tripId }),
     () => declineMoneyHolderRequest.execute(guy(), { tripId }),
     () => linkGroup.execute(ton(), { code, groupId: OTHER_GROUP }),
@@ -253,10 +252,30 @@ describe("a Closed Trip refuses every change (the write paths SUC-28's audit fou
   it("the same writes on the same Trip before it closes are not refused: it is the Close that refuses them", async () => {
     const waiting = await withEverythingWaiting();
     // In order: the first of each pair that undoes the other (cancel/decline, approve/reject, confirm/reject) goes through.
-    const [updateC, updateE, category, inviteOff, unlink, cancel, , link, approve, , confirm, , anyway] = writes(waiting);
-    for (const write of [updateC, updateE, category, inviteOff, unlink, cancel, link, approve, confirm, anyway]) {
+    const [updateC, updateE, category, inviteOff, cancel, , link, approve, , confirm, , anyway] = writes(waiting);
+    for (const write of [updateC, updateE, category, inviteOff, cancel, link, approve, confirm, anyway]) {
       // Past the gate: it may still be refused for its own reasons (the unreadable Slip: nothing owed), never Forbidden.
       expect(await write!().catch((e: unknown) => e)).not.toBeInstanceOf(ForbiddenError);
     }
+  });
+
+  it("lets go of its LINE group, the one change it still takes; a money write after it is still refused", async () => {
+    const waiting = await withEverythingWaiting();
+    const { tripId, collectionId } = waiting;
+    await closeTrip.execute(ton(), { tripId, version: (await viewOf(ton(), tripId)).version, confirmUnsettled: "1" });
+    const groupLinkOf = () => fake.tables("group_links").find((r) => r.tripId === tripId)!;
+    const othersBefore = JSON.stringify(Object.values(TABLES).filter((t) => t !== TABLES.groupLinks).map((t) => fake.tables(t)));
+
+    for (const ctx of [prae(), guy(), stranger()]) await expect(unlinkGroup.execute(ctx, { tripId })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(groupLinkOf().groupId).toBe(GROUP);
+    await unlinkGroup.execute(ton(), { tripId });
+    expect(groupLinkOf().groupId).toBeNull();
+
+    await expect(
+      recordPayment.execute(prae(), { tripId, collectionId, memberId: memberIdOf("Guy"), amount: "500", receivedDate: "2027-01-13", method: "transfer" }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    for (const write of writes(waiting)) await expect(write()).rejects.toBeInstanceOf(ForbiddenError);
+    expect(JSON.stringify(Object.values(TABLES).filter((t) => t !== TABLES.groupLinks).map((t) => fake.tables(t)))).toBe(othersBefore);
+    expect(tripRow(tripId).closedAt).toBe("2027-01-13T03:00:00.000Z");
   });
 });

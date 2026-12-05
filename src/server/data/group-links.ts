@@ -2,9 +2,9 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { ID, Query, type Models } from "node-appwrite";
 import { z } from "zod";
-import { defineMutation, type MutationContext } from "./mutation";
+import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
-import { acceptsChanges, creatorOfOpenTrip, getTripRecord, rowId, type TripRecord } from "./trips";
+import { acceptsChanges, creatorOfOpenTrip, creatorOfTrip, getTripRecord, rowId, type TripRecord } from "./trips";
 
 /**
  * Group links (SUC-16): the LINE group chat a Trip is linked to. The Trip creator gets a one-time
@@ -44,19 +44,35 @@ async function findRow(db: Ctx["db"], column: "tripId" | "groupId" | "code", val
   return row && row[column] === value ? row : null;
 }
 
+/**
+ * The Trip, when the actor is its Trip creator and may let go of its group chat: an open Trip, or a
+ * Closed one (SUC-28). The group link is not a money record, and a Closed Trip can't be reopened, so
+ * without this its group could never link to the next Trip. Archived or being deleted: null.
+ */
+async function creatorWhoMayUnlink(ctx: Ctx, tripId: string): Promise<TripRecord | null> {
+  const trip = await creatorOfTrip(ctx, tripId);
+  return trip && trip.archivedAt === null ? trip : null;
+}
+
 // ---------------------------------------------------------------- reads
 
-/** The app's "ผูกกลุ่ม LINE" panel. Null unless the actor is the Trip creator of an open Trip. */
-export type GroupLinkView = { isLinked: boolean; code: { code: string; expiresAt: string } | null };
+/**
+ * The app's "ผูกกลุ่ม LINE" panel. Null unless the actor is the Trip creator of an open or Closed
+ * Trip. A Closed Trip (`closed`) only shows its link and lets it go: no code.
+ */
+export type GroupLinkView = { isLinked: boolean; code: { code: string; expiresAt: string } | null; closed: boolean };
 
 export async function getGroupLinkFor(ctx: Ctx, tripId: string): Promise<GroupLinkView | null> {
   if (!ctx.actor || !rowId.safeParse(tripId).success) return null;
-  if (!(await creatorOfOpenTrip(ctx, tripId))) return null;
+  const trip = await creatorWhoMayUnlink(ctx, tripId);
+  if (!trip) return null;
+  const closed = trip.closedAt !== null;
   const row = await findRow(ctx.db, "tripId", tripId);
-  if (!row) return { isLinked: false, code: null };
+  if (!row) return { isLinked: false, code: null, closed };
   return {
     isLinked: row.groupId !== null,
-    code: isLive(row) ? { code: row.code!, expiresAt: new Date(row.codeExpiresAt!).toISOString() } : null,
+    code: !closed && isLive(row) ? { code: row.code!, expiresAt: new Date(row.codeExpiresAt!).toISOString() } : null,
+    closed,
   };
 }
 
@@ -115,12 +131,18 @@ export const createGroupLinkCode = defineMutation({
   },
 });
 
-/** The Trip creator unlinks the Trip's group chat. Their next code can link it to any group. */
+/**
+ * The Trip creator unlinks the Trip's group chat. Their next code can link it to any group. Also on a
+ * Closed Trip (SUC-28): the one change a Closed Trip still takes, so its group is free for the next Trip.
+ */
 export const unlinkGroup = defineMutation({
   name: "unlinkGroup",
   input: tripInput,
-  authorize: async (ctx, input) => (await creatorOfOpenTrip(ctx, input.tripId)) !== null,
-  run: async ({ db }, { tripId }) => {
+  authorize: async (ctx, input) => (await creatorWhoMayUnlink(ctx, input.tripId)) !== null,
+  run: async (ctx, { tripId }) => {
+    const { db } = ctx;
+    // Again just before writing: the Trip may have been archived or marked for deletion since authorize.
+    if (!(await creatorWhoMayUnlink(ctx, tripId))) throw new ForbiddenError(unlinkGroup.name);
     const row = await findRow(db, "tripId", tripId);
     if (row?.groupId) await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.groupLinks, rowId: row.$id, data: { groupId: null } });
   },
@@ -132,7 +154,8 @@ export type LinkGroupResult = { status: "linked"; trip: TripRecord } | { status:
  * The bot saw a code in a group chat. Only the Trip creator of the open Trip the live code points to
  * may link. The code is used up on success, so a replayed event is refused and changes nothing. A
  * group already linked to another Trip is refused as "taken", and the code stays usable elsewhere.
- * Linking the Trip again from another group moves the link there.
+ * Linking the Trip again from another group moves the link there. A group on a Closed Trip moves too
+ * when the sender may unlink that Trip (SUC-28): its Trip creator, in one step instead of two.
  */
 export const linkGroup = defineMutation({
   name: "linkGroup",
@@ -142,13 +165,21 @@ export const linkGroup = defineMutation({
     const found = await findTripByLinkCode(ctx.db, input.code);
     return found !== null && found.trip.creatorUserId === ctx.actor.userId;
   },
-  run: async ({ db }, { code, groupId }): Promise<LinkGroupResult> => {
+  run: async (ctx, { code, groupId }): Promise<LinkGroupResult> => {
+    const { db } = ctx;
     const row = (await findRow(db, "code", code))!;
     const taken = async (): Promise<LinkGroupResult | null> => {
       const linked = await findRow(db, "groupId", groupId);
       if (!linked || linked.tripId === row.tripId) return null;
       return { status: "taken", tripName: (await getTripRecord(db, linked.tripId))?.name ?? "" };
     };
+    const linked = await findRow(db, "groupId", groupId);
+    if (linked && linked.tripId !== row.tripId) {
+      const holder = await creatorWhoMayUnlink(ctx, linked.tripId);
+      if (holder && holder.closedAt !== null) {
+        await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.groupLinks, rowId: linked.$id, data: { groupId: null } });
+      }
+    }
     const refused = await taken();
     if (refused) return refused;
     try {

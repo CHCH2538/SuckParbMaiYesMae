@@ -64,13 +64,25 @@ describe("Trip settings (S17)", () => {
     await expect(open()).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
-  it("opens for a Closed or archived Trip with only archive and delete, no look or LINE group (SUC-46)", async () => {
+  it("opens for a Closed or archived Trip with archive and delete and no look (SUC-46)", async () => {
     for (const state of [{ closed: true, group: "closed" as const }, { archived: true }]) {
       getTrip.mockResolvedValueOnce({ ...trip, ...state });
       render(await open());
       expect(screen.queryByLabelText(strings.createTrip.look.code)).toBeNull();
-      expect(screen.queryByRole("link", { name: strings.lineGroup.title })).toBeNull();
       expect(screen.getByText(t.settings.delete)).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("keeps the LINE group row on a Closed Trip, so it can let the group go (SUC-28); never on an archived one", async () => {
+    getTrip.mockResolvedValueOnce({ ...trip, closed: true, group: "closed" });
+    render(await open());
+    expect(screen.getByRole("link", { name: strings.lineGroup.title }).getAttribute("href")).toBe("/trips/t1/line-group");
+    cleanup();
+    for (const state of [{ archived: true }, { closed: true, group: "closed" as const, archived: true }]) {
+      getTrip.mockResolvedValueOnce({ ...trip, ...state });
+      render(await open());
+      expect(screen.queryByRole("link", { name: strings.lineGroup.title })).toBeNull();
       cleanup();
     }
   });

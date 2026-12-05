@@ -93,12 +93,52 @@ describe("setMyPromptPay (SUC-38)", () => {
     expect(Object.keys(stored()[0]!).filter((k) => !k.startsWith("$")).sort()).toEqual(["changedAt", "promptPayId", "userId"]);
 
     await setMyPromptPay.execute(guy(), { promptPayId: "0811111111" });
+    const { changedAt } = stored()[0]!;
     await removeMyPromptPay.execute(prae(), {});
-    expect(stored()).toEqual([expect.objectContaining({ userId: GUY, promptPayId: "0811111111" })]);
-    // Removing when there is none is fine.
+    // The number goes; the row stays with only who and when it last changed, so a number added later is a change.
+    expect(stored()).toEqual([
+      expect.objectContaining({ userId: PRAE, promptPayId: null, changedAt }),
+      expect.objectContaining({ userId: GUY, promptPayId: "0811111111" }),
+    ]);
+    // Removing twice, or when there was never one, is fine.
     await removeMyPromptPay.execute(prae(), {});
+    await removeMyPromptPay.execute(as({ userId: OUTSIDER, name: "คนนอก" }), {});
     await expect(removeMyPromptPay.execute(as(null), {})).rejects.toBeInstanceOf(ForbiddenError);
-    expect(stored()).toHaveLength(1);
+    expect(stored()).toHaveLength(2);
+    expect(stored()[0]).toMatchObject({ userId: PRAE, promptPayId: null, changedAt });
+  });
+
+  it("a first save is `saved`; after a removal any save is `changed`, the same number too", async () => {
+    expect(await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE })).toBe("saved");
+    await removeMyPromptPay.execute(prae(), {});
+    expect(await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE })).toBe("changed");
+    expect(stored()).toEqual([expect.objectContaining({ userId: PRAE, promptPayId: PRAE_PHONE, changedAt: expect.any(String) })]);
+    // The number back on file is `same` again.
+    expect(await codesOf(setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE }))).toEqual(["same"]);
+  });
+
+  it("a second tab that saved first, or one whose number was removed, is changed through the unique index", async () => {
+    // Both tabs read no row; the other tab's create lands first, so this one's create is refused (409).
+    const otherTab = (promptPayId: string | null): MutationContext["db"] => {
+      let first = true;
+      return new Proxy(fake.db, {
+        get(target, prop, receiver) {
+          if (prop !== "listRows") return Reflect.get(target, prop, receiver);
+          return async (args: unknown) => {
+            if (!first) return (target.listRows as (a: unknown) => Promise<unknown>)(args);
+            first = false;
+            stored().push({ $id: "other-tab", userId: PRAE, promptPayId, changedAt: null });
+            return { rows: [], total: 0 };
+          };
+        },
+      });
+    };
+    expect(await setMyPromptPay.execute({ actor: prae().actor, db: otherTab(PRAE_PHONE) }, { promptPayId: PRAE_NATIONAL_ID })).toBe("changed");
+    expect(stored()).toEqual([expect.objectContaining({ $id: "other-tab", promptPayId: PRAE_NATIONAL_ID, changedAt: expect.any(String) })]);
+
+    fake = fakeTablesDb();
+    expect(await setMyPromptPay.execute({ actor: prae().actor, db: otherTab(null) }, { promptPayId: PRAE_PHONE })).toBe("changed");
+    expect(stored()).toEqual([expect.objectContaining({ $id: "other-tab", promptPayId: PRAE_PHONE, changedAt: expect.any(String) })]);
   });
 
   it("says whether it was a first save or a change, and refuses the same number again as `same`", async () => {
@@ -138,6 +178,12 @@ describe("getMyPromptPayFor", () => {
     expect(await getMyPromptPayFor(prae())).toEqual({ kind: "phone", masked: "xxx-xxx-5432", last4: "5432" });
     expect(await getMyPromptPayFor(guy())).toBeNull();
     expect(await getMyPromptPayFor(as(null))).toBeNull();
+  });
+
+  it("shows none once the actor removed theirs", async () => {
+    await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE });
+    await removeMyPromptPay.execute(prae(), {});
+    expect(await getMyPromptPayFor(prae())).toBeNull();
   });
 });
 
@@ -265,6 +311,30 @@ describe("getPayeeAccountChangedFor: SUC-48's notice, for a transfer to a Member
   it("says nothing for a first save", async () => {
     const { tripId } = await owed();
     expect(await getPayeeAccountChangedFor(guy(), tripId, "m-prae", SETTLING, Date.parse("2027-04-02T03:00:00Z"))).toBeNull();
+  });
+
+  it("a number added after removing the old one is a change: the payer is told", async () => {
+    const { tripId } = await owed();
+    vi.setSystemTime(new Date("2027-04-08T03:00:00Z"));
+    await removeMyPromptPay.execute(prae(), {});
+    expect(await setMyPromptPay.execute(prae(), { promptPayId: PRAE_NATIONAL_ID })).toBe("changed");
+    const now = Date.parse("2027-04-09T03:00:00Z");
+    expect(await getPayeeAccountChangedFor(guy(), tripId, "m-prae", SETTLING, now)).toEqual({ holderName: "แพร", changedOn: "2027-04-08" });
+  });
+
+  it("the same number added again after removing it is a change too: a number was there before", async () => {
+    const { tripId } = await owed();
+    vi.setSystemTime(new Date("2027-04-08T03:00:00Z"));
+    await removeMyPromptPay.execute(prae(), {});
+    expect(await setMyPromptPay.execute(prae(), { promptPayId: PRAE_PHONE })).toBe("changed");
+    const now = Date.parse("2027-04-09T03:00:00Z");
+    expect(await getPayeeAccountChangedFor(guy(), tripId, "m-prae", SETTLING, now)).toEqual({ holderName: "แพร", changedOn: "2027-04-08" });
+  });
+
+  it("says nothing once the number is removed, though it changed lately: there is no number to pay", async () => {
+    const { tripId } = await owed("2027-04-08T03:00:00Z");
+    await removeMyPromptPay.execute(prae(), {});
+    expect(await getPayeeAccountChangedFor(guy(), tripId, "m-prae", SETTLING, Date.parse("2027-04-09T03:00:00Z"))).toBeNull();
   });
 
   it("passes the same gate as the QR: nothing for a non-payer, outside the Settling phase, or for anyone else", async () => {
