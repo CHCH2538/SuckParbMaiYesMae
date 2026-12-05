@@ -2,7 +2,9 @@
 import { BedDouble, CupSoda, Shapes, Tag, Ticket, TrainFront, Utensils, type LucideIcon } from "lucide-react";
 import { formatBaht, type Satang } from "@/domain/money";
 import { shareRange, type Share } from "@/domain/split";
-import { format, getStrings, type Strings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
+import type { Strings } from "@/strings";
 import type { DefaultCategoryKey, ExpenseCategory, ExpenseMember } from "./types";
 
 const CATEGORY_ICONS: Record<DefaultCategoryKey, LucideIcon> = {

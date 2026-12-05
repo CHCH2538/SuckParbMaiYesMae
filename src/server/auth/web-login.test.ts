@@ -69,7 +69,7 @@ describe("web sign-in with the /start cookie (the usual browser)", () => {
     expect(row!.$id).toBe(loginRequestId(state));
     expect(JSON.stringify(row)).not.toContain(state);
 
-    expect(await back({ state, code: "the-code" }, cookie)).toEqual({ outcome: "signed-in", returnTo: "/join/abc" });
+    expect(await back({ state, code: "the-code" }, cookie)).toEqual({ outcome: "signed-in", returnTo: "/join/abc", freshNotProven: false });
     expect(started).toEqual([FRIEND]);
     expect(verified[0]).toMatchObject({ code: "the-code", nonce: row!.nonce, codeVerifier: row!.codeVerifier, redirectUri: `${ORIGIN}/auth/line/callback` });
     expect(fake.tables("login_requests")).toHaveLength(0);
@@ -96,6 +96,8 @@ describe("a fresh sign-in (SUC-48)", () => {
     expect(await back({ state: url.searchParams.get("state")!, code: "c" }, cookieValue)).toEqual({
       outcome: "signed-in",
       returnTo: "/trips/t1/promptpay?from=settings",
+      // The default test amr is lineautologin: signed in, but not proven fresh.
+      freshNotProven: true,
     });
     expect(started).toEqual([FRIEND]);
   });
@@ -169,6 +171,20 @@ describe("which new sessions are fresh (SUC-59)", () => {
     await confirmPendingSignIn(forced.pendingId, deps());
     await confirmPendingSignIn(auto.pendingId, deps());
     expect(freshness).toEqual([true, false]);
+  });
+
+  it("tells the callback when a forced login came back unproven, so the screen can offer the phone's browser", async () => {
+    amr = ["lineautologin"];
+    const weak = await back({ state: (await forcedStart()).state, code: "c" }, undefined);
+    expect(weak).toMatchObject({ outcome: "confirm", freshNotProven: true });
+    const { state, cookie } = await forcedStart();
+    expect(await back({ state, code: "c" }, cookie)).toMatchObject({ outcome: "signed-in", freshNotProven: true });
+
+    amr = ["pwd"];
+    const proven = await forcedStart();
+    expect(await back({ state: proven.state, code: "c" }, proven.cookie)).toMatchObject({ freshNotProven: false });
+    const ordinary = await start();
+    expect(await back({ state: ordinary.state, code: "c" }, ordinary.cookie)).toMatchObject({ freshNotProven: false });
   });
 
   it("logs which sign-in method LINE reported when a forced login isn't proven, from a fixed list only", async () => {

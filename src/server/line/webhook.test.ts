@@ -10,6 +10,7 @@ import type { LineMessage } from "./client";
 import { appLinks } from "./links";
 import { handleLineEvents, type BotDeps } from "./webhook";
 import { getStrings } from "@/strings";
+import type { Locale } from "@/strings/locale";
 
 // Obviously fake LINE IDs and tokens.
 const CREATOR: Actor = { userId: "U0123456789abcdef0123456789abcdef", name: "ต้น" };
@@ -25,11 +26,14 @@ const NOW = new Date("2027-01-10T03:00:00.000Z");
 let fake = fakeTablesDb();
 let replies: Array<{ replyToken: string; messages: LineMessage[] }> = [];
 const accounts = new Map([CREATOR, MEMBER, OUTSIDER].map((a) => [a.userId, a]));
+/** Each person's saved language (SUC-30); Thai when absent. */
+let languages = new Map<string, Locale>();
 
 const deps = (withLiff = true): BotDeps => ({
   db: fake.db,
   line: { reply: async (replyToken, messages) => void replies.push({ replyToken, messages }), content: async () => "too_big" },
   findActor: async (lineUserId) => accounts.get(lineUserId) ?? null,
+  localeOf: async (lineUserId) => languages.get(lineUserId) ?? "th",
   links: appLinks({ liffId: withLiff ? "1234567890-AbCdEfGh" : undefined, origin: "https://trippuan.example" }),
   slips: { images: fakeSlipImages().images, check: async () => ({ qr: "unreadable" }) },
 });
@@ -65,6 +69,7 @@ const json = () => JSON.stringify(lastReply().messages);
 beforeEach(() => {
   fake = fakeTablesDb();
   replies = [];
+  languages = new Map();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
 });
@@ -275,6 +280,45 @@ describe("app link", () => {
   it("in a 1:1 chat, sends someone who never signed in the sign-in link", async () => {
     await handleLineEvents(deps(), [text("app", { userId: STRANGER_ID })]);
     expect(altText()).toContain("เข้าสู่ระบบ");
+  });
+});
+
+describe("reply language (SUC-30)", () => {
+  async function englishMemberInLinkedTrip() {
+    const tripId = await newTrip();
+    await addMember(tripId, MEMBER);
+    await linkGroup.execute(as(CREATOR), { code: await codeFor(tripId), groupId: GROUP_A });
+    languages.set(MEMBER.userId, "en");
+    return tripId;
+  }
+
+  it("answers a 1:1 keyword in the sender's language, with English dates, and takes the English keyword", async () => {
+    await englishMemberInLinkedTrip();
+    for (const word of ["App", "แอป"]) {
+      await handleLineEvents(deps(), [text(word, { userId: MEMBER.userId })]);
+      expect(altText()).toBe("Open “โตเกียว 5 วัน” in the app (3–7 Apr · 2 people)");
+    }
+  });
+
+  it("answers a 1:1 message it doesn't know in the sender's language, naming the English keywords", async () => {
+    await englishMemberInLinkedTrip();
+    await handleLineEvents(deps(), [text("hello?", { userId: MEMBER.userId })]);
+    expect(altText()).toMatch(/^The bot only answers these words: /);
+    expect(altText()).toContain("Pool wallet");
+  });
+
+  it("keeps a group reply Thai, even to someone who reads the app in English", async () => {
+    await englishMemberInLinkedTrip();
+    await handleLineEvents(deps(), [text("แอป", { userId: MEMBER.userId, groupId: GROUP_A })]);
+    expect(altText()).toBe("เปิดทริป “โตเกียว 5 วัน” ในแอป (3–7 เม.ย. · 2 คน)");
+  });
+
+  it("answers each person in their own language when their events arrive together", async () => {
+    await englishMemberInLinkedTrip();
+    await handleLineEvents(deps(), [text("hello?", { userId: MEMBER.userId }, "r-en"), text("hello?", { userId: CREATOR.userId }, "r-th")]);
+    const alt = (token: string) => replies.find((r) => r.replyToken === token)!.messages[0]!.altText as string;
+    expect(alt("r-en")).toMatch(/^The bot only answers these words: /);
+    expect(alt("r-th")).not.toMatch(/^The bot/);
   });
 });
 

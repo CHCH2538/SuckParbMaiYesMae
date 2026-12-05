@@ -3,9 +3,9 @@
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Banner, Button, Field, TopBar } from "@/components/tp";
-import { formatThaiDateRange, thaiDateLabel } from "@/domain/thai-date";
+import { dateLabel, formatDateRange } from "@/domain/dates";
 import { followDestination } from "@/domain/trip-code";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { LookPicker } from "../../_components/look-picker";
 import { toTripLook } from "../../_components/look-draft";
 import { emptyPromptPayEntry, type ReadQr } from "../../_components/promptpay-entry";
@@ -25,7 +25,7 @@ import {
 import { fieldErrorText } from "./field-error-text";
 import { MoneyStep } from "./money-step";
 import { stepsBack, useStepHistory } from "./step-history";
-import { useStrings } from "@/strings/client";
+import { useLocale, useStrings } from "@/strings/client";
 
 const EMPTY: CreateTripDraft = {
   details: { name: "", destination: "", startDate: "", endDate: "" },
@@ -50,6 +50,7 @@ export function CreateTripForm({
   maxOpenTrips: number;
   readQr?: ReadQr;
 }) {
+  const locale = useLocale();
   const strings = useStrings();
   const t = strings.createTrip;
   const [draft, setDraft] = useState(EMPTY);
@@ -146,7 +147,7 @@ export function CreateTripForm({
   };
 
   const { name, destination, startDate, endDate } = draft.details;
-  const dates = startDate && endDate ? `${formatThaiDateRange(startDate, endDate)} · ` : "";
+  const dates = startDate && endDate ? `${formatDateRange(startDate, endDate, locale)} · ` : "";
 
   return (
     <div ref={topRef} className="scroll-mt-4 py-2">
@@ -193,8 +194,8 @@ export function CreateTripForm({
           <>
             <Field label={t.details.name} value={name} maxLength={60} placeholder={t.details.namePlaceholder} onChange={(e) => setDetail("name", e.target.value)} error={errorFor("name")} />
             <Field label={t.details.destination} value={destination} maxLength={60} placeholder={t.details.destinationPlaceholder} onChange={(e) => setDetail("destination", e.target.value)} error={errorFor("destination")} />
-            <Field label={t.details.startDate} type="date" value={startDate} onChange={(e) => setDetail("startDate", e.target.value)} help={thaiDateLabel(startDate)} error={errorFor("startDate")} />
-            <Field label={t.details.endDate} type="date" value={endDate} min={startDate || undefined} onChange={(e) => setDetail("endDate", e.target.value)} help={thaiDateLabel(endDate)} error={errorFor("endDate")} />
+            <Field label={t.details.startDate} type="date" value={startDate} onChange={(e) => setDetail("startDate", e.target.value)} help={dateLabel(startDate, locale)} error={errorFor("startDate")} />
+            <Field label={t.details.endDate} type="date" value={endDate} min={startDate || undefined} onChange={(e) => setDetail("endDate", e.target.value)} help={dateLabel(endDate, locale)} error={errorFor("endDate")} />
           </>
         ) : step === "look" ? (
           <>

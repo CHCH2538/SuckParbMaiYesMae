@@ -1,10 +1,11 @@
 import { Landmark, RefreshCw } from "lucide-react";
 import { Avatar, Banner, Icon, Pill } from "@/components/tp";
-import { formatThaiDate } from "@/domain/thai-date";
+import { formatDate } from "@/domain/dates";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import type { getStrings } from "@/strings";
 import type { SettlementParty, SettlementStatus } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 type Strings = ReturnType<typeof getStrings>["settlement"];
 
@@ -41,6 +42,7 @@ export function TransferStatus({ status }: { status: SettlementStatus }) {
 
 /** A record changed after the Settlement was made. Sun, like any wait: nothing is wrong, nothing was lost. */
 export function RecalculatedNotice({ on, className }: { on: string; className?: string }) {
+  const locale = useLocale();
   const t = useStrings().settlement.recalculated;
-  return <Banner variant="info" icon={RefreshCw} title={format(t.title, { date: formatThaiDate(on) })} body={t.body} className={className} />;
+  return <Banner variant="info" icon={RefreshCw} title={format(t.title, { date: formatDate(on, locale) })} body={t.body} className={className} />;
 }

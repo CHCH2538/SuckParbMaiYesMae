@@ -1,6 +1,6 @@
 import { Plug } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
+import { getStrings } from "@/strings/thai";
 import { Pill } from "./pill";
 
 export type ViaClaudeLabelProps = {

@@ -1,5 +1,5 @@
 import type { SlipToReview } from "@/server/data/slip-review";
-import { getStrings } from "@/strings";
+import { getStrings } from "@/strings/thai";
 
 /** Why the Money holder can only reject a Slip, in the order one Warning wins when several apply. */
 export type SlipBlocker = "earlierHolder" | "removedMember" | "settling";

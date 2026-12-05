@@ -5,12 +5,14 @@ import { Check, Clock, ScanLine, X } from "lucide-react";
 import { Amount, Icon, Pill, Reason, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { hasOwnCollectionName } from "@/domain/collection-name";
-import { format, getStrings, type Strings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
+import type { Strings } from "@/strings";
 import { CelebrateOnce } from "./celebrate-once";
-import { formatThaiTime } from "@/domain/thai-date";
+import { formatTime } from "@/domain/dates";
 import { SlipDetails, SlipGlyph, SlipResult, SlipThumb, safeSlipSrc } from "./slip-result";
 import type { SlipContext, SlipState } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 export type SlipStatusProps = SlipContext & {
   slip: Exclude<SlipState, { status: "none" }>;
@@ -26,6 +28,7 @@ export function collectionLabel(collectionNumber: number, collectionName: string
 }
 
 export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: SlipStatusProps) {
+  const locale = useLocale();
   const t = useStrings().slip;
   const holder = context.holder.displayName;
   const collection = collectionLabel(context.collectionNumber, context.collectionName, t);
@@ -57,7 +60,7 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
         <SlipDetails
           rows={[
             { label: t.kvCollection, value: collection },
-            { label: t.kvSent, value: formatThaiTime(slip.sentAt, context.today) },
+            { label: t.kvSent, value: formatTime(slip.sentAt, context.today, locale) },
             ...(src ? [{ label: t.kvSlip, value: <span className="flex justify-end"><SlipThumb src={src} alt={format(t.sentAlt, { collection })} size="sm" /></span> }] : []),
           ]}
         />
@@ -74,7 +77,7 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
         body={
           <>
             <Amount satang={slip.satang} size="inline" className="font-bold text-ink" />{" "}
-            {format(t.confirmedBody, { time: formatThaiTime(slip.confirmedAt, context.today) })}
+            {format(t.confirmedBody, { time: formatTime(slip.confirmedAt, context.today, locale) })}
           </>
         }
         actions={
@@ -133,7 +136,7 @@ export function SlipStatus({ slip, newSlipHref, localPreviewSrc, ...context }: S
         heading={!decider ? t.reasonNoName : decider === holder ? undefined : format(t.reasonFromEarlier, { name: decider })}
       />
       <p className="m-0 mt-2 text-small text-ink-muted">
-        {format(t.rejectedAt, { time: formatThaiTime(slip.rejectedAt, context.today) })}
+        {format(t.rejectedAt, { time: formatTime(slip.rejectedAt, context.today, locale) })}
       </p>
       <p className="m-0 mt-2 text-small text-ink-muted">{format(t.rejectedHelp, { name: holder })}</p>
     </SlipResult>

@@ -2,11 +2,12 @@ import Link from "next/link";
 import { Archive, CalendarDays, ChevronDown, Clock, Lock, Plus, Settings } from "lucide-react";
 import { buttonVariants, Icon, IconButton, LinkPendingTurn, Pill, PoolHero, Sticker, tripStyle } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
-import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
+import { formatDate, formatDateRange } from "@/domain/dates";
 import { resolveTripColors, switcherLens } from "@/domain/trip-theme";
 import { format, getStrings } from "@/strings";
 import type { HomeBalance, HomePool, HomeTrip, PhaseInfo } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
+import type { Locale } from "@/strings/locale";
 
 export type TripHomeHeroProps = {
   trip: HomeTrip;
@@ -73,11 +74,11 @@ type Figures = {
 };
 
 /** The Pool part of the hero: label, big number, progress and the line under it, by phase. */
-function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | null, t: Strings, heroUnsettled: string, closedUnsettled = 0): Figures {
+function poolFigures(info: PhaseInfo, pool: HomePool, balance: HomeBalance | null, t: Strings, heroUnsettled: string, locale: Locale, closedUnsettled = 0): Figures {
   const b = formatBaht;
   if (info.phase === "closed") {
     return {
-      label: format(t.hero.closed, { date: formatThaiDate(info.closedOn) }),
+      label: format(t.hero.closed, { date: formatDate(info.closedOn, locale) }),
       satang: 0,
       value:
         closedUnsettled > 0
@@ -134,9 +135,10 @@ export function TripHomeHero({
   addExpenseHref,
   closedUnsettled = 0,
 }: TripHomeHeroProps) {
+  const locale = useLocale();
   const strings = useStrings();
   const t = strings.tripHome;
-  const figures = poolFigures(phaseInfo, pool, balance, t, strings.closeTrip.closed.heroUnsettled, closedUnsettled);
+  const figures = poolFigures(phaseInfo, pool, balance, t, strings.closeTrip.closed.heroUnsettled, locale, closedUnsettled);
   // The switcher's lens: white over light Trip colours, navy smoke over dark ones, in light and dark mode
   // alike, so it only ever adds contrast to the name on it (trip-theme.test.ts checks every colour).
   const lens = switcherLens(resolveTripColors(trip.look.theme));
@@ -198,7 +200,7 @@ export function TripHomeHero({
         <p className="m-0 mt-2.5 text-[14px] leading-[1.45] font-medium">
           {format(t.meta, {
             destination: trip.destination,
-            dates: formatThaiDateRange(trip.startDate, trip.endDate),
+            dates: formatDateRange(trip.startDate, trip.endDate, locale),
             count: trip.memberCount,
           })}
         </p>

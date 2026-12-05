@@ -32,6 +32,17 @@ export function provesFreshLogin(forceLogin: boolean, amr: readonly string[]): b
   return forceLogin && amr.some((method) => PROVING_METHODS.has(method));
 }
 
+/**
+ * Safety net (SUC-59): the callback sets this httpOnly cookie when a forced login came back unproven
+ * (typically auto login inside the LINE app), and clears it after a proven one. It only picks which
+ * message FreshSignIn shows (open the phone's browser instead); it grants nothing, so a forged one is harmless.
+ */
+export const FRESH_NOT_PROVEN_COOKIE = "tp_fresh_not_proven";
+export const FRESH_NOT_PROVEN_MAX_AGE_SECONDS = FRESH_SIGN_IN_MINUTES * 60;
+
+/** LINE's in-app browser names itself `Line/<version>` in its user agent. */
+export const isInLineApp = (userAgent: string | null | undefined): boolean => /\bLine\//.test(userAgent ?? "");
+
 /** The issue code a mutation refuses with when the sign-in is too old. */
 export const FRESH_SIGN_IN_ISSUE = "reauth";
 

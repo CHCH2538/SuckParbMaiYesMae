@@ -6,6 +6,7 @@ import {
   PENDING_SIGN_IN_MAX_AGE_SECONDS,
   PENDING_SIGN_IN_PAGE,
 } from "@/server/auth/login-request";
+import { FRESH_NOT_PROVEN_COOKIE, FRESH_NOT_PROVEN_MAX_AGE_SECONDS } from "@/server/auth/fresh-sign-in";
 import { completeWebLogin } from "@/server/auth/web-login";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,21 @@ export async function GET(request: NextRequest) {
 
   const response = NextResponse.redirect(target, 303);
   response.cookies.delete({ name: LOGIN_REQUEST_COOKIE, path: "/auth/line" });
+  // SUC-59 safety net: remember an unproven forced login for the screen's message (set only from the
+  // verified result, never from this request's query). The confirm hop opens the session in this same browser.
+  if (result.outcome === "signed-in" || result.outcome === "confirm") {
+    if (result.freshNotProven) {
+      response.cookies.set(FRESH_NOT_PROVEN_COOKIE, "1", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: FRESH_NOT_PROVEN_MAX_AGE_SECONDS,
+      });
+    } else {
+      response.cookies.delete({ name: FRESH_NOT_PROVEN_COOKIE, path: "/" });
+    }
+  }
   if (result.outcome === "confirm") {
     response.cookies.set(PENDING_SIGN_IN_COOKIE, result.pendingId, {
       httpOnly: true,

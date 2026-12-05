@@ -5,12 +5,12 @@ import type { ReactNode } from "react";
 import { Check, History, Pencil, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, List, ListRow, Pill, RowIcon, Section, TopBar } from "@/components/tp";
 import type { Satang } from "@/domain/money";
-import { formatThaiDate, formatThaiTime } from "@/domain/thai-date";
+import { formatDate, formatTime } from "@/domain/dates";
 import { format } from "@/strings";
 import { LeftPill } from "../../../_components/left-pill";
 import { categoryIcon, memberLabel, perPersonText } from "./expense-format";
 import type { ExpenseCategory, ExpenseMember } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 export type ExpenseDetailProps = {
   expense: {
@@ -64,11 +64,12 @@ function DangerIcon() {
 
 /** S13: one Pool expense. What it was, how it was split and each Member's share; manage links for the creator or holder. */
 export function ExpenseDetail({ expense, manage, historyHref, backHref, receiptSlot }: ExpenseDetailProps) {
+  const locale = useLocale();
   const t = useStrings().expenses.detail;
   const count = expense.shares.length;
   const perPerson = count > 0 ? perPersonText(expense.shares.map((s) => ({ memberId: s.member.memberId, satang: s.satang }))) : null;
   // "" never matches a day, so the time always carries its day: "4 เม.ย. 12:40 น.".
-  const recordedAt = formatThaiTime(expense.recordedAt, "");
+  const recordedAt = formatTime(expense.recordedAt, "", locale);
 
   return (
     <div>
@@ -99,7 +100,7 @@ export function ExpenseDetail({ expense, manage, historyHref, backHref, receiptS
 
       <dl className="m-0 mt-4 border-t-2 border-ink">
         <Fact label={t.recordedBy}>{format(t.recordedByValue, { name: memberLabel(expense.recordedBy), time: recordedAt })}</Fact>
-        <Fact label={t.spentOn}>{formatThaiDate(expense.spentOn)}</Fact>
+        <Fact label={t.spentOn}>{formatDate(expense.spentOn, locale)}</Fact>
         <Fact label={t.category}>{expense.category.name}</Fact>
         <Fact label={t.paidFrom}>{t.pool}</Fact>
         <Fact label={t.split}>{expense.chargedToAll

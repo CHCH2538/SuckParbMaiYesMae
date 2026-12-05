@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { Check, X } from "lucide-react";
-import { Banner, Button, Field, LineSignInLink, Section, Toast } from "@/components/tp";
+import { Banner, Button, buttonVariants, Field, LineSignInLink, Section, Toast } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { acceptMoneyHolderAction, declineMoneyHolderRequestAction } from "../actions";
 import { useStrings } from "@/strings/client";
 
@@ -14,6 +14,11 @@ type Props = {
   request: { requestedBy: string; currentHolder: string } | null;
   /** A fresh LINE sign-in that comes back to this screen (fresh-sign-in.ts, built on the server). */
   reauthHref: string;
+  /**
+   * SUC-59 safety net, from the server: the last forced LINE login came back without a password or QR.
+   * Shown straight away; inside LINE the LINE button is replaced by the phone-browser link (no loop).
+   */
+  notProven?: { openInPhoneBrowserUrl: string | null };
 };
 
 /**
@@ -22,7 +27,7 @@ type Props = {
  * accept; nothing changes until they do. The ID goes to the server only, never into a URL. Stays
  * mounted with no request so its toast outlives the refresh that removes the prompt.
  */
-export function HolderRequest({ tripId, request, reauthHref }: Props) {
+export function HolderRequest({ tripId, request, reauthHref, notProven }: Props) {
   const t = useStrings();
   const r = t.members.request;
   const money = t.createTrip.money;
@@ -32,7 +37,7 @@ export function HolderRequest({ tripId, request, reauthHref }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   /** Accepting sets where Pool money goes: refused (`reauth`) on a LINE sign-in too old (SUC-48). */
-  const [needsLine, setNeedsLine] = useState(false);
+  const [needsLine, setNeedsLine] = useState(notProven !== undefined);
   const [pending, startTransition] = useTransition();
   /** Which answer is being sent: only that button spins, the other waits. */
   const [running, setRunning] = useState<"accept" | "decline" | null>(null);
@@ -79,8 +84,22 @@ export function HolderRequest({ tripId, request, reauthHref }: Props) {
           {error ? <Banner live="alert" title={error} className="mt-3" /> : null}
           {needsLine ? (
             <div className="mt-3 flex flex-col gap-3">
-              <Banner variant="info" title={t.reauth.title} body={r.reauth} />
-              <LineSignInLink href={reauthHref} label={t.reauth.button} busyLabel={t.reauth.busy} />
+              {notProven ? (
+                <Banner
+                  variant="info"
+                  title={t.reauth.notProven.title}
+                  body={notProven.openInPhoneBrowserUrl ? t.reauth.notProven.inLine : t.reauth.notProven.outside}
+                />
+              ) : (
+                <Banner variant="info" title={t.reauth.title} body={r.reauth} />
+              )}
+              {notProven?.openInPhoneBrowserUrl ? (
+                <a href={notProven.openInPhoneBrowserUrl} className={buttonVariants({ variant: "primary", block: true })}>
+                  {t.reauth.notProven.openInBrowser}
+                </a>
+              ) : (
+                <LineSignInLink href={reauthHref} label={t.reauth.button} busyLabel={t.reauth.busy} />
+              )}
             </div>
           ) : null}
           <Field

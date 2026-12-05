@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type ReactNode } 
 import { Camera, Check, Lock, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button, Icon } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { format, type Strings } from "@/strings";
+import { format } from "@/strings/format";
+import type { Strings } from "@/strings";
 import { ReceiptThumb } from "./receipt-viewer";
 import { useStrings } from "@/strings/client";
 

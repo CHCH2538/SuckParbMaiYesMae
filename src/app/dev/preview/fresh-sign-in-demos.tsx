@@ -52,6 +52,18 @@ export function FreshSignInDemos() {
         </Screen>
       </State>
 
+      <State label="SUC-59 back from LINE inside the LINE app, no password or QR asked (notProven): one link to the phone's browser, no LINE button">
+        <Screen>
+          <FreshSignIn reason="promptpay" startUrl={START} cancelHref={CANCEL} notProven={{ openInPhoneBrowserUrl: START }} />
+        </Screen>
+      </State>
+
+      <State label="SUC-59 the same outside the LINE app (notProven, no phone-browser link): message, LINE button stays">
+        <Screen>
+          <FreshSignIn reason="promptpay" startUrl={START} cancelHref={CANCEL} notProven={{ openInPhoneBrowserUrl: null }} />
+        </Screen>
+      </State>
+
       <State label="back from LINE, signed in: the banner over the change form, once">
         <Screen>
           <FreshSignInDone reason="promptpay" />

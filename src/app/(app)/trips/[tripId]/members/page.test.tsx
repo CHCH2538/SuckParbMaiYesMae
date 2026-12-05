@@ -9,6 +9,8 @@ import type { MaskedPromptPayId } from "@/domain/promptpay-id";
 vi.mock("next/navigation", () => ({ notFound: vi.fn(), useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "ต้น" })) }));
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({}) }));
+// No unproven forced login (SUC-59): the usual fresh sign-in prompt. Covered in holder-request.test.tsx.
+vi.mock("@/server/auth/fresh-sign-in-retry", () => ({ freshSignInRetryFor: async () => undefined }));
 vi.mock("./actions", () => ({
   addNameOnlyMemberAction: vi.fn(),
   removeMemberAction: vi.fn(),

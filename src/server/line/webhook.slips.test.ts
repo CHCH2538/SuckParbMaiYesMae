@@ -63,6 +63,7 @@ const deps = (): BotDeps => ({
     },
   },
   findActor: async (lineUserId) => accounts.get(lineUserId) ?? null,
+  localeOf: async () => "th",
   links: appLinks({ liffId: "1234567890-AbCdEfGh", origin: "https://trippuan.example" }),
   slips: slipDeps(),
 });

@@ -7,12 +7,12 @@ import type { CSSProperties, Ref } from "react";
 import { ChevronRight } from "lucide-react";
 import { Amount, Icon } from "@/components/tp";
 import { formatBaht, type Satang } from "@/domain/money";
-import { formatThaiDate, formatThaiDateRange } from "@/domain/thai-date";
+import { formatDate, formatDateRange } from "@/domain/dates";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { barPercent, categoryRows, DAY_FULL_MAX, daySeries, sortCategories, wholePercents, type DayPoint } from "./spending-model";
 import type { SpendingCategory, SpendingDay } from "./types";
-import { useStrings } from "@/strings/use-strings";
+import { useLocale, useStrings } from "@/strings/use-strings";
 
 const OUTLINE = "shadow-[inset_0_0_0_2px_var(--color-ink)]";
 
@@ -111,6 +111,7 @@ function compactLabel(point: DayPoint, index: number, count: number): string {
  * the key) so 14 days still fit 320px. The dashed line is the daily average so far, named in the key.
  */
 export function SpendingByDay({ days, today, beforeTripSatang = 0 }: SpendingByDayProps) {
+  const locale = useLocale();
   const t = useStrings().spending;
   const s = daySeries(days, today);
   const n = s.points.length;
@@ -119,13 +120,13 @@ export function SpendingByDay({ days, today, beforeTripSatang = 0 }: SpendingByD
   const H = compact ? PLOT.compact : PLOT.full;
   const px = (satang: Satang) => Math.round((barPercent(satang, s.maxSatang) / 100) * H);
   const cols: CSSProperties = { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
-  const range = formatThaiDateRange(s.points[0]!.date, s.points[n - 1]!.date);
+  const range = formatDateRange(s.points[0]!.date, s.points[n - 1]!.date, locale);
   const todayIndex = s.points.findIndex((p) => p.state === "today");
   const showAverage = s.sofar >= 2 && s.maxSatang > 0;
 
   const series = s.points
     .map((p) => {
-      const values = { date: formatThaiDate(p.date), amount: formatBaht(p.satang) };
+      const values = { date: formatDate(p.date, locale), amount: formatBaht(p.satang) };
       return format(p.state === "future" ? t.day.pointFuture : p.state === "today" ? t.day.pointToday : t.day.pointPast, values);
     })
     .join(", ");
@@ -173,7 +174,7 @@ export function SpendingByDay({ days, today, beforeTripSatang = 0 }: SpendingByD
               key={p.date}
               className={cn("min-w-0 whitespace-nowrap", p.state === "future" && "text-ink-muted", p.state === "today" && "font-bold")}
             >
-              {compact ? compactLabel(p, i, n) : formatThaiDate(p.date)}
+              {compact ? compactLabel(p, i, n) : formatDate(p.date, locale)}
             </span>
           ))}
         </div>
@@ -200,7 +201,7 @@ export function SpendingByDay({ days, today, beforeTripSatang = 0 }: SpendingByD
       ) : null}
       {compact && s.highest ? (
         <p className="m-0 mt-1.5 text-small">
-          {format(t.day.highest, { date: formatThaiDate(s.highest.date), amount: formatBaht(s.highest.satang) })}
+          {format(t.day.highest, { date: formatDate(s.highest.date, locale), amount: formatBaht(s.highest.satang) })}
         </p>
       ) : null}
       {beforeTripSatang > 0 ? (
@@ -276,6 +277,7 @@ export type SpendingDayTableProps = SpendingByDayProps & { ref?: Ref<HTMLTableEl
 
 /** Each Trip day with its amount, "วันนี้" and "ยังไม่ถึง" in words, then the total and the daily average. */
 export function SpendingDayTable({ days, today, beforeTripSatang = 0, ref }: SpendingDayTableProps) {
+  const locale = useLocale();
   const t = useStrings().spending;
   const s = daySeries(days, today);
   const total = s.daysSatang + beforeTripSatang;
@@ -306,7 +308,7 @@ export function SpendingDayTable({ days, today, beforeTripSatang = 0, ref }: Spe
         {s.points.map((p) => (
           <tr key={p.date}>
             <th scope="row" className={cn(CELL, "text-left font-semibold", p.state === "future" && "font-medium text-ink-muted")}>
-              {formatThaiDate(p.date)}
+              {formatDate(p.date, locale)}
               {p.state === "today" ? (
                 <span className="ml-1.5 inline-block rounded-full bg-sun px-2 py-0.5 text-[13px] leading-[1.2] font-bold text-on-sun">
                   {t.day.today}

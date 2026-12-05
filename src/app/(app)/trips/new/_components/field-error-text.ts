@@ -1,4 +1,5 @@
-import { getStrings, type Strings } from "@/strings";
+import { getStrings } from "@/strings/thai";
+import type { Strings } from "@/strings";
 import { isCollectionField, type FieldError, type FieldErrors, type FieldName } from "./create-trip-steps";
 
 /** The message under a field: says the fix (design system Field). */
