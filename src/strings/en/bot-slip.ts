@@ -60,9 +60,10 @@ export const botSlip = {
     title: "No Collection to pay now. Sent to {holder}",
     body: "If {holder} confirms, it counts toward “My Balance”. See the result in the app or type “status”.",
   },
+  // No sender name (M6): a payment with no Collection adds to the Pool total, so a name would pin it on them.
   noOpenCollectionGroup: {
-    alt: "{sender}'s Slip sent to {holder} · No Collection to pay right now, so {holder} will take a look",
-    title: "{sender}'s Slip sent to {holder}",
+    alt: "Slip sent to {holder} · No Collection to pay right now, so {holder} will take a look",
+    title: "Slip sent to {holder}",
     body: "No Collection to pay right now, so {holder} will take a look. No need to resend.",
   },
 
@@ -137,5 +138,7 @@ export const botSlip = {
   refusal: {
     notImage: "Couldn't open this file as a photo. Send a photo of the Slip again.",
     holderChanging: "The Money holder is changing. Wait for the new Money holder to accept, then send the Slip again.",
+    /** SUC-56 M4: the Settlement has started, so its transfers are paid instead of sending Slips. */
+    settling: "Settling up has started, so no more Slips. Send the transfers listed on the Settlement page in the app.",
   },
 } as const satisfies Strings["botSlip"];

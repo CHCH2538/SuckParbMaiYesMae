@@ -59,6 +59,8 @@ export const collections = {
 
   detail: {
     perMember: "{amount} ต่อคน",
+    /** In place of the Pay button on a Closed or archived Trip: no QR, as a payment there can't be recorded. */
+    tripEndedNoPay: "ทริปนี้ปิดหรือเก็บไว้แล้ว เลยจ่ายผ่านแอปไม่ได้",
     due: "ภายใน {date}",
     collected: "เข้ากองกลางแล้ว จาก {total} · {paid} จาก {count} คน",
     /** The progress bar's name: it measures money, so it says money (the people count is in `collected`). */
@@ -107,6 +109,9 @@ export const collections = {
     viewSlip: "ดูสลิปที่ส่ง",
     holderPendingTitle: "รอคนถือเงินคนใหม่ตอบรับก่อน",
     holderPendingBody: "ระหว่างนี้ยังบันทึกการจ่ายไม่ได้",
+    /** SUC-56 M5: the Settlement has started, so no payment is recorded by hand (the record buttons are gone). */
+    settlingTitle: "ตอนนี้กำลังเคลียร์เงินอยู่ บันทึกการจ่ายเพิ่มไม่ได้แล้ว",
+    settlingBody: "ให้โอนตามรายการในหน้าเคลียร์เงินแทน",
     /** S08 manage: the Trip creator or Money holder, at the end of the screen. */
     manage: {
       title: "จัดการรอบเก็บเงินนี้",
@@ -180,6 +185,7 @@ export const collections = {
         required: "ใส่จำนวนเงินที่ได้รับ",
         invalid: "ใส่เป็นตัวเลข เช่น 5,000",
         too_small: "ใส่จำนวนเงินมากกว่า ฿0",
+        settling: "ตอนนี้กำลังเคลียร์เงินอยู่ บันทึกการจ่ายเพิ่มไม่ได้แล้ว ให้โอนตามรายการในหน้าเคลียร์เงินแทน",
       },
       receivedDate: {
         invalid: "เลือกวันจากปฏิทิน",

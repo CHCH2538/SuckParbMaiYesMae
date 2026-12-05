@@ -6,6 +6,7 @@
  * carries one. Pure: no react, next or server imports.
  */
 import { format, getStrings } from "@/strings";
+import { groupMayShowPerPersonAmount } from "./group-disclosure";
 import { bahtParts, formatBaht, type Satang } from "./money";
 import { formatThaiDate, formatThaiDateRange } from "./thai-date";
 import { resolveTripColors, type TripColors } from "./trip-theme";
@@ -118,7 +119,9 @@ export function collectionStartedCard(input: CollectionStartedCardInput): FlexSh
   const t = getStrings().share.collectionStarted;
   const title = format(t.title, { number: input.collectionNumber });
   const date = formatThaiDate(input.dueDate);
-  const perMember = input.perMemberSatang;
+  // SUC-55 (H1): with one Member owing, any amount on the card is theirs, so it shows none.
+  const mayShow = groupMayShowPerPersonAmount(input.memberCount);
+  const perMember = mayShow ? input.perMemberSatang : undefined;
   const isCustomName =
     input.collectionName !== undefined &&
     input.collectionName !== format(getStrings().collections.defaultName, { number: input.collectionNumber });
@@ -139,7 +142,7 @@ export function collectionStartedCard(input: CollectionStartedCardInput): FlexSh
     ...kvList(
       [
         [t.due, date],
-        [t.total, format(t.totalValue, { amount: formatBaht(input.totalSatang), count: input.memberCount })],
+        ...(mayShow ? [[t.total, format(t.totalValue, { amount: formatBaht(input.totalSatang), count: input.memberCount })] satisfies [string, string]] : []),
       ],
       "12px",
     ),

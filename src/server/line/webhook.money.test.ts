@@ -178,6 +178,63 @@ describe("in a linked group", () => {
     expect(altText()).toContain("ค่าที่พัก (คนละ ฿3,000");
   });
 
+  describe("a Collection only one Member owes (SUC-55)", () => {
+    /** A top-up for กาย alone: ต้น and มิ้นท์ at ฿0. */
+    const topUp = (tripId: string) =>
+      createCollection.execute(as(TON), {
+        tripId,
+        name: "เติมเงิน",
+        amount: "1,800",
+        dueDate: "2027-02-01",
+        amounts: { [memberIdOf(tripId, "ต้น")]: "0", [memberIdOf(tripId, "มิ้นท์")]: "0" },
+      });
+
+    it("status leaves it out in a group: no amount, and not กาย as unpaid", async () => {
+      const { tripId } = await newTrip();
+      await linkTo(tripId);
+      await topUp(tripId);
+      await say("สถานะ", { userId: MINT.userId, groupId: GROUP });
+      expect(json()).not.toContain("เติมเงิน");
+      expect(json()).not.toMatch(/฿|1,800/);
+      // Collection 1 is still listed as before.
+      expect(altText()).toContain("ยังไม่จ่าย ต้น, มิ้นท์, กาย");
+    });
+
+    it("status with only it open says none is open in a group, and the last one is a shared Collection", async () => {
+      const { tripId, collectionId } = await newTrip();
+      await linkTo(tripId);
+      await pay(tripId, collectionId, "ต้น", "1,000");
+      await pay(tripId, collectionId, "มิ้นท์", "1,000");
+      await pay(tripId, collectionId, "กาย", "2,345");
+      await topUp(tripId);
+      await say("สถานะ", { userId: MINT.userId, groupId: GROUP });
+      expect(altText()).toContain("ตอนนี้ไม่มีรอบเก็บเงินที่เปิดอยู่");
+      expect(altText()).toContain("รอบล่าสุด เก็บเงินรอบที่ 1 จ่ายครบ 3 จาก 3 คน");
+      expect(json()).not.toContain("เติมเงิน");
+      expect(json()).not.toContain("กาย");
+    });
+
+    it("pool in a group shows its progress by count only, never ฿0 of ฿1,800", async () => {
+      const { tripId, collectionId } = await newTrip();
+      await linkTo(tripId);
+      await pay(tripId, collectionId, "ต้น", "1,000");
+      await pay(tripId, collectionId, "มิ้นท์", "1,000");
+      await pay(tripId, collectionId, "กาย", "2,345");
+      await topUp(tripId);
+      await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+      expect(altText()).toContain("เติมเงิน จ่ายแล้ว 0 จาก 1 คน");
+      expect(json()).not.toContain("1,800");
+    });
+
+    it("in 1:1 a Member's status is unchanged: the amount and who owes it", async () => {
+      const { tripId } = await newTrip();
+      await topUp(tripId);
+      await say("สถานะ", { userId: MINT.userId });
+      expect(altText()).toContain("เติมเงิน (คนละ ฿1,800");
+      expect(altText()).toContain("ยังไม่จ่าย กาย");
+    });
+  });
+
   it("status never shows the Money holder's approvals count, even when the Money holder asks", async () => {
     const { tripId, collectionId } = await newTrip();
     await linkTo(tripId);
@@ -196,14 +253,16 @@ describe("in a linked group", () => {
     expect(json()).toContain(`${LIFF}/trips/${tripId}"`);
   });
 
-  it("pool shows the Pool wallet total and who paid, but no one's amount", async () => {
+  it("pool in a group, Collection open: who paid by count, no Pool total and no one's amount (SUC-51)", async () => {
     const { tripId, collectionId } = await newTrip();
     await linkTo(tripId);
     await pay(tripId, collectionId, "มิ้นท์", "1,000");
     await pay(tripId, collectionId, "กาย", "234");
 
     await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
-    expect(json()).toContain("฿1,234");
+    // The total before and after a Payment would give that Payment by difference. กาย paid part only.
+    expect(json()).toContain("จ่ายแล้ว 1 จาก 3 คน");
+    expect(json()).not.toContain("1,234");
     expect(json()).toContain("มิ้นท์ จ่ายรอบที่\u00a01");
     expect(json()).toContain("กาย จ่ายรอบที่\u00a01");
     expect(json()).not.toContain("฿1,000");
@@ -215,7 +274,7 @@ describe("in a linked group", () => {
     const { tripId, collectionId } = await newTrip();
     await linkTo(tripId);
     await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
-    expect(json()).toContain("ยังไม่มีใครจ่าย");
+    expect(json()).toContain("จ่ายแล้ว 0 จาก 3 คน");
 
     await pay(tripId, collectionId, "มิ้นท์", "1,000");
     // Two payments from the same Member are still one payer.
@@ -223,16 +282,16 @@ describe("in a linked group", () => {
     await pay(tripId, second, "มิ้นท์", "500");
     for (const asker of [MINT, TON]) {
       await say("กองกลาง", { userId: asker.userId, groupId: GROUP });
-      expect(json()).toContain("จ่ายแล้ว 1 คน");
+      expect(json()).toMatch(/จ่ายแล้ว 1 จาก 3 คน/);
       expect(json()).not.toMatch(/฿1,500|฿1,000|฿500/);
       expect(altText()).not.toContain("฿");
     }
 
-    // A second payer: the total is no longer anyone's own payment.
+    // A second payer, with a Collection still open: still no total (SUC-51).
     await pay(tripId, collectionId, "กาย", "234");
     await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
-    expect(json()).toContain("฿1,734");
-    expect(json()).not.toContain("จ่ายแล้ว 2 คน");
+    expect(json()).not.toContain("1,734");
+    expect(altText()).not.toContain("฿");
   });
 
   it("pool with one payer and the Pool short: no Shortfall, and no figure that is or gives away the payment (SUC-50)", async () => {
@@ -247,7 +306,8 @@ describe("in a linked group", () => {
     for (const asker of [MINT, TON, GUY]) {
       await say("กองกลาง", { userId: asker.userId, groupId: GROUP });
       const card = `${json()} ${altText()}`;
-      expect(card).toContain("จ่ายแล้ว 1 คน");
+      // กาย paid part of ฿2,345: nobody is paid in full yet.
+      expect(card).toContain("จ่ายแล้ว 0 จาก 3 คน");
       expect(card).not.toContain("เงินกองกลางขาด");
       expect(card).not.toContain("คนถือเงินออกเงินตัวเองไปก่อน");
       // The only amounts are the spending (shared costs, the same whatever was paid): never the payment,
@@ -256,11 +316,12 @@ describe("in a linked group", () => {
       expect(card).not.toMatch(/(?<![\d,])(1,000|750)(?!\d)|-฿|−฿/);
     }
 
-    // A second payer: the Pool amount is no longer one Member's payment, so the head shows it.
+    // A second payer, the Collection still open: still no Pool amount and no Shortfall (SUC-51).
     await pay(tripId, collectionId, "มิ้นท์", "500");
     await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
-    expect(json()).not.toContain("จ่ายแล้ว 1 คน");
-    expect(altText()).toMatch(/กองกลาง(เหลือ|ขาด) ฿/);
+    expect(json()).toContain("จ่ายแล้ว 0 จาก 3 คน");
+    expect(`${json()} ${altText()}`).not.toContain("เงินกองกลางขาด");
+    expect(altText()).not.toMatch(/กองกลาง(เหลือ|ขาด) ฿/);
   });
 
   it("pool in 1:1 is unchanged with one payer: the Member sees the total and the amounts", async () => {
@@ -283,7 +344,6 @@ describe("in a linked group", () => {
     expect(json()).not.toContain("จาก ฿");
     expect(json()).not.toContain("฿4,345");
     expect(json()).not.toContain("2,345");
-    expect(json()).toContain("จ่ายแล้ว 1 คน");
     // The row may name who paid, never with an amount.
     expect(json()).toContain("กาย จ่ายรอบที่\u00a01");
 
@@ -293,7 +353,7 @@ describe("in a linked group", () => {
     expect(json()).toContain("จาก ฿4,345");
   });
 
-  it("pool shows collected of target when every Member owes the same", async () => {
+  it("pool in a group shows no collected amount while the Collection is open, even when every Member owes the same (SUC-51)", async () => {
     const { tripId } = await newTrip();
     await linkTo(tripId);
     const { collectionId } = await createCollection.execute(as(TON), {
@@ -306,10 +366,12 @@ describe("in a linked group", () => {
     await pay(tripId, collectionId, "กาย", "3,000");
 
     await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
-    // The paid count times the shared amount: มิ้นท์'s overpayment stays out of the collected line.
-    expect(json()).toContain("฿6,000");
+    expect(json()).toContain("จ่ายแล้ว 2 จาก 3 คน");
+    expect(json()).not.toMatch(/฿6,000|จาก ฿9,000|3,500/);
+
+    // In 1:1 the asker sees them.
+    await say("กองกลาง", { userId: MINT.userId });
     expect(json()).toContain("จาก ฿9,000");
-    expect(json()).not.toContain("฿3,500\"");
   });
 
   it("stays silent to a signed-in person who isn't a Member of the linked Trip", async () => {
@@ -455,7 +517,7 @@ describe("in a 1:1 chat", () => {
     expect(json().indexOf("฿450")).toBeLessThan(json().indexOf("฿300"));
   });
 
-  it("pool shows a Shortfall when more was spent than collected: in 1:1, and in a group with 2+ payers", async () => {
+  it("pool shows a Shortfall when more was spent than collected in 1:1; a group sees none while a Collection is open", async () => {
     const { tripId, collectionId } = await newTrip();
     await linkTo(tripId);
     await pay(tripId, collectionId, "มิ้นท์", "1,000");
@@ -469,7 +531,8 @@ describe("in a 1:1 chat", () => {
     expect(json()).not.toContain("เหลือ ฿0");
 
     await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
-    expect(json()).toContain("เงินกองกลางขาด ฿500");
+    expect(`${json()} ${altText()}`).not.toContain("เงินกองกลางขาด");
+    expect(json()).not.toContain("฿500");
   });
 
   it("pool shows each Pool log row's amount", async () => {
@@ -501,5 +564,77 @@ describe("in a 1:1 chat", () => {
     expect(altText()).toContain("ทริปของฉัน: ยังไม่มีทริป");
     await say("ยอดของฉัน", { userId: STRANGER_ID });
     expect(altText()).toContain("เข้าสู่ระบบ");
+  });
+});
+
+describe("the Pool amount a group sees once every Collection is paid (M6)", () => {
+  /** A confirmed payment with no Collection, as a Slip sent when none is open ends up. */
+  const paidWithoutCollection = (tripId: string, member: string, amountSatang: number) =>
+    fake.tables("payments").push({
+      $id: `no-collection-${member}`,
+      $createdAt: new Date().toISOString(),
+      tripId,
+      collectionId: null,
+      memberId: memberIdOf(tripId, member),
+      amountSatang,
+      status: "confirmed",
+      via: "slip",
+      method: null,
+      recordedByMemberId: null,
+      confirmedAt: new Date().toISOString(),
+    });
+
+  it("is what the Collections asked for less what was spent: no overpayment and no payment without a Collection", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "ต้น", "1,000");
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await pay(tripId, collectionId, "กาย", "2,500"); // owes ฿2,345: ฿155 over
+    const expense = { tripId, note: "", chargedTo: "all", spentOn: "2027-01-02" };
+    await recordPoolExpense.execute(as(TON), { ...expense, title: "ราเมน", amount: "300", categoryId: "food" });
+
+    // ฿4,345 asked, ฿300 spent. Not ฿4,200, which has กาย's ฿155 over in it.
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(`${json()} ${altText()}`).toContain("฿4,045");
+    expect(`${json()} ${altText()}`).not.toContain("4,200");
+
+    // A Slip with no Collection adds ฿700. The group's figure doesn't move, so it can't be pinned on anyone.
+    paidWithoutCollection(tripId, "มิ้นท์", 70_000);
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(`${json()} ${altText()}`).toContain("฿4,045");
+    expect(`${json()} ${altText()}`).not.toContain("4,900");
+
+    // 1:1 is unchanged: what is really in the Pool wallet.
+    await say("กองกลาง", { userId: MINT.userId });
+    expect(json()).toContain("฿4,900");
+  });
+
+  it("leaves out a Collection only one Member owes: not in the figure, and no row naming who paid it (SUC-55 H1)", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    // A ฿800 top-up for กาย alone: everyone else at ฿0.
+    const { collectionId: topUp } = await createCollection.execute(as(TON), {
+      tripId,
+      name: "",
+      amount: "800",
+      dueDate: "2027-01-20",
+      amounts: { [memberIdOf(tripId, "ต้น")]: "0", [memberIdOf(tripId, "มิ้นท์")]: "0" },
+    });
+    await pay(tripId, collectionId, "ต้น", "1,000");
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await pay(tripId, collectionId, "กาย", "2,345");
+    await pay(tripId, topUp, "กาย", "800");
+
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    const card = `${json()} ${altText()}`;
+    expect(card).toContain("฿4,345");
+    expect(card).not.toMatch(/5,145|(?<![\d,])800(?!\d)/);
+    expect(card).not.toContain("จ่ายรอบที่ 2");
+    expect(card).toContain("กาย จ่ายรอบที่ 1");
+
+    // 1:1 is unchanged.
+    await say("กองกลาง", { userId: MINT.userId });
+    expect(json()).toContain("฿5,145");
+    expect(json()).toContain("กาย จ่ายรอบที่ 2");
   });
 });

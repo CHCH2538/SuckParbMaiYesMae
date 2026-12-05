@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { cleanSlipImage, SLIP_MAX_BYTES } from "./slip-image";
+import { IMAGE_UPLOAD_MAX_BYTES } from "./limits";
+import { cleanSlipImage } from "./slip-image";
 
 const photo = (format: "jpeg" | "png" | "webp" | "gif", size = { width: 40, height: 60 }) =>
   sharp({ create: { ...size, channels: 3, background: "#fafafa" } })
@@ -45,8 +46,8 @@ describe("cleanSlipImage", () => {
   });
 
   it("refuses more than 1.5 MB before reading it", async () => {
-    expect(SLIP_MAX_BYTES).toBe(1.5 * 1024 * 1024);
-    const big = new Uint8Array(SLIP_MAX_BYTES + 1);
+    expect(IMAGE_UPLOAD_MAX_BYTES).toBe(1.5 * 1024 * 1024);
+    const big = new Uint8Array(IMAGE_UPLOAD_MAX_BYTES + 1);
     big.set([0xff, 0xd8, 0xff]);
     expect(await cleanSlipImage(big)).toEqual({ ok: false, code: "too_big" });
   });
