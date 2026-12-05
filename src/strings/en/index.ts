@@ -40,6 +40,7 @@ import { moneyHolder } from "./money-holder";
 import { settlement } from "./settlement";
 import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
+import { claudeConnection } from "./claude-connection";
 import { voidPayment } from "./void-payment";
 
 export const en = {
@@ -84,4 +85,5 @@ export const en = {
   share,
   errors,
   limits,
+  claudeConnection,
 } as const;
