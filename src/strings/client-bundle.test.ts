@@ -15,11 +15,8 @@ import { describe, expect, it } from "vitest";
 const SRC = resolve(__dirname, "..");
 const INDEX = join(SRC, "strings", "index.ts");
 const OTHER_CATALOGUES = join(SRC, "strings", "en");
-/**
- * Known and owned elsewhere: the delete-account phrase is accepted in every language, so it reads every
- * catalogue. Only the /account sheet loads it. SUC-54 follow-up: take just the phrases it needs.
- */
-const KNOWN = new Set([join(SRC, "app", "(app)", "account", "_components", "delete-phrase.ts")]);
+/** Known exceptions, each with its reason. None now. */
+const KNOWN = new Set<string>();
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

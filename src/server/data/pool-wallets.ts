@@ -8,6 +8,7 @@ import { openPromptPayId } from "../crypto/promptpay-cipher";
 import { listRepaymentRows } from "./advance-repayments";
 import { addChange } from "./change-history";
 import { isLeftMember } from "./collections";
+import { shownName } from "./member-name";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasConfirmedPayment } from "./payments";
 import { listExpenseRows } from "./pool-expenses";
@@ -360,5 +361,5 @@ export async function getAccountChangedNotice(db: Ctx["db"], tripId: string, now
   });
   const latest = rows[0];
   if (!latest || now - Date.parse(latest.$createdAt) >= ACCOUNT_CHANGED_NOTICE_MS) return null;
-  return { holderName: latest.memberName ?? "", changedOn: bangkokDay(latest.$createdAt) };
+  return { holderName: latest.memberName ? shownName(latest.memberName) : "", changedOn: bangkokDay(latest.$createdAt) };
 }

@@ -7,6 +7,7 @@ import { isCountedPayment } from "@/domain/payments";
 import { bangkokToday } from "@/domain/trip-phase";
 import { addChange } from "./change-history";
 import { bahtAmount, dueDate, memberBahtAmount, optionalName } from "./fields";
+import { shownName } from "./member-name";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { DATABASE_ID, TABLES } from "./schema";
 import { acceptsChanges, getTripRecord, rowId, type TripRecord } from "./trips";
@@ -48,6 +49,7 @@ const PAYMENT_LIMIT = 5000;
 
 // ---------------------------------------------------------------- rows
 
+/** A Trip's Member rows, each `name` as shown (a deleted account's reads as the former-member label). */
 export async function listMemberRows(db: Ctx["db"], tripId: string): Promise<MemberRow[]> {
   const { rows } = await db.listRows<MemberRow>({
     databaseId: DATABASE_ID,
@@ -55,7 +57,7 @@ export async function listMemberRows(db: Ctx["db"], tripId: string): Promise<Mem
     queries: [Query.equal("tripId", tripId), Query.limit(MEMBER_LIMIT)],
     total: false,
   });
-  return rows;
+  return rows.map((row) => ({ ...row, name: shownName(row.name) }));
 }
 
 export async function listCollectionRows(db: Ctx["db"], tripId: string): Promise<CollectionRow[]> {
