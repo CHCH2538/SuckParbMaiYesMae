@@ -4,7 +4,9 @@ import { tablesDb } from "../data/db";
 import type { MutationContext } from "../data/mutation";
 import { dropPendingSignIn, getPendingSignIn, saveLoginRequest, savePendingSignIn, takeLoginRequest, takePendingSignIn } from "../data/sign-ins";
 import { readLineLoginEnv } from "../env";
-import { buildAuthorizeUrl, exchangeCode, verifyIdToken, type LineProfile } from "./line";
+import { checkLimit, SIGN_IN_STARTS_PER_MINUTE } from "../limits";
+import { provesFreshLogin } from "./fresh-sign-in";
+import { buildAuthorizeUrl, exchangeCode, verifyIdToken, type LineProfile, type VerifiedLineLogin } from "./line";
 import { codeChallengeFor, createLoginRequest } from "./login-request";
 import { safeReturnTo } from "./return-to";
 import { startSession } from "./session";
@@ -13,16 +15,40 @@ export const CALLBACK_PATH = "/auth/line/callback";
 
 type Db = MutationContext["db"];
 
+/** Too many sign-in starts from one network address this minute (SUC-60); nothing was saved. */
+export class SignInStartLimitedError extends Error {
+  constructor() {
+    super("Too many sign-in starts from one address");
+    this.name = "SignInStartLimitedError";
+  }
+}
+
 /**
  * Step 1: where to send the browser, and the cookie that binds this attempt to this browser. The
  * request itself (nonce, PKCE verifier, returnTo) is kept server-side under a hash of the state: LINE's
  * in-app browser on iOS can hop to the LINE app and return in a browser without this cookie.
  * `forceLogin`: a fresh sign-in (fresh-sign-in.ts), LINE shows its sign-in screen even if already signed in.
+ * `clientIp`: the caller's network address; starts from one address are limited per minute (SUC-60) and
+ * the address is only ever hashed into the limiter's row ID.
  */
-export async function beginWebLogin(origin: string, returnTo: unknown, db: Db = tablesDb(), options: { forceLogin?: boolean } = {}) {
+export async function beginWebLogin(
+  origin: string,
+  returnTo: unknown,
+  db: Db = tablesDb(),
+  options: { forceLogin?: boolean; clientIp?: string | null; now?: Date } = {},
+) {
   const { LINE_LOGIN_CHANNEL_ID } = readLineLoginEnv();
+  if (options.clientIp && !(await checkLimit(db, "sign-in-start", options.clientIp, { perMinute: SIGN_IN_STARTS_PER_MINUTE }, options.now))) {
+    throw new SignInStartLimitedError();
+  }
   const request = createLoginRequest(typeof returnTo === "string" ? returnTo : "/");
-  await saveLoginRequest(db, request.state, { nonce: request.nonce, codeVerifier: request.codeVerifier, returnTo: request.returnTo });
+  // forceLogin lives on the server-side row: the callback reads it from there, never from its own query.
+  await saveLoginRequest(db, request.state, {
+    nonce: request.nonce,
+    codeVerifier: request.codeVerifier,
+    returnTo: request.returnTo,
+    forceLogin: options.forceLogin === true,
+  });
   const authorizeUrl = buildAuthorizeUrl({
     channelId: LINE_LOGIN_CHANNEL_ID,
     redirectUri: new URL(CALLBACK_PATH, origin).toString(),
@@ -55,15 +81,19 @@ const lineErrorCode = (value: string) => (/^[a-z_]{1,40}$/.test(value) ? value :
 /** Whether the request came from LINE's in-app browser ("yes"/"no" only; the user agent is never logged). */
 const inLineApp = (userAgent: string | null) => (/\bLine\//.test(userAgent ?? "") ? "yes" : "no");
 
+/** LINE's sign-in methods (`amr`) are a short fixed list; anything else is logged as "other". */
+const AMR_VALUES = new Set(["pwd", "lineautologin", "lineqr", "linesso", "mfa"]);
+const amrForLog = (amr: readonly string[]) => amr.map((m) => (AMR_VALUES.has(m) ? m : "other")).join(",") || "none";
+
 export type CallbackDeps = {
   db: Db;
-  /** Opens the session (sets the session cookie). */
-  startSession(profile: LineProfile): Promise<void>;
+  /** Opens the session (sets the session cookie); `fresh`: record it as a fresh one (SUC-59). */
+  startSession(profile: LineProfile, options: { fresh: boolean }): Promise<void>;
   /** Trades the code and verifies the ID token: LINE's two calls. */
-  verify(input: { code: string; redirectUri: string; codeVerifier: string; nonce: string }): Promise<LineProfile>;
+  verify(input: { code: string; redirectUri: string; codeVerifier: string; nonce: string }): Promise<VerifiedLineLogin>;
 };
 
-async function verifyWithLine(input: { code: string; redirectUri: string; codeVerifier: string; nonce: string }): Promise<LineProfile> {
+async function verifyWithLine(input: { code: string; redirectUri: string; codeVerifier: string; nonce: string }): Promise<VerifiedLineLogin> {
   const env = readLineLoginEnv();
   const idToken = await exchangeCode({
     channelId: env.LINE_LOGIN_CHANNEL_ID,
@@ -103,21 +133,27 @@ export async function completeWebLogin(
   // goes through the confirm screen.
   const cookie = !params.cookieValue ? "no-cookie" : sameState(params.cookieValue, state) ? "match" : "other-attempt";
 
-  let profile: LineProfile;
+  let verified: VerifiedLineLogin;
   try {
-    profile = await deps.verify({ code, redirectUri: new URL(CALLBACK_PATH, params.origin).toString(), codeVerifier: request.codeVerifier, nonce: request.nonce });
+    verified = await deps.verify({ code, redirectUri: new URL(CALLBACK_PATH, params.origin).toString(), codeVerifier: request.codeVerifier, nonce: request.nonce });
   } catch (error) {
     // The redirect origin is public and must match the one /start sent to LINE (same request host).
     console.error("Web sign-in failed:", error instanceof Error ? error.message : "unknown error", `(redirect origin ${new URL(params.origin).origin})`);
     return { outcome: "failed", returnTo };
   }
 
+  const { profile } = verified;
+  // Fresh (SUC-59) only when this server's own login request was forced AND the verified token's amr
+  // shows the person proved who they are. Nothing from the callback's query counts.
+  const fresh = provesFreshLogin(request.forceLogin, verified.amr);
+  if (request.forceLogin && !fresh) console.warn(`Fresh sign-in not proven: LINE amr ${amrForLog(verified.amr)}`);
+
   if (cookie === "match") {
-    await deps.startSession(profile);
+    await deps.startSession(profile, { fresh });
     return { outcome: "signed-in", returnTo };
   }
   console.warn(`Web sign-in fallback used: ${cookie} (in LINE app browser: ${inLineApp(userAgent)})`);
-  const pendingId = await savePendingSignIn(deps.db, { ...profile, returnTo });
+  const pendingId = await savePendingSignIn(deps.db, { ...profile, returnTo, freshLogin: fresh });
   return { outcome: "confirm", pendingId };
 
   function refuse(reason: CallbackRefusal, to: string, outcome: "cancelled" | "failed" = "failed"): WebLoginResult {
@@ -149,7 +185,7 @@ export async function confirmPendingSignIn(
   if (!isPendingId(pendingId)) return null;
   const pending = await takePendingSignIn(deps.db, pendingId);
   if (!pending) return null;
-  await deps.startSession({ lineUserId: pending.lineUserId, displayName: pending.displayName, pictureUrl: pending.pictureUrl });
+  await deps.startSession({ lineUserId: pending.lineUserId, displayName: pending.displayName, pictureUrl: pending.pictureUrl }, { fresh: pending.freshLogin });
   return safeReturnTo(pending.returnTo);
 }
 

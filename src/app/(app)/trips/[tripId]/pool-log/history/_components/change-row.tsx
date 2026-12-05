@@ -3,9 +3,10 @@ import { ArrowRight, Ban, Trash2 } from "lucide-react";
 import { Amount, Avatar, Icon, Pill, Reason, ViaClaudeLabel } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { bangkokDay, formatThaiDate, formatThaiTime } from "@/domain/thai-date";
-import { format, getStrings } from "@/strings";
+import { format, getStrings, type Strings as AllStrings } from "@/strings";
 import { customCollectionName, memberName } from "../../_components/pool-log-list";
 import type { ChangeEntry, ChangeField, ChangeSubject } from "../../_components/types";
+import { useStrings } from "@/strings/use-strings";
 
 type Strings = ReturnType<typeof getStrings>["poolLog"];
 
@@ -16,7 +17,7 @@ const collectionLabel = (subject: CollectionSubject, t: Strings) =>
   format(t.history.collection, { number: subject.collection.collectionNumber });
 
 /** "แพร ยืนยันสลิปของนุ่น", "ต้น แก้ไขเก็บเงินรอบที่ 2": who, the verb, and what. */
-export function changeTitle(change: ChangeEntry, t: Strings = getStrings().poolLog): string {
+export function changeTitle(change: ChangeEntry, t: Strings, v: AllStrings["voidPayment"]): string {
   const actor = memberName(change.actor, t);
   const { subject } = change;
   // Only a payment is ever voided (SUC-56 M5); anything else would read as removed.
@@ -26,7 +27,7 @@ export function changeTitle(change: ChangeEntry, t: Strings = getStrings().poolL
       const member = memberName(subject.member, t);
       const template =
         change.action === "void"
-          ? getStrings().voidPayment.history.title
+          ? v.history.title
           : action === "create"
             ? subject.via === "slip"
               ? t.history.payment.createSlip
@@ -42,7 +43,7 @@ export function changeTitle(change: ChangeEntry, t: Strings = getStrings().poolL
 }
 
 /** "การจ่ายของกาย · เก็บเงินรอบที่ 1" or "เก็บเงินรอบที่ 2": what one record's history is about. */
-export function subjectLabel(subject: ChangeSubject, t: Strings = getStrings().poolLog): string {
+export function subjectLabel(subject: ChangeSubject, t: Strings): string {
   switch (subject.kind) {
     case "collectionPayment":
       return format(t.history.payment.subject, { member: memberName(subject.member, t), collection: collectionLabel(subject, t) });
@@ -105,6 +106,7 @@ function side(field: ChangeField, value: "before" | "after", t: Strings): { node
 }
 
 function FieldLine({ change, field, t }: { change: ChangeEntry; field: ChangeField; t: Strings }) {
+  const v = useStrings().voidPayment;
   const label = fieldLabel(field, change.subject, t);
   const blank = { node: t.history.blank, text: t.history.blank };
   const before = side(field, "before", t);
@@ -126,7 +128,7 @@ function FieldLine({ change, field, t }: { change: ChangeEntry; field: ChangeFie
   } else if (change.action === "delete" || change.action === "void") {
     const b = before ?? blank;
     shown = <del className="text-ink-muted decoration-2">{b.node}</del>;
-    spoken = format(change.action === "void" ? getStrings().voidPayment.history.sr : t.history.sr.delete, { field: label, value: b.text });
+    spoken = format(change.action === "void" ? v.history.sr : t.history.sr.delete, { field: label, value: b.text });
   } else {
     const a = after ?? blank;
     shown = <span className="font-semibold">{a.node}</span>;
@@ -155,7 +157,8 @@ export type ChangeRowProps = {
  * carries a "ลบแล้ว" pill; create and edit say it in the verb. Nothing here can be pressed.
  */
 export function ChangeRow({ change, day }: ChangeRowProps) {
-  const t = getStrings().poolLog;
+  const strings = useStrings();
+  const t = strings.poolLog;
   const custom = "collection" in change.subject ? customCollectionName(change.subject.collection) : null;
   const sub = [custom, formatThaiTime(change.at, day ?? bangkokDay(change.at))].filter(Boolean).join(" · ");
 
@@ -164,14 +167,14 @@ export function ChangeRow({ change, day }: ChangeRowProps) {
       <Avatar name={change.actor.displayName} size="md" />
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-2">
-          <p className="m-0 min-w-0 text-[16px] leading-[1.35] font-semibold">{changeTitle(change, t)}</p>
+          <p className="m-0 min-w-0 text-[16px] leading-[1.35] font-semibold">{changeTitle(change, t, strings.voidPayment)}</p>
           {change.action === "delete" ? (
             <Pill variant="alert" icon={Trash2} className="shrink-0">
               {t.history.deleted}
             </Pill>
           ) : change.action === "void" ? (
             <Pill variant="line" icon={Ban} className="shrink-0">
-              {getStrings().voidPayment.voided}
+              {strings.voidPayment.voided}
             </Pill>
           ) : null}
         </div>

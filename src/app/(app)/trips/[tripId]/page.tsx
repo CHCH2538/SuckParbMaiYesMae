@@ -14,7 +14,7 @@ import { listSideExpensesFor } from "@/server/data/side-expenses";
 import { listSlipsToReviewFor } from "@/server/data/slip-review";
 import { myRejectionsFor } from "@/server/data/slips";
 import { getTripHomeFor } from "@/server/data/trip-home";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { themeKey } from "../_components/look-draft";
 import { MyPromptPayRow } from "../_components/my-promptpay";
 import { MyAdvancesSection } from "./advances/_components/my-advances";
@@ -34,6 +34,7 @@ import { sideExpenseRowData, sideExpensesPath } from "./side-expenses/row-data";
 import { SpendingSection } from "./_components/spending/spending-section";
 import { CloseTripSection, CloseTripSheet } from "./_components/close-trip";
 import { TripHome } from "./_components/trip-home";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 /** `?deleted=<number>` from deleteCollectionAction: a Collection number (1–1000), nothing else. */
 const DELETED = /^[1-9]\d{0,3}$/;
@@ -44,6 +45,7 @@ const HOME_SIDE_EXPENSES = 3;
 
 // S06 Trip home: every Member of the Trip sees it; anyone else gets "not found".
 export default async function TripPage({ params, searchParams }: PageProps<"/trips/[tripId]">) {
+  await getLocale();
   const { tripId } = await params;
   const { deleted, deletedAdvance, close, closed } = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -70,7 +72,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   const [settlement, myPromptPay] =
     phase === "settling" || phase === "closed" ? await Promise.all([getSettlementFor(ctx, tripId, { today }), getMyPromptPayFor(ctx)]) : [null, null];
 
-  const strings = getStrings();
+  const strings = getRequestStrings();
   const collectionPath = (collectionId: string) => `${tripPath}/collections/${encodeURIComponent(collectionId)}`;
   const deletedNumber = typeof deleted === "string" && DELETED.test(deleted) ? Number(deleted) : null;
   const recent = home.recentPoolLog.map((entry) =>
@@ -137,7 +139,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
         statuses: settlement.transfers.map((x) => x.status),
         urls: { settlement: appUrl(settlementPath(tripId)), trip: appUrl(tripPath) },
       });
-      shareButton = <ShareToGroupButton messages={share.messages} fallbackUrl={share.fallbackUrl} label={getStrings().share.inGroup} />;
+      shareButton = <ShareToGroupButton messages={share.messages} fallbackUrl={share.fallbackUrl} label={getRequestStrings().share.inGroup} />;
     }
     // SUC-28: the Trip creator closes it, from the sheet the section opens (`?close=1`).
     if (phase === "settling" && home.viewer.isCreator && close === "1") {
@@ -147,7 +149,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
           version={settlement.version}
           open={settlement.transfers
             .filter((x) => x.status !== "received")
-            .map((x) => ({ transferId: x.transferId, from: partyLabel(x.from, "from"), to: partyLabel(x.to, "to"), satang: x.satang, status: x.status === "sent" ? "sent" : "todo" }))}
+            .map((x) => ({ transferId: x.transferId, from: partyLabel(x.from, "from", strings.settlement), to: partyLabel(x.to, "to", strings.settlement), satang: x.satang, status: x.status === "sent" ? "sent" : "todo" }))}
           total={total}
           action={closeTripAction.bind(null, tripId)}
           closeHref={tripPath}
@@ -158,7 +160,7 @@ export default async function TripPage({ params, searchParams }: PageProps<"/tri
   }
   // TripHome shows settlementSlot in the Settling phase only; Closed gets the row into it (closedSettlement).
   if (settlement && isTryAgain(settlement)) {
-    settlementSlot = <Banner live="alert" title={getStrings().settlement.tryAgain} />;
+    settlementSlot = <Banner live="alert" title={getRequestStrings().settlement.tryAgain} />;
   } else if (settlement?.started) {
     const transfers = settlement.transfers.map((x) => uiTransferOf(tripId, x));
     // Money still to come to the viewer's own account (not the Pool wallet's): the way in to add a PromptPay.

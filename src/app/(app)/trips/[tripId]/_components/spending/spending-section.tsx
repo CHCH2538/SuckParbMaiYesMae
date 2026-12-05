@@ -7,10 +7,11 @@ import { Check, List as ListIcon } from "lucide-react";
 import { Icon, Section } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { SpendingByCategory, SpendingByDay, SpendingCategoryTable, SpendingDayTable } from "./spending-charts";
 import { daySeries } from "./spending-model";
 import type { SpendingData } from "./types";
+import { useStrings } from "@/strings/client";
 
 export type SpendingView = "category" | "day";
 
@@ -78,7 +79,7 @@ export function SpendingSection({
   initialTable = false,
   remember = true,
 }: SpendingSectionProps) {
-  const t = getStrings().spending;
+  const t = useStrings().spending;
   const [local, setLocal] = useState<Choice>({ view: initialView, table: initialTable });
   const saved = parse(useSyncExternalStore(subscribe, readRaw, readServer));
   const { view, table } = remember && saved ? saved : local;

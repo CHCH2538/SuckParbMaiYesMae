@@ -135,17 +135,22 @@ const idTokenClaims = z.object({
   nonce: z.string().optional(),
   name: z.string().default(""),
   picture: z.string().optional(),
+  // How the person signed in (pwd, lineautologin, lineqr, linesso, mfa). Anything but a list of strings: none.
+  amr: z.array(z.string()).optional().catch(undefined),
 });
+
+/** A verified LINE login: the profile, and how LINE says the person signed in (`amr`, SUC-59). */
+export type VerifiedLineLogin = { profile: LineProfile; amr: string[] };
 
 /**
  * Checks an ID token with LINE's verify endpoint (works for web login and LIFF tokens),
- * then re-checks issuer, audience, expiry and nonce ourselves.
+ * then re-checks issuer, audience, expiry and nonce ourselves. `amr` comes from that verified token only.
  */
 export async function verifyIdToken(
   params: { idToken: string; channelId: string; nonce?: string },
   fetch: Fetch = globalThis.fetch,
   now: () => number = Date.now,
-): Promise<LineProfile> {
+): Promise<VerifiedLineLogin> {
   const form: Record<string, string> = { id_token: params.idToken, client_id: params.channelId };
   if (params.nonce !== undefined) form.nonce = params.nonce;
 
@@ -159,5 +164,5 @@ export async function verifyIdToken(
   if (params.nonce !== undefined && claims.nonce !== params.nonce) throw new LineAuthError("nonce mismatch");
 
   const pictureUrl = claims.picture && isLinePictureUrl(claims.picture) ? claims.picture : null;
-  return { lineUserId: claims.sub, displayName: claims.name, pictureUrl };
+  return { profile: { lineUserId: claims.sub, displayName: claims.name, pictureUrl }, amr: claims.amr ?? [] };
 }

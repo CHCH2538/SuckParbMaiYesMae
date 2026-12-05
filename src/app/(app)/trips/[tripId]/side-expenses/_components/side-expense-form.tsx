@@ -16,6 +16,7 @@ import { bahtText, memberLabel, splitLine } from "../../expenses/_components/exp
 import type { ExpenseActionResult } from "../../expenses/_components/types";
 import { SideNote } from "./side-mark";
 import type { ExpenseCategory, ExpenseMember, SideExpenseFormAction } from "./types";
+import { useStrings } from "@/strings/client";
 
 const TITLE_MAX = 80;
 const NOTE_MAX = 200;
@@ -59,10 +60,10 @@ export type SideExpenseFormProps = {
 
 type Strings = ReturnType<typeof getStrings>["sideExpenses"];
 
-function sideErrors(state: ExpenseActionResult | null, t: Strings): FormErrors {
+function sideErrors(state: ExpenseActionResult | null, t: Strings, tryLater: string): FormErrors {
   if (state && !state.ok && state.error === "closed") return { fields: new Map(), form: t.closed };
   if (state && !state.ok && state.error === "forbidden") return { fields: new Map(), form: t.forbidden };
-  return formErrors(state as ActionResult | null, t.form.issues, t.failed);
+  return formErrors(state as ActionResult | null, t.form.issues, t.failed, undefined, tryLater);
 }
 
 function focusFirstInvalid(root: HTMLElement | null) {
@@ -125,7 +126,8 @@ export function SideExpenseForm({
   closeHref,
   openerId,
 }: SideExpenseFormProps) {
-  const t = getStrings().sideExpenses;
+  const strings = useStrings();
+  const t = strings.sideExpenses;
   const router = useRouter();
   useReturnFocus(openerId);
   const [state, formAction, isPending] = useActionState(action, null);
@@ -163,7 +165,7 @@ export function SideExpenseForm({
     setChosen(allCurrentChosen ? [] : Array.from(new Set([...chosen, ...current.map((m) => m.memberId)])));
   };
 
-  const errors = sideErrors(state, t);
+  const errors = sideErrors(state, t, strings.limits.tryLater);
   // A state as well as a ref: the sheet mounts the form after this component's first effects run.
   const formRef = useRef<HTMLFormElement>(null);
   const [formElement, setFormElement] = useState<HTMLFormElement | null>(null);
@@ -194,7 +196,7 @@ export function SideExpenseForm({
 
   const amountHelp = shares ? (
     <>
-      <span className="block text-[14px] leading-[1.45] font-semibold text-ink">{splitLine(shares)}</span>
+      <span className="block text-[14px] leading-[1.45] font-semibold text-ink">{splitLine(shares, strings.expenses)}</span>
       <span className="mt-0.5 block">
         {others.length > 0 ? format(t.form.owedBack, { count: others.length, amount: formatBaht(owedBack) }) : t.form.owedBackNone}
       </span>
@@ -247,7 +249,7 @@ export function SideExpenseForm({
             <p className="m-0 text-label">{t.form.paidBy}</p>
             <p className="m-0 flex min-h-11 items-center gap-3 text-[15px] leading-[1.35] font-semibold">
               <Avatar name={payer.displayName} size="sm" still />
-              {format(t.form.paidByValue, { name: memberLabel(payer) })}
+              {format(t.form.paidByValue, { name: memberLabel(payer, strings.expenses) })}
             </p>
           </div>
         ) : null}
@@ -304,11 +306,11 @@ export function SideExpenseForm({
                 value: m.memberId,
                 label: m.isLeft ? (
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {memberLabel(m)}{" "}
+                    {memberLabel(m, strings.expenses)}{" "}
                     <Pill icon={LogOut}>{t.form.left}</Pill>
                   </span>
                 ) : (
-                  memberLabel(m)
+                  memberLabel(m, strings.expenses)
                 ),
               }))}
             />

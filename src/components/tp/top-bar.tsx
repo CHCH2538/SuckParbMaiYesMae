@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./icon-button";
+import { useStrings } from "@/strings/use-strings";
 
 export type TopBarProps = {
   title: ReactNode;
@@ -21,7 +22,7 @@ export type TopBarProps = {
 
 /** The header of every screen that isn't the Trip home: back, title, optional trailing action. */
 export function TopBar({ title, backHref, onBack, trailing, steps, as: Heading = "h1", className }: TopBarProps) {
-  const t = getStrings().tp;
+  const t = useStrings().tp;
   const hasBack = Boolean(backHref || onBack);
   return (
     <div className={className}>

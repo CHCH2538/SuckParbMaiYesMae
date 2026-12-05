@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { getStrings } from "@/strings";
 import { SavedToast } from "../../collections/[collectionId]/_components/saved-toast";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
@@ -18,6 +17,7 @@ import { PoolExpenseForm } from "../_components/pool-expense-form";
 import { ExpenseReceipt } from "../_components/receipt-section";
 import type { ReceiptState } from "../_components/receipt-src";
 import { WaiveReceiptSheet } from "../_components/receipt-waiver";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 // S13 Expense detail: every Member of the Trip sees it; anyone else (or another Trip's expense) gets
 // "not found". For the Trip creator or Money holder of an open Trip: `?edit=1` opens the S11 edit
@@ -26,6 +26,7 @@ import { WaiveReceiptSheet } from "../_components/receipt-waiver";
 // SUC-21 Receipt: `?receipt=1` opens the attach sheet for whoever may attach; `?waive=1` the waiver
 // confirm for the Trip creator or Money holder. The photo is only ever the Members-only image route.
 export default async function ExpensePage({ params, searchParams }: PageProps<"/trips/[tripId]/expenses/[expenseId]">) {
+  await getLocale();
   const { tripId, expenseId } = await params;
   const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -112,7 +113,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           closeHref={withFrom()}
         />
       ) : null}
-      {query.edited === "1" ? <SavedToast message={getStrings().expenses.toast.edited} clearHref={withFrom()} /> : null}
+      {query.edited === "1" ? <SavedToast message={getRequestStrings().expenses.toast.edited} clearHref={withFrom()} /> : null}
     </main>
   );
 }

@@ -34,6 +34,13 @@ export const BOT_EVENTS_PER_MINUTE = 20;
 export const MAX_TRIPS_CREATED_PER_HOUR = 5;
 
 /**
+ * LINE sign-in starts per network address per minute (SUC-60). Each start saves a login request row, so
+ * this caps how fast one script fills that table. Generous because many phones share one address on
+ * Thai mobile networks (carrier NAT): a person taps it once or twice, a busy shared address a few dozen.
+ */
+export const SIGN_IN_STARTS_PER_MINUTE = 60;
+
+/**
  * Images from a LINE group whose sender LINE doesn't name (no user ID), per group per minute (SUC-60).
  * Counted before anything is downloaded. A linked group of friends sends a Slip now and then; 10 a
  * minute is far past that, and caps what a script in a group can make the bot download and scan.

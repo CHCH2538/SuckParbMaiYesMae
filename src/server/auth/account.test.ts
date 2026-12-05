@@ -31,7 +31,7 @@ function fakeUsers(existing: AppwriteAccount | null): FakeUsers {
     updateLabels: vi.fn(async () => ({})),
     updateName: vi.fn(async () => ({})),
     updatePrefs: vi.fn(async () => ({})),
-    createSession: vi.fn(async () => ({ secret: "session-secret", expire: "2027-01-01T00:00:00.000+00:00" })),
+    createSession: vi.fn(async () => ({ $id: "session-id", secret: "session-secret", expire: "2027-01-01T00:00:00.000+00:00" })),
   };
 }
 
@@ -44,7 +44,7 @@ describe("signInLineProfile", () => {
     expect(users.updateLabels).toHaveBeenCalledWith({ userId: profile.lineUserId, labels: ["line"] });
     expect(users.updatePrefs).toHaveBeenCalledWith({ userId: profile.lineUserId, prefs: { linePictureUrl: profile.pictureUrl } });
     expect(users.createSession).toHaveBeenCalledWith({ userId: profile.lineUserId });
-    expect(session).toEqual({ secret: "session-secret", expiresAt: new Date("2027-01-01T00:00:00.000Z") });
+    expect(session).toEqual({ id: "session-id", secret: "session-secret", expiresAt: new Date("2027-01-01T00:00:00.000Z") });
   });
 
   it("refreshes the name and picture of a returning LINE account, keeping other prefs", async () => {

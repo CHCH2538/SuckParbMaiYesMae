@@ -2,7 +2,8 @@ import { RefreshCw, Wallet } from "lucide-react";
 import { Banner, Icon, List, ListRow } from "@/components/tp";
 import type { MaskedPromptPayId, PromptPayId } from "@/domain/promptpay-id";
 import { formatThaiDate } from "@/domain/thai-date";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
+import { useStrings } from "@/strings/use-strings";
 
 export type ReceivingAccountRowProps = {
   kind: PromptPayId["kind"];
@@ -13,7 +14,7 @@ export type ReceivingAccountRowProps = {
 
 /** The Money holder's way in to change the receiving account (SUC-48), on their Members sheet or Trip settings. */
 export function ReceivingAccountRow({ kind, masked, href }: ReceivingAccountRowProps) {
-  const t = getStrings().receivingAccount;
+  const t = useStrings().receivingAccount;
   return (
     <List>
       <ListRow
@@ -43,7 +44,7 @@ export type AccountChangedNoticeProps = {
  * receiving account. Sun, like any wait: worth noticing, nothing wrong. A polite status, never an alert.
  */
 export function AccountChangedNotice({ holderName, changedOn, className }: AccountChangedNoticeProps) {
-  const t = getStrings().receivingAccount.notice;
+  const t = useStrings().receivingAccount.notice;
   return (
     <Banner
       variant="info"

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Banner, buttonVariants, TopBar } from "@/components/tp";
+import { collectionName } from "@/domain/collection-name";
 import { formatBaht } from "@/domain/money";
 import { collectionStartedCard } from "@/domain/share-cards";
 import { bangkokToday } from "@/domain/trip-phase";
@@ -12,7 +13,7 @@ import { getCollectionFor } from "@/server/data/collections";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { acceptsSlips } from "@/server/data/settlement";
 import { getTripFor } from "@/server/data/trips";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { leftPayNote } from "../../../_components/left-pill";
 import { themeKey } from "../../../_components/look-draft";
 import { AccountChangedNotice } from "../../../_components/receiving-account";
@@ -26,6 +27,7 @@ import { EditCollectionSheet } from "./_components/edit-collection-sheet";
 import { PayBar } from "./_components/pay-bar";
 import { RecordPaymentSheet } from "./_components/record-payment-sheet";
 import { collectionShareText, samePerMember } from "./_components/share-text";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 /** Whole days from one "YYYY-MM-DD" to a later one (both Bangkok calendar days). */
 function daysBetween(from: string, to: string): number {
@@ -38,6 +40,7 @@ function daysBetween(from: string, to: string): number {
 // while nothing is paid), and `?recorded=<id>` shows the "saved" toast once after recording, with
 // `&payment=<id>` offering the celebration card to share when the bot couldn't push it (SUC-45).
 export default async function CollectionPage({ params, searchParams }: PageProps<"/trips/[tripId]/collections/[collectionId]">) {
+  await getLocale();
   const { tripId, collectionId } = await params;
   const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -48,8 +51,9 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   const [view, trip] = await Promise.all([getCollectionFor(ctx, tripId, collectionId, today), getTripFor(ctx, tripId)]);
   if (!view || !trip) notFound();
 
-  const t = getStrings().collections;
-  const name = view.name ?? format(t.defaultName, { number: view.number });
+  const strings = getRequestStrings();
+  const t = strings.collections;
+  const name = collectionName(view.name, view.number, strings);
   // While a new Money holder is asked, or once the Settlement has started (SUC-56 M5), nothing can be
   // recorded (the server refuses too).
   const isSettling = view.canManage && !(await acceptsSlips(ctx.db, tripId));
@@ -111,7 +115,7 @@ export default async function CollectionPage({ params, searchParams }: PageProps
   }
 
   // A Left member who still owes is told, in the same place, to pay the Money holder directly.
-  const payNote = me?.isLeft && me.remainingSatang > 0 && me.status !== "waiting" ? leftPayNote(view.holderName ?? "") : null;
+  const payNote = me?.isLeft && me.remainingSatang > 0 && me.status !== "waiting" ? leftPayNote(view.holderName ?? "", getRequestStrings().leftMember) : null;
   // A Closed or archived Trip takes no payment (SUC-56): say so where the Pay button would be.
   const owesNothingMore = !me || me.isLeft || me.remainingSatang === 0 || me.status === "waiting";
   const footerNote = tripEnded && !owesNothingMore ? t.detail.tripEndedNoPay : payNote;

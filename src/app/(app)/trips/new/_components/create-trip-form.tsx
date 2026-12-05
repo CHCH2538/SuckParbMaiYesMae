@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { Banner, Button, Field, TopBar } from "@/components/tp";
 import { formatThaiDateRange, thaiDateLabel } from "@/domain/thai-date";
 import { followDestination } from "@/domain/trip-code";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { LookPicker } from "../../_components/look-picker";
 import { toTripLook } from "../../_components/look-draft";
 import { emptyPromptPayEntry, type ReadQr } from "../../_components/promptpay-entry";
@@ -25,6 +25,7 @@ import {
 import { fieldErrorText } from "./field-error-text";
 import { MoneyStep } from "./money-step";
 import { stepsBack, useStepHistory } from "./step-history";
+import { useStrings } from "@/strings/client";
 
 const EMPTY: CreateTripDraft = {
   details: { name: "", destination: "", startDate: "", endDate: "" },
@@ -49,7 +50,8 @@ export function CreateTripForm({
   maxOpenTrips: number;
   readQr?: ReadQr;
 }) {
-  const t = getStrings().createTrip;
+  const strings = useStrings();
+  const t = strings.createTrip;
   const [draft, setDraft] = useState(EMPTY);
   const [stepIndex, setStepIndex] = useState(0);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -185,7 +187,7 @@ export function CreateTripForm({
       <form ref={formRef} method="post" noValidate onSubmit={submit} className="pb-8">
         {/* Where focus lands on each step change. The top bar shows the same words. */}
         <h2 ref={stepHeadingRef} tabIndex={-1} className="sr-only">
-          {format(getStrings().tp.steps, { current: stepIndex + 1, total: STEPS.length })} · {t.steps[step]}
+          {format(strings.tp.steps, { current: stepIndex + 1, total: STEPS.length })} · {t.steps[step]}
         </h2>
         {step === "details" ? (
           <>
