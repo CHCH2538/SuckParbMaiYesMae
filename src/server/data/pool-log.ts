@@ -11,7 +11,7 @@ import { format, getStrings } from "@/strings";
 import { getRequestStrings } from "@/strings/use-strings";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
 import type { ChangeAction as StoredAction } from "./change-history";
-import { keptName } from "./member-name";
+import { keptName, shownName } from "./member-name";
 import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows } from "./collections";
 import type { MutationContext } from "./mutation";
 import {
@@ -612,8 +612,10 @@ export async function getChangeHistoryFor(
     const name = parseFields(row.fields).find((f) => f.field === "memberName")?.before;
     if (isText(name) && !removedNames.has(row.targetId)) removedNames.set(row.targetId, name);
   }
-  const memberRef = (memberId: string): PoolLogMemberRef =>
-    refs.members.get(memberId) ?? { memberId, displayName: removedNames.get(memberId) ?? formerMember, isViewer: false };
+  const memberRef = (memberId: string): PoolLogMemberRef => {
+    const removed = removedNames.get(memberId);
+    return refs.members.get(memberId) ?? { memberId, displayName: removed ? shownName(removed) : formerMember, isViewer: false };
+  };
   const counterpartOf = (row: ChangeRow) => parseFields(row.fields).find((f) => f.memberId)?.memberId;
 
   const changes = rows.flatMap((row): ChangeEntry[] => {
