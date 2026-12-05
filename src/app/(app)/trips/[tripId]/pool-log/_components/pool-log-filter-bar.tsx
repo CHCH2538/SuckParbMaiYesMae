@@ -6,9 +6,10 @@ import { Check, ChevronDown } from "lucide-react";
 import { Icon, Sheet } from "@/components/tp";
 import { formatThaiDate } from "@/domain/thai-date";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { poolLogHref } from "./pool-log-href";
 import type { PoolLogDirection, PoolLogFilterOptions, PoolLogFilters } from "./types";
+import { useStrings } from "@/strings/client";
 
 export type PoolLogFilterBarProps = {
   /** "/trips/<tripId>/pool-log". */
@@ -42,7 +43,7 @@ function FilterChip({
 }) {
   const [open, setOpen] = useState(false);
   const chosen = options.find((o) => o.value === current);
-  const t = getStrings().poolLog.filters;
+  const t = useStrings().poolLog.filters;
   const rows: Array<Option & { href: string; on: boolean }> = [
     { value: "", label: allLabel, href: hrefFor(undefined), on: !chosen },
     ...options.map((o) => ({ ...o, href: hrefFor(o.value), on: o.value === chosen?.value })),
@@ -89,7 +90,7 @@ function FilterChip({
  * เงินออก shows as on while one is set; เงินเข้า and ทั้งหมด clear it.
  */
 function DirectionChips({ basePath, filters }: { basePath: string; filters: PoolLogFilters }) {
-  const t = getStrings().poolLog.filters.dir;
+  const t = useStrings().poolLog.filters.dir;
   const current: PoolLogDirection | undefined = filters.dir ?? (filters.category ? "out" : undefined);
   const chips: Array<{ key: string; label: string; on: boolean; href: string }> = [
     { key: "all", label: t.all, on: !current, href: poolLogHref(basePath, filters, { dir: undefined, category: undefined, limit: undefined }) },
@@ -119,7 +120,8 @@ function DirectionChips({ basePath, filters }: { basePath: string; filters: Pool
  * server filters and the browser never does. A filter with fewer than two choices is left out.
  */
 export function PoolLogFilterBar({ basePath, filters, options, className }: PoolLogFilterBarProps) {
-  const t = getStrings().poolLog;
+  const strings = useStrings();
+  const t = strings.poolLog;
   const href = (key: Key) => (value: string | undefined) =>
     poolLogHref(basePath, filters, {
       [key]: value,
@@ -137,7 +139,7 @@ export function PoolLogFilterBar({ basePath, filters, options, className }: Pool
         label: m.isViewer
           ? format(t.viewer, { name: m.displayName })
           : m.isLeft
-            ? format(getStrings().leftMember.nameLeft, { name: m.displayName })
+            ? format(strings.leftMember.nameLeft, { name: m.displayName })
             : m.displayName,
       })),
     },

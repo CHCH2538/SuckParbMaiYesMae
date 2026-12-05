@@ -3,8 +3,8 @@ import { Plus } from "lucide-react";
 import { Icon, List, ListRow, Section, buttonVariants } from "@/components/tp";
 import { formatThaiDate } from "@/domain/thai-date";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
 import type { ItineraryItem } from "./types";
+import { useStrings } from "@/strings/use-strings";
 
 export type ItineraryNextProps = {
   /** Up to 3, chosen by the server. Empty shows "ยังไม่มีกำหนดการ". */
@@ -17,7 +17,7 @@ export type ItineraryNextProps = {
 
 /** The next few Itinerary items: day ("วันนี้" or "3 เม.ย."), time, title and note. */
 export function ItineraryNext({ items, href, addHref }: ItineraryNextProps) {
-  const t = getStrings().tripHome.itinerary;
+  const t = useStrings().tripHome.itinerary;
   const empty = items.length === 0;
   return (
     <Section title={t.title} link={href && !(empty && addHref) ? { href, label: t.all } : undefined}>

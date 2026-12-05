@@ -8,7 +8,7 @@ import { promptPayPayload } from "@/domain/promptpay-qr";
 import { bringBackMember, joinTrip, markMemberLeft } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { recordPayment } from "./payments";
-import { recordPoolExpense, updatePoolExpense } from "./pool-expenses";
+import { getPoolExpenseFor, recordPoolExpense, updatePoolExpense } from "./pool-expenses";
 import { acceptMoneyHolder, changeReceivingAccount, proposeMoneyHolder } from "./pool-wallets";
 import { getSettlementFor, markTransferReceived, markTransferSent, startSettlement, type SettlementView } from "./settlement";
 import { recordSideExpense } from "./side-expenses";
@@ -447,9 +447,10 @@ async function started() {
 
 describe("recalculatedOn: the Bangkok day of the latest money-record change after the Settlement started", () => {
   /** The ฿1,200 ราเมน, edited to ฿1,500 for all four. */
-  const editRamen = (tripId: string) => {
+  const editRamen = async (tripId: string) => {
     const expenseId = fake.tables("pool_expenses").find((e) => e.title === "ราเมน")!.$id;
-    return updatePoolExpense.execute(prae(), { tripId, expenseId, title: "ราเมน", amount: "1,500", spentOn: "2027-01-11", categoryId: "food", note: "", chargedTo: "all" });
+    const { version } = (await getPoolExpenseFor(prae(), tripId, expenseId))!;
+    return updatePoolExpense.execute(prae(), { tripId, expenseId, version, title: "ราเมน", amount: "1,500", spentOn: "2027-01-11", categoryId: "food", note: "", chargedTo: "all" });
   };
 
   it("is null before it starts, and with no money record changed since", async () => {

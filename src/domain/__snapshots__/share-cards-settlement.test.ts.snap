@@ -84,11 +84,18 @@ exports[`settlementClosedCard (C7b) > matches its snapshot 1`] = `
           "width": "84px",
         },
         {
-          "color": "#0A0F2C",
-          "size": "13px",
-          "text": "ทริปป่วน · โตเกียว 5 วัน",
-          "type": "text",
-          "wrap": false,
+          "contents": [
+            {
+              "color": "#0A0F2C",
+              "size": "13px",
+              "text": "ทริปป่วน · โตเกียว 5 วัน",
+              "type": "text",
+              "wrap": false,
+            },
+          ],
+          "layout": "vertical",
+          "paddingEnd": "56px",
+          "type": "box",
         },
         {
           "contents": [
@@ -217,11 +224,18 @@ exports[`settlementProgressCard (C7a) > matches its snapshot 1`] = `
           "width": "84px",
         },
         {
-          "color": "#0A0F2C",
-          "size": "13px",
-          "text": "ทริปป่วน · โตเกียว 5 วัน",
-          "type": "text",
-          "wrap": false,
+          "contents": [
+            {
+              "color": "#0A0F2C",
+              "size": "13px",
+              "text": "ทริปป่วน · โตเกียว 5 วัน",
+              "type": "text",
+              "wrap": false,
+            },
+          ],
+          "layout": "vertical",
+          "paddingEnd": "56px",
+          "type": "box",
         },
         {
           "contents": [
@@ -356,11 +370,18 @@ exports[`settlementStartedCard (C6) > matches its snapshot 1`] = `
           "width": "84px",
         },
         {
-          "color": "#0A0F2C",
-          "size": "13px",
-          "text": "ทริปป่วน · โตเกียว 5 วัน",
-          "type": "text",
-          "wrap": false,
+          "contents": [
+            {
+              "color": "#0A0F2C",
+              "size": "13px",
+              "text": "ทริปป่วน · โตเกียว 5 วัน",
+              "type": "text",
+              "wrap": false,
+            },
+          ],
+          "layout": "vertical",
+          "paddingEnd": "56px",
+          "type": "box",
         },
         {
           "contents": [

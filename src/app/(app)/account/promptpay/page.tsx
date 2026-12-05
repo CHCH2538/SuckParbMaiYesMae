@@ -3,11 +3,11 @@ import { freshSignInHref, isFreshSignIn } from "@/server/auth/fresh-sign-in";
 import { requireActor } from "@/server/auth/session";
 import { getDataContext } from "@/server/data";
 import { getMyPromptPayFor } from "@/server/data/account-promptpay";
-import { getStrings } from "@/strings";
 import { SavedToast } from "../../trips/[tripId]/collections/[collectionId]/_components/saved-toast";
 import { MyPromptPay } from "./_components/my-promptpay";
 import { removeMyPromptPayAction, setMyPromptPayAction } from "./actions";
 import { backHrefOf, fromTripOf, screenHrefOf, toastOf } from "./hrefs";
+import { getLocale, getRequestStrings } from "@/server/locale";
 
 // SUC-38: the signed-in person's own PromptPay for the Settlement, on their account (used in every Trip).
 // They see only their own, masked; the full ID never reaches the browser. Opened from a Trip's Members
@@ -16,13 +16,14 @@ import { backHrefOf, fromTripOf, screenHrefOf, toastOf } from "./hrefs";
 // otherwise); with an older one the screen sends them through LINE first and back here. A first number
 // doesn't. `?reauth=1`: a save was refused as a change (a number added after removing one).
 export default async function MyPromptPayPage({ searchParams }: PageProps<"/account/promptpay">) {
+  await getLocale();
   const query = await searchParams;
   const actor = await requireActor("/account/promptpay");
   const current = await getMyPromptPayFor(await getDataContext());
 
   const from = fromTripOf(query.from);
   const back = backHrefOf(from);
-  const t = getStrings().myPromptPay;
+  const t = getRequestStrings().myPromptPay;
   const toast = toastOf(query.promptPay);
   const needsFresh = (current !== null || query.reauth === "1") && !isFreshSignIn(actor);
   return (

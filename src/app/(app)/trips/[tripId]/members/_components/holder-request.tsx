@@ -4,8 +4,9 @@ import { useState, useTransition } from "react";
 import { Check, X } from "lucide-react";
 import { Banner, Button, Field, LineSignInLink, Section, Toast } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
 import { acceptMoneyHolderAction, declineMoneyHolderRequestAction } from "../actions";
+import { useStrings } from "@/strings/client";
 
 type Props = {
   tripId: string;
@@ -22,7 +23,7 @@ type Props = {
  * mounted with no request so its toast outlives the refresh that removes the prompt.
  */
 export function HolderRequest({ tripId, request, reauthHref }: Props) {
-  const t = getStrings();
+  const t = useStrings();
   const r = t.members.request;
   const money = t.createTrip.money;
   const [promptPayId, setPromptPayId] = useState("");
