@@ -37,6 +37,7 @@ import { trip } from "./trip";
 import { tripHome } from "./trip-home";
 import { tripLifecycle } from "./trip-lifecycle";
 import { receivingAccount } from "./receiving-account";
+import { moneyHolder } from "./money-holder";
 import { settlement } from "./settlement";
 import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
@@ -68,6 +69,7 @@ export const th = {
   tripLifecycle,
   closeTrip,
   receivingAccount,
+  moneyHolder,
   settlement,
   receipts,
   balance,
