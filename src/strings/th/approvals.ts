@@ -49,6 +49,8 @@ export const approvals = {
     confirmedBalance: "ยืนยันแล้ว {amount} นับเข้ายอดของ{name}",
     /** The Member only: the reason is for the sender alone. */
     rejected: "ส่งเหตุผลให้{name}แล้ว",
+    /** The sender left the Trip: nobody gets the reason. */
+    rejectedRemoved: "ไม่ผ่านแล้ว สลิปนี้ไม่ถูกนับ",
   },
 
   // S14 amount
