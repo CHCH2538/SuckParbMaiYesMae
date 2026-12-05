@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isInsideLine } from "@/lib/inside-line";
+import { isLiffSignInOn } from "@/server/auth/liff-sign-in";
 import { getActor } from "@/server/auth/session";
 import { safeReturnTo } from "@/server/auth/return-to";
 import { getStrings } from "@/strings";
+import { LiffSignInStep } from "./_components/liff-sign-in-step";
 import { SignInScene } from "./_components/sign-in-scene";
 
 export const metadata: Metadata = { title: getStrings().signIn.heading };
@@ -17,7 +19,17 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
 
   if (await getActor()) redirect(returnTo);
   // Inside LINE, skip this screen. After a failed or cancelled attempt, show it instead of looping.
-  if (!error && isInsideLine((await headers()).get("user-agent"))) redirect(startUrl);
+  if (!error && isInsideLine((await headers()).get("user-agent"))) {
+    // LIFF_SIGN_IN on (SUC-44, ADR 0005): the screen, its button on the redirect sign-in, and the LIFF
+    // step on top, which signs in with no hop or falls back to that redirect.
+    if (!isLiffSignInOn()) redirect(startUrl);
+    return (
+      <>
+        <SignInScene error={null} startUrl={startUrl} />
+        <LiffSignInStep startUrl={startUrl} returnTo={returnTo} />
+      </>
+    );
+  }
 
   return <SignInScene error={error} startUrl={startUrl} />;
 }

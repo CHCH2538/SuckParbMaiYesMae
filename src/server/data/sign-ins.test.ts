@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import {
+  claimLiffIdToken,
   deleteExpiredSignIns,
   hasFreshSession,
   recordFreshSession,
@@ -71,5 +72,36 @@ describe("deleteExpiredSignIns (SUC-60)", () => {
     expect(fake.tables("login_requests")).toHaveLength(1);
     expect(fake.tables("pending_sign_ins")).toHaveLength(0);
     expect(fake.tables("fresh_sessions")).toHaveLength(1);
+  });
+
+  it("removes a used LIFF ID token's row once the token itself has expired, never before (SUC-44)", async () => {
+    await claimLiffIdToken(fake.db, "aaa.bbb.ccc", new Date("2026-12-05T11:59:59.000Z"));
+    await claimLiffIdToken(fake.db, "ddd.eee.fff", new Date("2026-12-05T12:30:00.000Z"));
+    expect(await deleteExpiredSignIns(fake.db)).toBe(1);
+    expect(fake.tables("used_liff_tokens")).toHaveLength(1);
+    expect(await claimLiffIdToken(fake.db, "ddd.eee.fff", new Date("2026-12-05T12:30:00.000Z"))).toBe(false);
+  });
+});
+
+describe("a LIFF ID token is used once (SUC-44)", () => {
+  const TOKEN = "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJVMDEyMyJ9.c2lnbmF0dXJl";
+  const EXP = new Date("2026-12-05T13:00:00.000Z");
+
+  it("is claimed the first time and refused the second, kept under a hash only", async () => {
+    expect(await claimLiffIdToken(fake.db, TOKEN, EXP)).toBe(true);
+    expect(await claimLiffIdToken(fake.db, TOKEN, EXP)).toBe(false);
+    expect(fake.tables("used_liff_tokens")).toEqual([expect.objectContaining({ expiresAt: EXP.toISOString() })]);
+    expect(fake.tables("used_liff_tokens")[0]!.$id).toMatch(/^[0-9a-f]{32}$/);
+    expect(JSON.stringify(fake.tables("used_liff_tokens"))).not.toContain(TOKEN);
+  });
+
+  it("of two claims at once, exactly one wins", async () => {
+    const results = await Promise.all([claimLiffIdToken(fake.db, TOKEN, EXP), claimLiffIdToken(fake.db, TOKEN, EXP)]);
+    expect(results.sort()).toEqual([false, true]);
+  });
+
+  it("fails closed when the store can't be written", async () => {
+    const broken = fakeTablesDb({ failOnCreate: (table) => table === "used_liff_tokens" });
+    await expect(claimLiffIdToken(broken.db, TOKEN, EXP)).rejects.toThrow();
   });
 });

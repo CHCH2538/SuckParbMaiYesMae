@@ -30,6 +30,7 @@ export const TABLES = {
   loginRequests: "login_requests",
   pendingSignIns: "pending_sign_ins",
   freshSessions: "fresh_sessions",
+  usedLiffTokens: "used_liff_tokens",
   poolExpenses: "pool_expenses",
   poolExpenseShares: "pool_expense_shares",
   expenseCategories: "expense_categories",
@@ -502,6 +503,15 @@ export const SCHEMA: TableSpec[] = [
     name: "Fresh sessions",
     columns: [{ key: "userId", type: "varchar", size: ID_SIZE, required: true }],
     indexes: [],
+  },
+  {
+    // SUC-44 (ADR 0005): a LIFF ID token that already opened a session, so it can't open another. The
+    // row ID is the first 32 hex characters of sha256(token), never the token itself. Kept until the
+    // token's own expiry (`expiresAt`, its `exp`); the daily cron deletes it after that.
+    id: TABLES.usedLiffTokens,
+    name: "Used LIFF tokens",
+    columns: [{ key: "expiresAt", type: "datetime", required: true }],
+    indexes: [{ key: "expires", type: "key", columns: ["expiresAt"] }],
   },
   {
     // SUC-20: a cost paid from the Pool wallet. Who shares it is in pool_expense_shares, one row per
