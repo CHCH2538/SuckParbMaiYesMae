@@ -149,6 +149,26 @@ describe("sendCollectionReminders", () => {
     expect(json()).not.toContain("฿");
   });
 
+  it("for a Collection only one Member owes, shows no amount and no name, in the card or its altText (SUC-55)", async () => {
+    // A top-up for นุ่น: everyone else at ฿0. Any amount, or her name as unpaid, would be her own amount.
+    await newTrip({ amounts: { ต้น: "0", มิ้นท์: "0", กาย: "0", นุ่น: "1,800" } });
+    await run(12);
+    expect(pushes).toHaveLength(1);
+    expect(altText()).toContain("จ่ายแล้ว 0 จาก 1 คน");
+    expect(altText()).not.toContain("นุ่น");
+    expect(altText()).not.toContain("ยังไม่จ่าย");
+    expect(json()).not.toContain("นุ่น");
+    expect(json()).not.toMatch(/฿|1,800|คนละ/);
+    expect(json()).toContain("แต่ละคนจ่ายไม่เท่ากัน");
+  });
+
+  it("with 2 Members owing the same, still shows the amount and who is unpaid", async () => {
+    await newTrip({ amounts: { ต้น: "0", มิ้นท์: "0" } });
+    await run(12);
+    expect(altText()).toContain("คนละ ฿1,000");
+    expect(altText()).toContain("จ่ายแล้ว 0 จาก 2 คน · ยังไม่จ่าย กาย, นุ่น");
+  });
+
   it("only for a Trip linked to a group, and not Closed", async () => {
     const { tripId } = await newTrip({ link: false });
     await run(12);
