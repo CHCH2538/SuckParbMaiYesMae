@@ -51,7 +51,7 @@ export type SlipOutcome =
  * - `intent`: "send" | "send_unreadable"
  * - `slip`: the image File (intent send), after prepareSlipImage
  * - `slipId`: from the unreadable outcome (intent send_unreadable)
- * Issues: `slip` required | not_image | too_big | already_waiting; `slipId` invalid.
+ * Issues: `slip` required | not_image | too_big | already_waiting | settling; `slipId` invalid.
  * `forbidden` is for non-Members only.
  */
 export type SlipAction = (

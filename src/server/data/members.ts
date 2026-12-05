@@ -92,7 +92,7 @@ export type MemberView = {
 
 export type MembersPage = {
   isViewerCreator: boolean;
-  /** The first payment into the Pool wallet is confirmed: the Money holder can't change. */
+  /** Money has moved through the Pool wallet (moneyHolderLock): the Money holder can't change. */
   isMoneyHolderLocked: boolean;
   closed: boolean;
   members: MemberView[];
@@ -111,7 +111,7 @@ export async function listMembersFor(ctx: Ctx, tripId: string): Promise<MembersP
     listMemberRows(db, tripId),
     getMoneyHolderMemberId(db, tripId),
     getPendingHolderMemberId(db, tripId),
-    moneyHolderLock.hasConfirmedPayment(db, tripId),
+    moneyHolderLock.hasMoneyMoved(db, tripId),
     listPendingClaims(db, tripId),
   ]);
   if (!trip) return null;
