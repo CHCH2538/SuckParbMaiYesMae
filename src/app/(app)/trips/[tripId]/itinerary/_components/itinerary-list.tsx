@@ -6,7 +6,7 @@ import { ArrowDown, ArrowDownToLine, ArrowUp, CalendarDays, Check, ListOrdered, 
 import { Banner, Icon, IconButton, List, Pill, buttonVariants } from "@/components/tp";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import type { FormAction } from "../../collections/_components/types";
 import { ResultBlock } from "../../pool-log/_components/day-group";
 import {

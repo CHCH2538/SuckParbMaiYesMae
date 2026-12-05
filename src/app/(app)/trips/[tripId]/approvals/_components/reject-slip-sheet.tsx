@@ -8,7 +8,8 @@ import { Banner, Button, QuickPick, QuickPicks, Reason, Sheet, TextAreaField, bu
 import { formatBaht } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import type { SlipToReview } from "@/server/data/slip-review";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
 import { formErrors } from "../../collections/_components/issues";
 import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";

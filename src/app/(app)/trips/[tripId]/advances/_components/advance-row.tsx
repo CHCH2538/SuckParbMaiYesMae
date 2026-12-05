@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { Amount, Avatar, Icon, ListRow, Pill } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
 import { ADVANCE_PILL, payerLabel } from "./advance-format";
 import type { AdvanceRowData, AdvanceState } from "./types";
 

@@ -2,7 +2,8 @@ import { Landmark, RefreshCw } from "lucide-react";
 import { Avatar, Banner, Icon, Pill } from "@/components/tp";
 import { formatDate } from "@/domain/dates";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import type { getStrings } from "@/strings";
 import type { SettlementParty, SettlementStatus } from "./types";
 import { useLocale, useStrings } from "@/strings/use-strings";
 

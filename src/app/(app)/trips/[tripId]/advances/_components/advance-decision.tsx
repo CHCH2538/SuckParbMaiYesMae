@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, ReceiptText, TriangleAlert } from "lucide-react";
 import { Button, Icon, buttonVariants } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
+import { getStrings } from "@/strings/thai";
 import { AdvanceChanged } from "./advance-changed";
 import { advanceBlock } from "./advance-format";
 import type { AdvanceFormAction } from "./types";

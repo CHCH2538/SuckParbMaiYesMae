@@ -10,7 +10,7 @@ import { Amount, Banner, Button, Icon, Reason, buttonVariants } from "@/componen
 import { formatDate } from "@/domain/dates";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { formErrors } from "../../../_components/issues";
 import { PICKED_IMAGE_MAX_BYTES, prepareSlipImage } from "@/lib/slip-image";
 import { SlipGlyph, SlipResult, SlipThumb } from "./slip-result";

@@ -6,7 +6,8 @@ import { Button, RadioChoices, tripStyle, type TripThemeProp } from "@/component
 import { TONES, TRIP_THEMES, type Tone } from "@/domain/trip-theme";
 import { cn } from "@/lib/utils";
 import type { TripLook } from "@/server/data/trips";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import type { getStrings } from "@/strings";
 import { arrowTo } from "./arrow-keys";
 import { themeKey } from "./look-draft";
 import { useStrings } from "@/strings/client";

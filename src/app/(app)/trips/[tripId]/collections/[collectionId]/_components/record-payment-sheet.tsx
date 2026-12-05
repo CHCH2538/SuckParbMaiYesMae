@@ -6,7 +6,7 @@ import { TriangleAlert, Users } from "lucide-react";
 import { Amount, Avatar, Banner, Button, Field, Icon, RadioChoices, Sheet, TextAreaField } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { dateLabel } from "@/domain/dates";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { formErrors } from "../../_components/issues";
 import { useReturnFocus } from "../../_components/return-focus";
 import type { FormAction } from "../../_components/types";

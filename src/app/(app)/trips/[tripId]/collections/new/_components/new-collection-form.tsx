@@ -5,7 +5,7 @@ import { ChevronDown, Wallet } from "lucide-react";
 import { Avatar, Banner, Button, Field, Icon } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { joinNames } from "../../../../_components/left-pill";
 import { DueHelp } from "../../_components/due-help";
 import { formErrors } from "../../_components/issues";
