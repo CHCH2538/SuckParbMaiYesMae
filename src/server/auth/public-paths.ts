@@ -7,7 +7,8 @@
 // /brand/ holds the brand files in public/brand (the sign-in wordmark, the manifest's icons).
 // /icon.svg, /apple-icon.png and /manifest.webmanifest are the app icon and manifest that browsers
 // and home screens fetch, often with no cookie. None of these holds any Trip or Member data.
-const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/api/", "/stickers/", "/cards/", "/brand/"];
+// /account-deleted is the same words for everyone, shown once deleting the account signed them out (SUC-54).
+const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/api/", "/stickers/", "/cards/", "/brand/", "/account-deleted"];
 const PUBLIC_FILES = new Set(["/icon.svg", "/apple-icon.png", "/manifest.webmanifest"]);
 
 /** Paths the proxy lets through without a session cookie. Everything else redirects to sign-in. */

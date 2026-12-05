@@ -1,0 +1,188 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { Query, Users, type Models } from "node-appwrite";
+import { z } from "zod";
+import { matchesDeletePhrase } from "@/app/(app)/account/_components/delete-phrase";
+import { locales } from "@/strings";
+import { createAdminClient } from "../appwrite";
+import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows";
+import { addChange } from "./change-history";
+import { deleteClaimsOn } from "./claims";
+import { moneyRecords } from "./members";
+import { defineMutation, ForbiddenError, type MutationContext } from "./mutation";
+import { inTransaction } from "./pool-expenses";
+import { clearPendingHolderIf, getPoolWalletRow } from "./pool-wallets";
+import { DATABASE_ID, TABLES } from "./schema";
+import { getTripRecord, type TripRecord } from "./trips";
+
+/**
+ * Delete my account (SUC-54, PDPA). Never changes anyone's money: in every Trip the person becomes a
+ * Left member (SUC-26) under the neutral name `account.formerMember`, or is removed where removeMember
+ * would allow it (nothing recorded, not the Trip creator or Money holder). Their LINE user ID leaves every
+ * row, their name leaves every record that names them, their PromptPay goes, and last their Appwrite
+ * account (name, LINE picture, sessions) is deleted. Records the other Members rely on stay.
+ *
+ * Refused while any Trip that isn't Closed still needs them as Trip creator or Money holder (there is no
+ * handover of the Trip creator; only the Trip creator closes a Trip), and without a fresh LINE sign-in.
+ *
+ * Not one transaction (a person may be in many Trips): each Trip is finished in its own, with the
+ * Member row unlinked last, so a delete cut off part way is finished by trying again.
+ */
+
+type Ctx = Pick<MutationContext, "actor" | "db">;
+type Db = Ctx["db"];
+
+/** Stored in place of the person's name. Thai, as every stored name is shown as is (Thai first). */
+export const FORMER_MEMBER_NAME = locales.th.account.formerMember;
+
+/** Kept on an object so tests can stand in for each outside step. */
+export const accountDeletion: {
+  /** Whether the session's LINE sign-in is recent enough to delete the account with. */
+  isFreshSignIn(ctx: Ctx): Promise<boolean>;
+  /** Removes the person's Claude connections (SUC-29). */
+  deleteClaudeGrantsOf(userId: string): Promise<void>;
+  /** Deletes the Appwrite account: its name, LINE picture (prefs) and every session. */
+  deleteUser(userId: string): Promise<void>;
+} = {
+  // TODO(SUC-59): use the server's "is this session fresh?" check once it lands. Until then this refuses
+  // (fail closed): no account can be deleted without a fresh LINE sign-in.
+  isFreshSignIn: async () => false,
+  // TODO(SUC-29): call deleteClaudeGrantsOf(userId) from #183 once it is on main. No grants exist before it.
+  deleteClaudeGrantsOf: async () => undefined,
+  deleteUser: async (userId) => {
+    try {
+      await new Users(createAdminClient()).delete({ userId });
+    } catch (error) {
+      // Gone already: a delete cut off after this step and tried again.
+      if ((error as { code?: number }).code !== 404) throw error;
+    }
+  },
+};
+
+// ---------------------------------------------------------------- blockers
+
+export type DeleteBlockerRole = "creator" | "holder" | "both";
+export type DeleteBlockerRecord = { tripId: string; tripName: string; role: DeleteBlockerRole };
+
+/** Every Trip that isn't Closed (archived ones included) where the person is Trip creator or Money holder. */
+async function blockersOf(db: Db, userId: string): Promise<DeleteBlockerRecord[]> {
+  const memberships = await membershipRowsOf(db, userId);
+  const created = await listEvery<Models.Row>(db, TABLES.trips, [Query.equal("creatorUserId", userId), Query.select(["$id"])]);
+  const memberIdIn = new Map(memberships.map((m) => [m.tripId, m.$id]));
+  const tripIds = [...new Set([...memberIdIn.keys(), ...created.map((t) => t.$id)])];
+  const blockers: DeleteBlockerRecord[] = [];
+  for (const tripId of tripIds) {
+    const trip = await getTripRecord(db, tripId);
+    if (!trip || trip.closedAt !== null) continue;
+    const creator = trip.creatorUserId === userId;
+    const holderId = (await getPoolWalletRow(db, tripId))?.moneyHolderMemberId;
+    const holder = holderId !== undefined && holderId === memberIdIn.get(tripId);
+    if (creator || holder) blockers.push({ tripId, tripName: trip.name, role: creator && holder ? "both" : creator ? "creator" : "holder" });
+  }
+  return blockers;
+}
+
+/** For the account page: what the signed-in person must hand over first. Null when signed out. */
+export async function getDeleteBlockersFor(ctx: Ctx): Promise<DeleteBlockerRecord[] | null> {
+  return ctx.actor ? blockersOf(ctx.db, ctx.actor.userId) : null;
+}
+
+/** For the account page: whether to show the fresh sign-in in place of the confirm. */
+export async function isFreshSignInFor(ctx: Ctx): Promise<boolean> {
+  return ctx.actor !== null && (await accountDeletion.isFreshSignIn(ctx));
+}
+
+// ---------------------------------------------------------------- the delete
+
+/** Change history rows about a receiving account carry its masked number: dropped with the name. */
+const PROMPTPAY_ACTIONS = new Set(["promptpay_set", "promptpay_changed"]);
+
+/** Puts the neutral name in `nameColumn` of every row of the Trip where `byColumn` is the Member. */
+async function rename(db: Db, tableId: string, tripId: string, memberId: string, byColumn: string, nameColumn: string): Promise<void> {
+  const rows = await listEvery<Models.Row & Record<string, unknown>>(db, tableId, [Query.equal("tripId", tripId), Query.equal(byColumn, memberId)]);
+  for (const row of rows) {
+    const data: Record<string, unknown> = { [nameColumn]: FORMER_MEMBER_NAME };
+    if (tableId === TABLES.changeHistory && PROMPTPAY_ACTIONS.has(String(row.action))) data.fields = null;
+    if (Object.entries(data).every(([key, value]) => row[key] === value)) continue;
+    await db.updateRow({ databaseId: DATABASE_ID, tableId, rowId: row.$id, data });
+  }
+}
+
+/** Takes the person out of one Trip without touching its money. */
+async function leaveTrip(db: Db, userId: string, member: MembershipRow, ghostId: string): Promise<void> {
+  const { tripId, $id: memberId } = member;
+  await rename(db, TABLES.changeHistory, tripId, memberId, "memberId", "memberName");
+  await rename(db, TABLES.slips, tripId, memberId, "decidedByMemberId", "decidedByName");
+  await rename(db, TABLES.poolExpenses, tripId, memberId, "decidedByMemberId", "decidedByName");
+  await rename(db, TABLES.poolExpenses, tripId, memberId, "receiptWaivedByMemberId", "receiptWaivedByName");
+
+  const trip: TripRecord | null = await getTripRecord(db, tripId);
+  const unlinked = { userId: ghostId, name: FORMER_MEMBER_NAME };
+  if (!trip) {
+    // Being deleted (SUC-46): its delete job removes the row; until then it carries no LINE user ID.
+    await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: memberId, data: unlinked }).catch((error: unknown) => {
+      if ((error as { code?: number }).code !== 404) throw error;
+    });
+    return;
+  }
+
+  await clearPendingHolderIf(db, tripId, memberId);
+  const wallet = await getPoolWalletRow(db, tripId);
+  const isCreator = trip.creatorUserId === userId;
+  const isHolder = wallet?.moneyHolderMemberId === memberId;
+
+  // removeMember's rule: nothing recorded, not the Trip creator or Money holder. Nothing relies on the row.
+  if (!isCreator && !isHolder && !(await moneyRecords.hasMoneyRecorded(db, tripId, memberId))) {
+    await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: memberId });
+    await deleteClaimsOn(db, memberId);
+    return;
+  }
+
+  await inTransaction(db, async (transactionId) => {
+    const leftAt = member.leftAt ?? new Date().toISOString();
+    await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.members, rowId: memberId, data: { ...unlinked, leftAt }, transactionId });
+    // The same stand-in ID, so the Trip still shows who created it, as a former member.
+    if (isCreator) await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: tripId, data: { creatorUserId: ghostId }, transactionId });
+    // Only in a Closed Trip (blockers): nobody pays into it any more. Empty reads as no account set.
+    if (isHolder) await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.poolWallets, rowId: wallet.$id, data: { promptPayId: "" }, transactionId });
+    await addChange(db, { tripId, memberId, memberName: FORMER_MEMBER_NAME, action: "account_deleted", targetId: memberId }, transactionId);
+  });
+}
+
+/** Not a LINE user ID nor any account's ID: nobody can sign in as it, and it is never empty (claimable). */
+const newGhostId = () => `deleted-${randomBytes(14).toString("hex")}`;
+
+const allowedNow = async (ctx: Ctx) =>
+  ctx.actor !== null && (await accountDeletion.isFreshSignIn(ctx)) && (await blockersOf(ctx.db, ctx.actor.userId)).length === 0;
+
+/**
+ * The signed-in person deletes their own account. `confirm` is the typed phrase (matchesDeletePhrase,
+ * either language). Whose account it is comes from the session only.
+ */
+export const deleteAccount = defineMutation({
+  name: "deleteAccount",
+  input: z.object({
+    confirm: z
+      .string()
+      .max(100)
+      .refine(matchesDeletePhrase, { params: { code: "mismatch" } }),
+  }),
+  authorize: allowedNow,
+  run: async (ctx) => {
+    // Read again: a Trip may have been made, or the sign-in gone stale, since `authorize`.
+    if (!(await allowedNow(ctx))) throw new ForbiddenError(deleteAccount.name);
+    const { db } = ctx;
+    const userId = ctx.actor!.userId;
+    const ghostId = newGhostId();
+
+    for (const member of await membershipRowsOf(db, userId)) await leaveTrip(db, userId, member, ghostId);
+    // A Trip they created without a Member row of their own (none are made that way, but never keep the ID).
+    for (const trip of await listEvery<Models.Row>(db, TABLES.trips, [Query.equal("creatorUserId", userId), Query.select(["$id"])])) {
+      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.trips, rowId: trip.$id, data: { creatorUserId: ghostId } });
+    }
+    await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, queries: [Query.equal("userId", userId)] });
+    await db.deleteRows({ databaseId: DATABASE_ID, tableId: TABLES.claims, queries: [Query.equal("userId", userId)] });
+    await accountDeletion.deleteClaudeGrantsOf(userId);
+    await accountDeletion.deleteUser(userId);
+  },
+});

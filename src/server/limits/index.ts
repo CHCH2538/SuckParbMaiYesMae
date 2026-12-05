@@ -24,6 +24,12 @@ export const WRITES_PER_MINUTE = 30;
 export const BOT_EVENTS_PER_MINUTE = 20;
 
 /**
+ * Downloads of my data per person per minute (SUC-54). Each reads every Trip the person is in; a person
+ * needs one, and a retry or two at most.
+ */
+export const EXPORTS_PER_MINUTE = 3;
+
+/**
  * A person creates at most this many Trips in any hour (SUC-40), counted from the Trips they created,
  * Closed, archived or being deleted too: closing or deleting one does not free a create. One organiser
  * rarely makes more than one or two at a sitting; 5 leaves room for mistakes and redoing one, and caps a

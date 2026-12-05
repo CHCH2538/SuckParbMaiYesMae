@@ -45,7 +45,12 @@ export type ChangeAction =
   | "settlement_transfer_received"
   | "settlement_settled"
   /** SUC-28: the Trip creator closed the Trip (targetId: the Trip). Field `openTransfers`: how many were still open. */
-  | "trip_closed";
+  | "trip_closed"
+  /**
+   * SUC-54: a Member deleted their account; they are now a Left member under the neutral name.
+   * targetId and memberId: that Member. No fields, no reason: nothing personal.
+   */
+  | "account_deleted";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.

@@ -278,6 +278,8 @@ export const SCHEMA: TableSpec[] = [
           "settlement_transfer_received",
           "settlement_settled",
           "trip_closed",
+          // SUC-54. targetId: the Member who deleted their account. No fields, no reason.
+          "account_deleted",
         ],
       },
       // The Collection, payment, Pool expense or Side expense that changed; the Trip itself for trip_archived/unarchived.

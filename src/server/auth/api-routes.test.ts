@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest";
  *   cron-secret    : compares "Authorization: Bearer <CRON_SECRET>" in constant time (Vercel Cron)
  */
 const API_ROUTE_AUTH: Record<string, "none" | "line-signature" | "session" | "cron-secret"> = {
+  // getMyDataFor: the signed-in person's own data only; 401 when signed out (SUC-54).
+  "/api/account/export": "session",
   "/api/cron/reminders": "cron-secret",
   "/api/cron/slip-drafts": "cron-secret",
   "/api/health": "none",
