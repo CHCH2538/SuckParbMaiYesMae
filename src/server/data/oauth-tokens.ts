@@ -1,5 +1,5 @@
 import "server-only";
-import { Users, type Models, type TablesDB } from "node-appwrite";
+import { Query, Users, type Models, type TablesDB } from "node-appwrite";
 import { createAdminClient } from "../appwrite";
 import { findLineActor, type AppwriteAccount } from "../auth/account";
 import { ACCESS_TTL_MS, issuer, REFRESH_TTL_MS } from "../oauth/config";
@@ -63,11 +63,25 @@ export async function getLiveToken(db: Db, secret: string, kinds: ReadonlyArray<
   return row;
 }
 
-/** Revokes a grant: its row goes, so every token of it fails at once. Already gone is fine. */
-export async function deleteGrant(db: Db, grantId: string): Promise<void> {
-  await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.claudeGrants, rowId: grantId }).catch((error: unknown) => {
-    if (!isCode(error, 404)) throw error;
-  });
+const ignoreNotFound = (error: unknown) => {
+  if (!isCode(error, 404)) throw error;
+};
+
+/** Deletes up to 500 rows matching `queries`; a row already gone is fine. Returns how many it found. */
+export async function deleteRows(db: Db, tableId: string, queries: string[]): Promise<number> {
+  const { rows } = await db.listRows({ databaseId: DATABASE_ID, tableId, queries: [...queries, Query.select(["$id"]), Query.limit(500)], total: false });
+  for (const row of rows) await db.deleteRow({ databaseId: DATABASE_ID, tableId, rowId: row.$id }).catch(ignoreNotFound);
+  return rows.length;
+}
+
+/**
+ * Revokes a grant (Disconnect, revoke, a reused code or refresh token, account delete). The grant row
+ * goes first, so every token of it fails at once; then its codes, tokens and used markers, so none
+ * stays behind. Already gone is fine, and running it again finishes a half-done one.
+ */
+export async function revokeGrant(db: Db, grantId: string): Promise<void> {
+  await db.deleteRow({ databaseId: DATABASE_ID, tableId: TABLES.claudeGrants, rowId: grantId }).catch(ignoreNotFound);
+  while ((await deleteRows(db, TABLES.oauthTokens, [Query.equal("grantId", grantId)])) > 0);
 }
 
 /**
@@ -87,7 +101,7 @@ export async function spend(db: Db, secret: string, token: TokenRow): Promise<bo
     return true;
   } catch (error) {
     if (!isCode(error, 409)) throw error;
-    await deleteGrant(db, token.grantId);
+    await revokeGrant(db, token.grantId);
     return false;
   }
 }

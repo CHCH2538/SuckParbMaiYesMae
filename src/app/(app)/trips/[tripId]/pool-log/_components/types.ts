@@ -41,6 +41,8 @@ export type CollectionPaymentEntry = PoolLogEntryBase & {
   method?: "transfer" | "cash";
   /** Slip: the Money holder who confirmed it. Manual: who recorded it. */
   confirmedByName: string;
+  /** SUC-56 M5: the Money holder voided it. The amount is struck through, "ยกเลิกแล้ว"; no total counts it. */
+  isVoided?: boolean;
 };
 
 /** A category as the Pool log names it ("อาหาร"). */
@@ -137,7 +139,8 @@ export type PoolLogMatch = { count: number; inSatang: Satang; outSatang: Satang 
 
 // ---------- Change history ----------
 
-export type ChangeAction = "create" | "edit" | "delete";
+/** void (SUC-56 M5): a payment the Money holder voided. Its record stays, so it is not a delete. */
+export type ChangeAction = "create" | "edit" | "delete" | "void";
 
 /** What was changed. */
 export type ChangeSubject =

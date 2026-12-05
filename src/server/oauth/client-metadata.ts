@@ -17,6 +17,8 @@ const MAX_CLIENT_ID_LENGTH = 512;
 const FETCH_TIMEOUT_MS = 5_000;
 const MAX_DOCUMENT_BYTES = 10 * 1024;
 const CACHE_MS = 24 * 60 * 60_000;
+/** A failed fetch is remembered this long, so repeated requests can't make us fetch again and again. */
+const FAILURE_CACHE_MS = 60_000;
 const CACHE_MAX_ENTRIES = 50;
 const MAX_NAME_LENGTH = 100;
 
@@ -56,7 +58,8 @@ const documentSchema = z.object({
 
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
-const cache = new Map<string, { metadata: ClientMetadata; expiresAt: number }>();
+/** Per client ID: its document for a day, or null (a failed fetch) for a minute. */
+const cache = new Map<string, { metadata: ClientMetadata | null; expiresAt: number }>();
 
 /** For tests. */
 export const clearClientMetadataCache = () => cache.clear();
@@ -126,10 +129,8 @@ export async function fetchClientMetadata(clientId: string, fetcher: Fetcher = f
     // A redirect, a timeout or a network failure. Nothing about the response is logged.
     metadata = null;
   }
-  if (metadata) {
-    if (cache.size >= CACHE_MAX_ENTRIES) cache.clear();
-    cache.set(url.href, { metadata, expiresAt: Date.now() + CACHE_MS });
-  }
+  if (cache.size >= CACHE_MAX_ENTRIES) cache.clear();
+  cache.set(url.href, { metadata, expiresAt: Date.now() + (metadata ? CACHE_MS : FAILURE_CACHE_MS) });
   return metadata;
 }
 

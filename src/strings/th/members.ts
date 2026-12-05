@@ -65,6 +65,8 @@ export const members = {
     declined: "ปฏิเสธคำขอแล้ว",
     /** The Trip home Banner under `title`: the whole Banner links to the request on the Members screen. */
     tripHomeBody: "ดูคำขอ แล้วเลือกรับหรือไม่รับ",
+    /** SUC-48: accepting sets where Pool money goes, so it needs a LINE sign-in in the last 10 minutes. */
+    reauth: "สมาชิกทุกคนจะโอนเงินเข้าบัญชีคุณ เลยต้องเข้าสู่ระบบด้วย LINE อีกครั้งก่อนรับ แล้วกดตกลงอีกครั้ง",
   },
   // Claims on Name-only Members that already have money recorded, for the Trip creator.
   claims: {

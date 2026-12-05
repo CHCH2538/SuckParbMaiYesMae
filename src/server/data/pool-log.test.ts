@@ -7,6 +7,7 @@ import { recordPayment } from "./payments";
 import { getChangeHistoryFor, getPoolLogFor } from "./pool-log";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { createTrip } from "./trips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
 const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
@@ -39,7 +40,7 @@ async function newTrip() {
   await joinTrip.execute(guy(), { token });
   await addNameOnlyMember.execute(ton(), { tripId, name: "น้อง" });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: "0898765432" });
   const { collectionId: c1 } = await createCollection.execute(ton(), { tripId, name: "", amount: "10,000", dueDate: "2027-01-15" });
   const { collectionId: c2 } = await createCollection.execute(prae(), { tripId, name: "ค่าที่พัก", amount: "5,000", dueDate: "2027-03-01" });
 
@@ -97,6 +98,8 @@ describe("getPoolLogFor", () => {
       method: "transfer",
       confirmedByName: "ต้น",
       isEdited: false,
+      isVoided: false,
+      isVoidable: true,
     });
     expect(view.entries[2]).toMatchObject({
       member: { displayName: "Guy", isViewer: true },

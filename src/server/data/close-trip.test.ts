@@ -16,6 +16,7 @@ import { sendUnreadableSlip } from "./slips";
 import { getSettlementFor, markTransferReceived, markTransferSent, startSettlement, type SettlementView } from "./settlement";
 import { archiveTrip } from "./trip-lifecycle";
 import { createTrip } from "./trips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
 const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
@@ -50,7 +51,7 @@ async function settlingTrip() {
   const token = fake.tables("invites")[0]!.token as string;
   for (const ctx of [prae(), guy()]) await joinTrip.execute(ctx, { token });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: "0898765432" });
   const { collectionId } = await createCollection.execute(ton(), { tripId, name: "", amount: "1,000", dueDate: "2027-01-05" });
   at("2027-01-02T03:00:00Z");
   for (const name of ["ต้น", "Guy"]) {

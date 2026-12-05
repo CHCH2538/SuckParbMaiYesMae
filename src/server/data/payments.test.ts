@@ -4,9 +4,10 @@ import { fakeTablesDb } from "@/test/fake-tables-db";
 import { createCollection, getCollectionFor } from "./collections";
 import { addNameOnlyMember, joinTrip, moneyRecords } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
-import { getPayFor, hasConfirmedPayment, hasMoneyRecorded, recordPayment } from "./payments";
+import { getPayFor, hasConfirmedPayment, hasMoneyRecorded, recordPayment, voidPayment } from "./payments";
 import * as poolWallets from "./pool-wallets";
 import { createTrip } from "./trips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 const { acceptMoneyHolder, getMoneyHolderMemberId, moneyHolderLock, proposeMoneyHolder } = poolWallets;
 
@@ -37,7 +38,7 @@ async function setup() {
   await joinTrip.execute(guy(), { token });
   await addNameOnlyMember.execute(ton(), { tripId, name: "น้อง" });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: PRAE_PROMPTPAY });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: PRAE_PROMPTPAY });
   const { collectionId } = await createCollection.execute(ton(), {
     tripId,
     amount: "10,000",
@@ -153,7 +154,7 @@ describe("acceptMoneyHolder against a payment confirmed at the same time", () =>
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
     // Not locked at authorize or at the pre-write check; locked by the time the write lands.
     vi.spyOn(moneyHolderLock, "hasMoneyMoved").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
-    await expect(acceptMoneyHolder.execute(guy(), { tripId, promptPayId: "0811112222" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(acceptMoneyHolder.execute(signedInJustNow(guy()), { tripId, promptPayId: "0811112222" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(await getMoneyHolderMemberId(fake.db, tripId)).toBe(memberIdOf("แพร"));
     expect(fake.tables("pool_wallets")[0]).toMatchObject({ promptPayId: PRAE_PROMPTPAY, pendingHolderMemberId: null });
   });
@@ -321,6 +322,15 @@ describe("recordPayment: the form's one-time key (SUC-56 M5)", () => {
       ForbiddenError,
     );
     expect(fake.tables("payments")).toEqual([expect.objectContaining({ memberId: memberIdOf("กาย"), amountSatang: 1000000 })]);
+  });
+
+  it("refuses the same form sent again after its payment was voided: never a saved answer for a payment that doesn't count", async () => {
+    const { tripId, collectionId } = await setup();
+    const { paymentId } = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    await voidPayment.execute(prae(), { tripId, paymentId, reason: "" });
+    await expect(recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(fake.tables("payments")).toEqual([expect.objectContaining({ $id: paymentId, voidedAt: expect.any(String) })]);
+    expect(recorded()).toHaveLength(1);
   });
 
   it("takes only a UUID as the key", async () => {

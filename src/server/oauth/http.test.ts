@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import { authorizationServerMetadata, handleRevoke, handleToken, protectedResourceMetadata } from "./http";
 import type { OAuthDeps } from "./token-endpoint";
+import { tokenRowId } from "./tokens";
 
 const deps = (): OAuthDeps => ({ db: fakeTablesDb().db, users: { get: vi.fn() } });
 const post = (body: string, type = "application/x-www-form-urlencoded") =>
@@ -30,6 +31,24 @@ describe("POST /api/oauth/token", () => {
     expect(response.status).toBe(500);
     expect(JSON.stringify(error.mock.calls)).not.toContain("SECRET-TOKEN");
     expect(JSON.stringify(error.mock.calls)).not.toContain("secret-ish detail");
+  });
+
+  it("answers a call over the per-connection limit with 429, invalid_request and Retry-After", async () => {
+    const { db } = fakeTablesDb();
+    const grantId = "a".repeat(32);
+    const code = "c".repeat(43);
+    await db.createRow({ databaseId: "tp", tableId: "claude_grants", rowId: grantId, data: { userId: "U1", clientId: "https://claude.ai/c", scope: "trips:read", resource: "https://trippuan.vercel.app/api/mcp", lastUsedAt: null } });
+    await db.createRow({ databaseId: "tp", tableId: "oauth_tokens", rowId: tokenRowId(code), data: { grantId, kind: "code", expiresAt: new Date(Date.now() + 60_000).toISOString(), redirectUri: "https://claude.ai/cb", codeChallenge: "x" } });
+    const at = new Date();
+    const shared = (): OAuthDeps => ({ db, users: { get: vi.fn() }, now: at });
+    const body = `grant_type=authorization_code&code=${code}&redirect_uri=r&client_id=c&code_verifier=v&resource=https%3A%2F%2Ftrippuan.vercel.app%2Fapi%2Fmcp`;
+    const statuses = [];
+    for (let i = 0; i < 7; i++) statuses.push((await handleToken(post(body), shared)).status);
+    expect(statuses).toEqual([400, 400, 400, 400, 400, 400, 429]);
+    const response = await handleToken(post(body), shared);
+    expect(response.headers.get("Retry-After")).toBe("60");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: "invalid_request" });
   });
 });
 

@@ -36,7 +36,7 @@ export const claudeConnection = {
     /** The write tick box, only when write is asked for. Off until the person ticks it. */
     writeLabel: "ให้แก้ไขแทนคุณได้ด้วย",
     writeSub:
-      "เพิ่ม แก้ และลบรอบเก็บเงิน รายจ่ายกองกลาง จ่ายแยก และสมาชิก เริ่มเคลียร์เงิน และบอกว่าโอนแล้ว ไม่ติ๊กไว้ Claude จะดูได้อย่างเดียว",
+      "เพิ่ม แก้ และลบรอบเก็บเงิน รายจ่ายกองกลาง จ่ายแยก และสมาชิก เปิดหรือปิดลิงก์เชิญ เริ่มเคลียร์เงิน บอกว่าโอนแล้ว และยืนยันหรือปฏิเสธสลิป (ยืนยันได้เฉพาะสลิปที่ระบบตรวจผ่าน) ไม่ติ๊กไว้ Claude จะดูได้อย่างเดียว",
 
     /** What Claude can't do even with write, one row each. */
     cannotTitle: "ทำผ่าน Claude ไม่ได้",

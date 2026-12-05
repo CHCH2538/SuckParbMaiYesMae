@@ -5,7 +5,7 @@ import { createCollection } from "../data/collections";
 import { createGroupLinkCode, linkGroup } from "../data/group-links";
 import { joinTrip } from "../data/members";
 import type { Actor, MutationContext } from "../data/mutation";
-import { recordPayment } from "../data/payments";
+import { recordPayment, voidPayment } from "../data/payments";
 import { recordPoolExpense } from "../data/pool-expenses";
 import { getSettlementFor, markTransferReceived, markTransferSent, startSettlement, type SettlementView } from "../data/settlement";
 import { createTrip } from "../data/trips";
@@ -268,6 +268,19 @@ describe("in a linked group", () => {
     expect(json()).not.toContain("฿1,000");
     expect(json()).not.toContain("฿234");
     expect(json()).toContain(`${LIFF}/trips/${tripId}/pool-log`);
+  });
+
+  it("pool in a group never shows a payment the Money holder voided as paid (SUC-56 M5)", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await linkTo(tripId);
+    await pay(tripId, collectionId, "มิ้นท์", "1,000");
+    await pay(tripId, collectionId, "กาย", "234");
+    const paymentId = fake.tables("payments").find((p) => p.amountSatang === 23_400)!.$id;
+    await voidPayment.execute(as(TON), { tripId, paymentId, reason: "" });
+
+    await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
+    expect(json()).toContain("มิ้นท์ จ่ายรอบที่\u00a01");
+    expect(json()).not.toContain("กาย จ่ายรอบที่");
   });
 
   it("pool with one payer shows the count only: no Pool total, Shortfall or collected amount, whoever asks", async () => {
@@ -542,6 +555,17 @@ describe("in a 1:1 chat", () => {
     await say("pool", { userId: MINT.userId });
     expect(json()).toContain("+฿1,000");
     expect(json()).toContain("+฿234");
+  });
+
+  it("pool leaves out a payment the Money holder voided (SUC-56 M5)", async () => {
+    const { tripId, collectionId } = await newTrip();
+    await pay(tripId, collectionId, "กาย", "234");
+    await pay(tripId, collectionId, "กาย", "567");
+    const paymentId = fake.tables("payments").find((p) => p.amountSatang === 56_700)!.$id;
+    await voidPayment.execute(as(TON), { tripId, paymentId, reason: "" });
+    await say("pool", { userId: MINT.userId });
+    expect(json()).toContain("+฿234");
+    expect(json()).not.toContain("฿567");
   });
 
   it("with several open Trips, answers for the one nearest today and says which", async () => {

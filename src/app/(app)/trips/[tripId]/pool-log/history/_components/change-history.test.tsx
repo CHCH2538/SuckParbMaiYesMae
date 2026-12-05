@@ -132,6 +132,30 @@ describe("ChangeHistory", () => {
     expect(screen.getByText("“เปิดซ้ำกับรอบที่ 2”")).toBeTruthy();
   });
 
+  it("marks a void (SUC-56 M5) in words, not as a delete, with the amount struck and the reason", () => {
+    const voided: ChangeEntry = {
+      changeId: "h5",
+      at: "2027-01-16T05:00:00Z",
+      actor: PRAE,
+      action: "void",
+      subject: { kind: "collectionPayment", recordId: "p2", member: GUY, collection: C1, via: "manual" },
+      fields: [{ field: "amount", before: 500_000 }],
+      reason: "กดบันทึกซ้ำ",
+    };
+    render(<ChangeHistory changes={[voided]} />);
+    expect(items()[0]?.querySelector("p")?.textContent).toBe("แพร ยกเลิกการจ่ายของกาย");
+    expect(screen.getByText("ยกเลิกแล้ว")).toBeTruthy();
+    // A cancelled payment reads as a finished fact: the neutral outline pill, never tomato.
+    const pill = screen.getByText("ยกเลิกแล้ว").closest("span")!;
+    expect(pill.className).not.toContain("tomato");
+    expect(pill.className).not.toContain("bg-");
+    expect(pill.querySelector("svg")).toBeTruthy();
+    expect(screen.queryByText("ลบแล้ว")).toBeNull();
+    expect(screen.getByText("จำนวนเงิน ที่ยกเลิก ฿5,000").classList.contains("sr-only")).toBe(true);
+    expect(items()[0]!.querySelectorAll("del")).toHaveLength(1);
+    expect(screen.getByText("“กดบันทึกซ้ำ”")).toBeTruthy();
+  });
+
   it("one record's history names it and links back to everything", () => {
     render(
       <ChangeHistory

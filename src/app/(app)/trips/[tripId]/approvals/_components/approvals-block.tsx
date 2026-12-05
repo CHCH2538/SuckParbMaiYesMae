@@ -8,6 +8,7 @@ import { formatThaiTime } from "@/domain/thai-date";
 import type { SlipToReview } from "@/server/data/slip-review";
 import { format, getStrings } from "@/strings";
 import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
+import { slipSenderName } from "./slip-blocker";
 import { approvalsReviewLabel } from "./review-label";
 
 /** A waiting Advance the viewer may decide, as the Trip home lists it. */
@@ -39,8 +40,8 @@ export function ApprovalsBlock({ slips, advances = [], today, href }: ApprovalsB
         {slips.map((slip) => (
           <ListRow
             key={slip.slipId}
-            lead={<Avatar name={slip.memberName} />}
-            title={format(t.homeRow, { name: slip.memberName })}
+            lead={<Avatar name={slipSenderName(slip)} />}
+            title={format(t.homeRow, { name: slipSenderName(slip) })}
             sub={`${slip.collection ? collectionLabel(slip.collection.number, slip.collection.name ?? undefined) : t.noCollection} · ${formatThaiTime(slip.sentAt, today)}`}
             end={slip.collection ? <Amount satang={slip.owedSatang} size="inline" /> : undefined}
           />

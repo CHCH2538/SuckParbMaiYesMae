@@ -14,6 +14,7 @@ import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 import { SlipThumb } from "../../collections/[collectionId]/slip/_components/slip-result";
 import { collectionLabel } from "../../collections/[collectionId]/slip/_components/slip-status";
+import { slipSenderName } from "./slip-blocker";
 
 export type RejectSlipSheetProps = {
   slip: SlipToReview;
@@ -49,7 +50,7 @@ export function RejectSlipSheet({ slip, holderName, action, closeHref, openerId,
     formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [state]);
 
-  const name = slip.memberName;
+  const name = slipSenderName(slip);
   const values = { holder: holderName, amount: formatBaht(slip.owedSatang) };
   // "จำนวนไม่ตรง" compares with what is owed: a Slip with no Collection has nothing to compare with.
   const picks = r.picks
