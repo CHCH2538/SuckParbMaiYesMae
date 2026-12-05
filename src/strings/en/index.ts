@@ -39,6 +39,7 @@ import { moneyHolder } from "./money-holder";
 import { settlement } from "./settlement";
 import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
+import { claudeConnection } from "./claude-connection";
 
 export const en = {
   app,
@@ -80,4 +81,5 @@ export const en = {
   share,
   errors,
   limits,
+  claudeConnection,
 } as const;
