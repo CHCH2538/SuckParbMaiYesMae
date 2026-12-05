@@ -2,7 +2,8 @@ import { Lock, Wallet } from "lucide-react";
 import { Avatar, Icon, List, ListRow, Section, type AvatarHead } from "@/components/tp";
 import type { MaskedPromptPayId, PromptPayId } from "@/domain/promptpay-id";
 import { formatThaiDate } from "@/domain/thai-date";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
+import { useStrings } from "@/strings/use-strings";
 import { ReceivingAccountRow } from "../../../_components/receiving-account";
 
 export type MoneyHolderSectionProps = {
@@ -42,7 +43,7 @@ function WalletTile() {
  * creator, when someone else holds the money) is told who can change it. No second change flow here.
  */
 export function MoneyHolderSection({ holder, lockedOn, promptPay, changeHref, closed = false, membersHref }: MoneyHolderSectionProps) {
-  const strings = getStrings();
+  const strings = useStrings();
   const t = strings.moneyHolder;
   const account = strings.receivingAccount;
   const name = holder.isMe ? format(strings.members.list.me, { name: holder.name }) : holder.name;

@@ -8,7 +8,6 @@ import { getNewAdvanceFor } from "@/server/data/advances";
 import { canVoidPaymentsFor, getVoidPaymentFor } from "@/server/data/payments";
 import { canRecordPoolExpenseFor, getNewPoolExpenseFor } from "@/server/data/pool-expenses";
 import { getPoolLogFor } from "@/server/data/pool-log";
-import { getStrings } from "@/strings";
 import { recordAdvanceAction } from "../advances/actions";
 import { AdvanceForm } from "../advances/_components/advance-form";
 import { PaidBySwitch } from "../advances/_components/advance-row";
@@ -18,6 +17,7 @@ import { addExpenseCategoryAction, recordPoolExpenseAction } from "../expenses/a
 import { PoolExpenseForm } from "../expenses/_components/pool-expense-form";
 import { POOL_LOG_LIMIT, poolLogHref, poolLogMoreHref, readPoolLogFilters } from "./_components/pool-log-href";
 import { PoolLogScreen } from "./_components/pool-log-screen";
+import { getLocale, getRequestStrings } from "@/server/locale";
 import { VoidPaymentSheet } from "./_components/void-payment-sheet";
 import { voidPaymentAction } from "./actions";
 
@@ -29,6 +29,7 @@ import { voidPaymentAction } from "./actions";
 // SUC-56 M5: for the Money holder, a payment recorded by hand opens the void sheet (`?void=<paymentId>`)
 // instead of its Collection; the data layer decides who may and which, and the sheet links the Collection.
 export default async function PoolLogPage({ params, searchParams }: PageProps<"/trips/[tripId]/pool-log">) {
+  await getLocale();
   const { tripId } = await params;
   const query = await searchParams;
   const tripPath = `/trips/${encodeURIComponent(tripId)}`;
@@ -67,7 +68,7 @@ export default async function PoolLogPage({ params, searchParams }: PageProps<"/
   );
 
   const canShowMore = view.hasMore && (view.filters.limit ?? POOL_LOG_LIMIT.start) < POOL_LOG_LIMIT.max;
-  const t = getStrings();
+  const t = getRequestStrings();
   const addHref = withParam("expense=new");
   const addAdvanceHref = withParam("advance=new");
   const toast =

@@ -7,6 +7,7 @@ import { ExpenseReceipt } from "./receipt-section";
 import { safeReceiptSrc } from "./receipt-src";
 import { ReceiptThumb } from "./receipt-viewer";
 import { UndoReceiptWaiver, WaiveReceiptSheet } from "./receipt-waiver";
+import { getStrings } from "@/strings";
 import type { ExpenseActionResult, ExpenseFormAction } from "./types";
 
 const replace = vi.fn();
@@ -128,11 +129,11 @@ describe("ReceiptField", () => {
   });
 
   it("shows the server's message for the photo, tied to the button", () => {
-    render(<ReceiptField need="pool" error={receiptIssue("too_big")} onPick={vi.fn()} onRemove={vi.fn()} />);
+    render(<ReceiptField need="pool" error={receiptIssue("too_big", getStrings().receipts.field.issues)} onPick={vi.fn()} onRemove={vi.fn()} />);
     const message = screen.getByText(/รูปใหญ่เกินไป/);
     const describedBy = screen.getByRole("button", { name: /แนบรูปใบเสร็จ/ }).getAttribute("aria-describedby") ?? "";
     expect(describedBy.split(" ")).toContain(message.id);
-    expect(receiptIssue("whatever")).toBe("ใช้รูปนี้ไม่ได้ ลองรูปอื่น");
+    expect(receiptIssue("whatever", getStrings().receipts.field.issues)).toBe("ใช้รูปนี้ไม่ได้ ลองรูปอื่น");
   });
 });
 

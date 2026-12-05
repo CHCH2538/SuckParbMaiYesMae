@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { ImageOff, LogOut, Trash2, UserRoundMinus, Wallet, type LucideIcon } from "lucide-react";
 import { Banner, Button, Field, Icon, List, ListRow, Sheet, buttonVariants } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
+import { useStrings } from "@/strings/client";
 import { useReturnFocus } from "../../trips/[tripId]/collections/_components/return-focus";
 import type { FormAction } from "../../trips/[tripId]/collections/_components/types";
 import { matchesDeletePhrase } from "./delete-phrase";
@@ -72,7 +73,7 @@ function Point({ icon, children }: { icon: LucideIcon; children: string }) {
  * typed before the danger button wakes up). Calm, like deleting a Trip: it's their right.
  */
 export function DeleteAccountSheet({ blockers, action, closeHref, freshSignInSlot, openerId, defaultTyped = "" }: DeleteAccountSheetProps) {
-  const t = getStrings().account;
+  const t = useStrings().account;
   const c = t.confirm;
   const router = useRouter();
   useReturnFocus(openerId);

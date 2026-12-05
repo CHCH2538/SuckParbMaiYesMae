@@ -4,7 +4,7 @@ import { useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 import { Button, OfflineState, ResultState, buttonVariants } from "@/components/tp";
-import { getStrings } from "@/strings";
+import { useStrings } from "@/strings/client";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("online", onChange);
@@ -37,7 +37,7 @@ export type ErrorScreenProps = {
  * Retry stays busy until the segment has been fetched again.
  */
 export function ErrorScreen({ retry }: ErrorScreenProps) {
-  const strings = getStrings();
+  const strings = useStrings();
   const t = strings.errors;
   const offline = strings.tp.offline;
   const online = useOnline();

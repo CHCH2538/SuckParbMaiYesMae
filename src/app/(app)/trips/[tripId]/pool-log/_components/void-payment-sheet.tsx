@@ -8,7 +8,8 @@ import { Amount, Banner, Button, Sheet, TextAreaField, buttonVariants } from "@/
 import type { Satang } from "@/domain/money";
 import { formatThaiDate } from "@/domain/thai-date";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings";
+import { useStrings } from "@/strings/client";
 import type { FormAction } from "../../collections/_components/types";
 
 export type VoidPaymentSheetProps = {
@@ -33,7 +34,7 @@ const REASON_MAX = 200;
  * voiding does (it stays on record and counts nowhere), takes an optional reason, and is the confirm step.
  */
 export function VoidPaymentSheet({ payment, action, closeHref, collectionHref }: VoidPaymentSheetProps) {
-  const s = getStrings();
+  const s = useStrings();
   const t = s.voidPayment.sheet;
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, null);
