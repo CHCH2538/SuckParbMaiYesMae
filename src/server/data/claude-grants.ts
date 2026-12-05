@@ -6,8 +6,9 @@ import { defineMutation, InvalidInputError, type MutationContext } from "./mutat
 import { DATABASE_ID, TABLES } from "./schema";
 import { AUTHORIZATION_PARAMS, checkAuthorizationRequest, type RawParams } from "../oauth/authorization-request";
 import { CODE_TTL_MS, REFRESH_TTL_MS } from "../oauth/config";
-import { authorizationRedirect, deleteGrant, getGrant, type GrantRow } from "./oauth-tokens";
+import { authorizationRedirect, deleteRows, getGrant, revokeGrant, type GrantRow } from "./oauth-tokens";
 import { newSecret, tokenRowId } from "../oauth/tokens";
+import { checkLimit } from "../limits";
 
 /**
  * Claude connections (SUC-29) as the person sees them: Allow on the consent page, the list on
@@ -18,8 +19,11 @@ type Db = MutationContext["db"];
 
 /** At most this many live connections per person, so nobody can fill the tables (security MUST 12). */
 export const MAX_LIVE_GRANTS = 10;
-/** At most this many Allows per person in any hour. */
-export const MAX_ALLOWS_PER_HOUR = 20;
+/**
+ * Allows per person per minute, counted by the SUC-52 limiter (not from grant rows, so a Disconnect
+ * gives none back). A person taps Allow once per connection; 3 leaves room for a retry.
+ */
+export const ALLOWS_PER_MINUTE = 3;
 const HOUR_MS = 60 * 60_000;
 
 const GRANT_ID = /^[0-9a-f]{32}$/;
@@ -67,8 +71,7 @@ export const allowClaude = defineMutation({
     if ((await countGrants(db, [byUser, Query.greaterThan("lastUsedAt", liveSince(now))], MAX_LIVE_GRANTS)) >= MAX_LIVE_GRANTS) {
       throw new InvalidInputError("allowClaude", [{ path: "limit", code: "too_many_connections" }]);
     }
-    const hourAgo = new Date(now.getTime() - HOUR_MS).toISOString();
-    if ((await countGrants(db, [byUser, Query.greaterThan("$createdAt", hourAgo)], MAX_ALLOWS_PER_HOUR)) >= MAX_ALLOWS_PER_HOUR) {
+    if (!(await checkLimit(db, "claude-allow", userId, { perMinute: ALLOWS_PER_MINUTE }, now))) {
       throw new InvalidInputError("allowClaude", [{ path: "limit", code: "rate_limited" }]);
     }
 
@@ -143,21 +146,9 @@ export const disconnectClaude = defineMutation({
     return grant !== null && grant.userId === actor.userId;
   },
   async run({ db }, { grantId }): Promise<void> {
-    await deleteGrant(db, grantId);
+    await revokeGrant(db, grantId);
   },
 });
-
-const isNotFound = (error: unknown) => (error as { code?: number } | null)?.code === 404;
-
-async function deleteRows(db: Db, tableId: string, queries: string[]): Promise<number> {
-  const { rows } = await db.listRows({ databaseId: DATABASE_ID, tableId, queries: [...queries, Query.select(["$id"]), Query.limit(500)], total: false });
-  for (const row of rows) {
-    await db.deleteRow({ databaseId: DATABASE_ID, tableId, rowId: row.$id }).catch((error: unknown) => {
-      if (!isNotFound(error)) throw error;
-    });
-  }
-  return rows.length;
-}
 
 /**
  * The daily cleanup: codes, tokens and used markers past their time; connections Allowed but never
@@ -183,8 +174,5 @@ export async function deleteClaudeGrantsOf(db: Db, userId: string): Promise<void
     queries: [Query.equal("userId", userId), Query.select(["$id"]), Query.limit(500)],
     total: false,
   });
-  for (const grant of rows) {
-    while ((await deleteRows(db, TABLES.oauthTokens, [Query.equal("grantId", grant.$id)])) > 0);
-    await deleteGrant(db, grant.$id);
-  }
+  for (const grant of rows) await revokeGrant(db, grant.$id);
 }

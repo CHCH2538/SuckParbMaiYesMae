@@ -8,6 +8,8 @@ const runAction = vi.fn();
 vi.mock("@/server/data", () => ({ runAction: (...args: unknown[]) => runAction(...args) }));
 const denyRedirect = vi.fn();
 vi.mock("@/server/data/claude-grants", () => ({ allowClaude: { name: "allowClaude" }, denyRedirect: (p: unknown) => denyRedirect(p) }));
+const getActor = vi.fn<() => Promise<{ userId: string; name: string } | null>>(async () => ({ userId: "U1", name: "Guy" }));
+vi.mock("@/server/auth/session", () => ({ getActor: () => getActor() }));
 
 const { allowAction, denyAction } = await import("./actions");
 
@@ -48,6 +50,14 @@ describe("denyAction (SUC-29)", () => {
     denyRedirect.mockResolvedValueOnce(null);
     await expect(denyAction({ redirect_uri: "https://evil.example" })).resolves.toMatchObject({ ok: false });
     await expect(denyAction(null)).resolves.toMatchObject({ ok: false });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("needs a signed-in person: signed out, it checks nothing and redirects nowhere", async () => {
+    getActor.mockResolvedValueOnce(null);
+    denyRedirect.mockResolvedValueOnce("https://claude.ai/api/mcp/auth_callback?error=access_denied");
+    await expect(denyAction({ state: "s" })).resolves.toEqual({ ok: false, error: "forbidden" });
+    expect(denyRedirect).not.toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
   });
 });

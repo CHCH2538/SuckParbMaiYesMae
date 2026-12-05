@@ -4,8 +4,8 @@ import type { Actor } from "../data/mutation";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import { resolveBearer } from "./bearer";
 import { clearClientMetadataCache } from "./client-metadata";
-import { allowClaude, deleteClaudeGrantsOf, deleteExpiredOAuthRows, denyRedirect, disconnectClaude, listClaudeConnectionsFor, MAX_ALLOWS_PER_HOUR, MAX_LIVE_GRANTS } from "../data/claude-grants";
-import { revoke, token, type OAuthDeps } from "./token-endpoint";
+import { allowClaude, deleteClaudeGrantsOf, deleteExpiredOAuthRows, denyRedirect, disconnectClaude, listClaudeConnectionsFor, ALLOWS_PER_MINUTE, MAX_LIVE_GRANTS } from "../data/claude-grants";
+import { revoke, token, TOKEN_CALLS_PER_MINUTE, type OAuthDeps } from "./token-endpoint";
 
 const CLIENT = "https://claude.ai/oauth/mcp-client-metadata";
 const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
@@ -78,7 +78,14 @@ beforeEach(() => {
     vi.fn(async () => new Response(JSON.stringify({ client_id: CLIENT, client_name: "Claude", redirect_uris: [REDIRECT], token_endpoint_auth_method: "none" }))),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+/** Only Date is faked, so the limiter's minute can be moved on. */
+const freezeClock = () => vi.useFakeTimers({ toFake: ["Date"] });
+const nextMinute = () => vi.setSystemTime(later(60_000));
 
 describe("Allow", () => {
   it("redirects to the validated redirect URI with a code, the state and iss", async () => {
@@ -123,14 +130,27 @@ describe("Allow", () => {
     expect(await scopeOf("trips:read", true)).toBe("trips:read");
   });
 
-  it(`allows at most ${MAX_ALLOWS_PER_HOUR} an hour per person`, async () => {
-    for (let i = 0; i < MAX_ALLOWS_PER_HOUR; i++) await allow();
+  it(`counts Allows per person, ${ALLOWS_PER_MINUTE} a minute, and a Disconnect gives none back`, async () => {
+    freezeClock();
+    for (let i = 0; i < ALLOWS_PER_MINUTE; i++) {
+      await connect();
+      const { id } = (await listClaudeConnectionsFor({ actor: me, db: fake.db }))[0]!;
+      await disconnectClaude.execute({ actor: me, db: fake.db }, { grantId: id });
+    }
+    expect(fake.tables("claude_grants")).toEqual([]);
     await expect(allow()).rejects.toMatchObject({ issues: [{ path: "limit", code: "rate_limited" }] });
+    expect(fake.tables("claude_grants")).toEqual([]);
     await expect(allow({ userId: OTHER, name: "x" })).resolves.toContain("code=");
+    nextMinute();
+    await expect(allow()).resolves.toContain("code=");
   });
 
   it(`allows at most ${MAX_LIVE_GRANTS} live connections per person`, async () => {
-    for (let i = 0; i < MAX_LIVE_GRANTS; i++) await connect();
+    freezeClock();
+    for (let i = 0; i < MAX_LIVE_GRANTS; i++) {
+      await connect();
+      nextMinute();
+    }
     await expect(allow()).rejects.toMatchObject({ issues: [{ path: "limit", code: "too_many_connections" }] });
   });
 });
@@ -183,6 +203,20 @@ describe("code exchange", () => {
     await expect(exchange(code)).resolves.toEqual({ ok: false, error: "invalid_grant" });
     expect(await bearer(first.body.access_token)).toBeNull();
     await expect(refresh(first.body.refresh_token)).resolves.toEqual({ ok: false, error: "invalid_grant" });
+    expect(fake.tables("oauth_tokens")).toEqual([]);
+  });
+
+  it(`rate limit: after ${TOKEN_CALLS_PER_MINUTE} tries on one connection in a minute, the next is refused with 429 and writes nothing`, async () => {
+    const code = await codeFor();
+    const at = new Date();
+    for (let i = 0; i < TOKEN_CALLS_PER_MINUTE; i++) {
+      await expect(exchange(code, { code_verifier: "x".repeat(43) }, at)).resolves.toEqual({ ok: false, error: "invalid_grant" });
+    }
+    const rows = structuredClone(fake.tables("oauth_tokens"));
+    // The right verifier, but over the limit: refused before PKCE and before the code is spent.
+    await expect(exchange(code, {}, at)).resolves.toEqual({ ok: false, error: "invalid_request", status: 429 });
+    expect(fake.tables("oauth_tokens")).toEqual(rows);
+    expect(fake.tables("claude_grants")).toHaveLength(1);
   });
 
   it("two exchanges of one code at once: at most one token pair, one refusal, and the grant revoked", async () => {
@@ -233,6 +267,22 @@ describe("refresh", () => {
     await expect(refresh(first.refresh_token)).resolves.toEqual({ ok: false, error: "invalid_grant" });
     expect(await bearer(second.body.access_token)).toBeNull();
     await expect(refresh(second.body.refresh_token)).resolves.toEqual({ ok: false, error: "invalid_grant" });
+  });
+
+  it(`rate limit: the refresh after ${TOKEN_CALLS_PER_MINUTE} in a minute is refused with 429, writes nothing and spends nothing`, async () => {
+    const first = await connect();
+    const minute = later(60_000);
+    let current = first.refresh_token;
+    for (let i = 0; i < TOKEN_CALLS_PER_MINUTE; i++) {
+      const next = await refresh(current, {}, minute);
+      if (!next.ok) throw new Error(next.error);
+      current = next.body.refresh_token;
+    }
+    const rows = structuredClone(fake.tables("oauth_tokens"));
+    await expect(refresh(current, {}, minute)).resolves.toEqual({ ok: false, error: "invalid_request", status: 429 });
+    expect(fake.tables("oauth_tokens")).toEqual(rows);
+    // Not spent, not revoked: the same refresh token works in the next minute.
+    await expect(refresh(current, {}, later(120_000))).resolves.toMatchObject({ ok: true });
   });
 
   it("two refreshes at once with one token: the grant is revoked", async () => {
@@ -291,10 +341,12 @@ describe("resolveBearer", () => {
 });
 
 describe("revoke", () => {
-  it("revoking a refresh or an access token ends the whole grant at once", async () => {
+  it("revoking a refresh or an access token ends the whole grant at once and deletes all its tokens", async () => {
     for (const which of ["refresh_token", "access_token"] as const) {
       const tokens = await connect();
       await expect(revoke(deps(), form({ token: tokens[which], client_id: CLIENT }))).resolves.toBe(true);
+      expect(fake.tables("claude_grants")).toEqual([]);
+      expect(fake.tables("oauth_tokens")).toEqual([]);
       expect(await bearer(tokens.access_token)).toBeNull();
       await expect(refresh(tokens.refresh_token)).resolves.toEqual({ ok: false, error: "invalid_grant" });
     }
@@ -319,10 +371,13 @@ describe("the person's connections", () => {
     expect(await listClaudeConnectionsFor({ actor: null, db: fake.db })).toEqual([]);
   });
 
-  it("Disconnect fails every token of that connection at once", async () => {
+  it("Disconnect fails every token of that connection at once and deletes them, nobody else's", async () => {
     const tokens = await connect();
+    await connect({ userId: OTHER, name: "x" });
     const { id } = (await listClaudeConnectionsFor({ actor: me, db: fake.db }))[0]!;
+    const othersTokens = fake.tables("oauth_tokens").filter((t) => t.grantId !== id);
     await disconnectClaude.execute({ actor: me, db: fake.db }, { grantId: id });
+    expect(fake.tables("oauth_tokens")).toEqual(othersTokens);
     expect(await bearer(tokens.access_token)).toBeNull();
     await expect(refresh(tokens.refresh_token)).resolves.toEqual({ ok: false, error: "invalid_grant" });
     expect(await listClaudeConnectionsFor({ actor: me, db: fake.db })).toEqual([]);
