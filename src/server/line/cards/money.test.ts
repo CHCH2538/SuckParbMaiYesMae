@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { contrastRatio, luminance, mixKey, resolveTripColors, TRIP_THEMES } from "@/domain/trip-theme";
 import { getStrings } from "@/strings";
 import { inLanguage } from "../reply-language";
 import type { LineMessage } from "../client";
@@ -432,6 +433,36 @@ describe("poolCard", () => {
     expect(fills.map((n) => n.width)).toEqual(["83%"]);
     // Paid counts Members paid in full: 0 says so, never "nobody paid", which part payments would contradict.
     expect(visibleText(poolCard({ ...poolGroup, collect: { ...poolBase.collect, paidCount: 0 } }))).toContain("จ่ายแล้ว 0 จาก 6 คน");
+  });
+
+  it("group, nobody paid: the head's empty bar never reads as full on any Trip colour (SUC-63)", () => {
+    const keys = [...TRIP_THEMES.map((theme) => theme.id), ...(["sod", "pastel", "khem"] as const).flatMap((tone) => Array.from({ length: 36 }, (_, i) => mixKey(i * 10, tone)))];
+    for (const themeKey of keys) {
+      const colors = resolveTripColors(themeKey);
+      const message = poolCard({ ...poolGroup, trip: { ...TRIP, themeKey }, collect: { ...poolBase.collect, paidCount: 0 } });
+      const tracks = all(message, (n) => n.height === "12px" && n.width === undefined);
+      expect(tracks, themeKey).toHaveLength(1);
+      const track = tracks[0]!.backgroundColor as string;
+      expect(all(message, (n) => n.height === "12px" && typeof n.width === "string"), themeKey).toHaveLength(0);
+      // Not the accent: a solid band in it was read as a full bar on the phone.
+      expect(track, themeKey).not.toBe(colors.ac);
+      // A step from the head's colour toward the fill's, plainly apart from both.
+      expect(contrastRatio(track, colors.bg), themeKey).toBeGreaterThanOrEqual(1.4);
+      expect(contrastRatio(track, colors.fg), themeKey).toBeGreaterThanOrEqual(2.5);
+      const [low, high] = [luminance(colors.bg), luminance(colors.fg)].sort((a, b) => a - b);
+      expect(luminance(track), themeKey).toBeGreaterThan(low!);
+      expect(luminance(track), themeKey).toBeLessThan(high!);
+    }
+  });
+
+  it("the body's bar at 0 is a light track on the white card, apart from the navy fill (SUC-63)", () => {
+    const nobody = { ...collectionOne, members: collectionOne.members.map((m) => ({ ...m, state: "unpaid" as const })), latestConfirmation: null };
+    const message = statusReply({ ...statusGroup, collections: [nobody] });
+    const tracks = all(message, (n) => n.height === "10px" && n.width === undefined);
+    expect(tracks).toHaveLength(1);
+    const track = tracks[0]!.backgroundColor as string;
+    expect(contrastRatio(track, "#FFFFFF")).toBeGreaterThanOrEqual(1.2);
+    expect(contrastRatio(track, "#0A0F2C")).toBeGreaterThanOrEqual(2.5);
   });
 
   it("group, every Collection paid by 3 or more: the Pool amount shows, as on the celebration cards", () => {
