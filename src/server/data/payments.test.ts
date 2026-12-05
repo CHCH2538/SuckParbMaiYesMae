@@ -4,7 +4,7 @@ import { fakeTablesDb } from "@/test/fake-tables-db";
 import { createCollection, getCollectionFor } from "./collections";
 import { addNameOnlyMember, joinTrip, moneyRecords } from "./members";
 import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
-import { getPayFor, hasConfirmedPayment, hasMoneyRecorded, recordPayment } from "./payments";
+import { getPayFor, hasConfirmedPayment, hasMoneyRecorded, recordPayment, voidPayment } from "./payments";
 import * as poolWallets from "./pool-wallets";
 import { createTrip } from "./trips";
 import { signedInJustNow } from "@/test/fresh-sign-in";
@@ -322,6 +322,15 @@ describe("recordPayment: the form's one-time key (SUC-56 M5)", () => {
       ForbiddenError,
     );
     expect(fake.tables("payments")).toEqual([expect.objectContaining({ memberId: memberIdOf("กาย"), amountSatang: 1000000 })]);
+  });
+
+  it("refuses the same form sent again after its payment was voided: never a saved answer for a payment that doesn't count", async () => {
+    const { tripId, collectionId } = await setup();
+    const { paymentId } = await recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }));
+    await voidPayment.execute(prae(), { tripId, paymentId, reason: "" });
+    await expect(recordPayment.execute(prae(), payment(tripId, collectionId, { requestKey: KEY }))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(fake.tables("payments")).toEqual([expect.objectContaining({ $id: paymentId, voidedAt: expect.any(String) })]);
+    expect(recorded()).toHaveLength(1);
   });
 
   it("takes only a UUID as the key", async () => {

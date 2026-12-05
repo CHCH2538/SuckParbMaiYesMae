@@ -36,6 +36,12 @@ export const approvals = {
   earlierHolder: "Sent to the previous Money holder",
   earlierHolderHelp:
     "You can't confirm this Slip. If the money did reach your account, record it yourself on the Collection page.",
+  removedSender: "Someone no longer in the Trip",
+  removedMember: "Sender has left the Trip",
+  removedMemberHelp: "This Slip can't be confirmed. Tap “Reject” to clear it.",
+  settling: "Settling up has started",
+  settlingHelp:
+    "This Slip can't be confirmed now. Tap “Reject”, then have them send the transfers on the Settlement page instead.",
   reject: "Reject",
   received: "Money received",
 
@@ -48,6 +54,7 @@ export const approvals = {
     confirmedBalance: "Confirmed: {amount} goes to {name}'s Balance",
     /** The Member only: the reason is for the sender alone. */
     rejected: "Reason sent to {name}",
+    rejectedRemoved: "Rejected. This Slip isn't counted",
   },
 
   // S14 amount

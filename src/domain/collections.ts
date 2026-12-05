@@ -1,5 +1,6 @@
 import { groupMayShowPerPersonAmount } from "./group-disclosure";
 import type { Satang } from "./money";
+import { isCountedPayment } from "./payments";
 
 /**
  * Collection rules (SUC-10): where one Member stands in a Collection, and the Collection's totals.
@@ -33,12 +34,12 @@ export function memberStanding({
   return { status: paidSatang > 0 ? "partial" : "unpaid", remainingSatang };
 }
 
-/** What a Member stands at in a Collection, from their payment rows: only confirmed ones count as paid. */
+/** What a Member stands at in a Collection, from their payment rows: only counted ones (confirmed, not voided) are paid. */
 export function standingOf(
   owedSatang: Satang,
-  payments: ReadonlyArray<{ status: "waiting" | "confirmed"; amountSatang: Satang }>,
+  payments: ReadonlyArray<{ status: "waiting" | "confirmed"; amountSatang: Satang; voidedAt?: string | null }>,
 ): MemberStanding & { paidSatang: Satang } {
-  const paidSatang = payments.filter((p) => p.status === "confirmed").reduce((sum, p) => sum + p.amountSatang, 0);
+  const paidSatang = payments.filter(isCountedPayment).reduce((sum, p) => sum + p.amountSatang, 0);
   const isWaiting = payments.some((p) => p.status === "waiting");
   return { paidSatang, ...memberStanding({ owedSatang, paidSatang, isWaiting }) };
 }
