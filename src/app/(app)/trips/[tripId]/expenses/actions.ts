@@ -7,7 +7,7 @@ import { getDataContext, runAction } from "@/server/data";
 import { addExpenseCategory, deletePoolExpense, isClosedTripFor, recordPoolExpense, updatePoolExpense } from "@/server/data/pool-expenses";
 import { appwriteReceiptImages } from "@/server/data/receipt-images";
 import { attachReceipt, waiveReceipt } from "@/server/data/receipts";
-import { SLIP_MAX_BYTES } from "@/server/slip-image";
+import { readImageUpload } from "@/server/limits";
 import type { AddCategoryResult, ExpenseActionResult } from "./_components/types";
 import { poolExpenseInput } from "./form-data";
 
@@ -75,12 +75,9 @@ export async function attachReceiptAction(
   _state: ExpenseActionResult | null,
   formData: FormData,
 ): Promise<ExpenseActionResult> {
-  const file = formData.get("receipt");
-  const refuse = (code: string): ExpenseActionResult => ({ ok: false, error: "invalid", issues: [{ path: "receipt", code }] });
-  if (!(file instanceof File) || file.size === 0) return refuse("required");
-  if (file.size > SLIP_MAX_BYTES) return refuse("too_big");
-  const image = new Uint8Array(await file.arrayBuffer());
-  const result = await runAction(attachReceipt({ images: appwriteReceiptImages() }), { tripId, expenseId, image });
+  const upload = await readImageUpload(formData.get("receipt"));
+  if (!upload.ok) return { ok: false, error: "invalid", issues: [{ path: "receipt", code: upload.code }] };
+  const result = await runAction(attachReceipt({ images: appwriteReceiptImages() }), { tripId, expenseId, image: upload.bytes });
   if (!result.ok) return withClosed(tripId, result);
   revalidatePath("/trips/[tripId]", "layout");
   return { ok: true, data: undefined };
