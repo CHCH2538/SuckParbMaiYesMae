@@ -13,6 +13,7 @@ import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutat
 import { recordPayment } from "./payments";
 import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { createTrip } from "./trips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
 const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder once handed over
@@ -40,7 +41,7 @@ async function newTrip() {
   await joinTrip.execute(guy(), { token });
   await addNameOnlyMember.execute(ton(), { tripId, name: "น้อง" });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: "0898765432" });
   return tripId;
 }
 

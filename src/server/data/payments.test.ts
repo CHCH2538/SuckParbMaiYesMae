@@ -7,6 +7,7 @@ import { ForbiddenError, InvalidInputError, type MutationContext } from "./mutat
 import { getPayFor, hasConfirmedPayment, hasMoneyRecorded, recordPayment, voidPayment } from "./payments";
 import * as poolWallets from "./pool-wallets";
 import { createTrip } from "./trips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 const { acceptMoneyHolder, getMoneyHolderMemberId, moneyHolderLock, proposeMoneyHolder } = poolWallets;
 
@@ -37,7 +38,7 @@ async function setup() {
   await joinTrip.execute(guy(), { token });
   await addNameOnlyMember.execute(ton(), { tripId, name: "น้อง" });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: PRAE_PROMPTPAY });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: PRAE_PROMPTPAY });
   const { collectionId } = await createCollection.execute(ton(), {
     tripId,
     amount: "10,000",
@@ -153,7 +154,7 @@ describe("acceptMoneyHolder against a payment confirmed at the same time", () =>
     await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
     // Not locked at authorize or at the pre-write check; locked by the time the write lands.
     vi.spyOn(moneyHolderLock, "hasMoneyMoved").mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
-    await expect(acceptMoneyHolder.execute(guy(), { tripId, promptPayId: "0811112222" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(acceptMoneyHolder.execute(signedInJustNow(guy()), { tripId, promptPayId: "0811112222" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(await getMoneyHolderMemberId(fake.db, tripId)).toBe(memberIdOf("แพร"));
     expect(fake.tables("pool_wallets")[0]).toMatchObject({ promptPayId: PRAE_PROMPTPAY, pendingHolderMemberId: null });
   });

@@ -37,6 +37,12 @@ describe("buildAuthorizeUrl", () => {
       bot_prompt: "normal",
     });
   });
+
+  it("asks LINE to show its sign-in screen even when already signed in, for a fresh sign-in (SUC-48)", () => {
+    const base = { channelId: "1650000000", redirectUri: "https://app.test/auth/line/callback", state: "s", nonce: "n", codeChallenge: "c" };
+    expect(new URL(buildAuthorizeUrl({ ...base, forceLogin: true })).searchParams.get("prompt")).toBe("login");
+    expect(new URL(buildAuthorizeUrl(base)).searchParams.has("prompt")).toBe(false);
+  });
 });
 
 describe("exchangeCode", () => {
