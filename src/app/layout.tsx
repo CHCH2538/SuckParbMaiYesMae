@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anuphan, Unbounded } from "next/font/google";
+import { connection } from "next/server";
 import { getStrings } from "@/strings";
 import "./globals.css";
 
@@ -26,7 +27,10 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Next stamps its own scripts with the nonce from this request's Content-Security-Policy (SUC-58),
+  // which only works when the page is rendered per request: no page is prerendered at build time.
+  await connection();
   return (
     <html lang="th" className={`${text.variable} ${display.variable}`}>
       <body className="min-h-dvh font-sans antialiased">
