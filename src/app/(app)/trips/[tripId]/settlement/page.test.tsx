@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Satang } from "@/domain/money";
 import type { MaskedPromptPayId } from "@/domain/promptpay-id";
@@ -21,7 +21,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/server/auth/session", () => ({ requireActor: vi.fn(async () => ({ userId: "U1", name: "ต้น" })) }));
 vi.mock("@/server/data", () => ({ getDataContext: async () => ({ db: {} }) }));
 vi.mock("@/server/app-url", () => ({ appUrl: (path: string) => `https://trippuan.example${path}` }));
-vi.mock("@/lib/liff", () => ({ canShareToLine: async () => false, shareToLine: vi.fn() }));
+const canShareToLine = vi.fn(async () => false);
+const shareToLine = vi.fn<(messages: unknown) => Promise<string>>(async () => "sent");
+vi.mock("@/lib/liff", () => ({ canShareToLine: () => canShareToLine(), shareToLine: (messages: unknown) => shareToLine(messages) }));
+vi.mock("@/server/data/trips", () => ({ getTripFor: async () => ({ name: "เชียงใหม่", look: { code: "CNX", theme: { kind: "preset", id: "tomato" }, sticker: "sun" } }) }));
 vi.mock("./actions", () => ({ markTransferSentAction: vi.fn(), receiveTransferAction: vi.fn(), startSettlementAction: vi.fn() }));
 const accountChanged = vi.fn(async (): Promise<{ holderName: string; changedOn: string } | null> => null);
 vi.mock("@/server/data/pool-wallets", () => ({ getAccountChangedNotice: () => accountChanged() }));
@@ -120,6 +123,20 @@ describe("Settlement page (S06c progress, S15)", () => {
     expect(text).toContain("0 จาก 2");
     expect(text).not.toMatch(/฿|200|123/);
     for (const name of ["ต้น", "กาย", "แพร", "มิ้นท์"]) expect(text).not.toContain(name);
+  });
+
+  it("in LINE the share button sends the C7a card: counts and the link, no amount and no Member (SUC-42)", async () => {
+    canShareToLine.mockResolvedValue(true);
+    render(await SettlementPage(props()));
+    fireEvent.click(await screen.findByRole("button", { name: t.share.button }));
+    await waitFor(() => expect(shareToLine).toHaveBeenCalledOnce());
+    const [card] = shareToLine.mock.calls[0]![0] as Array<{ type: string; altText: string }>;
+    expect(card!.type).toBe("flex");
+    expect(card!.altText).toBe("เชียงใหม่: เคลียร์แล้ว 0 จาก 2 รายการ");
+    const json = JSON.stringify(card);
+    expect(json).toContain("https://trippuan.example/trips/t1/settlement");
+    expect(json).not.toMatch(/฿|200|123/);
+    for (const name of ["ต้น", "กาย", "แพร", "มิ้นท์"]) expect(json).not.toContain(name);
   });
 
   it("the payer's sheet gets the QR made from the data layer's payload, with the exact amount in it", async () => {

@@ -194,6 +194,10 @@ export type SlipToReview = {
   needsBankCheck: boolean;
   /** Sent to an earlier Money holder: it can only be rejected. */
   isForEarlierHolder: boolean;
+  /** The sender is no longer a Member of the Trip (SUC-56 M3): confirm refuses, so it can only be rejected. */
+  isFromRemovedMember: boolean;
+  /** The Settlement has started (SUC-56 M4): confirm refuses for every Slip, so it can only be rejected. */
+  settlingBlocked: boolean;
 };
 
 /** S14: the waiting Slips, oldest first. Only for the current Money holder of an open Trip (null otherwise). */
@@ -205,7 +209,7 @@ export async function listSlipsToReviewFor(
   const { db } = ctx;
   const [trip, me, wallet] = await Promise.all([getTripRecord(db, tripId), actorMemberRow(ctx, tripId), getWalletRow(db, tripId)]);
   if (!trip || !acceptsChanges(trip) || !me || !wallet || wallet.moneyHolderMemberId !== me.$id) return null;
-  const [slips, members, { rows: collections }, { rows: payments }] = await Promise.all([
+  const [slips, members, { rows: collections }, { rows: payments }, accepting] = await Promise.all([
     listSlipRows(db, [Query.equal("tripId", tripId), Query.equal("status", "waiting")]),
     listMemberRows(db, tripId),
     db.listRows<Models.Row & { number: number; name: string | null }>({
@@ -220,6 +224,7 @@ export async function listSlipsToReviewFor(
       queries: [Query.equal("tripId", tripId), Query.equal("status", "waiting"), Query.limit(SLIP_LIMIT)],
       total: false,
     }),
+    acceptsSlips(db, tripId),
   ]);
   const nameOf = new Map(members.map((m) => [m.$id, m.name]));
   const collectionOf = new Map(collections.map((c) => [c.$id, c]));
@@ -244,6 +249,8 @@ export async function listSlipsToReviewFor(
             holderChanged: s.holderChanged,
             needsBankCheck: needsBankCheck(s),
             isForEarlierHolder: s.holderMemberId !== wallet.moneyHolderMemberId,
+            isFromRemovedMember: !nameOf.has(s.memberId),
+            settlingBlocked: !accepting,
           },
         ];
       }),

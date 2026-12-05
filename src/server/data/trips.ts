@@ -370,7 +370,8 @@ export async function listTripsFor(ctx: Ctx, today: string = bangkokToday()): Pr
       queries: [
         Query.equal("tripId", tripIds),
         Query.equal("memberId", myMemberIds),
-        Query.select(["collectionId", "amountSatang", "status"]),
+        // voidedAt: a voided payment (SUC-56 M5) counts nowhere (standingOf).
+        Query.select(["collectionId", "amountSatang", "status", "voidedAt"]),
         Query.limit(5000),
       ],
       total: false,
