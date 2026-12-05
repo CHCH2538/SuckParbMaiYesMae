@@ -54,7 +54,7 @@ export const botMoney = {
      * SUC-67, group Pool log rows (draft, designer to review). A Payment on a Collection one Member owes:
      * no name, and the default Collection name ("เก็บเงินรอบที่ 2"), since a typed one could name them.
      */
-    paidByOne: "สมาชิก 1 คนจ่าย {label}",
+    paidByOne: "สมาชิก 1 คน จ่ายรอบที่ {number}",
     /** An Advance paid back from the Pool wallet: never who got it. */
     payBack: "คืนเงินสำรองจ่าย",
     /** Group, during a Shortfall, under the category names in place of every spending figure. */
