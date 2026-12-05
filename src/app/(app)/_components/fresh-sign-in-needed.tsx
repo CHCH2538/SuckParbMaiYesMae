@@ -3,7 +3,7 @@ import { Lock } from "lucide-react";
 import { buttonVariants, ResultState } from "@/components/tp";
 import { freshSignInHref } from "@/server/auth/fresh-sign-in";
 import { getStrings } from "@/strings";
-import { LineSignInLink } from "../../(public)/sign-in/line-sign-in-link";
+import { LineSignInLink } from "@/components/tp";
 
 type Props = {
   /** Why this change needs it, in one line (signIn.fresh.<screen>). */
