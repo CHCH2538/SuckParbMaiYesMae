@@ -12,6 +12,19 @@ import { getRequestStrings } from "@/strings/use-strings";
  */
 export const FORMER_MEMBER = "⟨former member⟩";
 
+/** A living person's name, never exactly the marker: a LINE name equal to it loses its brackets. */
+export function liveName(name: string): string {
+  return name === FORMER_MEMBER ? name.replace(/[⟨⟩]/g, "") : name;
+}
+
+/** How each Trip's stand-in user ID for a deleted account starts (account-delete.ts). No LINE ID does. */
+export const DELETED_ACCOUNT_ID_PREFIX = "deleted-";
+
+/** Whether a Member row belongs to a deleted account: by its stand-in user ID, never by its name. */
+export function isDeletedAccount(row: { userId: string | null }): boolean {
+  return row.userId?.startsWith(DELETED_ACCOUNT_ID_PREFIX) ?? false;
+}
+
 /**
  * THE way a stored Member name is shown: as it is, or the former-member label for a deleted account.
  * The reader's language during a page render; Thai elsewhere (LINE groups, the bot, jobs).

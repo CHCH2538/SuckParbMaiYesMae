@@ -10,7 +10,11 @@ let fake = fakeTablesDb();
 let savedLocale: "th" | "en" | null = null;
 
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => (cookie ? { value: cookie } : undefined), set: (...args: unknown[]) => setCookie(...args) }),
+  cookies: async () => ({
+    get: (name: string) => (name === "tp_session" && cookie ? { value: cookie } : undefined),
+    set: (...args: unknown[]) => setCookie(...args),
+    delete: vi.fn(),
+  }),
 }));
 vi.mock("../appwrite", () => ({ createSessionClient: () => ({}), createAdminClient: () => ({}) }));
 vi.mock("../data/db", () => ({ tablesDb: () => fake.db }));

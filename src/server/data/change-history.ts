@@ -52,7 +52,21 @@ export type ChangeAction =
    * SUC-54: a Member deleted their account; they are now a Left member under the neutral name.
    * targetId and memberId: that Member. No fields, no reason: nothing personal.
    */
-  | "account_deleted";
+  | "account_deleted"
+  /** SUC-61: the Trip creator added a Name-only Member (targetId: that Member). No fields. */
+  | "member_added"
+  /** SUC-61: the Trip creator removed a Member with nothing recorded (targetId: that Member). Field `memberName` before. */
+  | "member_removed"
+  /** SUC-61: the Trip creator made a new Invite link, or turned it off. targetId: the Trip. Never the token. */
+  | "invite_link_created"
+  | "invite_link_turned_off"
+  /**
+   * SUC-61: the Money holder rejected a Slip. targetId: the sender. Never the Slip's ID (its image's file
+   * ID) and never the reason, which only the sender sees.
+   */
+  | "slip_rejected"
+  /** SUC-61: the payer marked a Settlement transfer sent (targetId: the sent row). Field `amountSatang` after, memberId the receiver. */
+  | "settlement_transfer_sent";
 
 /**
  * One field's change. Money is integer satang, dates YYYY-MM-DD; memberId when it is one Member's value.

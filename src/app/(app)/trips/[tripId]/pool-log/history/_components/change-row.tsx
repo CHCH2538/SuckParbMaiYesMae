@@ -41,6 +41,14 @@ export function changeTitle(change: ChangeEntry, t: Strings, v: AllStrings["void
       return format(t.history.collectionChange[action], { actor, collection: collectionLabel(subject, t) });
     case "poolExpense":
       return format(t.history.expense[action], { actor, title: subject.title });
+    case "member":
+      return format(t.history.member[action === "delete" ? "delete" : "create"], { actor, member: memberName(subject.member, t) });
+    case "inviteLink":
+      return format(action === "create" ? t.history.inviteLink.create : t.history.inviteLink.turnOff, { actor });
+    case "slip":
+      return format(t.history.slip.reject, { actor, member: memberName(subject.member, t) });
+    case "settlementTransfer":
+      return format(t.history.transfer.sent, { actor, member: memberName(subject.member, t) });
   }
 }
 
@@ -53,6 +61,14 @@ export function subjectLabel(subject: ChangeSubject, t: Strings): string {
       return collectionLabel(subject, t);
     case "poolExpense":
       return format(t.history.expense.subject, { title: subject.title });
+    case "member":
+      return memberName(subject.member, t);
+    case "inviteLink":
+      return t.history.inviteLink.subject;
+    case "slip":
+      return format(t.history.slip.subject, { member: memberName(subject.member, t) });
+    case "settlementTransfer":
+      return format(t.history.transfer.subject, { member: memberName(subject.member, t) });
   }
 }
 

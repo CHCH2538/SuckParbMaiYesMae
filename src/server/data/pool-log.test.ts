@@ -209,6 +209,8 @@ describe("getChangeHistoryFor", () => {
       ["create", "collectionPayment"],
       ["create", "collection"],
       ["create", "collection"],
+      // SUC-61: the set-up added น้อง by name.
+      ["create", "member"],
     ]);
     expect(changes[0]).toMatchObject({
       at: "2027-01-07T01:00:00.000Z",
@@ -264,7 +266,7 @@ describe("getChangeHistoryFor", () => {
 
     const all = (await getChangeHistoryFor(ton(), tripId, { record: "elsewhere" }))!;
     expect(all.record).toBeUndefined();
-    expect(all.changes).toHaveLength(6);
+    expect(all.changes).toHaveLength(7);
   });
 
   it("names an actor who has since been removed from the Trip by the name kept on the change", async () => {

@@ -309,7 +309,7 @@ export async function getSettlementFor(ctx: Ctx, tripId: string, { today = bangk
   // A heads-up counts only for the amount it was given for: a record that changes the transfer voids it.
   const sentAtOf = (rowId: string, satang: Satang) => sent.find((s) => s.$id === rowId && s.amountSatang === satang)?.sentAt;
 
-  const nameOf = (memberId: string) => members.find((m) => m.$id === memberId)?.name ?? getStrings().poolLog.history.formerMember;
+  const nameOf = (memberId: string) => members.find((m) => m.$id === memberId)?.name ?? getStrings().account.formerMember;
   const partyOf = (memberId: string): SettlementParty =>
     memberId === holderId && holderIsPool
       ? { kind: "pool", holderName: nameOf(holderId), holderIsMe: holderId === me.$id }
@@ -466,9 +466,9 @@ function standingOrThrow(standing: Awaited<ReturnType<typeof standingOn>>, mutat
 
 /**
  * The payer says they sent a transfer: a heads-up for the receiver, shown to every Member. It closes
- * nothing (only the receiver does) and changes no version; no change history, no LINE push. It shares the
- * received row's ID, so a double tap stores one; a heads-up for an amount a record has since changed is
- * given again for the new amount.
+ * nothing (only the receiver does) and changes no version; no LINE push. Change history (SUC-61):
+ * settlement_transfer_sent, in the same transaction. It shares the received row's ID, so a double tap
+ * stores one; a heads-up for an amount a record has since changed is given again for the new amount.
  */
 export const markTransferSent = defineMutation({
   name: "markTransferSent",
@@ -476,18 +476,32 @@ export const markTransferSent = defineMutation({
   authorize: async (ctx, input) => (await standingOn(ctx, input, "fromMemberId")) !== "forbidden",
   run: async (ctx, input): Promise<{ transferId: string }> => {
     const { db } = ctx;
-    const { state, transfer } = standingOrThrow(await standingOn(ctx, input, "fromMemberId"), markTransferSent.name);
+    const { me, state, transfer } = standingOrThrow(await standingOn(ctx, input, "fromMemberId"), markTransferSent.name);
     const rowId = nextRowIdOf(input.tripId, state.completed, transfer);
     const sentAt = new Date().toISOString();
     const earlier = state.sent.find((s) => s.$id === rowId);
     if (earlier?.amountSatang === transfer.satang) return { transferId: input.transferId };
     const data = { tripId: input.tripId, fromMemberId: transfer.fromMemberId, toMemberId: transfer.toMemberId, amountSatang: transfer.satang, sentAt };
-    if (earlier) {
-      await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.settlementSent, rowId, data: { amountSatang: transfer.satang, sentAt } });
-      return { transferId: input.transferId };
-    }
     try {
-      await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.settlementSent, rowId, data });
+      await inTransaction(db, async (transactionId) => {
+        if (earlier) {
+          await db.updateRow({ databaseId: DATABASE_ID, tableId: TABLES.settlementSent, rowId, data: { amountSatang: transfer.satang, sentAt }, transactionId });
+        } else {
+          await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.settlementSent, rowId, data, transactionId });
+        }
+        await addChange(
+          db,
+          {
+            tripId: input.tripId,
+            memberId: me.$id,
+            memberName: me.name,
+            action: "settlement_transfer_sent",
+            targetId: rowId,
+            fields: [{ field: "amountSatang", after: transfer.satang, memberId: transfer.toMemberId }],
+          },
+          transactionId,
+        );
+      });
     } catch (error) {
       // Two taps at once: the first one stands.
       if (!isConflict(error)) throw error;

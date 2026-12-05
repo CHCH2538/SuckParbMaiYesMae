@@ -79,7 +79,7 @@ export const poolLog = {
 
   history: {
     title: "Change history",
-    note: "Every add, edit and delete of a money record in this Trip. Everyone sees the same list, and nobody can edit or delete it.",
+    note: "Every add, edit and delete in this Trip: money records, Members and Invite links. Nobody can edit or delete this list.",
     only: "Only: {subject}",
     showAll: "Show all",
     empty: {
@@ -107,6 +107,24 @@ export const poolLog = {
       edit: "{actor} edited {collection}",
       delete: "{actor} deleted {collection}",
     },
+    // SUC-61.
+    member: {
+      create: "{actor} added {member}",
+      delete: "{actor} removed {member} from the Trip",
+    },
+    inviteLink: {
+      create: "{actor} made a new Invite link",
+      turnOff: "{actor} turned off the Invite link",
+      subject: "Invite link",
+    },
+    slip: {
+      reject: "{actor} rejected {member}'s Slip",
+      subject: "{member}'s Slip",
+    },
+    transfer: {
+      sent: "{actor} marked a transfer to {member} as sent",
+      subject: "Transfer to {member}",
+    },
     fields: {
       amount: "Amount",
       amountPerMember: "Amount per person",
@@ -133,7 +151,5 @@ export const poolLog = {
     reasonFrom: "Reason from {name}",
     /** Who made a change, when that Member has since been removed from the Trip. */
     removedMember: "{name} (left the Trip)",
-    /** The same, for a change recorded before names were kept. */
-    formerMember: "Former Member",
   },
 } as const satisfies Strings["poolLog"];

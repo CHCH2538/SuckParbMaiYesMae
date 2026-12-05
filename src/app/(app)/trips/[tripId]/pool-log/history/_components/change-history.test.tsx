@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { StringsProvider } from "@/strings/client";
+import { en } from "@/strings/en";
 import { C1, C2 } from "../../_components/fixtures.test-data";
 import type { ChangeEntry } from "../../_components/types";
 import { ChangeHistory } from "./change-history";
@@ -89,7 +91,7 @@ const items = () => screen.getAllByRole("listitem").filter((li) => li.querySelec
 describe("ChangeHistory", () => {
   it("says it is read-only and the same for everyone, then groups changes by day", () => {
     render(<ChangeHistory changes={[slipConfirmed, manual, edited, deleted]} />);
-    expect(screen.getByText(/แก้ไขหรือลบไม่ได้/)).toBeTruthy();
+    expect(screen.getByText("ทุกการเพิ่ม แก้ไข และลบในทริปนี้ ทั้งรายการเงิน สมาชิก และลิงก์เชิญ ประวัตินี้แก้ไขหรือลบไม่ได้")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["15 ม.ค.", "10 ม.ค.", "9 ม.ค."]);
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -208,5 +210,86 @@ describe("ChangeHistory", () => {
   it("empty: says what will appear", () => {
     render(<ChangeHistory changes={[]} />);
     expect(screen.getByText("ยังไม่มีประวัติการแก้ไข")).toBeTruthy();
+  });
+});
+
+describe("ChangeHistory: Members, Invite links, rejected Slips and sent marks (SUC-61)", () => {
+  const NOON = { memberId: "m3", displayName: "นุ่น" };
+  const base = { at: "2027-04-08T03:00:00Z", fields: [] };
+  const rows: ChangeEntry[] = [
+    { ...base, changeId: "s1", actor: TON, action: "create", subject: { kind: "member", recordId: "m3", member: NOON } },
+    { ...base, changeId: "s2", actor: TON, action: "delete", subject: { kind: "member", recordId: "m3", member: NOON } },
+    { ...base, changeId: "s3", actor: TON, action: "create", subject: { kind: "inviteLink", recordId: "t1" } },
+    { ...base, changeId: "s4", actor: TON, action: "edit", subject: { kind: "inviteLink", recordId: "t1" } },
+    { ...base, changeId: "s5", actor: PRAE, action: "edit", subject: { kind: "slip", recordId: "m2", member: GUY } },
+    {
+      ...base,
+      changeId: "s6",
+      actor: PRAE,
+      action: "create",
+      subject: { kind: "settlementTransfer", recordId: "st1", member: GUY },
+      fields: [{ field: "amount", after: 1_000_000 }],
+    },
+  ];
+  const titles = () => items().map((li) => li.querySelector("p")?.textContent);
+
+  it("names who did what, in Thai", () => {
+    render(<ChangeHistory changes={rows} />);
+    expect(titles()).toEqual([
+      "ต้น (ฉัน) เพิ่มสมาชิก นุ่น",
+      "ต้น (ฉัน) ลบนุ่นออกจากทริป",
+      "ต้น (ฉัน) สร้างลิงก์เชิญใหม่",
+      "ต้น (ฉัน) ปิดลิงก์เชิญ",
+      "แพร กดไม่ผ่านสลิปของกาย",
+      "แพร แจ้งว่าโอนให้กาย แล้ว",
+    ]);
+    // Only the removal carries the delete pill; a sent mark lists its amount.
+    expect(screen.getAllByText("ลบแล้ว")).toHaveLength(1);
+    expect(within(items()[1]!).getByText("ลบแล้ว")).toBeTruthy();
+    expect(within(items()[5]!).getByText("จำนวนเงิน ฿10,000")).toBeTruthy();
+  });
+
+  it("names who did what, in English", () => {
+    render(
+      <StringsProvider locale="en" strings={en}>
+        <ChangeHistory changes={rows} />
+      </StringsProvider>,
+    );
+    expect(titles()).toEqual([
+      "ต้น (you) added นุ่น",
+      "ต้น (you) removed นุ่น from the Trip",
+      "ต้น (you) made a new Invite link",
+      "ต้น (you) turned off the Invite link",
+      "แพร rejected กาย's Slip",
+      "แพร marked a transfer to กาย as sent",
+    ]);
+    expect(screen.getByText("Every add, edit and delete in this Trip: money records, Members and Invite links. Nobody can edit or delete this list.")).toBeTruthy();
+    expect(screen.getAllByText("Deleted")).toHaveLength(1);
+    expect(within(items()[5]!).getByText("Amount ฿10,000")).toBeTruthy();
+  });
+
+  it("names each one's subject when the history is narrowed to it", () => {
+    const only = (subject: ChangeEntry["subject"], locale: "th" | "en") => {
+      cleanup();
+      const list = <ChangeHistory changes={[]} recordFilter={{ subject, clearHref: "/h" }} />;
+      render(locale === "en" ? <StringsProvider locale="en" strings={en}>{list}</StringsProvider> : list);
+      return screen.getByText(/^(เฉพาะ|Only):/).textContent;
+    };
+    expect(rows.map((r) => only(r.subject, "th"))).toEqual([
+      "เฉพาะ: นุ่น",
+      "เฉพาะ: นุ่น",
+      "เฉพาะ: ลิงก์เชิญ",
+      "เฉพาะ: ลิงก์เชิญ",
+      "เฉพาะ: สลิปของกาย",
+      "เฉพาะ: โอนให้กาย",
+    ]);
+    expect(rows.map((r) => only(r.subject, "en"))).toEqual([
+      "Only: นุ่น",
+      "Only: นุ่น",
+      "Only: Invite link",
+      "Only: Invite link",
+      "Only: กาย's Slip",
+      "Only: Transfer to กาย",
+    ]);
   });
 });

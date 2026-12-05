@@ -6,7 +6,8 @@ import { approveAdvance, getAdvanceFor, recordAdvance } from "./advances";
 import { getBalanceFor, listBalancesFor } from "./balance";
 import { getCollectionFor, listCollectionsFor } from "./collections";
 import { FORMER_MEMBER } from "./member-name";
-import { listMembersFor } from "./members";
+import { bringBackMember, listMembersFor, markMemberLeft } from "./members";
+import { InvalidInputError } from "./mutation";
 import { recordPayment } from "./payments";
 import { getPoolLogFor, getChangeHistoryFor } from "./pool-log";
 import { getAccountChangedNotice } from "./pool-wallets";
@@ -100,5 +101,41 @@ describe("a deleted account's Member on every screen", () => {
       expect(english[screen], screen).toContain("Former member");
       expect(english[screen], screen).not.toContain("อดีตสมาชิก");
     }
+  });
+});
+
+describe("bringing back a deleted account's Member", () => {
+  /** กาย paid ฿4,000, so leaving keeps him as a Left member. */
+  async function guyPaid() {
+    const ids = await setup();
+    const guyId = memberIdOf("กาย");
+    await recordPayment.execute(prae(), { ...ids, memberId: guyId, amount: "4,000", receivedDate: "2026-12-02", method: "cash" });
+    return { ...ids, guyId };
+  }
+
+  it("is refused with account_deleted, in authorize and again in run, and writes nothing", async () => {
+    const { tripId, guyId } = await guyPaid();
+    await deleteAccount.execute(signedInJustNow(guy()), { confirm: "ลบบัญชี" });
+    const before = JSON.stringify([fake.tables("members"), fake.tables("change_history")]);
+
+    const error = await bringBackMember.execute(ton(), { tripId, memberId: guyId }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(InvalidInputError);
+    expect((error as InvalidInputError).issues).toEqual([{ path: "memberId", code: "account_deleted" }]);
+    expect(JSON.stringify([fake.tables("members"), fake.tables("change_history")])).toBe(before);
+  });
+
+  it("still brings back a Left member who kept their account", async () => {
+    const { tripId, guyId } = await guyPaid();
+    await markMemberLeft.execute(ton(), { tripId, memberId: guyId });
+    await bringBackMember.execute(ton(), { tripId, memberId: guyId });
+    expect(fake.tables("members").find((m) => m.$id === guyId)!.leftAt).toBeNull();
+  });
+
+  it("hides bring-back for them: the Members screen marks the deleted account", async () => {
+    const { tripId, guyId } = await guyPaid();
+    await deleteAccount.execute(signedInJustNow(guy()), { confirm: "ลบบัญชี" });
+    const members = (await listMembersFor(ton(), tripId))!.members;
+    expect(members.find((m) => m.id === guyId)).toEqual(expect.objectContaining({ isLeft: true, isDeletedAccount: true }));
+    expect(members.filter((m) => m.isDeletedAccount)).toHaveLength(1);
   });
 });

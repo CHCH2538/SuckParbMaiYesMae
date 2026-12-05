@@ -1,16 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LanguageSwitch } from "@/components/tp";
 import type { Actor } from "@/server/data/mutation";
+import type { Locale } from "@/strings/locale";
+import { setLocaleAction } from "../../locale-action";
 import { LiffSignInStep } from "./_components/liff-sign-in-step";
 import { SignInScene } from "./_components/sign-in-scene";
 
 // The request as the page sees it: its user agent, the session, and where a redirect would go.
 let userAgent: string | null;
 let actor: Actor | null;
+let localeCookie: string | undefined;
 const redirect = vi.fn((url: string) => {
   throw Object.assign(new Error("NEXT_REDIRECT"), { url });
 });
 
-vi.mock("next/headers", () => ({ headers: async () => new Headers(userAgent ? { "user-agent": userAgent } : {}) }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(userAgent ? { "user-agent": userAgent } : {}),
+  cookies: async () => ({ get: (name: string) => (name === "tp_locale" && localeCookie ? { name, value: localeCookie } : undefined) }),
+}));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
 vi.mock("@/server/auth/session", () => ({ getActor: async () => actor }));
 vi.mock("./_components/liff-sign-in-step", () => ({ LiffSignInStep: () => null }));
@@ -21,6 +28,8 @@ const { default: SignInPage } = await import("./page");
 const LINE_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Line/14.20.0";
 const SAFARI_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.0 Safari/604.1";
 const START = "/auth/line/start?returnTo=%2Fjoin%2Fk7q2";
+/** SUC-30: the language switch, on dark, under the tagline; the page passes it to the scene. */
+const SWITCH = (current: Locale = "th") => <LanguageSwitch current={current} action={setLocaleAction} tone="onDark" />;
 
 const ON = { LIFF_SIGN_IN: "on", NEXT_PUBLIC_LIFF_ID: "1650000000-AbCd1234", LINE_LOGIN_CHANNEL_ID: "1650000000", LINE_LOGIN_CHANNEL_SECRET: "fake-secret" };
 const stubEnv = (env: Record<string, string | undefined>) => {
@@ -39,6 +48,7 @@ async function open(params: Record<string, string> = {}) {
 beforeEach(() => {
   userAgent = LINE_UA;
   actor = null;
+  localeCookie = undefined;
   stubEnv(ON);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -52,9 +62,9 @@ describe("sign-in page, LIFF_SIGN_IN off: exactly today's page (SUC-44)", () => 
 
   it("elsewhere, or after a failed attempt: the sign-in screen alone", async () => {
     userAgent = SAFARI_UA;
-    expect(await open()).toEqual({ element: <SignInScene error={null} startUrl={START} /> });
+    expect(await open()).toEqual({ element: <SignInScene error={null} startUrl={START} languageSwitch={SWITCH()} /> });
     userAgent = LINE_UA;
-    expect(await open({ error: "failed" })).toEqual({ element: <SignInScene error="failed" startUrl={START} /> });
+    expect(await open({ error: "failed" })).toEqual({ element: <SignInScene error="failed" startUrl={START} languageSwitch={SWITCH()} /> });
   });
 
   it.each([
@@ -71,7 +81,7 @@ describe("sign-in page, LIFF_SIGN_IN on", () => {
     expect(await open()).toEqual({
       element: (
         <>
-          <SignInScene error={null} startUrl={START} />
+          <SignInScene error={null} startUrl={START} languageSwitch={SWITCH()} />
           <LiffSignInStep startUrl={START} returnTo="/join/k7q2" />
         </>
       ),
@@ -82,7 +92,7 @@ describe("sign-in page, LIFF_SIGN_IN on", () => {
     const { element } = await open({ returnTo: "https://evil.example" });
     expect(element).toEqual(
       <>
-        <SignInScene error={null} startUrl="/auth/line/start?returnTo=%2F" />
+        <SignInScene error={null} startUrl="/auth/line/start?returnTo=%2F" languageSwitch={SWITCH()} />
         <LiffSignInStep startUrl="/auth/line/start?returnTo=%2F" returnTo="/" />
       </>,
     );
@@ -90,9 +100,21 @@ describe("sign-in page, LIFF_SIGN_IN on", () => {
 
   it("outside LINE, or after a failed attempt: no LIFF step, as today", async () => {
     userAgent = SAFARI_UA;
-    expect(await open()).toEqual({ element: <SignInScene error={null} startUrl={START} /> });
+    expect(await open()).toEqual({ element: <SignInScene error={null} startUrl={START} languageSwitch={SWITCH()} /> });
     userAgent = LINE_UA;
-    expect(await open({ error: "cancelled" })).toEqual({ element: <SignInScene error="cancelled" startUrl={START} /> });
+    expect(await open({ error: "cancelled" })).toEqual({ element: <SignInScene error="cancelled" startUrl={START} languageSwitch={SWITCH()} /> });
+  });
+
+  it("the switch shows the reader's language (SUC-30): English from tp_locale, inside LINE and out", async () => {
+    localeCookie = "en";
+    expect(await open({ error: "cancelled" })).toEqual({ element: <SignInScene error="cancelled" startUrl={START} languageSwitch={SWITCH("en")} /> });
+    const { element } = await open();
+    expect(element).toEqual(
+      <>
+        <SignInScene error={null} startUrl={START} languageSwitch={SWITCH("en")} />
+        <LiffSignInStep startUrl={START} returnTo="/join/k7q2" />
+      </>,
+    );
   });
 
   it("already signed in: on to returnTo, as today", async () => {
