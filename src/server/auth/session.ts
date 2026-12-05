@@ -7,9 +7,9 @@ import { createAdminClient, createSessionClient } from "../appwrite";
 import { tablesDb } from "../data/db";
 import type { Actor } from "../data/mutation";
 import { hasFreshSession, recordFreshSession } from "../data/sign-ins";
-import { setLocaleCookie } from "../locale";
 import { findLineActor, signInLineProfile } from "./account";
 import { isFreshSignIn } from "./fresh-sign-in";
+import { settleSignInLocale } from "./sign-in-locale";
 import { SESSION_COOKIE } from "./cookies";
 import type { LineProfile } from "./line";
 
@@ -32,8 +32,8 @@ export async function startSession(profile: LineProfile, options: { fresh: boole
     path: "/",
     expires: session.expiresAt,
   });
-  // SUC-30: the language they saved comes back on this device; with none saved, the cookie stays as it is.
-  if (session.savedLocale) await setLocaleCookie(session.savedLocale);
+  // SUC-30: a language picked on Sign in is saved; else the one they saved comes back (sign-in-locale.ts).
+  await settleSignInLocale(session);
 }
 
 /** Our own LINE sign-in opens sessions with the server API (`users.createSession`): provider "server". */
