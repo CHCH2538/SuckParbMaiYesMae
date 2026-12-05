@@ -156,7 +156,7 @@ export function ClaudeConsent({ client, signedInAs, loopback, returnsToHost, ask
 
       <Section as="h3" title={t.cannotTitle}>
         <ul className="m-0 mt-3 grid list-none gap-2.5 p-0 text-body">
-          {Object.values(t.cannot).map((label) => (
+          {(asksWrite ? Object.values(t.cannot) : [t.cannotReadOnly, ...Object.values(t.cannot)]).map((label) => (
             <Point key={label} icon={Ban}>
               {label}
             </Point>

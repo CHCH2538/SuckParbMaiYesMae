@@ -40,6 +40,8 @@ export const claudeConnection = {
 
     /** What Claude can't do even with write, one row each. */
     cannotTitle: "ทำผ่าน Claude ไม่ได้",
+    /** First row of the list when write isn't asked for: a read-only connection changes nothing. */
+    cannotReadOnly: "เพิ่ม แก้ หรือลบอะไรในทริป",
     cannot: {
       money: "เปลี่ยนที่รับเงิน (PromptPay, คนถือเงิน)",
       endTrip: "ลบ ปิด หรือเก็บทริป",

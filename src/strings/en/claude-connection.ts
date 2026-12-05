@@ -41,6 +41,7 @@ export const claudeConnection = {
 
     /** What Claude can't do even with write, one row each. */
     cannotTitle: "Can't do through Claude",
+    cannotReadOnly: "Add, change or delete anything in a Trip",
     cannot: {
       money: "Change where money goes (PromptPay, Money holder)",
       endTrip: "Delete, close or archive a Trip",

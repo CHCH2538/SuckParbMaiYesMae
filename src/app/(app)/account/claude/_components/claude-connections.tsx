@@ -72,19 +72,21 @@ function ConnectionRow({ connection: c, action, startOpen }: { connection: Claud
             {/* Each phrase stays whole: a line breaks at the dot, never inside a date. */}
             <span className="whitespace-nowrap">{format(t.connectedOn, { date: c.connectedOn })}</span> ·{" "}
             <span className="whitespace-nowrap">{c.lastUsed ? format(t.lastUsed, { date: c.lastUsed }) : t.neverUsed}</span>
-            <span className="mt-1.5 flex">
+            {/* Disconnect sits on the pill row, so the name and dates get the full width at 375px. */}
+            <span className="mt-1.5 flex items-center justify-between gap-3">
               <Pill variant="line" className="text-ink">
                 {c.scope === "readWrite" ? t.readWrite : t.readOnly}
               </Pill>
+              <Button ref={button} type="button" variant="secondary" size="sm" aria-label={`${t.disconnect} ${title}`} onClick={() => setOpen(true)}>
+                {t.disconnect}
+              </Button>
             </span>
           </>
         }
         end={
+          // The sheet's danger button submits this form through form=; it holds only the grant id.
           <form id={formId} action={formAction}>
             <input type="hidden" name="grantId" value={c.id} />
-            <Button ref={button} variant="secondary" size="sm" aria-label={`${t.disconnect} ${title}`} onClick={() => setOpen(true)}>
-              {t.disconnect}
-            </Button>
           </form>
         }
       />

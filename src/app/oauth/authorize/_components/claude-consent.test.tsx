@@ -55,10 +55,14 @@ describe("ClaudeConsent (SUC-29)", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(format(t.title, { name: "claude.ai" }));
   });
 
-  it("says nothing about write unless it is asked for", () => {
+  it("offers no write box unless write is asked for, and then says Claude can't change anything", () => {
     renderIt();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByText(t.writeSub)).toBeNull();
+    expect(screen.getByText(t.cannotReadOnly)).toBeTruthy();
+    cleanup();
+    renderIt({ asksWrite: true });
+    expect(screen.queryByText(t.cannotReadOnly)).toBeNull();
   });
 
   it("sends write=on with Allow only once the box is ticked, wherever the box sits", () => {
