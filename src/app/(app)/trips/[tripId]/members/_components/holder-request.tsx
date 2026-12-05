@@ -5,7 +5,7 @@ import { Check, X } from "lucide-react";
 import { Banner, Button, Field, Section, Toast } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
 import { format, getStrings } from "@/strings";
-import { LineSignInLink } from "../../../../../(public)/sign-in/line-sign-in-link";
+import { LineSignInLink } from "@/components/tp";
 import { acceptMoneyHolderAction, declineMoneyHolderRequestAction } from "../actions";
 
 type Props = {
@@ -56,6 +56,7 @@ export function HolderRequest({ tripId, request, reauthHref }: Props) {
         return;
       }
       if (result.error === "invalid" && result.issues.some((issue) => issue.code === "reauth")) setNeedsLine(true);
+      else if (result.error === "invalid" && result.issues.some((issue) => issue.code === "unavailable")) setFieldError(t.receivingAccount.unavailable);
       else if (result.error === "invalid") setFieldError(r.promptPayError);
       else setError(result.error === "forbidden" ? t.members.errors.forbidden : t.members.errors.failed);
     });

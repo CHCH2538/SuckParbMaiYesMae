@@ -4,14 +4,14 @@ import { z } from "zod";
 import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { bangkokDay } from "@/domain/thai-date";
 import { requireFreshSignIn } from "../auth/fresh-sign-in";
-import { openPromptPayId, sealPromptPayId } from "../crypto/promptpay-cipher";
+import { openPromptPayId } from "../crypto/promptpay-cipher";
 import { listRepaymentRows } from "./advance-repayments";
 import { addChange } from "./change-history";
 import { isLeftMember } from "./collections";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasConfirmedPayment } from "./payments";
 import { listExpenseRows } from "./pool-expenses";
-import { maskedAccountOf, receivingAccountFields, receivingAccountOf } from "./receiving-account";
+import { maskedAccountOf, receivingAccountFields, receivingAccountOf, sealedReceivingAccount } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { acceptsChanges, creatorOfOpenTrip, getTripRecord, rowId } from "./trips";
 
@@ -206,6 +206,7 @@ export const acceptMoneyHolder = defineMutation({
     if (!request || (await moneyHolderLock.hasMoneyMoved(ctx.db, input.tripId))) throw new ForbiddenError("acceptMoneyHolder");
     requireFreshSignIn(ctx.actor, "acceptMoneyHolder");
     const { moneyHolderMemberId, promptPayId: oldPromptPayId, holderSince = null } = request.wallet;
+    const sealedId = sealedReceivingAccount("acceptMoneyHolder", "pool_wallets.promptPayId", input.promptPayId);
     // holderSince changes in the same write as the holder: a Slip check never sees one without the other.
     await ctx.db.updateRow({
       databaseId: DATABASE_ID,
@@ -213,7 +214,7 @@ export const acceptMoneyHolder = defineMutation({
       rowId: request.wallet.$id,
       data: {
         moneyHolderMemberId: request.me.$id,
-        promptPayId: sealPromptPayId("pool_wallets.promptPayId", input.promptPayId),
+        promptPayId: sealedId,
         pendingHolderMemberId: null,
         holderSince: new Date().toISOString(),
       },
@@ -300,6 +301,7 @@ export const changeReceivingAccount = defineMutation({
     if (current === input.promptPayId) {
       throw new InvalidInputError("changeReceivingAccount", [{ path: "promptPayId", code: "same" }]);
     }
+    const sealedId = sealedReceivingAccount("changeReceivingAccount", "pool_wallets.promptPayId", input.promptPayId);
     const { db } = ctx;
     const { $id: transactionId } = await db.createTransaction();
     try {
@@ -307,7 +309,7 @@ export const changeReceivingAccount = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.poolWallets,
         rowId: wallet.$id,
-        data: { promptPayId: sealPromptPayId("pool_wallets.promptPayId", input.promptPayId) },
+        data: { promptPayId: sealedId },
         transactionId,
       });
       await addChange(

@@ -8,13 +8,12 @@ import { bangkokDay } from "@/domain/thai-date";
 import { isTripCode } from "@/domain/trip-code";
 import { bangkokToday, isCalendarDate, tripGroup, tripPhase, type TripGroup, type TripPhase } from "@/domain/trip-phase";
 import { TONES, TRIP_THEMES, type Tone } from "@/domain/trip-theme";
-import { sealPromptPayId } from "../crypto/promptpay-cipher";
 import { hashedRowId, MAX_OPEN_TRIPS, MAX_TRIPS_CREATED_PER_HOUR } from "../limits";
 import { addChange } from "./change-history";
 import { bahtAmount, dueDate } from "./fields";
 import { newInviteToken } from "./invite-token";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
-import { maskedAccountOf, receivingAccountFields, receivingAccountOf } from "./receiving-account";
+import { maskedAccountOf, receivingAccountFields, receivingAccountOf, sealedReceivingAccount } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 
 /**
@@ -457,6 +456,8 @@ export const createTrip = defineMutation({
     if ((await countTripsCreatedSince(db, creator.userId, since)) >= MAX_TRIPS_CREATED_PER_HOUR) {
       throw new InvalidInputError("createTrip", [{ path: "trip", code: "rate_limited" }]);
     }
+    // Before anything is written: refused (`unavailable`) in Production with no PROMPTPAY_KEY (SUC-53).
+    const sealedId = sealedReceivingAccount("createTrip", "pool_wallets.promptPayId", input.promptPayId);
     const tripId = ID.unique();
     const memberId = ID.unique();
     const { $id: transactionId } = await db.createTransaction();
@@ -479,7 +480,7 @@ export const createTrip = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.poolWallets,
         rowId: ID.unique(),
-        data: { tripId, moneyHolderMemberId: memberId, promptPayId: sealPromptPayId("pool_wallets.promptPayId", input.promptPayId), holderSince: new Date().toISOString() },
+        data: { tripId, moneyHolderMemberId: memberId, promptPayId: sealedId, holderSince: new Date().toISOString() },
         transactionId,
       });
       // Every set and change of the receiving account is in the Change history, masked (SUC-48).

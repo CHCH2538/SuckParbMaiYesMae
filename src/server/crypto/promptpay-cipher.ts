@@ -14,13 +14,18 @@ import { decryptPromptPayId, encryptPromptPayId, isPlainPromptPayId, PromptPayCi
  * (security, #187). Never logs a number or the key.
  */
 
+/** In Production with no PROMPTPAY_KEY: saving is refused. Writers show it as a message (sealedReceivingAccount). */
+export class PromptPayKeyMissingError extends PromptPayCipherError {
+  override name = "PromptPayKeyMissingError";
+}
+
 let warnedNoKey = false;
 
 /** The value to store for a PromptPay ID (digits): encrypted when a key is set, else (not in Production) the digits. */
 export function sealPromptPayId(column: PromptPayColumn, digits: string): string {
   const { PROMPTPAY_KEY: key, VERCEL_ENV } = readPromptPayKeyEnv();
   if (key) return encryptPromptPayId(key, column, digits);
-  if (VERCEL_ENV === "production") throw new PromptPayCipherError("PROMPTPAY_KEY is not set in Production: a PromptPay ID can't be saved");
+  if (VERCEL_ENV === "production") throw new PromptPayKeyMissingError("PROMPTPAY_KEY is not set in Production: a PromptPay ID can't be saved");
   if (!isPlainPromptPayId(digits)) throw new PromptPayCipherError("Only a PromptPay ID of digits can be saved");
   if (!warnedNoKey) {
     warnedNoKey = true;

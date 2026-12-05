@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readPromptPayQr } from "@/domain/promptpay-qr-read";
-import { as, fake, GUY, guy, PRAE, resetSlipTrip, setup } from "@/test/slip-trip";
+import { as, fake, GUY, guy, memberIdOf, PRAE, resetSlipTrip, setup, TON } from "@/test/slip-trip";
 import { getMyPromptPayFor, setMyPromptPay } from "./account-promptpay";
 import { InvalidInputError } from "./mutation";
 import { getPayFor } from "./payments";
-import { changeReceivingAccount, getReceivingAccountFor } from "./pool-wallets";
+import { acceptMoneyHolder, changeReceivingAccount, getReceivingAccountFor, proposeMoneyHolder } from "./pool-wallets";
+import { createTrip } from "./trips";
 
 /**
  * SUC-53 through the real mutations and reads, with PROMPTPAY_KEY set: every PromptPay ID is written
@@ -85,6 +86,72 @@ describe("PromptPay IDs encrypted at rest (SUC-53)", () => {
     expect(await codesOf(setMyPromptPay.execute(guyFresh(), { promptPayId: "0898765432" }))).toEqual(["same"]);
     expect(await setMyPromptPay.execute(guyFresh(), { promptPayId: "0811111111" })).toBe("changed");
     expect(row.promptPayId).toMatch(SEALED);
+  });
+
+  describe("in Production with no PROMPTPAY_KEY: refused with a message, nothing written", () => {
+    /** Every table these four writes touch, as it stands. */
+    const snapshot = () =>
+      JSON.stringify(["trips", "members", "pool_wallets", "change_history", "invites", "account_promptpay"].map((t) => fake.tables(t)));
+    const issuesOf = async (promise: Promise<unknown>) => {
+      const error = await promise.catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(InvalidInputError);
+      return (error as InvalidInputError).issues;
+    };
+    const UNAVAILABLE = [{ path: "promptPayId", code: "unavailable" }];
+
+    /** setup() and a saved own PromptPay as they'd be before the switch, then Production with no key. */
+    async function before() {
+      vi.stubEnv("PROMPTPAY_KEY", "");
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const ids = await setup();
+      await setMyPromptPay.execute(guyFresh(), { promptPayId: "0811111111" });
+      vi.stubEnv("VERCEL_ENV", "production");
+      return ids;
+    }
+
+    it("making a Trip", async () => {
+      await before();
+      const was = snapshot();
+      const making = createTrip.execute(guyFresh(), {
+        details: { name: "เชียงใหม่", destination: "Chiang Mai", startDate: "2027-05-01", endDate: "2027-05-03" },
+        look: { code: "CNX", theme: { kind: "preset", id: "tomato" }, sticker: "tokyo_tower" },
+        promptPayId: "0822222222",
+      });
+      expect(await issuesOf(making)).toEqual(UNAVAILABLE);
+      expect(snapshot()).toBe(was);
+    });
+
+    it("accepting the Money holder role", async () => {
+      const { tripId } = await before();
+      vi.stubEnv("VERCEL_ENV", "");
+      await proposeMoneyHolder.execute(as({ userId: TON, name: "ต้น" }), { tripId, memberId: memberIdOf("กาย") });
+      vi.stubEnv("VERCEL_ENV", "production");
+      const was = snapshot();
+      expect(await issuesOf(acceptMoneyHolder.execute(guyFresh(), { tripId, promptPayId: "0822222222" }))).toEqual(UNAVAILABLE);
+      expect(snapshot()).toBe(was);
+    });
+
+    it("changing the receiving account", async () => {
+      const { tripId } = await before();
+      const was = snapshot();
+      expect(await issuesOf(changeReceivingAccount.execute(praeFresh(), { tripId, promptPayId: "0822222222" }))).toEqual(UNAVAILABLE);
+      expect(snapshot()).toBe(was);
+    });
+
+    it("setting or changing your own PromptPay", async () => {
+      await before();
+      const was = snapshot();
+      expect(await issuesOf(setMyPromptPay.execute(guyFresh(), { promptPayId: "0822222222" }))).toEqual(UNAVAILABLE);
+      expect(await issuesOf(setMyPromptPay.execute(praeFresh(), { promptPayId: "0822222222" }))).toEqual(UNAVAILABLE);
+      expect(snapshot()).toBe(was);
+    });
+
+    it("outside Production, the same writes still save plain with no key", async () => {
+      const { tripId } = await before();
+      vi.stubEnv("VERCEL_ENV", "preview");
+      await changeReceivingAccount.execute(praeFresh(), { tripId, promptPayId: "0822222222" });
+      expect(wallet().promptPayId).toBe("0822222222");
+    });
   });
 
   it("a value copied from the other column is refused, never paid", async () => {

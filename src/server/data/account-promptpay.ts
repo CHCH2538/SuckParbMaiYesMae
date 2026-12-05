@@ -7,11 +7,11 @@ import { promptPayPayload } from "@/domain/promptpay-qr";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday, tripPhaseInfo } from "@/domain/trip-phase";
 import { requireFreshSignIn } from "../auth/fresh-sign-in";
-import { openPromptPayId, sealPromptPayId } from "../crypto/promptpay-cipher";
+import { openPromptPayId } from "../crypto/promptpay-cipher";
 import { actorMemberRow, listMemberRows } from "./collections";
 import { defineMutation, InvalidInputError, type MutationContext } from "./mutation";
 import { ACCOUNT_CHANGED_NOTICE_MS } from "./pool-wallets";
-import { receivingAccountFields, receivingAccountOf } from "./receiving-account";
+import { receivingAccountFields, receivingAccountOf, sealedReceivingAccount } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { isTryAgain, readSettlement } from "./settlement";
 import { getTripRecord, rowId } from "./trips";
@@ -55,6 +55,8 @@ export const setMyPromptPay = defineMutation({
   authorize: (ctx) => ctx.actor !== null,
   run: async ({ actor, db }, input): Promise<"saved" | "changed"> => {
     const userId = actor!.userId;
+    // Before each write (after reauth and `same`): `unavailable` in Production with no PROMPTPAY_KEY (SUC-53).
+    const sealed = () => sealedReceivingAccount("setMyPromptPay", "account_promptpay.promptPayId", input.promptPayId);
     // A change (any row on file, even a removed number) needs a LINE sign-in in the last 10 minutes
     // (SUC-48), checked before `same` so an old session can't test guesses. A first save doesn't.
     const update = async (row: AccountPromptPayRow) => {
@@ -64,14 +66,14 @@ export const setMyPromptPay = defineMutation({
         databaseId: DATABASE_ID,
         tableId: TABLES.accountPromptPay,
         rowId: row.$id,
-        data: { promptPayId: sealPromptPayId("account_promptpay.promptPayId", input.promptPayId), changedAt: new Date().toISOString() },
+        data: { promptPayId: sealed(), changedAt: new Date().toISOString() },
       });
       return "changed" as const;
     };
     const existing = await rowOf(db, userId);
     if (existing) return update(existing);
     try {
-      await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: ID.unique(), data: { userId, promptPayId: sealPromptPayId("account_promptpay.promptPayId", input.promptPayId) } });
+      await db.createRow({ databaseId: DATABASE_ID, tableId: TABLES.accountPromptPay, rowId: ID.unique(), data: { userId, promptPayId: sealed() } });
       return "saved";
     } catch (error) {
       // A second tab set one in between: the unique index on userId refused this one; change that row.
