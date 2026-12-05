@@ -22,6 +22,7 @@ import { itinerary } from "./itinerary";
 import { lineGroup } from "./line-group";
 import { members } from "./members";
 import { myPromptPay } from "./my-promptpay";
+import { account } from "./account";
 import { pay } from "./pay";
 import { poolLog } from "./pool-log";
 import { share } from "./share";
@@ -45,6 +46,7 @@ export const th = {
   trip,
   members,
   myPromptPay,
+  account,
   leftMember,
   createTrip,
   signIn,
