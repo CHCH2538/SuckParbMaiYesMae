@@ -5,6 +5,7 @@ import { app } from "./app";
 import { approvals } from "./approvals";
 import { balance } from "./balance";
 import { bot } from "./bot";
+import { claudeConnection } from "./claude-connection";
 import { botCelebration } from "./bot-celebration";
 import { botMoney } from "./bot-money";
 import { botReminder } from "./bot-reminder";
@@ -76,4 +77,5 @@ export const en = {
   share,
   errors,
   limits,
+  claudeConnection,
 } as const;

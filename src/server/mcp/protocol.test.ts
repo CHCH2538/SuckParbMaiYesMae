@@ -75,7 +75,8 @@ beforeEach(() => {
 describe("auth", () => {
   it("401 with the exact WWW-Authenticate header for no token, a bad token and a cookie", async () => {
     const header = 'Bearer resource_metadata="https://trippuan.vercel.app/.well-known/oauth-protected-resource/api/mcp", scope="trips:read"';
-    for (const headers of [{ authorization: "" }, { authorization: `Bearer ${"x".repeat(43)}` }, { authorization: "", cookie: `tp_session=${token}` }]) {
+    const cases: Array<Record<string, string>> = [{ authorization: "" }, { authorization: `Bearer ${"x".repeat(43)}` }, { authorization: "", cookie: `tp_session=${token}` }];
+    for (const headers of cases) {
       const response = await call(post("{}", headers));
       expect(response.status).toBe(401);
       expect(response.headers.get("www-authenticate")).toBe(header);
@@ -261,10 +262,10 @@ describe("tools", () => {
   it("a database failure is -32603 and logs the error's name only", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const listRows = fake.db.listRows.bind(fake.db);
-    fake.db.listRows = (async (...args: Parameters<typeof listRows>) => {
-      if (args[0].tableId === "members") throw new TypeError("SECRET detail");
-      return listRows(...args);
-    }) as typeof fake.db.listRows;
+    fake.db.listRows = (async (params: { tableId: string }) => {
+      if (params.tableId === "members") throw new TypeError("SECRET detail");
+      return listRows(params as never);
+    }) as unknown as typeof fake.db.listRows;
     const { status, body } = await call(modern("tools/call", { name: "list_trips", arguments: {} }));
     expect(status).toBe(500);
     expect(body.error.code).toBe(-32603);

@@ -74,12 +74,12 @@ export async function callTool(tools: ReadonlyMap<string, Tool>, name: string, r
 
 /** The tools/list entry: the JSON Schema comes from the same zod schema the call is checked with. */
 export function describeTool(name: string, tool: Tool) {
-  const { $schema: _dialect, ...inputSchema } = z.toJSONSchema(tool.args) as Record<string, unknown>;
   return {
     name,
     title: tool.title,
     description: tool.description,
-    inputSchema,
+    // JSON Schema 2020-12, MCP's default dialect; it names itself in $schema.
+    inputSchema: z.toJSONSchema(tool.args),
     annotations: { title: tool.title, ...tool.hints, openWorldHint: false },
   };
 }
