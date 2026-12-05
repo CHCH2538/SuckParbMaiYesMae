@@ -27,3 +27,15 @@ describe("HolderRequest: accepting needs a fresh LINE sign-in (SUC-48)", () => {
     expect(screen.queryByText(r.promptPayError)).toBeNull();
   });
 });
+
+describe("HolderRequest: PromptPay can't be saved right now (SUC-53)", () => {
+  it("says to try again later, not that the number is wrong", async () => {
+    acceptMoneyHolderAction.mockResolvedValueOnce({ ok: false, error: "invalid", issues: [{ path: "promptPayId", code: "unavailable" }] });
+    render(<HolderRequest tripId="t1" request={{ requestedBy: "ต้น", currentHolder: "ต้น" }} reauthHref={REAUTH_HREF} />);
+    fireEvent.change(screen.getByLabelText(r.promptPay), { target: { value: "0899991234" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: r.accept })));
+
+    expect(screen.getByText("บันทึกพร้อมเพย์ไม่ได้ตอนนี้ ลองใหม่ภายหลัง")).toBeTruthy();
+    expect(screen.queryByText(r.promptPayError)).toBeNull();
+  });
+});

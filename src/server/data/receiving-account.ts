@@ -2,6 +2,9 @@ import "server-only";
 import { z } from "zod";
 import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { readPromptPayQr } from "@/domain/promptpay-qr-read";
+import { openPromptPayId, PromptPayKeyMissingError, REMOVED_PROMPTPAY_ID, sealPromptPayId } from "../crypto/promptpay-cipher";
+import type { PromptPayColumn } from "../crypto/promptpay-envelope";
+import { InvalidInputError } from "./mutation";
 
 /**
  * The Money holder's receiving account as a form sends it (SUC-48): typed (`promptPayId`) or the text
@@ -16,21 +19,33 @@ export const receivingAccountFields = {
 };
 
 /**
- * SUC-54: what a Closed Trip's `pool_wallets.promptPayId` (a required column) holds once its Money holder
- * deleted their account. Not digits, so it can never be paid to: every reader takes it as no receiving
- * account (no QR, no mask). SUC-53's cipher must pass it through as is, neither sealing nor opening it.
+ * A Trip's stored receiving account (`pool_wallets.promptPayId`, sealed or plain) as a PromptPay ID, or
+ * null when there is none: REMOVED_PROMPTPAY_ID (SUC-54), put in a Closed Trip once its Money holder
+ * deleted their account, is never opened, paid to, masked or shown. The one way to read it.
  */
-export const REMOVED_PROMPTPAY_ID = "removed";
-
-/** A Trip's stored receiving account as a PromptPay ID, or null when there is none. The one way to read it. */
 export function tripPromptPayIdOf(stored: string): PromptPayId | null {
-  return stored === REMOVED_PROMPTPAY_ID ? null : parseStoredPromptPayId(stored);
+  if (stored === REMOVED_PROMPTPAY_ID) return null;
+  return parseStoredPromptPayId(openPromptPayId("pool_wallets.promptPayId", stored));
 }
 
-/** A stored PromptPay ID (digits) as the only form that may leave the database: masked. */
-export function maskedAccountOf(stored: string): MaskedPromptPayId | null {
-  const id = tripPromptPayIdOf(stored);
+/** A PromptPay ID (digits, already opened) as the only form that may leave the database: masked. */
+export function maskedAccountOf(digits: string): MaskedPromptPayId | null {
+  const id = digits === REMOVED_PROMPTPAY_ID ? null : parseStoredPromptPayId(digits);
   return id ? maskPromptPayId(id) : null;
+}
+
+/**
+ * The value to write for a PromptPay ID (digits), through promptpay-cipher.ts. Call it before the
+ * first write. In Production with no PROMPTPAY_KEY, saving is refused (SUC-53): an issue on
+ * `promptPayId` with code `unavailable`, which every form shows as "try again later", never a crash.
+ */
+export function sealedReceivingAccount(mutation: string, column: PromptPayColumn, digits: string): string {
+  try {
+    return sealPromptPayId(column, digits);
+  } catch (error) {
+    if (error instanceof PromptPayKeyMissingError) throw new InvalidInputError(mutation, [{ path: "promptPayId", code: "unavailable" }]);
+    throw error;
+  }
 }
 
 type Sent = { promptPayId?: string | undefined; promptPayQr?: string | undefined };

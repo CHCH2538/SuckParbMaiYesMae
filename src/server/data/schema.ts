@@ -138,9 +138,11 @@ export const SCHEMA: TableSpec[] = [
       { key: "tripId", type: "varchar", size: ID_SIZE, required: true },
       { key: "moneyHolderMemberId", type: "varchar", size: ID_SIZE, required: true },
       // Normalized digits: a Thai mobile number, a national ID, or a 15-digit e-Wallet ID read from the
-      // holder's own QR (SUC-48). Never queried, never logged, masked in the UI. Not encrypted:
-      // Appwrite's free plan has no encrypted columns (accepted risk, SUC-31).
-      { key: "promptPayId", type: "varchar", size: 15, required: true },
+      // holder's own QR (SUC-48). Never queried, never logged, masked in the UI. Encrypted in the app
+      // (SUC-53, src/server/crypto/promptpay-cipher.ts): `v1:<iv>:<ciphertext+tag>`, at most 62
+      // characters; older rows hold plain digits until scripts/encrypt-promptpay-ids.mjs converts them.
+      // 128 leaves room for a later key version. Read and written only through promptpay-cipher.ts.
+      { key: "promptPayId", type: "varchar", size: 128, required: true },
       // The Member the Trip creator asked to become Money holder (SUC-9). Empty when nobody is asked.
       // Only that Member can accept, with their own PromptPay ID.
       { key: "pendingHolderMemberId", type: "varchar", size: ID_SIZE, required: false },
@@ -666,9 +668,9 @@ export const SCHEMA: TableSpec[] = [
       { key: "userId", type: "varchar", size: ID_SIZE, required: true },
       // Normalized digits only, as pool_wallets.promptPayId: a Thai mobile number, a national ID, or a
       // 15-digit e-Wallet ID read from the person's own QR. No QR image, bank or account name.
-      // Never queried, never logged, masked in the UI. Not encrypted (free plan; accepted risk, SUC-31).
-      // Null once removed (removeMyPromptPay).
-      { key: "promptPayId", type: "varchar", size: 15, required: false },
+      // Never queried, never logged, masked in the UI. Encrypted in the app as pool_wallets.promptPayId
+      // (SUC-53), with this column's own name bound in. Null once removed (removeMyPromptPay).
+      { key: "promptPayId", type: "varchar", size: 128, required: false },
       // SUC-48: when the person last changed the number (not a first save; a number added after a removed
       // one is a change), so whoever owes them sees it for 7 days. Read only through
       // getPayeeAccountChangedFor's gate.
