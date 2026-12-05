@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const revalidatePath = vi.fn();
 vi.mock("next/cache", () => ({ revalidatePath: (...args: unknown[]) => revalidatePath(...args) }));
+const redirect = vi.fn((url: string) => {
+  throw Object.assign(new Error("NEXT_REDIRECT"), { url });
+});
+vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
 const runAction = vi.fn();
 vi.mock("@/server/data", () => ({ runAction: (...args: unknown[]) => runAction(...args) }));
 vi.mock("@/server/data/settlement", () => ({
@@ -24,6 +28,7 @@ const sheetForm = form({ transferId: T, version: V, amountSatang: "1", toMemberI
 beforeEach(() => {
   revalidatePath.mockReset();
   runAction.mockReset();
+  redirect.mockClear();
 });
 
 describe("startSettlementAction", () => {
@@ -41,16 +46,34 @@ describe("startSettlementAction", () => {
   });
 });
 
+describe("receiveTransferAction", () => {
+  it("opens the received transfer's sheet with the celebration, once, for the person who tapped", async () => {
+    runAction.mockResolvedValue({ ok: true, data: { transferId: `${T}-0`, settled: false } });
+    await expect(receiveTransferAction("trip1", null, sheetForm)).rejects.toThrow("NEXT_REDIRECT");
+    expect(runAction).toHaveBeenCalledWith({ name: "markTransferReceived" }, { tripId: "trip1", transferId: T, version: V });
+    expect(revalidatePath).toHaveBeenCalledWith("/trips/[tripId]", "layout");
+    expect(redirect).toHaveBeenCalledWith(`/trips/trip1/settlement?transfer=${T}-0&celebrate=1`);
+  });
+});
+
 describe.each([
   ["markTransferSentAction", markTransferSentAction, "markTransferSent"],
   ["receiveTransferAction", receiveTransferAction, "markTransferReceived"],
 ] as const)("%s", (_name, action, mutation) => {
   it("sends only the bound Trip and the form's transferId and version: never an amount or a Member", async () => {
     runAction.mockResolvedValue({ ok: true, data: { transferId: T } });
-    expect(await action("trip1", null, sheetForm)).toEqual({ ok: true, data: undefined });
+    await action("trip1", null, sheetForm).catch(() => undefined);
     expect(runAction).toHaveBeenCalledWith({ name: mutation }, { tripId: "trip1", transferId: T, version: V });
     expect(revalidatePath).toHaveBeenCalledWith("/trips/[tripId]", "layout");
   });
+
+  if (mutation === "markTransferSent") {
+    it("stays on the sheet after the heads-up", async () => {
+      runAction.mockResolvedValue({ ok: true, data: { transferId: T } });
+      expect(await action("trip1", null, sheetForm)).toEqual({ ok: true, data: undefined });
+      expect(redirect).not.toHaveBeenCalled();
+    });
+  }
 
   it("answers `changed` when the transfers were worked out again, and `closed` on a Trip that takes no changes", async () => {
     runAction.mockResolvedValue({ ok: false, error: "invalid", issues: [{ path: "version", code: "changed" }] });

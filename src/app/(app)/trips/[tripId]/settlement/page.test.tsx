@@ -25,7 +25,7 @@ vi.mock("@/lib/liff", () => ({ canShareToLine: async () => false, shareToLine: v
 vi.mock("./actions", () => ({ markTransferSentAction: vi.fn(), receiveTransferAction: vi.fn(), startSettlementAction: vi.fn() }));
 const accountChanged = vi.fn(async (): Promise<{ holderName: string; changedOn: string } | null> => null);
 vi.mock("@/server/data/pool-wallets", () => ({ getAccountChangedNotice: () => accountChanged() }));
-const payeeAccountChanged = vi.fn(async (_tripId: string, _payeeMemberId: string): Promise<{ holderName: string; changedOn: string } | null> => null);
+const payeeAccountChanged = vi.fn<(tripId: string, payeeMemberId: string) => Promise<{ holderName: string; changedOn: string } | null>>(async () => null);
 vi.mock("@/server/data/account-promptpay", () => ({
   getPayeeAccountChangedFor: (_ctx: unknown, tripId: string, payeeMemberId: string) => payeeAccountChanged(tripId, payeeMemberId),
 }));
@@ -146,6 +146,35 @@ describe("Settlement page (S06c progress, S15)", () => {
     render(await SettlementPage(props({ transfer: T2 })));
     expect(payeeAccountChanged).not.toHaveBeenCalled();
     expect(screen.queryByText(getStrings().receivingAccount.notice.body)).toBeNull();
+  });
+
+  it("plays the celebration only for the receiver straight after \"ได้รับแล้ว\" (celebrate=1); otherwise its still frame", async () => {
+    const R = "cccccccccccccccccccccccc-0";
+    const received: SettlementTransferView = {
+      transferId: R,
+      from: party("m2", "กาย"),
+      to: party("m1", "ต้น", true),
+      satang: 5_000 as Satang,
+      status: "received",
+      receivedAt: "2027-01-13T05:00:00.000Z",
+      receiverHasPromptPay: true,
+    };
+    const asPayer: SettlementTransferView = { ...received, from: party("m1", "ต้น", true), to: party("m2", "กาย") };
+    const played = () => document.querySelector(".tp-play") !== null;
+    // The celebration skips its confetti under reduced motion; jsdom has no matchMedia of its own.
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+
+    getSettlementFor.mockResolvedValue(view({ transfers: [received] }));
+    render(await SettlementPage(props({ transfer: R, celebrate: "1" })));
+    expect(played()).toBe(true);
+    cleanup();
+    render(await SettlementPage(props({ transfer: R })));
+    expect(played()).toBe(false);
+    cleanup();
+    getSettlementFor.mockResolvedValue(view({ transfers: [asPayer] }));
+    render(await SettlementPage(props({ transfer: R, celebrate: "1" })));
+    expect(played()).toBe(false);
+    vi.unstubAllGlobals();
   });
 
   it("a sheet the data layer gave no QR shows none: nothing is made for a viewer who doesn't pay", async () => {
