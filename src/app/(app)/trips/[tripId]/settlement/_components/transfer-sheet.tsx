@@ -6,7 +6,7 @@ import { Check, Clock, MessageCircleQuestion, RotateCw, Send } from "lucide-reac
 import { Amount, Banner, Button, Celebration, Icon, Pill, PromptPayQR, Sheet } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatThaiTime } from "@/domain/thai-date";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { useReturnFocus } from "../../collections/_components/return-focus";
 import { AccountChangedNotice, type AccountChangedNoticeProps } from "../../../_components/receiving-account";
 import { PartyFace, actorName, partyName } from "./settlement-parts";

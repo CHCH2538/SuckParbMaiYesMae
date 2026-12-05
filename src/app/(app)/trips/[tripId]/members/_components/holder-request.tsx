@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Check, X } from "lucide-react";
 import { Banner, Button, Field, LineSignInLink, Section, Toast } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId } from "@/domain/promptpay-id";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { acceptMoneyHolderAction, declineMoneyHolderRequestAction } from "../actions";
 import { useStrings } from "@/strings/client";
 

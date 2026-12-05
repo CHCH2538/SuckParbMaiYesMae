@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Field, TripTile, TripTiles } from "@/components/tp";
 import { suggestTripCode, tripCodeAirport } from "@/domain/trip-code";
-import { format, type Strings } from "@/strings";
+import { format } from "@/strings/format";
+import type { Strings } from "@/strings";
 import { ColourPicker } from "./colour-picker";
 import { shuffleLook, suggestedCode, themeKey, typeCode, type LookDraft } from "./look-draft";
 import { categoryOf, StickerPicker } from "./sticker-picker";

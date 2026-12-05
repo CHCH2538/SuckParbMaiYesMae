@@ -8,7 +8,7 @@ import { Amount, Banner, Button, CheckChoices, Icon, Pill, Section, Sheet, butto
 import type { Satang } from "@/domain/money";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { useReturnFocus } from "../collections/_components/return-focus";
 import { useStrings } from "@/strings/client";
 

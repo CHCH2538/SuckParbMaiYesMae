@@ -5,7 +5,7 @@ import { Check, QrCode, ShieldCheck, Upload } from "lucide-react";
 import { Banner, Button, Field, Icon } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import type { PromptPayEntry, QrReadResult, QrRefusal, ReadQr } from "./promptpay-entry";
 import { useStrings } from "@/strings/client";
 

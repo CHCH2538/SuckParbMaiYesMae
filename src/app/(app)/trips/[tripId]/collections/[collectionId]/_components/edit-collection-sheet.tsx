@@ -4,7 +4,7 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { History, Lock } from "lucide-react";
 import { Banner, Button, Field, Icon, Sheet } from "@/components/tp";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { DueHelp } from "../../_components/due-help";
 import { formErrors } from "../../_components/issues";
 import { useReturnFocus } from "../../_components/return-focus";

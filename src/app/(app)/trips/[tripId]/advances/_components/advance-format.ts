@@ -3,7 +3,8 @@ import { Check, CircleCheckBig, Clock, X, type LucideIcon } from "lucide-react";
 import type { PillVariant } from "@/components/tp";
 import type { Satang } from "@/domain/money";
 import type { ApproversView } from "@/server/data/advances";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
 import type { ExpenseActionResult } from "../../expenses/_components/types";
 import type { Advance, AdvanceState } from "./types";
 

@@ -1,5 +1,5 @@
 import { Languages } from "lucide-react";
-import { languageLabel, localeNames, locales, type Locale } from "@/strings";
+import { LOCALES, languageLabel, localeNames, type Locale } from "@/strings/locale";
 import { cn } from "@/lib/utils";
 import { Icon } from "./icon";
 
@@ -21,7 +21,6 @@ export type LanguageSwitchProps = {
  * Lives at the foot of My Trips and the top of Sign in.
  */
 export function LanguageSwitch({ current, action, className }: LanguageSwitchProps) {
-  const codes = Object.keys(locales) as Locale[];
   return (
     <form
       action={action}
@@ -31,7 +30,7 @@ export function LanguageSwitch({ current, action, className }: LanguageSwitchPro
     >
       <Icon icon={Languages} size={18} className="text-ink-muted" />
       <span className="inline-flex rounded-full border-2 border-ink p-0.5">
-        {codes.map((code) => {
+        {LOCALES.map((code) => {
           const on = code === current;
           return (
             <button

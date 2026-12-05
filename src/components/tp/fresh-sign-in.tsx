@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useId } from "react";
 import { ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
+import { getStrings } from "@/strings/thai";
 import { Banner } from "./banner";
 import { buttonVariants } from "./button-variants";
 import { Icon } from "./icon";

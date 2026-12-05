@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { Avatar, Icon, Reason } from "@/components/tp";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
 import { ExpenseSheetForm } from "../../expenses/_components/pool-expense-form";
 import type { AddCategoryAction, ExpenseCategory, ExpenseMember } from "../../expenses/_components/types";
 import { AdvanceChanged } from "./advance-changed";

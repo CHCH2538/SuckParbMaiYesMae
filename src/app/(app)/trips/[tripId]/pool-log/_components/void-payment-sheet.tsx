@@ -8,7 +8,7 @@ import { Amount, Banner, Button, Sheet, TextAreaField, buttonVariants } from "@/
 import type { Satang } from "@/domain/money";
 import { formatThaiDate } from "@/domain/thai-date";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { useStrings } from "@/strings/client";
 import type { FormAction } from "../../collections/_components/types";
 

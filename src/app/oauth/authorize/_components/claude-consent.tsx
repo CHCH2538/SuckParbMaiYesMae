@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 import { Banner, Button, CheckChoices, Icon, Section } from "@/components/tp";
 import type { ActionResult } from "@/lib/action-result";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
 
 type FormAction = (state: ActionResult | null, formData: FormData) => Promise<ActionResult>;
 

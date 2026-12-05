@@ -6,7 +6,8 @@ import { Check, Clock, Lock, LogOut, Send, Undo2, Wallet, X, type LucideIcon } f
 import { Avatar, Banner, Button, Icon, List, ListRow, RowIcon, Sheet, Toast } from "@/components/tp";
 import type { ActionResult } from "@/lib/action-result";
 import type { MemberView } from "@/server/data/members";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import type { getStrings } from "@/strings";
 import { LeftPill } from "../../../_components/left-pill";
 import type { FormAction } from "../../collections/_components/types";
 import { cancelMoneyHolderRequestAction, proposeMoneyHolderAction, removeMemberAction } from "../actions";

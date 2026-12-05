@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { RotateCw } from "lucide-react";
 import { Banner, Button } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
+import { getStrings } from "@/strings/thai";
 
 export type AdvanceChangedProps = {
   /** In a sheet: close it onto this page, which loads the latest. Leave out to reload where it is. */

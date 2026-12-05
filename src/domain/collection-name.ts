@@ -3,7 +3,9 @@
  * "เก็บเงินรอบที่ {number}" / "Collection {number}", in the viewer's language. Older rows may hold the Thai
  * default as text; that counts as the default too. A name someone typed is shown as typed.
  */
-import { format, getStrings, type Strings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
+import type { Strings } from "@/strings";
 
 /** False for no name, or the Thai default for this Collection's number. */
 export function hasOwnCollectionName(name: string | null | undefined, number: number): boolean {

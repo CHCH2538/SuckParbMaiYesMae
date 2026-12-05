@@ -10,7 +10,7 @@ import { Amount, Button, Icon, Pill, PromptPayQR, Sheet, Toast, buttonVariants }
 import { formatBaht, type Satang } from "@/domain/money";
 import type { MaskedPromptPayId } from "@/domain/promptpay-id";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { formatThaiDate } from "@/domain/thai-date";
 import { saveQrImage } from "./save-qr";
 import { AccountChangedNotice, type AccountChangedNoticeProps } from "../../../../../_components/receiving-account";

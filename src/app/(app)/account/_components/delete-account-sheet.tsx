@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ImageOff, LogOut, Trash2, UserRoundMinus, Wallet, type LucideIcon } from "lucide-react";
 import { Banner, Button, Field, Icon, List, ListRow, Sheet, buttonVariants } from "@/components/tp";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { useStrings } from "@/strings/client";
 import { useReturnFocus } from "../../trips/[tripId]/collections/_components/return-focus";
 import type { FormAction } from "../../trips/[tripId]/collections/_components/types";
