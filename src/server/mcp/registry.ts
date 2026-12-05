@@ -1,0 +1,86 @@
+import "server-only";
+import { z } from "zod";
+import { ForbiddenError, InvalidInputError, type MutationContext } from "../data/mutation";
+import { checkLimit } from "../limits";
+import type { Scope } from "../oauth/config";
+
+/**
+ * The one registry of Claude's tools (SUC-29): each name maps to its scope, its hints, its strict
+ * arguments and its handler. A handler only builds the call to the same gated read (`get…For` /
+ * `list…For`) or mutation the screens use, so the permission rule stays where it is. The scope gate
+ * here is the one check this layer adds, on top of the read's or mutation's own, never instead.
+ */
+
+/** Read calls per grant per minute: the 600 an hour security agreed for reads (SUC-52's limiter). */
+export const READS_PER_MINUTE = 10;
+/** Write calls per grant per minute: the 60 an hour agreed for writes (PR 3 brings the first). */
+export const WRITES_PER_MINUTE = 1;
+
+type Hints =
+  | { readOnlyHint: true }
+  | { readOnlyHint: false; destructiveHint: boolean; idempotentHint: boolean };
+
+export type Tool<Args extends z.ZodObject = z.ZodObject> = {
+  title: string;
+  description: string;
+  scope: Scope;
+  hints: Hints;
+  /** `.strict()`: an unknown argument is refused, never ignored. */
+  args: Args;
+  /** The data for Claude, or null when there is nothing this person may see (the read said no). */
+  handler: (ctx: MutationContext, args: z.output<Args>) => Promise<Record<string, unknown> | null>;
+};
+
+/** Keeps each tool's handler typed by its own arguments. */
+export const defineTool = <Args extends z.ZodObject>(tool: Tool<Args>): Tool => tool as unknown as Tool;
+
+/** Issue paths and codes only, never a value someone sent. */
+export type Issue = { path: string; code: string };
+
+export type ToolOutcome =
+  | { kind: "ok"; data: Record<string, unknown> }
+  | { kind: "tool_error"; code: "not_found" | "forbidden" | "invalid_input" | "rate_limited"; issues?: Issue[] }
+  | { kind: "unknown_tool" }
+  | { kind: "insufficient_scope" };
+
+export type Caller = { ctx: MutationContext; grantId: string; scopes: readonly Scope[] };
+
+const issuesOf = (error: z.ZodError): Issue[] => error.issues.map((issue) => ({ path: issue.path.join("."), code: issue.code }));
+
+/**
+ * Runs one tool for one grant: the name from the fixed map only, then the scope gate, the per-grant
+ * limit, the strict arguments, and the handler. InvalidInputError and ForbiddenError from the read or
+ * mutation become tool errors carrying issue codes only. Anything else is the caller's server error.
+ */
+export async function callTool(tools: ReadonlyMap<string, Tool>, name: string, rawArgs: unknown, caller: Caller): Promise<ToolOutcome> {
+  const tool = tools.get(name);
+  if (!tool) return { kind: "unknown_tool" };
+  if (!caller.scopes.includes(tool.scope)) return { kind: "insufficient_scope" };
+
+  const [scope, perMinute] = tool.hints.readOnlyHint ? ["mcp-read", READS_PER_MINUTE] : ["mcp-write", WRITES_PER_MINUTE];
+  // Fail closed: a token used from outside the app stays limited even while the counter is down.
+  if (!(await checkLimit(caller.ctx.db, scope, caller.grantId, { perMinute, failClosed: true }))) return { kind: "tool_error", code: "rate_limited" };
+
+  const args = tool.args.safeParse(rawArgs ?? {});
+  if (!args.success) return { kind: "tool_error", code: "invalid_input", issues: issuesOf(args.error) };
+  try {
+    const data = await tool.handler(caller.ctx, args.data);
+    return data ? { kind: "ok", data } : { kind: "tool_error", code: "not_found" };
+  } catch (error) {
+    if (error instanceof InvalidInputError) return { kind: "tool_error", code: "invalid_input", issues: [...error.issues] };
+    if (error instanceof ForbiddenError) return { kind: "tool_error", code: "forbidden" };
+    throw error;
+  }
+}
+
+/** The tools/list entry: the JSON Schema comes from the same zod schema the call is checked with. */
+export function describeTool(name: string, tool: Tool) {
+  return {
+    name,
+    title: tool.title,
+    description: tool.description,
+    // JSON Schema 2020-12, MCP's default dialect; it names itself in $schema.
+    inputSchema: z.toJSONSchema(tool.args),
+    annotations: { title: tool.title, ...tool.hints, openWorldHint: false },
+  };
+}

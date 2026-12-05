@@ -184,13 +184,15 @@ describe("delete", () => {
     // own PromptPay (SUC-38) belongs to their account, reused across Trips: they remove it themselves.
     // Rate-limit counters (SUC-52) are a hashed ID and a count, swept by the daily cron.
     // Claude connections and their hashed tokens (SUC-29) belong to the account too: Disconnect and the
-    // account delete (deleteClaudeGrantsOf) remove them.
+    // account delete (deleteClaudeGrantsOf) remove them. Fresh-session markers (SUC-59) are a hashed
+    // session ID and a user ID, swept by the daily cron after 10 minutes.
     const rest = SCHEMA.map((t) => t.id).filter((id) => !TRIP_TABLES.includes(id));
     expect(rest.sort()).toEqual(
       [
         TABLES.accountPromptPay,
         TABLES.claudeGrants,
         TABLES.deletedTrips,
+        TABLES.freshSessions,
         TABLES.loginRequests,
         TABLES.oauthTokens,
         TABLES.pendingSignIns,

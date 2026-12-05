@@ -29,6 +29,7 @@ export const TABLES = {
   slipPicks: "slip_picks",
   loginRequests: "login_requests",
   pendingSignIns: "pending_sign_ins",
+  freshSessions: "fresh_sessions",
   poolExpenses: "pool_expenses",
   poolExpenseShares: "pool_expense_shares",
   expenseCategories: "expense_categories",
@@ -477,6 +478,8 @@ export const SCHEMA: TableSpec[] = [
       { key: "nonce", type: "varchar", size: 64, required: true },
       { key: "codeVerifier", type: "varchar", size: 128, required: true },
       { key: "returnTo", type: "varchar", size: 1024, required: true },
+      // SUC-59: /start was asked for a fresh sign-in (prompt=login). Set by /start only, never read from the callback.
+      { key: "forceLogin", type: "boolean", required: false },
     ],
     indexes: [],
   },
@@ -490,7 +493,18 @@ export const SCHEMA: TableSpec[] = [
       { key: "displayName", type: "varchar", size: 200, required: true },
       { key: "pictureUrl", type: "varchar", size: 1024, required: false },
       { key: "returnTo", type: "varchar", size: 1024, required: true },
+      // SUC-59: the verified login was forced and strong (amr pwd, lineqr or mfa), so its session is fresh.
+      { key: "freshLogin", type: "boolean", required: false },
     ],
+    indexes: [],
+  },
+  {
+    // SUC-59: a web session opened by a forced LINE login with a strong sign-in method (fresh-sign-in.ts).
+    // The row ID is a hash of the Appwrite session ID, never the ID itself. 10 minutes; the daily cron
+    // deletes old ones.
+    id: TABLES.freshSessions,
+    name: "Fresh sessions",
+    columns: [{ key: "userId", type: "varchar", size: ID_SIZE, required: true }],
     indexes: [],
   },
   {

@@ -4,25 +4,41 @@ import { InvalidInputError, type Actor } from "../data/mutation";
 import { safeReturnTo } from "./return-to";
 
 /**
- * A fresh sign-in (SUC-48): some changes need a web session opened through LINE in the last 10 minutes.
- * First used for changing where money is paid (the Money holder's receiving account, accepting the Money
- * holder role, your own PromptPay); also meant for deleting your account (SUC-54).
+ * A fresh sign-in (SUC-48, SUC-59): some changes need a web session opened in the last 10 minutes by a
+ * FORCED LINE login in which the person actually proved who they are. Used for changing where money is
+ * paid (the Money holder's receiving account, accepting the Money holder role, your own PromptPay); meant
+ * for deleting your account (SUC-54) too.
  *
- * What it protects against: a STOLEN SESSION COOKIE only. Whoever holds an old cookie can't open a new
- * session without the person's LINE. It does NOT protect against someone holding the person's unlocked
- * phone: any new session counts, and LINE's auto login opens one without asking for anything. Proving
- * a forced LINE login is SUC-59.
+ * How a session becomes fresh, all server-side:
+ * 1. `freshSignInHref` -> /auth/line/start?fresh=1 saves `forceLogin` on the login request row and asks
+ *    LINE for its sign-in screen (`prompt=login`). The callback never reads a flag from its own query.
+ * 2. The callback verifies the ID token (nonce included) and `provesFreshLogin` needs that request's
+ *    `forceLogin` AND an `amr` of pwd, lineqr or mfa. LINE's auto login (`lineautologin`) and single
+ *    sign-on (`linesso`) don't count: they ask for nothing.
+ * 3. Only then is the new session recorded as fresh (sign-ins.ts, keyed by a hash of the session ID).
+ *    getActor sets `Actor.signedInAt` only for such a session, opened by our server (provider "server").
  *
- * Fresh means the web session itself opened in the window (`Actor.signedInAt`, from Appwrite). Going
- * through `freshSignInHref` asks LINE to show its sign-in screen even when the person is already signed
- * in to LINE (`prompt=login`), then opens a new session.
+ * What it protects against: a stolen session cookie (it can't open a new session), and someone holding
+ * an unlocked phone that is signed in to LINE, as far as LINE's own sign-in screen asks them for a
+ * password, a QR code from another device, or MFA.
  */
 export const FRESH_SIGN_IN_MINUTES = 10;
+
+/** LINE `amr` values that show the person proved who they are just now. Not lineautologin, not linesso. */
+const PROVING_METHODS = new Set(["pwd", "lineqr", "mfa"]);
+
+/** True when a login was forced (/start's `forceLogin`, from the server's own row) and LINE says it was proven. */
+export function provesFreshLogin(forceLogin: boolean, amr: readonly string[]): boolean {
+  return forceLogin && amr.some((method) => PROVING_METHODS.has(method));
+}
 
 /** The issue code a mutation refuses with when the sign-in is too old. */
 export const FRESH_SIGN_IN_ISSUE = "reauth";
 
-/** True when the actor's web session opened less than 10 minutes ago. Never for an actor with no sign-in time. */
+/**
+ * THE check: true when the actor's session is a fresh one (see above) that opened less than 10 minutes
+ * ago. Never for an actor with no `signedInAt` (an ordinary session, the bot, a connection).
+ */
 export function isFreshSignIn(actor: Actor | null, now: number = Date.now()): boolean {
   const signedAt = actor?.signedInAt ? Date.parse(actor.signedInAt) : Number.NaN;
   return Number.isFinite(signedAt) && now - signedAt < FRESH_SIGN_IN_MINUTES * 60_000;

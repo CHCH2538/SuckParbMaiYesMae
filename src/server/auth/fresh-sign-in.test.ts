@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { InvalidInputError } from "../data/mutation";
-import { FRESH_SIGN_IN_MINUTES, freshSignInHref, isFreshSignIn, needsFreshSignIn, requireFreshSignIn } from "./fresh-sign-in";
+import { FRESH_SIGN_IN_MINUTES, freshSignInHref, isFreshSignIn, needsFreshSignIn, provesFreshLogin, requireFreshSignIn } from "./fresh-sign-in";
 import { safeReturnTo } from "./return-to";
 
 const NOW = Date.parse("2026-12-05T12:00:00.000Z");
@@ -69,4 +69,20 @@ describe("freshSignInHref", () => {
       expect(returnToOf(freshSignInHref(unsafe))).toBe("/");
     },
   );
+});
+
+describe("provesFreshLogin (SUC-59)", () => {
+  it("is true only for a forced login whose method LINE reports as a password, a QR code or MFA", () => {
+    expect(provesFreshLogin(true, ["pwd"])).toBe(true);
+    expect(provesFreshLogin(true, ["lineqr"])).toBe(true);
+    expect(provesFreshLogin(true, ["mfa"])).toBe(true);
+    expect(provesFreshLogin(true, ["linesso", "mfa"])).toBe(true);
+  });
+
+  it("is false for auto login, single sign-on, no method, or a login that wasn't forced", () => {
+    expect(provesFreshLogin(true, ["lineautologin"])).toBe(false);
+    expect(provesFreshLogin(true, ["linesso"])).toBe(false);
+    expect(provesFreshLogin(true, [])).toBe(false);
+    expect(provesFreshLogin(false, ["pwd"])).toBe(false);
+  });
 });
