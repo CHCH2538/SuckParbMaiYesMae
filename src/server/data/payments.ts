@@ -53,9 +53,26 @@ async function anyPayment(db: Ctx["db"], queries: string[]): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** True when any payment (waiting or confirmed) is recorded for the Member: they can't be removed. */
-export function hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean> {
-  return anyPayment(db, [Query.equal("tripId", tripId), Query.equal("memberId", memberId)]);
+/**
+ * True when the Member has a payment (waiting or confirmed) or a Slip that is not rejected (a draft,
+ * waiting or confirmed one): they can't be removed, or a Slip would become a payment for nobody
+ * (SUC-56 M3). A rejected Slip counts for nothing.
+ */
+export async function hasMoneyRecorded(db: Ctx["db"], tripId: string, memberId: string): Promise<boolean> {
+  if (await anyPayment(db, [Query.equal("tripId", tripId), Query.equal("memberId", memberId)])) return true;
+  const { rows } = await db.listRows({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.slips,
+    queries: [
+      Query.equal("tripId", tripId),
+      Query.equal("memberId", memberId),
+      Query.equal("status", ["draft", "waiting", "confirmed"]),
+      Query.select(["$id"]),
+      Query.limit(1),
+    ],
+    total: false,
+  });
+  return rows.length > 0;
 }
 
 /** True once any payment into the Trip's Pool wallet is confirmed: the Money holder is then fixed. */

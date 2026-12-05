@@ -39,7 +39,9 @@ async function decision(ctx: Ctx, tripId: string, slipId: string) {
   // A Collection's Slip holds a waiting payment; a Slip with no Collection gets its payment on confirm.
   const payment = await getPaymentRow(ctx.db, slip.paymentId);
   if (slip.collectionId ? !payment || payment.status !== "waiting" : payment !== null) return null;
-  return { me, wallet, slip, payment };
+  // Rejecting stays open when the sender is gone, to clear the queue; confirming does not (SUC-56 M3).
+  const senderIsMember = (await listMemberRows(ctx.db, tripId)).some((m) => m.$id === slip.memberId);
+  return { me, wallet, slip, payment, senderIsMember };
 }
 
 const isConflict = (error: unknown) => (error as { code?: number }).code === 409;
@@ -69,6 +71,8 @@ export const confirmSlip = defineMutation({
     const now = await decision(ctx, input.tripId, input.slipId);
     // The Slip was sent to someone who is no longer the Money holder: it stays waiting.
     if (!now || now.slip.holderMemberId !== now.wallet.moneyHolderMemberId) throw new ForbiddenError("confirmSlip");
+    // The sender was removed from the Trip: no payment for someone who isn't in it. The holder can reject.
+    if (!now.senderIsMember) throw invalid("confirmSlip", "amount", "member_removed");
     // The Settlement started since it was sent (SUC-56 M4): it can only be rejected now.
     if (!(await acceptsSlips(db, input.tripId))) throw invalid("confirmSlip", "amount", "settling");
     if (needsBankCheck(now.slip) && !input.checkedBank) throw invalid("confirmSlip", "checkedBank", "required");
