@@ -6,7 +6,7 @@ import { DATABASE_ID, TABLES } from "./schema";
 /**
  * The change history (design S08 record): who changed which Collection or payment, and how. One row
  * per change, written in the same transaction as the change. When: the row's $createdAt. Payments are
- * create-only in Stage 1, so a payment only ever has payment_recorded or payment_confirmed rows.
+ * never edited or deleted: a payment has payment_recorded or payment_confirmed, then maybe payment_voided.
  */
 
 export type ChangeAction =
@@ -46,6 +46,8 @@ export type ChangeAction =
   | "settlement_settled"
   /** SUC-28: the Trip creator closed the Trip (targetId: the Trip). Field `openTransfers`: how many were still open. */
   | "trip_closed"
+  /** SUC-56 M5: the Money holder voided a payment recorded by hand (targetId: the payment). Field `amountSatang` before; reason optional. */
+  | "payment_voided"
   /**
    * SUC-54: a Member deleted their account; they are now a Left member under the neutral name.
    * targetId and memberId: that Member. No fields, no reason: nothing personal.

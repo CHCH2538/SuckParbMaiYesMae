@@ -1,9 +1,10 @@
 /**
  * A liff.line.me link (`https://liff.line.me/<LIFF ID>/trips/x`) opens the LIFF endpoint, the site
- * root, with the rest of the path in `?liff.state=`. Nothing on `/` starts the LIFF SDK, so the proxy
- * sends the person straight on, in one hop. Only a path on this site is followed: anything else is
- * dropped. The page it lands on never lets the SDK log in by itself (src/lib/liff.ts), so the hop can't
- * come back here in a loop.
+ * root, with the rest of the path in `?liff.state=`. Inside LINE the endpoint starts LIFF and the SDK
+ * goes on to the path; elsewhere the proxy sends the person straight on (SUC-42, src/server/
+ * liff-endpoint.ts). Either way only the path this returns is followed: anything else is dropped. No
+ * page lets the SDK log in by itself more than once a tab (src/lib/liff.ts), so the hop can't come
+ * back here in a loop.
  */
 const BASE = "https://same-site.invalid";
 

@@ -27,6 +27,7 @@ type PaymentRow = Models.Row & {
   note?: string | null;
   recordedByMemberId?: string | null;
   confirmedAt?: string | null;
+  voidedAt?: string | null;
 };
 type SlipRow = Models.Row & {
   collectionId: string | null;
@@ -60,6 +61,8 @@ export type MyTripData = {
     receivedDate: string;
     note: string | null;
     confirmedAt: string | null;
+    /** SUC-56 M5: voided by the Money holder; it stays on record but counts nowhere. */
+    voidedAt: string | null;
     createdAt: string;
     paidByMe: boolean;
     recordedByMe: boolean;
@@ -133,6 +136,7 @@ async function tripData(ctx: Ctx, me: MembershipRow): Promise<MyTripData | null>
         receivedDate: p.receivedDate,
         note: p.note ?? null,
         confirmedAt: p.confirmedAt ?? null,
+        voidedAt: p.voidedAt ?? null,
         createdAt: p.$createdAt,
         paidByMe: p.memberId === memberId,
         recordedByMe: p.recordedByMemberId === memberId,

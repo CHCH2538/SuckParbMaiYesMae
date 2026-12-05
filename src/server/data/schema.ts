@@ -223,6 +223,10 @@ export const SCHEMA: TableSpec[] = [
       { key: "confirmedAt", type: "datetime", required: false },
       // via slip: the Slip behind it. Unique, so one Slip backs at most one payment.
       { key: "slipId", type: "varchar", size: ID_SIZE, required: false },
+      // SUC-56 M5: when the Money holder voided it, and who. A voided payment stays on record (the Pool
+      // log shows it struck through) but counts nowhere (domain/payments.ts). Empty: it counts.
+      { key: "voidedAt", type: "datetime", required: false },
+      { key: "voidedByMemberId", type: "varchar", size: ID_SIZE, required: false },
     ],
     indexes: [
       { key: "slip", type: "unique", columns: ["slipId"] },
@@ -278,6 +282,8 @@ export const SCHEMA: TableSpec[] = [
           "settlement_transfer_received",
           "settlement_settled",
           "trip_closed",
+          // SUC-56 M5. targetId: the payment the Money holder voided. Reason optional.
+          "payment_voided",
           // SUC-54. targetId: the Member who deleted their account. No fields, no reason.
           "account_deleted",
         ],

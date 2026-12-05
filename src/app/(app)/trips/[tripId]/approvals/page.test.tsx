@@ -63,6 +63,8 @@ const slip = (overrides: Partial<SlipToReview> = {}): SlipToReview => ({
   holderChanged: false,
   needsBankCheck: false,
   isForEarlierHolder: false,
+  isFromRemovedMember: false,
+  settlingBlocked: false,
   ...overrides,
 });
 const pendingAdvance = (overrides: Partial<PendingAdvance> = {}): PendingAdvance => ({

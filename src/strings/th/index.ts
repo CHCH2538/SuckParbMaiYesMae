@@ -42,6 +42,7 @@ import { moneyHolder } from "./money-holder";
 import { settlement } from "./settlement";
 import { receipts } from "./receipts";
 import { tripThemes } from "./trip-themes";
+import { voidPayment } from "./void-payment";
 
 export const th = {
   app,
@@ -62,6 +63,7 @@ export const th = {
   slip,
   approvals,
   poolLog,
+  voidPayment,
   expenses,
   advances,
   sideExpenses,
