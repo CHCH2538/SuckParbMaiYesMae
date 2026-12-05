@@ -59,7 +59,7 @@ export async function moneyReply(
   if (!log) return null;
   // Group rule (poolCard): the Pool amount shows only once 2 or more Members have a confirmed Payment.
   const payerCount = input.audience === "group" ? await countPayers(deps.db, input.tripId) : 0;
-  return pool(deps, home, log.entries.filter((e) => e.kind === "collectionPayment"), input.audience, today, payerCount);
+  return pool(deps, home, log.entries.filter((e): e is PoolPaymentEntry => e.kind === "collectionPayment" && !e.isVoided), input.audience, today, payerCount);
 }
 
 /**

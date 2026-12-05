@@ -2,6 +2,7 @@ import "server-only";
 import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
 import type { Satang } from "@/domain/money";
+import { isCountedPayment, isVoidedPayment } from "@/domain/payments";
 import { poolWalletFigures } from "@/domain/pool-wallet";
 import { isPoolExpenseComplete } from "@/domain/receipts";
 import { bangkokDay } from "@/domain/thai-date";
@@ -51,6 +52,8 @@ export type PaymentRow = Models.Row & {
   receivedDate?: string;
   /** via slip: the Slip behind it. */
   slipId?: string | null;
+  /** SUC-56 M5: set once the Money holder voided it. It then counts nowhere. */
+  voidedAt?: string | null;
 };
 type ChangeRow = Models.Row & {
   tripId: string;
@@ -131,6 +134,10 @@ export type PoolPaymentEntry = {
   /** Slip: the Money holder who confirmed it. Manual: who recorded it. */
   confirmedByName: string;
   isEdited: boolean;
+  /** SUC-56 M5: voided by the Money holder. Shown struck through; no total counts it. */
+  isVoided: boolean;
+  /** Recorded by hand and still counted: the Money holder may void it (canVoidPaymentsFor says when). */
+  isVoidable: boolean;
 };
 
 export type PoolLogQuery = {
@@ -166,15 +173,24 @@ export type PoolLogView = {
 
 // ---------------------------------------------------------------- rows
 
-/** Every payment of the Trip, or only the confirmed ones (money in). */
-export async function listPaymentRowsOfTrip(db: Db, tripId: string, only?: "confirmed"): Promise<PaymentRow[]> {
+/**
+ * Every payment of the Trip, or only the confirmed ones (money in). Never a voided one (SUC-56 M5), so
+ * no Balance, total or bot card built from these counts it, unless `withVoided` asks for them: only
+ * the Pool log and Change history, which show a voided payment as voided.
+ */
+export async function listPaymentRowsOfTrip(
+  db: Db,
+  tripId: string,
+  only?: "confirmed",
+  { withVoided = false }: { withVoided?: boolean } = {},
+): Promise<PaymentRow[]> {
   const { rows } = await db.listRows<PaymentRow>({
     databaseId: DATABASE_ID,
     tableId: TABLES.payments,
     queries: [Query.equal("tripId", tripId), ...(only ? [Query.equal("status", only)] : []), Query.limit(ROW_LIMIT)],
     total: false,
   });
-  return rows;
+  return withVoided ? rows : rows.filter((p) => !isVoidedPayment(p));
 }
 
 /** The Trip's change history rows, newest first. */
@@ -246,6 +262,8 @@ export function toPoolLogEntries(payments: readonly PaymentRow[], refs: Refs, ed
           ...(p.via === "manual" && p.method ? { method: p.method } : {}),
           confirmedByName: (p.recordedByMemberId && refs.members.get(p.recordedByMemberId)?.displayName) || "",
           isEdited: edited.has(p.$id),
+          isVoided: isVoidedPayment(p),
+          isVoidable: p.via === "manual" && isCountedPayment(p),
         },
       ];
     })
@@ -307,7 +325,8 @@ export function toAdvanceRepaymentEntries(
 export const newestFirst = (a: { at: string; entryId: string }, b: { at: string; entryId: string }) =>
   b.at.localeCompare(a.at) || b.entryId.localeCompare(a.entryId);
 
-const sum = (entries: readonly PoolLogEntry[]) => entries.reduce((total, e) => total + e.satang, 0);
+/** A voided payment (SUC-56 M5) stays in the list but adds to no total. */
+const sum = (entries: readonly PoolLogEntry[]) => entries.reduce((total, e) => total + (e.kind === "collectionPayment" && e.isVoided ? 0 : e.satang), 0);
 const direction = (entry: PoolLogEntry): "in" | "out" => (entry.kind === "collectionPayment" ? "in" : "out");
 const folded = (text: string) => text.normalize("NFC").toLowerCase();
 
@@ -324,7 +343,7 @@ export async function getPoolLogFor(ctx: Ctx, tripId: string, query: PoolLogQuer
   if (!me) return null;
   const [refs, payments, edited, allExpenses, shares, categories, repayments] = await Promise.all([
     loadRefs(ctx.db, tripId, me.$id),
-    listPaymentRowsOfTrip(ctx.db, tripId, "confirmed"),
+    listPaymentRowsOfTrip(ctx.db, tripId, "confirmed", { withVoided: true }),
     editedRecordIds(ctx.db, tripId),
     listAllExpenseRows(ctx.db, tripId),
     listShareRowsOfTrip(ctx.db, tripId),
@@ -376,7 +395,7 @@ export async function getPoolLogFor(ctx: Ctx, tripId: string, query: PoolLogQuer
   const isFiltered = Boolean(q || filters.member || filters.collection || filters.date || filters.dir || filters.category);
   const limit = filters.limit ?? DEFAULT_LIMIT;
 
-  const inSatang = payments.reduce((total, p) => total + p.amountSatang, 0);
+  const inSatang = payments.filter(isCountedPayment).reduce((total, p) => total + p.amountSatang, 0);
   const outSatang = expenses.reduce((total, e) => total + e.amountSatang, 0) + repaidSatangOf(repayments);
   const { walletSatang, shortfallSatang } = poolWalletFigures({ inSatang, outSatang });
   const inOf = (entries: readonly PoolLogEntry[]) => sum(entries.filter((e) => direction(e) === "in"));
@@ -421,7 +440,8 @@ export type ChangeEntry = {
   changeId: string;
   at: string;
   actor: PoolLogMemberRef;
-  action: "create" | "edit" | "delete";
+  /** void (SUC-56 M5): a payment the Money holder voided; its row stays, struck through. */
+  action: "create" | "edit" | "delete" | "void";
   subject: ChangeSubject;
   fields: ChangeField[];
   reason?: string;
@@ -445,6 +465,7 @@ const ACTIONS: Partial<Record<StoredAction, ChangeEntry["action"]>> = {
   pool_expense_created: "create",
   pool_expense_updated: "edit",
   pool_expense_deleted: "delete",
+  payment_voided: "void",
 };
 
 const value = z.union([z.string(), z.number(), z.array(z.string()), z.null()]).optional();
@@ -536,7 +557,7 @@ export async function getChangeHistoryFor(
   if (!me) return null;
   const [refs, payments, rows, memberRows, expenses, categories] = await Promise.all([
     loadRefs(ctx.db, tripId, me.$id),
-    listPaymentRowsOfTrip(ctx.db, tripId),
+    listPaymentRowsOfTrip(ctx.db, tripId, undefined, { withVoided: true }),
     listChangeRows(ctx.db, tripId),
     listMemberRows(ctx.db, tripId),
     listExpenseRows(ctx.db, tripId),
@@ -585,7 +606,7 @@ export async function getChangeHistoryFor(
       const member = payment && refs.members.get(payment.memberId);
       const collection = payment && collections.get(payment.collectionId);
       if (!member || !collection) return [];
-      subject = { kind: "collectionPayment", recordId: row.targetId, member, collection, via: row.action === "payment_confirmed" ? "slip" : "manual" };
+      subject = { kind: "collectionPayment", recordId: row.targetId, member, collection, via: payment.via };
     }
     // The actor was the Trip creator or Money holder; a former Money holder may have been removed since.
     const actor = refs.members.get(row.memberId) ?? {

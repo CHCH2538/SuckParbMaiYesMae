@@ -247,6 +247,7 @@ const MONEY_RECORD_ACTIONS = [
   "collection_deleted",
   "payment_recorded",
   "payment_confirmed",
+  "payment_voided",
   "pool_expense_created",
   "pool_expense_updated",
   "pool_expense_deleted",
