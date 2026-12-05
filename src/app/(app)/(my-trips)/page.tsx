@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Archive, Lock, Plus } from "lucide-react";
-import { AddTripTile, Button, buttonVariants, Icon, LanguageSwitch, Sticker, TopBar, TripTile, TripTiles, type TripTileProps } from "@/components/tp";
+import { AddTripTile, Avatar, Button, buttonVariants, Icon, LanguageSwitch, Sticker, TopBar, TripTile, TripTiles, type TripTileProps } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { formatDateRange } from "@/domain/dates";
 import type { TripPhase } from "@/domain/trip-phase";
@@ -28,7 +28,7 @@ const sectionOf = (trip: TripCard): Section => (trip.archived ? "archived" : tri
 // the Pre-trip ones. The tiles deal in one after another when the screen opens (deal.ts).
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const locale = await getLocale();
-  await requireActor("/");
+  const actor = await requireActor("/");
   const deletedTrip = (await searchParams).deletedTrip === "1";
   const strings = getRequestStrings();
   const trips = await listTripsFor(await getDataContext());
@@ -38,7 +38,19 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
   return (
     <main className="flex flex-1 flex-col pb-8">
-      <TopBar title={strings.home.heading} />
+      <TopBar
+        title={strings.home.heading}
+        trailing={
+          // S18 (SUC-54): the person's own blobatar opens their account; a 44px hit area round it.
+          <Link
+            href="/account"
+            aria-label={strings.account.title}
+            className="inline-grid size-11 shrink-0 place-items-center rounded-full no-underline hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]"
+          >
+            <Avatar name={actor.name} size="sm" />
+          </Link>
+        }
+      />
 
       {trips.length === 0 ? (
         <section className="flex flex-col items-center pt-7 text-center">
