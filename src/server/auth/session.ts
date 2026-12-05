@@ -21,13 +21,20 @@ export async function startSession(profile: LineProfile): Promise<void> {
   });
 }
 
-/** The signed-in person for this request, or null. Checked with Appwrite once per request. */
+/**
+ * The signed-in person for this request, or null. Checked with Appwrite once per request. The session's
+ * own creation time is their last LINE sign-in (`signedInAt`, for fresh-sign-in.ts), read in parallel.
+ * If only that read fails they stay signed in, just never fresh.
+ */
 export const getActor = cache(async (): Promise<Actor | null> => {
   const secret = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!secret) return null;
+  const api = new Account(createSessionClient(secret));
+  const session = api.getSession({ sessionId: "current" }).catch(() => null);
   try {
-    const account = await new Account(createSessionClient(secret)).get();
-    return { userId: account.$id, name: account.name };
+    const account = await api.get();
+    const signedInAt = (await session)?.$createdAt;
+    return signedInAt ? { userId: account.$id, name: account.name, signedInAt } : { userId: account.$id, name: account.name };
   } catch {
     return null;
   }

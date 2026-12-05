@@ -12,6 +12,7 @@ import { acceptMoneyHolder, proposeMoneyHolder } from "./pool-wallets";
 import { recordSideExpense } from "./side-expenses";
 import { getTripHomeFor } from "./trip-home";
 import { createTrip } from "./trips";
+import { signedInJustNow } from "@/test/fresh-sign-in";
 
 const TON = "U0123456789abcdef0123456789abcdef"; // Trip creator
 const PRAE = "Ufedcba9876543210fedcba9876543210"; // Money holder
@@ -44,7 +45,7 @@ async function newTrip() {
   await joinTrip.execute(guy(), { token });
   await addNameOnlyMember.execute(ton(), { tripId, name: "น้อง" });
   await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("แพร") });
-  await acceptMoneyHolder.execute(prae(), { tripId, promptPayId: "0898765432" });
+  await acceptMoneyHolder.execute(signedInJustNow(prae()), { tripId, promptPayId: "0898765432" });
   const { collectionId } = await createCollection.execute(ton(), { tripId, name: "", amount: "3,000", dueDate: "2027-01-05" });
   at("2027-01-02T03:00:00Z");
   const { paymentId: tonPaid } = await recordPayment.execute(prae(), {
