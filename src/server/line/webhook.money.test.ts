@@ -223,7 +223,7 @@ describe("in a linked group", () => {
       await pay(tripId, collectionId, "กาย", "2,345");
       await topUp(tripId);
       await say("กองกลาง", { userId: MINT.userId, groupId: GROUP });
-      expect(altText()).toContain("เติมเงิน จ่ายแล้ว 0 จาก 1 คน");
+      expect(altText()).toContain("จ่ายแล้ว 0 จาก 1 คน · เติมเงิน");
       expect(json()).not.toContain("1,800");
     });
 

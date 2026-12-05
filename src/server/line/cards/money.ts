@@ -355,12 +355,13 @@ export function poolCard(input: PoolCardInput): LineMessage {
           ...section(s.collect, c.kind === "open" ? s.collectOpen : c.collectedSatang === null ? null : formatBaht(c.targetSatang), !shortfall),
           hbox(
             [
-              text(c.kind === "open" ? c.label : s.collectAll, { flex: 1, wrap: false }),
+              // Count-only: the head already names the Collection, so the row keeps just the due text.
+              ...(countOnly ? [] : [text(c.kind === "open" ? c.label : s.collectAll, { flex: 1, wrap: false })]),
               text(c.kind === "open" ? dueWords(c.dueDate, input.today) : s.collectDone, {
                 size: "13px",
                 color: C.muted,
-                align: "end",
-                flex: 0,
+                align: countOnly ? "start" : "end",
+                flex: countOnly ? 1 : 0,
                 wrap: false,
                 gravity: "center",
               }),
@@ -441,7 +442,8 @@ export function poolCard(input: PoolCardInput): LineMessage {
     c.kind === "none"
       ? s.collectNone
       : c.collectedSatang === null
-        ? `${c.kind === "open" ? c.label : s.collectAll} ${paidWords(c.paidCount, c.memberCount)}`
+        ? // Count-only: the head part already says the paid count.
+          `${c.kind === "open" ? c.label : s.collectAll}${countOnly ? "" : ` ${paidWords(c.paidCount, c.memberCount)}`}`
         : format(s.altCollect, {
             label: c.kind === "open" ? c.label : s.collectAll,
             count: paidWords(c.paidCount, c.memberCount),
