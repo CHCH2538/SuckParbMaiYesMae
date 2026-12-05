@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TriangleAlert, Wallet } from "lucide-react";
-import { Banner, Button, CheckChoices, Field, Icon, Sheet } from "@/components/tp";
+import { AmountField, Banner, Button, CheckChoices, Icon, Sheet } from "@/components/tp";
 import { bahtParts, formatBaht, parseBaht } from "@/domain/money";
 import type { SlipToReview } from "@/server/data/slip-review";
 import { format } from "@/strings/format";
@@ -96,14 +96,11 @@ export function ConfirmSlipSheet({ slip, action, closeHref, openerId, sentTime }
           </div>
         </div>
 
-        <Field
+        <AmountField
           label={c.amountLabel}
           name="amount"
-          prefix="฿"
-          inputMode="decimal"
-          autoComplete="off"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onValueChange={setAmount}
           error={errors.fields.get("amount")}
           help={status}
         />
