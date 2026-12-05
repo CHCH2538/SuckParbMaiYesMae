@@ -103,8 +103,10 @@ describe("confirmSlip (S14 amount)", () => {
     let reads = 0;
     // Between authorize and run, the Trip creator asks a new Money holder.
     vi.spyOn(fake.db, "getRow").mockImplementation((async (args: { tableId: string }) => {
-      if (args.tableId === "slips" && ++reads === 2) fake.tables("pool_wallets")[0]!.pendingHolderMemberId = memberIdOf("มิ้นท์");
-      return getRow(args);
+      const row = await getRow(args);
+      // authorize has read the Slip; the request lands before run reads again.
+      if (args.tableId === "slips" && ++reads === 1) fake.tables("pool_wallets")[0]!.pendingHolderMemberId = memberIdOf("มิ้นท์");
+      return row;
     }) as never);
     await expect(confirmSlip.execute(prae(), { tripId, slipId, amount: "10,000" })).rejects.toBeInstanceOf(ForbiddenError);
     expect(slipRow().status).toBe("waiting");

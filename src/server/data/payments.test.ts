@@ -115,10 +115,19 @@ describe("recordPayment: who may record", () => {
 
   it("refuses when the request arrives between authorize and the write", async () => {
     const { tripId, collectionId } = await setup();
-    const mutation = recordPayment.execute(prae(), payment(tripId, collectionId));
-    await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
-    // Whichever finished authorize first, nothing is confirmed while the request is open.
-    await expect(mutation).rejects.toBeInstanceOf(ForbiddenError);
+    const listRows = fake.db.listRows.bind(fake.db);
+    let walletReads = 0;
+    vi.spyOn(fake.db, "listRows").mockImplementation(async (params) => {
+      const result = await listRows(params as never);
+      // authorize read no request; the Trip creator asks a new Money holder before run reads again.
+      if ((params as unknown as { tableId: string }).tableId === "pool_wallets" && ++walletReads === 1) {
+        await proposeMoneyHolder.execute(ton(), { tripId, memberId: memberIdOf("กาย") });
+      }
+      return result as never;
+    });
+    // Nothing is confirmed while the request is open.
+    await expect(recordPayment.execute(prae(), payment(tripId, collectionId))).rejects.toBeInstanceOf(ForbiddenError);
+    expect(walletReads).toBeGreaterThanOrEqual(2);
     expect(fake.tables("payments")).toEqual([]);
   });
 
