@@ -50,6 +50,12 @@ describe("Pay page (S09)", () => {
     await expect(PayPage(props)).rejects.toThrow(/^\/trips\/t1\/collections\/c1$/);
   });
 
+  it("sends anyone back to the Collection on a Closed or archived Trip: no QR (SUC-56)", async () => {
+    getPayFor.mockResolvedValueOnce({ state: "trip_ended" });
+    await expect(PayPage(props)).rejects.toThrow(/^\/trips\/t1\/collections\/c1$/);
+    expect(qrSvg).not.toHaveBeenCalled();
+  });
+
   it("never asks for a second payment while a Slip waits: it shows the Slip instead", async () => {
     getPayFor.mockResolvedValueOnce({ state: "slip_waiting" });
     await expect(PayPage(props)).rejects.toThrow("/trips/t1/collections/c1/slip");
