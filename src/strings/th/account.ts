@@ -3,6 +3,8 @@
 // money: in every Trip the person becomes a Left member under a neutral name, their LINE ID, picture
 // and PromptPay go, and the records the others rely on stay. A Trip creator or Money holder of a Trip
 // that isn't Closed is told what to do first. Calm words: it's their right, not an alarm.
+import { DELETE_PHRASES } from "../delete-phrases";
+
 export const account = {
   title: "บัญชี",
 
@@ -38,11 +40,29 @@ export const account = {
   blocked: {
     title: "ยังลบบัญชีไม่ได้",
     lead: "ทริปที่ยังไม่ปิดต้องมีคนสร้างทริปและคนถือเงินอยู่ จัดการทริปเหล่านี้ก่อน แล้วกลับมาลบบัญชีได้",
-    /** No handover of the Trip creator exists: closing the Trip is the way. */
-    creator: "คุณเป็นคนสร้างทริป · ปิดทริปก่อน",
-    /** Only the Trip creator closes a Trip. */
-    holder: "คุณเป็นคนถือเงิน · ให้คนสร้างทริปปิดทริปก่อน",
-    both: "คุณเป็นคนสร้างทริปและคนถือเงิน · ปิดทริปก่อน",
+    /** Who they are in the Trip, before "·" and what to do. */
+    role: {
+      creator: "คุณเป็นคนสร้างทริป",
+      holder: "คุณเป็นคนถือเงิน",
+      both: "คุณเป็นคนสร้างทริปและคนถือเงิน",
+    },
+    /**
+     * What to do first, chosen by the server for each Trip. There is always a way: the Trip creator can
+     * always delete the Trip (no handover of the Trip creator exists), and only the Trip creator closes,
+     * brings back or deletes a Trip or changes its Money holder.
+     */
+    todo: {
+      /** Trip creator, Settling phase. */
+      close: "ปิดทริป หรือลบทริปทิ้ง",
+      /** Trip creator, before the Settling phase: a Trip closes only then. */
+      closeLater: "ปิดทริปได้ตอนเคลียร์เงิน หรือลบทริปทิ้งเลย",
+      /** Trip creator, archived Trip. */
+      unarchive: "เอาทริปกลับมาแล้วปิดทริป หรือลบทริปทิ้ง",
+      /** Money holder, before any money moved: the holder can still change. */
+      handOver: "ให้คนสร้างทริปเปลี่ยนคนถือเงิน หรือปิดหรือลบทริป",
+      /** Money holder once money moved, or the Trip is archived. */
+      askCreator: "ให้คนสร้างทริปปิดหรือลบทริป",
+    },
     /** Not ปิด: it would read as "close the Trip". */
     ok: "ตกลง",
   },
@@ -56,7 +76,7 @@ export const account = {
     signOut: "คุณจะออกจากระบบทันที",
     keepFirst: "อยากเก็บข้อมูลไว้ กดยกเลิก แล้วดาวน์โหลดข้อมูลของฉันก่อน",
     /** Typed to confirm. Either language's phrase is accepted (matchesDeletePhrase). */
-    phrase: "ลบบัญชี",
+    phrase: DELETE_PHRASES.th,
     /** The quotes are part of the label; the phrase is typed without them. */
     field: "พิมพ์ “{phrase}” เพื่อยืนยัน",
     fieldHelp: "ปุ่มลบจะกดได้เมื่อพิมพ์ตรงกัน",

@@ -4,7 +4,8 @@ import { useActionState, useCallback, useEffect, useId, useRef, useState } from 
 import { Unplug } from "lucide-react";
 import { Banner, Button, List, ListRow, Pill, ResultState, Sheet, Toast } from "@/components/tp";
 import type { FormAction } from "../../../trips/[tripId]/collections/_components/types";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
 
 /** One live connection, as the page lists it. Dates come in already formatted (Thai or English). */
 export type ClaudeConnectionItem = {

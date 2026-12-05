@@ -16,6 +16,16 @@ export const reauth = {
   /** Back from LINE without a sign-in: they backed out (information), or LINE failed (an error). */
   cancelled: { title: "ยังไม่ได้ยืนยัน", body: "กดปุ่มด้านล่างเพื่อเข้าสู่ระบบอีกครั้ง" },
   failed: { title: "ยังไม่ได้ยืนยัน", body: "เข้าสู่ระบบ LINE ไม่สำเร็จ ลองอีกครั้ง" },
+  /**
+   * SUC-59: back from LINE signed in, but LINE didn't ask for a password or QR (auto login, typically
+   * inside the LINE app). Inside LINE: open this screen in the phone's browser. Elsewhere: sign in again.
+   */
+  notProven: {
+    title: "ต้องให้ LINE ถามรหัสผ่านก่อน",
+    inLine: "เปิดหน้านี้ในเบราว์เซอร์ของโทรศัพท์เพื่อทำ\u2060ต่อ ที่นั่น LINE จะถามรหัสผ่านหรือให้สแกน QR",
+    outside: "LINE ยังไม่ได้ถามรหัสผ่านหรือ QR กดปุ่มด้านล่างเพื่อเข้าสู่ระบบอีกครั้ง",
+    openInBrowser: "เปิดในเบราว์เซอร์ของโทรศัพท์",
+  },
   /** Back from LINE, signed in: the banner over the form. */
   done: {
     promptpay: "ยืนยันแล้ว เปลี่ยนได้ภายใน 10 นาที",

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { LogIn, Plus } from "lucide-react";
 import { Avatar, Banner, Button, RadioChoices, RowIcon } from "@/components/tp";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { joinTripAction } from "../actions";
 import { useStrings } from "@/strings/client";
 

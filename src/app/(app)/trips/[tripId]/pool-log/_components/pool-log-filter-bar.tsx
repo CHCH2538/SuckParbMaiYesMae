@@ -6,7 +6,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { Icon, Sheet } from "@/components/tp";
 import { formatDate } from "@/domain/dates";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { poolLogHref } from "./pool-log-href";
 import type { PoolLogDirection, PoolLogFilterOptions, PoolLogFilters } from "./types";
 import { useLocale, useStrings } from "@/strings/client";

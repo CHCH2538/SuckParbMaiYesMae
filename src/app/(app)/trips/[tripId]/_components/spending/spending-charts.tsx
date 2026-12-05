@@ -9,7 +9,7 @@ import { Amount, Icon } from "@/components/tp";
 import { formatBaht, type Satang } from "@/domain/money";
 import { formatDate, formatDateRange } from "@/domain/dates";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { barPercent, categoryRows, DAY_FULL_MAX, daySeries, sortCategories, wholePercents, type DayPoint } from "./spending-model";
 import type { SpendingCategory, SpendingDay } from "./types";
 import { useLocale, useStrings } from "@/strings/use-strings";

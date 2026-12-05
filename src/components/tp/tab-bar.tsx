@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { cn } from "@/lib/utils";
 import { Glass } from "./glass";
 import { Icon } from "./icon";

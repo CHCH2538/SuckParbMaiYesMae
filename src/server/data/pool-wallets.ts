@@ -1,17 +1,18 @@
 import "server-only";
 import { Query, type Models } from "node-appwrite";
 import { z } from "zod";
-import { maskPromptPayId, parsePromptPayId, parseStoredPromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
+import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { bangkokDay } from "@/domain/thai-date";
 import { requireFreshSignIn } from "../auth/fresh-sign-in";
 import { openPromptPayId } from "../crypto/promptpay-cipher";
 import { listRepaymentRows } from "./advance-repayments";
 import { addChange } from "./change-history";
 import { isLeftMember } from "./collections";
+import { shownName } from "./member-name";
 import { defineMutation, ForbiddenError, InvalidInputError, type MutationContext } from "./mutation";
 import { hasConfirmedPayment } from "./payments";
 import { listExpenseRows } from "./pool-expenses";
-import { maskedAccountOf, receivingAccountFields, receivingAccountOf, sealedReceivingAccount } from "./receiving-account";
+import { maskedAccountOf, receivingAccountFields, receivingAccountOf, sealedReceivingAccount, tripPromptPayIdOf } from "./receiving-account";
 import { DATABASE_ID, TABLES } from "./schema";
 import { acceptsChanges, creatorOfOpenTrip, getTripRecord, rowId } from "./trips";
 
@@ -338,7 +339,7 @@ export async function getReceivingAccountFor(
   tripId: string,
 ): Promise<{ kind: PromptPayId["kind"]; masked: MaskedPromptPayId; last4: string } | null> {
   const holder = await currentHolderOf(ctx, tripId);
-  const id = holder && parseStoredPromptPayId(openPromptPayId("pool_wallets.promptPayId", holder.wallet.promptPayId));
+  const id = holder && tripPromptPayIdOf(holder.wallet.promptPayId);
   return id ? { kind: id.kind, masked: maskPromptPayId(id), last4: id.value.slice(-4) } : null;
 }
 
@@ -360,5 +361,5 @@ export async function getAccountChangedNotice(db: Ctx["db"], tripId: string, now
   });
   const latest = rows[0];
   if (!latest || now - Date.parse(latest.$createdAt) >= ACCOUNT_CHANGED_NOTICE_MS) return null;
-  return { holderName: latest.memberName ?? "", changedOn: bangkokDay(latest.$createdAt) };
+  return { holderName: latest.memberName ? shownName(latest.memberName) : "", changedOn: bangkokDay(latest.$createdAt) };
 }

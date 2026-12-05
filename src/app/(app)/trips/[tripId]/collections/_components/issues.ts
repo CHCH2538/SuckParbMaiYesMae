@@ -1,5 +1,5 @@
 import type { ActionResult } from "@/lib/action-result";
-import { getStrings } from "@/strings";
+import { getStrings } from "@/strings/thai";
 
 /** Messages for one field, keyed by issue code. */
 type CodeMessages = Readonly<Record<string, string>>;

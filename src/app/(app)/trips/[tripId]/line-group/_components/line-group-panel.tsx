@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Copy, KeyRound, Unlink } from "lucide-react";
 import { Banner, Button, Field, Pill, Section, Toast } from "@/components/tp";
 import type { ActionResult } from "@/lib/action-result";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { createGroupLinkCodeAction, unlinkGroupAction } from "../actions";
 import { useStrings } from "@/strings/client";
 

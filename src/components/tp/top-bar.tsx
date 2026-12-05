@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { cn } from "@/lib/utils";
 import { IconButton } from "./icon-button";
 import { useStrings } from "@/strings/use-strings";

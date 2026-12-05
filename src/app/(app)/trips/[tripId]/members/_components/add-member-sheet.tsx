@@ -4,7 +4,7 @@ import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link as LinkIcon, Plus, Users } from "lucide-react";
 import { Banner, Button, Field, Icon, Sheet, Toast } from "@/components/tp";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { addNameOnlyMemberAction } from "../actions";
 import { useStrings } from "@/strings/client";
 

@@ -1,0 +1,182 @@
+import "server-only";
+import { Query, type Models } from "node-appwrite";
+import { listEvery, membershipRowsOf, type MembershipRow } from "./account-rows";
+import type { MutationContext } from "./mutation";
+import { isAdvanceRow, listAllExpenseRows, type ExpenseRow } from "./pool-expenses";
+import { getPoolWalletRow } from "./pool-wallets";
+import { tripPromptPayIdOf } from "./receiving-account";
+import { TABLES } from "./schema";
+import { getTripRecord } from "./trips";
+
+/**
+ * Download my data (SUC-54, PDPA): the signed-in person's own data as one JSON file. Their profile and
+ * own PromptPay, the Trips they are in, and the records they made or that were recorded for them. Only
+ * their own: no other person's name, LINE user ID, PromptPay or Balance. Every field is picked by name,
+ * so a column added later never slips in. Money is integer satang, dates as stored.
+ */
+
+type Ctx = Pick<MutationContext, "actor" | "db">;
+
+type PaymentRow = Models.Row & {
+  collectionId: string | null;
+  memberId: string;
+  amountSatang: number;
+  status: string;
+  via: string;
+  method?: string | null;
+  receivedDate: string;
+  note?: string | null;
+  recordedByMemberId?: string | null;
+  confirmedAt?: string | null;
+  voidedAt?: string | null;
+};
+type SlipRow = Models.Row & {
+  collectionId: string | null;
+  status: string;
+  qrStatus: string;
+  sentAt?: string | null;
+  decidedAt?: string | null;
+  rejectReason?: string | null;
+};
+type SideExpenseRow = Models.Row & { title: string | null; amountSatang: number; spentOn: string; categoryId: string; note: string | null };
+
+export type MyTripData = {
+  id: string;
+  name: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  closed: boolean;
+  archived: boolean;
+  me: { memberId: string; name: string; joinedAt: string; leftAt: string | null; isTripCreator: boolean; isMoneyHolder: boolean };
+  /** The PromptPay this Trip's Members pay into: only when it is theirs (they are the Money holder). */
+  receivingPromptPayId?: string;
+  /** Payments they made, and those they recorded as Trip creator or Money holder (whose: not named). */
+  payments: Array<{
+    id: string;
+    collectionId: string | null;
+    amountSatang: number;
+    status: string;
+    via: string;
+    method: string | null;
+    receivedDate: string;
+    note: string | null;
+    confirmedAt: string | null;
+    /** SUC-56 M5: voided by the Money holder; it stays on record but counts nowhere. */
+    voidedAt: string | null;
+    createdAt: string;
+    paidByMe: boolean;
+    recordedByMe: boolean;
+  }>;
+  slips: Array<{ id: string; collectionId: string | null; status: string; qrStatus: string; sentAt: string | null; decidedAt: string | null; rejectReason: string | null }>;
+  /** Pool expenses they recorded. */
+  poolExpenses: Array<ExpenseData>;
+  /** Advances they paid with their own money. */
+  advances: Array<ExpenseData & { status: string | null }>;
+  /** Side expenses they paid. */
+  sideExpenses: Array<ExpenseData>;
+};
+
+type ExpenseData = { id: string; title: string | null; amountSatang: number; spentOn: string; categoryId: string; note: string | null; createdAt: string };
+
+export type MyData = {
+  exportedAt: string;
+  profile: { lineUserId: string; name: string; promptPayId: string | null };
+  trips: MyTripData[];
+};
+
+const expenseData = (row: Pick<ExpenseRow, "$id" | "amountSatang" | "spentOn" | "categoryId" | "note" | "$createdAt"> & { title: string | null }): ExpenseData => ({
+  id: row.$id,
+  title: row.title,
+  amountSatang: row.amountSatang,
+  spentOn: row.spentOn,
+  categoryId: row.categoryId,
+  note: row.note ?? null,
+  createdAt: row.$createdAt,
+});
+
+async function tripData(ctx: Ctx, me: MembershipRow): Promise<MyTripData | null> {
+  const { db } = ctx;
+  const { tripId, $id: memberId } = me;
+  const trip = await getTripRecord(db, tripId);
+  if (!trip) return null;
+  const [wallet, payments, slips, expenses, sideExpenses] = await Promise.all([
+    getPoolWalletRow(db, tripId),
+    listEvery<PaymentRow>(db, TABLES.payments, [Query.equal("tripId", tripId)]),
+    listEvery<SlipRow>(db, TABLES.slips, [Query.equal("tripId", tripId), Query.equal("memberId", memberId)]),
+    listAllExpenseRows(db, tripId),
+    listEvery<SideExpenseRow>(db, TABLES.sideExpenses, [Query.equal("tripId", tripId), Query.equal("paidByMemberId", memberId)]),
+  ]);
+  const isMoneyHolder = wallet?.moneyHolderMemberId === memberId;
+  const receivingId = isMoneyHolder ? tripPromptPayIdOf(wallet.promptPayId) : null;
+  return {
+    id: trip.id,
+    name: trip.name,
+    destination: trip.destination,
+    startDate: trip.startDate,
+    endDate: trip.endDate,
+    closed: trip.closedAt !== null,
+    archived: trip.archivedAt !== null,
+    me: {
+      memberId,
+      name: me.name,
+      joinedAt: me.$createdAt,
+      leftAt: me.leftAt ?? null,
+      isTripCreator: trip.creatorUserId === ctx.actor!.userId,
+      isMoneyHolder,
+    },
+    ...(receivingId ? { receivingPromptPayId: receivingId.value } : {}),
+    payments: payments
+      .filter((p) => p.memberId === memberId || p.recordedByMemberId === memberId)
+      .map((p) => ({
+        id: p.$id,
+        collectionId: p.collectionId ?? null,
+        amountSatang: p.amountSatang,
+        status: p.status,
+        via: p.via,
+        method: p.method ?? null,
+        receivedDate: p.receivedDate,
+        note: p.note ?? null,
+        confirmedAt: p.confirmedAt ?? null,
+        voidedAt: p.voidedAt ?? null,
+        createdAt: p.$createdAt,
+        paidByMe: p.memberId === memberId,
+        recordedByMe: p.recordedByMemberId === memberId,
+      })),
+    slips: slips.map((s) => ({
+      id: s.$id,
+      collectionId: s.collectionId ?? null,
+      status: s.status,
+      qrStatus: s.qrStatus,
+      sentAt: s.sentAt ?? null,
+      decidedAt: s.decidedAt ?? null,
+      rejectReason: s.rejectReason ?? null,
+    })),
+    poolExpenses: expenses.filter((e) => !isAdvanceRow(e) && e.recordedByMemberId === memberId).map(expenseData),
+    advances: expenses
+      .filter((e) => e.paidByMemberId === memberId)
+      .map((e) => ({ ...expenseData(e), status: (e as ExpenseRow & { advanceStatus?: string | null }).advanceStatus ?? null })),
+    sideExpenses: sideExpenses.map(expenseData),
+  };
+}
+
+/** The signed-in person's own data, or null when signed out. */
+export async function getMyDataFor(ctx: Ctx): Promise<MyData | null> {
+  if (!ctx.actor) return null;
+  const { db, actor } = ctx;
+  const [memberships, [promptPay]] = await Promise.all([
+    membershipRowsOf(db, actor.userId),
+    listEvery<Models.Row & { promptPayId: string | null }>(db, TABLES.accountPromptPay, [Query.equal("userId", actor.userId)]),
+  ]);
+  const trips: MyTripData[] = [];
+  // One Trip at a time: a person in many Trips must not fan out hundreds of reads at once.
+  for (const me of memberships) {
+    const trip = await tripData(ctx, me);
+    if (trip) trips.push(trip);
+  }
+  return {
+    exportedAt: new Date().toISOString(),
+    profile: { lineUserId: actor.userId, name: actor.name, promptPayId: promptPay?.promptPayId ?? null },
+    trips,
+  };
+}

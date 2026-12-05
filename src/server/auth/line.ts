@@ -132,6 +132,8 @@ const idTokenClaims = z.object({
   sub: z.string().regex(/^U[0-9a-f]{32}$/),
   aud: z.string(),
   exp: z.number(),
+  // When LINE issued the token (seconds). The LIFF sign-in (SUC-44) refuses an old one. Not a number: none.
+  iat: z.number().optional().catch(undefined),
   nonce: z.string().optional(),
   name: z.string().default(""),
   picture: z.string().optional(),
@@ -139,8 +141,11 @@ const idTokenClaims = z.object({
   amr: z.array(z.string()).optional().catch(undefined),
 });
 
-/** A verified LINE login: the profile, and how LINE says the person signed in (`amr`, SUC-59). */
-export type VerifiedLineLogin = { profile: LineProfile; amr: string[] };
+/**
+ * A verified LINE login: the profile, and how LINE says the person signed in (`amr`, SUC-59). `issuedAt`
+ * and `expiresAt` (the token's `iat` and `exp`) are for the LIFF sign-in's freshness and single use (SUC-44).
+ */
+export type VerifiedLineLogin = { profile: LineProfile; amr: string[]; issuedAt?: Date; expiresAt?: Date };
 
 /**
  * Checks an ID token with LINE's verify endpoint (works for web login and LIFF tokens),
@@ -164,5 +169,10 @@ export async function verifyIdToken(
   if (params.nonce !== undefined && claims.nonce !== params.nonce) throw new LineAuthError("nonce mismatch");
 
   const pictureUrl = claims.picture && isLinePictureUrl(claims.picture) ? claims.picture : null;
-  return { profile: { lineUserId: claims.sub, displayName: claims.name, pictureUrl }, amr: claims.amr ?? [] };
+  return {
+    profile: { lineUserId: claims.sub, displayName: claims.name, pictureUrl },
+    amr: claims.amr ?? [],
+    issuedAt: claims.iat === undefined ? undefined : new Date(claims.iat * 1000),
+    expiresAt: new Date(claims.exp * 1000),
+  };
 }

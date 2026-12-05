@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { cn } from "@/lib/utils";
 import { tripStyle, type TripThemeProp } from "./trip-style";
 import { useStrings } from "@/strings/use-strings";

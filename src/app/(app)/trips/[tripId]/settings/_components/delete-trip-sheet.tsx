@@ -7,7 +7,7 @@ import { Archive, MessageCircle, Receipt, Scale, Trash2, Users, Wallet, type Luc
 import { Banner, Button, Field, Icon, Sheet, buttonVariants } from "@/components/tp";
 import { formatBaht } from "@/domain/money";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { useReturnFocus } from "../../collections/_components/return-focus";
 import type { FormAction } from "../../collections/_components/types";
 import { useStrings } from "@/strings/client";

@@ -5,7 +5,7 @@ import type { MutationContext } from "../data/mutation";
 import { dropPendingSignIn, getPendingSignIn, saveLoginRequest, savePendingSignIn, takeLoginRequest, takePendingSignIn } from "../data/sign-ins";
 import { readLineLoginEnv } from "../env";
 import { checkLimit, SIGN_IN_STARTS_PER_MINUTE } from "../limits";
-import { provesFreshLogin } from "./fresh-sign-in";
+import { isInLineApp, provesFreshLogin } from "./fresh-sign-in";
 import { buildAuthorizeUrl, exchangeCode, verifyIdToken, type LineProfile, type VerifiedLineLogin } from "./line";
 import { codeChallengeFor, createLoginRequest } from "./login-request";
 import { safeReturnTo } from "./return-to";
@@ -60,10 +60,15 @@ export async function beginWebLogin(
   return { authorizeUrl, cookieValue: request.state };
 }
 
+/**
+ * `freshNotProven`: this was a forced login (fresh sign-in) and LINE's amr didn't prove it, typically
+ * auto login inside the LINE app. The callback remembers it so the screen can offer the phone's own
+ * browser instead (SUC-59 safety net). It only changes a message; it grants nothing.
+ */
 export type WebLoginResult =
-  | { outcome: "signed-in"; returnTo: string }
+  | { outcome: "signed-in"; returnTo: string; freshNotProven: boolean }
   /** Verified, but the /start cookie didn't come back: the person confirms who they are first. */
-  | { outcome: "confirm"; pendingId: string }
+  | { outcome: "confirm"; pendingId: string; freshNotProven: boolean }
   | { outcome: "cancelled" | "failed"; returnTo: string };
 
 /** Why a callback was turned away before the token exchange. Logged by name, never with a value. */
@@ -79,7 +84,7 @@ function sameState(a: string, b: string): boolean {
 const lineErrorCode = (value: string) => (/^[a-z_]{1,40}$/.test(value) ? value : "other");
 
 /** Whether the request came from LINE's in-app browser ("yes"/"no" only; the user agent is never logged). */
-const inLineApp = (userAgent: string | null) => (/\bLine\//.test(userAgent ?? "") ? "yes" : "no");
+const inLineApp = (userAgent: string | null) => (isInLineApp(userAgent) ? "yes" : "no");
 
 /** LINE's sign-in methods (`amr`) are a short fixed list; anything else is logged as "other". */
 const AMR_VALUES = new Set(["pwd", "lineautologin", "lineqr", "linesso", "mfa"]);
@@ -146,15 +151,16 @@ export async function completeWebLogin(
   // Fresh (SUC-59) only when this server's own login request was forced AND the verified token's amr
   // shows the person proved who they are. Nothing from the callback's query counts.
   const fresh = provesFreshLogin(request.forceLogin, verified.amr);
-  if (request.forceLogin && !fresh) console.warn(`Fresh sign-in not proven: LINE amr ${amrForLog(verified.amr)}`);
+  const freshNotProven = request.forceLogin && !fresh;
+  if (freshNotProven) console.warn(`Fresh sign-in not proven: LINE amr ${amrForLog(verified.amr)}`);
 
   if (cookie === "match") {
     await deps.startSession(profile, { fresh });
-    return { outcome: "signed-in", returnTo };
+    return { outcome: "signed-in", returnTo, freshNotProven };
   }
   console.warn(`Web sign-in fallback used: ${cookie} (in LINE app browser: ${inLineApp(userAgent)})`);
   const pendingId = await savePendingSignIn(deps.db, { ...profile, returnTo, freshLogin: fresh });
-  return { outcome: "confirm", pendingId };
+  return { outcome: "confirm", pendingId, freshNotProven };
 
   function refuse(reason: CallbackRefusal, to: string, outcome: "cancelled" | "failed" = "failed"): WebLoginResult {
     const error = searchParams.get("error");

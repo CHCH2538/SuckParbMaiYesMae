@@ -6,7 +6,7 @@ import { Check, Copy, Link as LinkIcon, Lock, X } from "lucide-react";
 import { Banner, Button, buttonVariants, Field, ResultState, Toast } from "@/components/tp";
 import type { ShareMessage } from "@/domain/share-cards";
 import type { ActionResult } from "@/lib/action-result";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { ShareToGroupButton } from "../../_components/share-to-group-button";
 import { createInviteLinkAction, turnOffInviteLinkAction } from "../actions";
 import { useStrings } from "@/strings/client";

@@ -7,7 +7,8 @@ import { Banner, Button, Icon, List, ListRow, Sheet, buttonVariants } from "@/co
 import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
-import { format, getStrings } from "@/strings";
+import { format } from "@/strings/format";
+import { getStrings } from "@/strings/thai";
 import type { FormAction } from "../[tripId]/collections/_components/types";
 import { emptyPromptPayEntry, type PromptPayEntry, type ReadQr } from "./promptpay-entry";
 import { PromptPayField } from "./promptpay-field";

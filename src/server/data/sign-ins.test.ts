@@ -1,6 +1,8 @@
+import { generateKeyPairSync, sign } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTablesDb } from "@/test/fake-tables-db";
 import {
+  claimLiffIdToken,
   deleteExpiredSignIns,
   hasFreshSession,
   recordFreshSession,
@@ -71,5 +73,60 @@ describe("deleteExpiredSignIns (SUC-60)", () => {
     expect(fake.tables("login_requests")).toHaveLength(1);
     expect(fake.tables("pending_sign_ins")).toHaveLength(0);
     expect(fake.tables("fresh_sessions")).toHaveLength(1);
+  });
+
+  it("removes a used LIFF ID token's row once the token itself has expired, never before (SUC-44)", async () => {
+    await claimLiffIdToken(fake.db, "aaa.bbb.ccc", new Date("2026-12-05T11:59:59.000Z"));
+    await claimLiffIdToken(fake.db, "ddd.eee.fff", new Date("2026-12-05T12:30:00.000Z"));
+    expect(await deleteExpiredSignIns(fake.db)).toBe(1);
+    expect(fake.tables("used_liff_tokens")).toHaveLength(1);
+    expect(await claimLiffIdToken(fake.db, "ddd.eee.fff", new Date("2026-12-05T12:30:00.000Z"))).toBe(false);
+  });
+});
+
+describe("a LIFF ID token is used once (SUC-44)", () => {
+  const TOKEN = "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJVMDEyMyJ9.c2lnbmF0dXJl";
+  const EXP = new Date("2026-12-05T13:00:00.000Z");
+
+  it("is claimed the first time and refused the second, kept under a hash only", async () => {
+    expect(await claimLiffIdToken(fake.db, TOKEN, EXP)).toBe(true);
+    expect(await claimLiffIdToken(fake.db, TOKEN, EXP)).toBe(false);
+    expect(fake.tables("used_liff_tokens")).toEqual([expect.objectContaining({ expiresAt: EXP.toISOString() })]);
+    expect(fake.tables("used_liff_tokens")[0]!.$id).toMatch(/^[0-9a-f]{32}$/);
+    expect(JSON.stringify(fake.tables("used_liff_tokens"))).not.toContain(TOKEN);
+  });
+
+  it("a used token in another form (ES256 s flipped to n-s, or the signature's unused last bits) is the same token", async () => {
+    // A key made here, for this test only. LINE's LIFF ID tokens are ES256: a 64-byte r||s signature.
+    const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const signed = "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJVMDEyMyIsImF1ZCI6IjE2NTAwMDAwMDAifQ";
+    const signature = sign("sha256", Buffer.from(signed), { key: privateKey, dsaEncoding: "ieee-p1363" });
+    const original = `${signed}.${signature.toString("base64url")}`;
+
+    // ECDSA malleability: (r, n - s) verifies just as (r, s) does.
+    const n = BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+    const s = BigInt(`0x${signature.subarray(32).toString("hex")}`);
+    const flippedS = Buffer.from((n - s).toString(16).padStart(64, "0"), "hex");
+    const flipped = `${signed}.${Buffer.concat([signature.subarray(0, 32), flippedS]).toString("base64url")}`;
+
+    // 64 bytes are 86 base64url characters: the last one carries 2 bits of the signature and 4 unused ones.
+    const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const last = ALPHABET.indexOf(original.at(-1)!);
+    const sameBytes = Array.from({ length: 15 }, (_, i) => `${original.slice(0, -1)}${ALPHABET[(last & ~0b1111) | ((last + i + 1) & 0b1111)]}`);
+    for (const variant of sameBytes) expect(Buffer.from(variant.split(".")[2]!, "base64url")).toEqual(signature);
+
+    expect(await claimLiffIdToken(fake.db, original, EXP)).toBe(true);
+    for (const replay of [flipped, ...sameBytes]) expect(await claimLiffIdToken(fake.db, replay, EXP)).toBe(false);
+    expect(fake.tables("used_liff_tokens")).toHaveLength(1);
+  });
+
+  it("of two claims at once, exactly one wins", async () => {
+    const results = await Promise.all([claimLiffIdToken(fake.db, TOKEN, EXP), claimLiffIdToken(fake.db, TOKEN, EXP)]);
+    expect(results.sort()).toEqual([false, true]);
+  });
+
+  it("fails closed when the store can't be written", async () => {
+    const broken = fakeTablesDb({ failOnCreate: (table) => table === "used_liff_tokens" });
+    await expect(claimLiffIdToken(broken.db, TOKEN, EXP)).rejects.toThrow();
   });
 });

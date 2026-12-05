@@ -6,7 +6,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { Banner, Button, Icon, Sheet, buttonVariants } from "@/components/tp";
 import { maskPromptPayId, parsePromptPayId, type MaskedPromptPayId, type PromptPayId } from "@/domain/promptpay-id";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import type { FormAction } from "../[tripId]/collections/_components/types";
 import { emptyPromptPayEntry, type PromptPayEntry, type ReadQr } from "./promptpay-entry";
 import { PromptPayField } from "./promptpay-field";

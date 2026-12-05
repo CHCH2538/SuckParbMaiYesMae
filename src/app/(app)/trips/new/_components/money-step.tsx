@@ -6,7 +6,7 @@ import { Amount, Avatar, Button, Field, IconButton, List, ListRow } from "@/comp
 import { parseBaht } from "@/domain/money";
 import { parsePromptPayId } from "@/domain/promptpay-id";
 import { dateLabel } from "@/domain/dates";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import type { PromptPayEntry, ReadQr } from "../../_components/promptpay-entry";
 import { PromptPayField } from "../../_components/promptpay-field";
 import type { CollectionDraft } from "./create-trip-steps";

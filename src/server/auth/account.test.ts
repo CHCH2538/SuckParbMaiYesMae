@@ -44,7 +44,15 @@ describe("signInLineProfile", () => {
     expect(users.updateLabels).toHaveBeenCalledWith({ userId: profile.lineUserId, labels: ["line"] });
     expect(users.updatePrefs).toHaveBeenCalledWith({ userId: profile.lineUserId, prefs: { linePictureUrl: profile.pictureUrl } });
     expect(users.createSession).toHaveBeenCalledWith({ userId: profile.lineUserId });
-    expect(session).toEqual({ id: "session-id", secret: "session-secret", expiresAt: new Date("2027-01-01T00:00:00.000Z") });
+    expect(session).toEqual({ id: "session-id", secret: "session-secret", expiresAt: new Date("2027-01-01T00:00:00.000Z"), savedLocale: null });
+  });
+
+  it("returns the language the person saved (SUC-30), and null for none or one it doesn't know", async () => {
+    const saved = (prefs: Record<string, unknown>) => signInLineProfile(profile, fakeUsers(account({ prefs })));
+    expect((await saved({ linePictureUrl: profile.pictureUrl, locale: "en" })).savedLocale).toBe("en");
+    expect((await saved({ linePictureUrl: profile.pictureUrl, locale: "th" })).savedLocale).toBe("th");
+    expect((await saved({ linePictureUrl: profile.pictureUrl })).savedLocale).toBeNull();
+    expect((await saved({ linePictureUrl: profile.pictureUrl, locale: "en-US" })).savedLocale).toBeNull();
   });
 
   it("refreshes the name and picture of a returning LINE account, keeping other prefs", async () => {

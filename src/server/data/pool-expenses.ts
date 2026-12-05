@@ -16,7 +16,8 @@ import { poolWalletFigures, topUpPerMember } from "@/domain/pool-wallet";
 import { splitEqually } from "@/domain/split";
 import { bangkokDay } from "@/domain/thai-date";
 import { bangkokToday } from "@/domain/trip-phase";
-import { getStrings } from "@/strings";
+import { getStrings, locales } from "@/strings";
+import { getRequestStrings } from "@/strings/use-strings";
 import { listRepaymentRows, repaidSatangOf } from "./advance-repayments";
 import { addChange, type FieldChange } from "./change-history";
 import { actorMemberRow, creatorOrMoneyHolderOfOpenTrip, isLeftMember, listMemberRows, poolWalletRoles } from "./collections";
@@ -226,9 +227,9 @@ async function listCategoryRows(db: Db, tripId: string): Promise<CategoryRow[]> 
   return inTripOrder(rows);
 }
 
-/** Trip order: the six defaults (named from strings), then the ones the Trip creator added. */
+/** Trip order: the six defaults (named in the reader's language, SUC-30), then the ones the Trip creator added. */
 export async function listCategories(db: Db, tripId: string): Promise<ExpenseCategory[]> {
-  const names = getStrings().expenses.categories;
+  const names = getRequestStrings().expenses.categories;
   const added = await listCategoryRows(db, tripId);
   return [
     ...DEFAULT_CATEGORY_KEYS.map((key) => ({ categoryId: key, name: names[key], defaultKey: key })),
@@ -353,7 +354,7 @@ export async function getPoolExpenseFor(ctx: Ctx, tripId: string, expenseId: str
   const order = splitMemberIds(shares, members);
   const satangOf = new Map(shares.map((s) => [s.memberId, s.amountSatang]));
   const chargedToAll = isChargedToAll(shares, members);
-  const category = categories.find((c) => c.categoryId === row.categoryId) ?? { categoryId: row.categoryId, name: getStrings().expenses.categories.other };
+  const category = categories.find((c) => c.categoryId === row.categoryId) ?? { categoryId: row.categoryId, name: getRequestStrings().expenses.categories.other };
 
   const expense: PoolExpenseView["expense"] = {
     expenseId: row.$id,
@@ -733,7 +734,8 @@ export const deletePoolExpense = defineMutation({
 
 /**
  * S11: the Trip creator or the Money holder adds a category for the whole Trip. A name the Trip already has (a default or
- * an added one, after NFC and trimming, ignoring case) is not added again: its ID comes back instead.
+ * an added one, after NFC and trimming, ignoring case) is not added again: its ID comes back instead. A default
+ * matches its name in any language (SUC-30): "Food" and "อาหาร" are both food, whatever the adder reads.
  */
 export const addExpenseCategory = defineMutation({
   name: "addExpenseCategory",
@@ -742,6 +744,9 @@ export const addExpenseCategory = defineMutation({
   run: async (ctx, input): Promise<{ category: ExpenseCategory } | { duplicateOf: string }> => {
     const { db } = ctx;
     const nameKey = categoryNameKey(input.name);
+    const isNamed = (key: DefaultCategoryKey) => Object.values(locales).some((s) => categoryNameKey(s.expenses.categories[key]) === nameKey);
+    const asDefault = DEFAULT_CATEGORY_KEYS.find(isNamed);
+    if (asDefault) return { duplicateOf: asDefault };
     const existing = async () => (await listCategories(db, input.tripId)).find((c) => categoryNameKey(c.name) === nameKey);
     const found = await existing();
     if (found) return { duplicateOf: found.categoryId };

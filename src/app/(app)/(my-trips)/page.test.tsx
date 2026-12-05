@@ -162,6 +162,15 @@ describe("HomePage (my Trips)", () => {
       userAgent = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/131.0 Safari/537.36";
     }
   });
+  it("opens the account from the top bar: the person's own avatar, named บัญชี (SUC-54)", async () => {
+    render(await HomePage(home()));
+    const account = screen.getByRole("link", { name: strings.account.title });
+    expect(account.getAttribute("href")).toBe("/account");
+    // A 44px hit area round a 32px avatar; the link carries the name, the avatar is decorative.
+    expect(account.className).toContain("size-11");
+    expect(account.querySelector(".size-8")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("shows the language switch at the foot, on the website and inside LINE (SUC-30)", async () => {
     render(await HomePage(home()));
     const web = screen.getByRole("group", { name: languageLabel });

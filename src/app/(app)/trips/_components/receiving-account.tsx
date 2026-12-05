@@ -2,7 +2,7 @@ import { RefreshCw, Wallet } from "lucide-react";
 import { Banner, Icon, List, ListRow } from "@/components/tp";
 import type { MaskedPromptPayId, PromptPayId } from "@/domain/promptpay-id";
 import { formatDate } from "@/domain/dates";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { useLocale, useStrings } from "@/strings/use-strings";
 
 export type ReceivingAccountRowProps = {

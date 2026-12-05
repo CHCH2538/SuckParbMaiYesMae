@@ -7,7 +7,7 @@ import { Trash2 } from "lucide-react";
 import { Banner, Button, Sheet, buttonVariants } from "@/components/tp";
 import { formatBaht, type Satang } from "@/domain/money";
 import { cn } from "@/lib/utils";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import type { ExpenseFormAction } from "./types";
 import { useStrings } from "@/strings/client";
 

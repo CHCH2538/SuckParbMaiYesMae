@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useId } from "react";
 import { ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getStrings } from "@/strings";
+import { getStrings } from "@/strings/thai";
 import { Banner } from "./banner";
 import { buttonVariants } from "./button-variants";
 import { Icon } from "./icon";
@@ -28,6 +28,13 @@ export type FreshSignInProps = {
    * the callback failed (an error, tomato). The button stays, so they can try again.
    */
   error?: "cancelled" | "failed";
+  /**
+   * SUC-59 safety net: the last forced LINE login came back without a password or QR (dev decides, from
+   * the callback's verified result). A banner says why. With `openInPhoneBrowserUrl` (inside the LINE
+   * app) the LINE button is replaced by ONE link that opens this screen in the phone's browser, so the
+   * person never loops through LINE's auto login; with null, the LINE button stays.
+   */
+  notProven?: { openInPhoneBrowserUrl: string | null };
   className?: string;
 };
 
@@ -39,12 +46,22 @@ export type FreshSignInProps = {
  * older than 10 minutes, else the form (with `FreshSignInDone` on top right after returning). The server
  * checks the 10 minutes again on submit: this screen is a courtesy, not the guard.
  */
-export function FreshSignIn({ reason, startUrl, cancelHref, error, className }: FreshSignInProps) {
+export function FreshSignIn({ reason, startUrl, cancelHref, error, notProven, className }: FreshSignInProps) {
   const t = getStrings().reauth;
   const titleId = useId();
   const noteId = useId();
+  const phoneBrowserUrl = notProven?.openInPhoneBrowserUrl;
   return (
     <section aria-labelledby={titleId} className={cn("flex flex-1 flex-col pb-6", className)}>
+      {notProven ? (
+        <Banner
+          variant="info"
+          live="status"
+          title={t.notProven.title}
+          body={phoneBrowserUrl ? t.notProven.inLine : t.notProven.outside}
+          className="mt-3"
+        />
+      ) : null}
       {error === "cancelled" ? (
         <Banner variant="info" live="status" title={t.cancelled.title} body={t.cancelled.body} className="mt-3" />
       ) : null}
@@ -65,10 +82,18 @@ export function FreshSignIn({ reason, startUrl, cancelHref, error, className }: 
       </div>
 
       <div className="mt-auto grid gap-3 pt-space-6">
-        <LineSignInLink href={startUrl} label={t.button} busyLabel={t.busy} describedBy={noteId} />
-        <p id={noteId} className="m-0 text-center text-small text-ink-muted">
-          {t.comeBack}
-        </p>
+        {phoneBrowserUrl ? (
+          <a href={phoneBrowserUrl} className={buttonVariants({ variant: "primary", block: true })}>
+            {t.notProven.openInBrowser}
+          </a>
+        ) : (
+          <>
+            <LineSignInLink href={startUrl} label={t.button} busyLabel={t.busy} describedBy={noteId} />
+            <p id={noteId} className="m-0 text-center text-small text-ink-muted">
+              {t.comeBack}
+            </p>
+          </>
+        )}
         <Link href={cancelHref} className={buttonVariants({ variant: "secondary", block: true })}>
           {t.cancel}
         </Link>

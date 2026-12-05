@@ -5,10 +5,13 @@ import type { Satang } from "@/domain/money";
 import { isCountedPayment, isVoidedPayment } from "@/domain/payments";
 import { poolWalletFigures } from "@/domain/pool-wallet";
 import { isPoolExpenseComplete } from "@/domain/receipts";
+import { collectionName } from "@/domain/collection-name";
 import { bangkokDay } from "@/domain/thai-date";
 import { format, getStrings } from "@/strings";
+import { getRequestStrings } from "@/strings/use-strings";
 import { listRepaymentRows, repaidSatangOf, type RepaymentRow } from "./advance-repayments";
 import type { ChangeSource, ChangeAction as StoredAction } from "./change-history";
+import { keptName } from "./member-name";
 import { actorMemberRow, isLeftMember, listCollectionRows, listMemberRows } from "./collections";
 import type { MutationContext } from "./mutation";
 import {
@@ -212,12 +215,12 @@ export async function editedRecordIds(db: Db, tripId: string): Promise<ReadonlyS
   return new Set(rows.filter((r) => r.action.endsWith("_updated")).map((r) => r.targetId));
 }
 
-/** "เก็บเงินรอบที่ 1" unless the Collection has its own name. */
+/** "เก็บเงินรอบที่ 1" / "Collection 1", in the reader's language, unless the Collection has its own name (SUC-30). */
 export function collectionRef(row: { $id: string; number: number; name: string | null }): PoolLogCollectionRef {
   return {
     collectionId: row.$id,
     collectionNumber: row.number,
-    name: row.name ?? format(getStrings().collections.defaultName, { number: row.number }),
+    name: collectionName(row.name, row.number, getRequestStrings()),
   };
 }
 
@@ -288,7 +291,7 @@ export function toPoolExpenseEntries(
         satang: e.amountSatang,
         expenseId: e.$id,
         title: e.title,
-        category: categories.find((c) => c.categoryId === e.categoryId) ?? { categoryId: e.categoryId, name: getStrings().expenses.categories.other },
+        category: categories.find((c) => c.categoryId === e.categoryId) ?? { categoryId: e.categoryId, name: getRequestStrings().expenses.categories.other },
         shareCount: shares.filter((s) => s.expenseId === e.$id).length,
         isAdvance: false,
         isEdited: edited.has(e.$id),
@@ -590,7 +593,7 @@ export async function getChangeHistoryFor(
     const name = before("name");
     if (typeof number === "number") collections.set(row.targetId, collectionRef({ $id: row.targetId, number, name: isText(name) ? name : null }));
   }
-  const { formerMember, removedMember } = getStrings().poolLog.history;
+  const { formerMember } = getStrings().poolLog.history;
 
   const changes = rows.flatMap((row): ChangeEntry[] => {
     const action = ACTIONS[row.action];
@@ -615,7 +618,7 @@ export async function getChangeHistoryFor(
     // The actor was the Trip creator or Money holder; a former Money holder may have been removed since.
     const actor = refs.members.get(row.memberId) ?? {
       memberId: row.memberId,
-      displayName: row.memberName ? format(removedMember, { name: row.memberName }) : formerMember,
+      displayName: row.memberName ? keptName(row.memberName) : formerMember,
       isViewer: false,
     };
     return [

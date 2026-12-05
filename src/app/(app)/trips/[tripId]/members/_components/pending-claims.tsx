@@ -5,7 +5,7 @@ import { Banner, Button, List, ListRow, RowIcon, Section, Toast } from "@/compon
 import { Check, Clock } from "lucide-react";
 import type { ActionResult } from "@/lib/action-result";
 import type { MembersPage } from "@/server/data/members";
-import { format } from "@/strings";
+import { format } from "@/strings/format";
 import { approveClaimAction, rejectClaimAction } from "../actions";
 import { useStrings } from "@/strings/client";
 
