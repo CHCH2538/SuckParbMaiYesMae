@@ -5,6 +5,7 @@ import { requireActor } from "@/server/auth/session";
 import { appUrl } from "@/server/app-url";
 import { getDataContext } from "@/server/data";
 import { getPayeeAccountChangedFor } from "@/server/data/account-promptpay";
+import { isClosedTripFor } from "@/server/data/pool-expenses";
 import { getAccountChangedNotice } from "@/server/data/pool-wallets";
 import { getSettlementFor, isTryAgain } from "@/server/data/settlement";
 import { getStrings } from "@/strings";
@@ -67,6 +68,8 @@ export default async function SettlementPage({ params, searchParams }: PageProps
         : transfer.to.kind === "pool"
           ? await getAccountChangedNotice(ctx.db, tripId)
           : await getPayeeAccountChangedFor(ctx, tripId, transfer.to.memberId, today);
+    // SUC-28: a Closed (or archived) Trip takes no mark; its open transfers stay as they are, view-only.
+    const takesMarks = !(await isClosedTripFor(ctx, tripId));
     sheet = (
       <TransferSheet
         key={`${transfer.transferId}-${transfer.status}`}
@@ -75,8 +78,8 @@ export default async function SettlementPage({ params, searchParams }: PageProps
         version={view.version}
         qr={qrOf(open)}
         accountChanged={accountChanged ?? undefined}
-        markSentAction={role === "payer" && transfer.status === "todo" ? markTransferSentAction.bind(null, tripId) : undefined}
-        receiveAction={role === "receiver" && transfer.status !== "received" ? receiveTransferAction.bind(null, tripId) : undefined}
+        markSentAction={takesMarks && role === "payer" && transfer.status === "todo" ? markTransferSentAction.bind(null, tripId) : undefined}
+        receiveAction={takesMarks && role === "receiver" && transfer.status !== "received" ? receiveTransferAction.bind(null, tripId) : undefined}
         shareSlot={transfer.status === "received" ? shareSlot : undefined}
         // Only straight after "ได้รับแล้ว" (receiveTransferAction): once, for the receiver who tapped.
         celebrate={query.celebrate === "1" && role === "receiver" && transfer.status === "received"}

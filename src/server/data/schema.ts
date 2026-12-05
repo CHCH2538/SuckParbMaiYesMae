@@ -276,6 +276,7 @@ export const SCHEMA: TableSpec[] = [
           "settlement_started",
           "settlement_transfer_received",
           "settlement_settled",
+          "trip_closed",
         ],
       },
       // The Collection, payment, Pool expense or Side expense that changed; the Trip itself for trip_archived/unarchived.

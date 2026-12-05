@@ -415,6 +415,47 @@ describe("in a linked group", () => {
   });
 });
 
+describe("a Closed Trip (SUC-28): the bot takes no Slip", () => {
+  /** Closed as closeTrip leaves it (its own tests cover who may close and when). */
+  const close = (tripId: string) => void (fake.tables("trips").find((t) => t.$id === tripId)!.closedAt = "2027-04-09T03:00:00.000Z");
+
+  it("in its linked group: silent, and the image is never downloaded", async () => {
+    const { tripId } = await setup();
+    await linkTo(tripId);
+    close(tripId);
+    const before = replies.length;
+    await sendImage(await slipImage("REF9001"), { userId: GUY, groupId: GROUP });
+    expect(replies).toHaveLength(before);
+    expect(downloaded).toEqual([]);
+    expect(slips()).toEqual([]);
+    expect(picks()).toEqual([]);
+  });
+
+  it("in 1:1: no Slip, no pick and no payment for the Closed Trip", async () => {
+    const { tripId } = await setup();
+    close(tripId);
+    await sendImage(await slipImage("REF9002"), { userId: GUY });
+    expect(slips()).toEqual([]);
+    expect(picks()).toEqual([]);
+    expect(fake.tables("payments")).toEqual([]);
+  });
+
+  it("a Collection pick or 'send anyway' from before the Close sends nothing after it", async () => {
+    const { tripId } = await setup();
+    await sendImage(await slipImage(null), { userId: MINT });
+    const anyway = postbackFor("slip_send_unchecked");
+    await secondCollection(tripId);
+    await sendImage(await slipImage("REF9003"), { userId: GUY });
+    const pick = postbackFor("slip_collection");
+    close(tripId);
+
+    await tap(pick, { userId: GUY });
+    await tap(anyway, { userId: MINT });
+    expect(slips().filter((x) => x.status !== "draft")).toEqual([]);
+    expect(fake.tables("payments")).toEqual([]);
+  });
+});
+
 describe("in a group with no linked Trip", () => {
   it("stays silent and never downloads a photo, even a Slip (anyone can add the bot to a group)", async () => {
     await setup();
