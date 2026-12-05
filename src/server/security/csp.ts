@@ -10,10 +10,10 @@ import type { NextRequest, NextResponse } from "next/server";
  */
 
 /**
- * PR 1 only reports: browsers log what the policy would block, and nothing breaks. PR 2 sets this to
- * true after the report-only run, and the same policy is enforced.
+ * The one switch. false sends the policy as Report-Only (browsers log what it would block, nothing
+ * breaks); true enforces the same policy. SUC-58 PR 2 enforces it after the report-only run.
  */
-const ENFORCED = false;
+const ENFORCED = true;
 
 const POLICY_HEADER = ENFORCED ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only";
 
